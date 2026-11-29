@@ -636,6 +636,9 @@
     "noCatalogCerts": "Aucune certification disponible pour le moment"
   },
   "CertificateDetail": {
+    "awaitingInstitutionConfirmationTitle": "En attente de confirmation de votre université",
+    "awaitingInstitutionConfirmationBody": "Aucun examen requis — {institution} confirmera que vous avez terminé son programme, et votre certificat PAII sera délivré automatiquement.",
+    "yourUniversity": "votre université",
     "stepRequirements": "Exigences",
     "stepRequirementsDone": "Candidature soumise",
     "stepPayExam": "Payer l'examen",

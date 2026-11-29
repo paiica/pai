@@ -110,6 +110,47 @@ export class InstitutionsController {
     return this.service.adminProvisionOwner(id, dto, userId);
   }
 
+  @Get("admin/institutions/:id/certification-deals")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: list this institution's certification discount/exam-exemption deals" })
+  adminListCertificationDeals(@Param("id") id: string) {
+    return this.service.adminListCertificationDeals(id);
+  }
+
+  @Post("admin/institutions/:id/certification-deals")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: create a certification deal for this institution" })
+  adminCreateCertificationDeal(
+    @CurrentUser("id") userId: string,
+    @Param("id") id: string,
+    @Body() dto: { certification_id: string; discount_type: "percentage" | "fixed"; discount_value: number; exam_exempt?: boolean },
+  ) {
+    return this.service.adminCreateCertificationDeal(id, dto, userId);
+  }
+
+  @Patch("admin/institutions/:id/certification-deals/:dealId")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: update a certification deal's terms" })
+  adminUpdateCertificationDeal(
+    @CurrentUser("id") userId: string,
+    @Param("id") id: string,
+    @Param("dealId") dealId: string,
+    @Body() dto: Partial<{ discount_type: "percentage" | "fixed"; discount_value: number; exam_exempt: boolean; is_active: boolean }>,
+  ) {
+    return this.service.adminUpdateCertificationDeal(id, dealId, dto, userId);
+  }
+
+  @Delete("admin/institutions/:id/certification-deals/:dealId")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: delete a certification deal" })
+  adminDeleteCertificationDeal(@CurrentUser("id") userId: string, @Param("id") id: string, @Param("dealId") dealId: string) {
+    return this.service.adminDeleteCertificationDeal(id, dealId, userId);
+  }
+
   // ── Institution admin (academia app) ───────────────────────────────────────
 
   @Get("institutions/:institutionId/dashboard")
@@ -305,6 +346,27 @@ export class InstitutionsController {
   @ApiOperation({ summary: "Institution admin: remove a directly-added student's membership" })
   removeStudent(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string, @Param("membershipId") membershipId: string) {
     return this.service.removeProfessor(institutionId, membershipId, userId);
+  }
+
+  @Get("institutions/:institutionId/pending-exemptions")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: students awaiting confirmation that they finished the university's program, under an exam-exempt deal" })
+  getPendingExemptions(@Param("institutionId") institutionId: string) {
+    return this.service.getPendingExemptions(institutionId);
+  }
+
+  @Post("institutions/:institutionId/pending-exemptions/:enrollmentId/confirm")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: confirm a student finished the program — issues their PAII certificate without an exam" })
+  confirmCompletion(
+    @CurrentUser("id") userId: string,
+    @Param("institutionId") institutionId: string,
+    @Param("enrollmentId") enrollmentId: string,
+    @Body() dto: { reason?: string },
+  ) {
+    return this.service.confirmCompletion(institutionId, enrollmentId, userId, dto?.reason);
   }
 
   @Get("institutions/:institutionId/courses")

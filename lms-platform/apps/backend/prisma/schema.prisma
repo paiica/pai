@@ -451,6 +451,7 @@ model User {
   admin_permission         AdminPermission?
   cart_items               CartItem[]
   granted_course_waivers   EnrollmentCourseWaiver[] @relation("CourseWaiverGrantedBy")
+  institution_completions_confirmed EnrollmentInstitutionCompletion[] @relation("InstitutionCompletionConfirmedBy")
   external_pdu_submissions ExternalPduSubmission[] @relation("ExternalPduSubmissions")
   reviewed_external_pdus   ExternalPduSubmission[] @relation("ExternalPduReviews")
   professor_students       ProfessorStudent[] @relation("ProfessorStudents")
@@ -677,6 +678,7 @@ model Certification {
   affiliate_commissions  AffiliateCommission[]
   cart_items             CartItem[]
   professor_recommendations CertificationRecommendation[]
+  institution_deals      InstitutionCertificationDeal[]
 
   @@index([slug])
   @@index([status])
@@ -1517,6 +1519,11 @@ model Application {
   payment_status             PaymentStatus @default(pending)
   paid_at                    DateTime?
   promo_code                 String?
+  // Frozen at checkout time, same convention as promo_code — copied onto
+  // the Enrollment when this application is approved, so a deal edited or
+  // deactivated afterward can't silently change an already-paid purchase.
+  institution_deal_id        String?
+  institution_deal           InstitutionCertificationDeal? @relation(fields: [institution_deal_id], references: [id])
 
   reviewed_by      String?
   reviewed_at      DateTime?
@@ -1586,6 +1593,12 @@ model Enrollment {
   // enrollments" without touching unrelated individual students' data.
   organization_id  String?
   organization     Organization?    @relation(fields: [organization_id], references: [id])
+  // Set only when an InstitutionCertificationDeal's discount was applied at
+  // checkout — frozen at enrollment time, same "snapshot, not recomputed
+  // later" principle as RevenueTransaction's split. Null for a normal
+  // individual purchase, same convention as organization_id above.
+  institution_deal_id String?
+  institution_deal     InstitutionCertificationDeal? @relation(fields: [institution_deal_id], references: [id])
 
   lesson_progress         LessonProgress[]
   exam_attempts           ExamAttempt[]
@@ -1593,6 +1606,7 @@ model Enrollment {
   certificate             Certificate?
   assignment_submissions  AssignmentSubmission[]
   course_waivers          EnrollmentCourseWaiver[]
+  institution_completion  EnrollmentInstitutionCompletion?
 
   @@unique([user_id, certification_id])
   @@index([user_id])
@@ -1620,6 +1634,58 @@ model EnrollmentCourseWaiver {
 
   @@unique([enrollment_id, course_id])
   @@map("enrollment_course_waivers")
+  @@schema("lms")
+}
+
+// One row per (institution, certification) partnership — a student who
+// pays the discounted price gets their Enrollment as usual; whether they
+// also skip the exam entirely (exam_exempt) is part of the negotiated
+// deal, not automatic just from being a member. Best discount wins when a
+// student happens to qualify for more than one source of discount (same
+// "never stacked" rule as Certification.member_discount_percentage) —
+// resolved at checkout, not stored here.
+model InstitutionCertificationDeal {
+  id               String        @id @default(uuid())
+  institution_id   String
+  institution      Institution   @relation(fields: [institution_id], references: [id], onDelete: Cascade)
+  certification_id String
+  certification    Certification @relation(fields: [certification_id], references: [id], onDelete: Cascade)
+
+  discount_type  String  @default("percentage") // "percentage" | "fixed"
+  discount_value Decimal @db.Decimal(10, 2)
+  exam_exempt    Boolean @default(true)
+  is_active      Boolean @default(true)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  enrollments  Enrollment[]
+  applications Application[]
+
+  @@unique([institution_id, certification_id])
+  @@map("institution_certification_deals")
+  @@schema("lms")
+}
+
+// Confirms a student actually finished the partner university's own
+// program under an exam-exempt deal — the trigger that lets
+// CertificatesService.issue() run without an ExamAttempt ever existing,
+// same "staff vouches for a requirement being met" shape as
+// EnrollmentCourseWaiver above, just for the exam itself rather than one
+// required course. Created by the institution's own admin (who actually
+// knows whether the student finished), not PAII staff — which deal this
+// enrollment was under is read via enrollment.institution_deal_id, not
+// duplicated here.
+model EnrollmentInstitutionCompletion {
+  id                String    @id @default(uuid())
+  enrollment_id     String    @unique
+  enrollment        Enrollment @relation(fields: [enrollment_id], references: [id], onDelete: Cascade)
+  reason            String?   @db.Text
+  confirmed_by      String
+  confirmed_by_user User      @relation("InstitutionCompletionConfirmedBy", fields: [confirmed_by], references: [id])
+  confirmed_at      DateTime  @default(now())
+
+  @@map("enrollment_institution_completions")
   @@schema("lms")
 }
 
@@ -2060,7 +2126,10 @@ model Certificate {
   holder_name           String
   certification_title   String
   certification_acronym String
-  exam_score            Decimal @db.Decimal(5, 2)
+  // Null for a certificate issued via an institution exam-exemption deal —
+  // there was no exam to score, so showing a fabricated number would be
+  // dishonest.
+  exam_score            Decimal? @db.Decimal(5, 2)
 
   issued_at         DateTime  @default(now())
   expires_at        DateTime
@@ -2598,6 +2667,7 @@ model Institution {
   academic_terms       AcademicTerm[]
   cohorts              Cohort[]
   sso_config           InstitutionSsoConfig?
+  certification_deals  InstitutionCertificationDeal[]
 
   @@map("institutions")
   @@schema("lms")

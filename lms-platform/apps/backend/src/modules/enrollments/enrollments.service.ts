@@ -11,6 +11,11 @@ export class EnrollmentsService {
       include: {
         certification: { select: { id: true, slug: true, acronym: true, title: true, badge_icon: true, level: true, total_lessons: true, price: true } },
         _count: { select: { lesson_progress: { where: { completed: true } } } },
+        // Lets the student portal show "awaiting your university's
+        // confirmation" instead of an exam-booking prompt for an
+        // exam-exempt enrollment that hasn't been confirmed/issued yet.
+        institution_deal: { select: { exam_exempt: true, institution: { select: { name: true } } } },
+        institution_completion: { select: { confirmed_at: true } },
       },
       orderBy: { enrolled_at: "desc" },
     });

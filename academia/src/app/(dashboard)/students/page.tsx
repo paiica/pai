@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import useSWR from "swr";
-import { UserPlus, Loader2, Trash2, Search, Download, Mail, ChevronLeft, ChevronRight } from "lucide-react";
+import { UserPlus, Loader2, Trash2, Search, Download, Mail, ChevronLeft, ChevronRight, CheckCircle2, GraduationCap } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -92,6 +92,8 @@ export default function StudentsPage() {
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
+      <PendingExemptionsSection />
+
       <div className="flex items-center justify-between flex-wrap gap-3">
         <p className="text-slate-500 text-sm">Students join automatically with a verified institution email domain — or add one directly below</p>
         <div className="flex items-center gap-2">
@@ -183,6 +185,71 @@ export default function StudentsPage() {
           <button onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages} className="btn-outline !p-2 disabled:opacity-40"><ChevronRight size={14} /></button>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── Pending exam exemptions ─────────────────────────────────────────────────
+// Students enrolled under a certification deal that waives PAII's exam —
+// their certificate only issues once someone here confirms they actually
+// finished YOUR program. PAII has no way to know that; only you do. Hidden
+// entirely when there's nothing waiting, rather than showing an empty card.
+function PendingExemptionsSection() {
+  const { accessToken, currentInstitutionId } = useAuthStore();
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
+  const { data, mutate } = useSWR(
+    accessToken && currentInstitutionId ? [`/institutions/${currentInstitutionId}/pending-exemptions`, accessToken] : null,
+    ([url, token]) => api.get<any[]>(url, token),
+  );
+  const pending = data ?? [];
+
+  async function handleConfirm(enrollmentId: string, studentName: string) {
+    if (!window.confirm(`Confirm that ${studentName} finished your program for this certification? This issues their PAII certificate immediately — it can't be undone from here.`)) return;
+    setConfirmingId(enrollmentId);
+    try {
+      await api.post(`/institutions/${currentInstitutionId}/pending-exemptions/${enrollmentId}/confirm`, {}, accessToken!);
+      toast.success("Certificate issued");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to confirm completion");
+    } finally {
+      setConfirmingId(null);
+    }
+  }
+
+  if (pending.length === 0) return null;
+
+  return (
+    <div className="card p-5 border-2 border-blue-100 bg-blue-50/30">
+      <div className="flex items-center gap-2 mb-3">
+        <GraduationCap size={16} className="text-blue-600" />
+        <p className="font-semibold text-navy-900 text-sm">Awaiting program completion ({pending.length})</p>
+      </div>
+      <p className="text-xs text-slate-500 mb-4">
+        These students bought a certification covered by an exam-exempt deal. Confirm each one once they've actually finished your own program — this issues their PAII certificate without an exam.
+      </p>
+      <div className="divide-y divide-slate-100">
+        {pending.map((e: any) => {
+          const name = e.user?.profile?.first_name ? `${e.user.profile.first_name} ${e.user.profile.last_name ?? ""}` : e.user?.email;
+          return (
+            <div key={e.id} className="py-2.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-navy-900 truncate">{name}</p>
+                <p className="text-xs text-slate-400">{e.certification?.acronym} — {e.certification?.title}</p>
+              </div>
+              <button
+                onClick={() => handleConfirm(e.id, name)}
+                disabled={confirmingId === e.id}
+                className="btn-primary !py-1.5 !px-3 !text-xs flex-shrink-0 flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {confirmingId === e.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                Confirm Completion
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

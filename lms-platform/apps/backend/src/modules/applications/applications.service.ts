@@ -284,6 +284,10 @@ export class ApplicationsService {
           certification_id: app.certification_id,
           application_id: app.id,
           status: "active",
+          // Carried over from the application — frozen at checkout time,
+          // so this enrollment's exam-exemption status can't change just
+          // because the underlying deal was edited afterward.
+          institution_deal_id: app.institution_deal_id,
         },
         update: { status: "active" },
       });

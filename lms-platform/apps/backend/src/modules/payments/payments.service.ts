@@ -414,6 +414,26 @@ export class PaymentsService {
       price = Math.max(0, price - promoDiscount);
     }
 
+    // University partnership discount — never stacks with a promo code;
+    // whichever gives the student the better price wins, same "best
+    // discount, never stacked" rule Certification.member_discount_percentage
+    // already uses for cert-to-cert discounts.
+    let institutionDealId: string | undefined;
+    if (price > 0) {
+      const deal = await this.institutions.findApplicableCertificationDeal(userId, cert.id);
+      if (deal) {
+        const dealDiscount = deal.discount_type === "percentage"
+          ? basePrice * (Number(deal.discount_value) / 100)
+          : Number(deal.discount_value);
+        const priceWithDeal = Math.max(0, basePrice - dealDiscount);
+        if (priceWithDeal < price) {
+          price = priceWithDeal;
+          institutionDealId = deal.id;
+          promoId = undefined;
+        }
+      }
+    }
+
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}&type=certification`;
     const cancelUrl = `${frontendUrl}/certifications`;
@@ -438,7 +458,8 @@ export class PaymentsService {
               amount_paid: 0,
               payment_status: "succeeded",
               paid_at: new Date(),
-              promo_code: promoCode,
+              promo_code: promoId ? promoCode : null,
+              institution_deal_id: institutionDealId,
             },
           });
           if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
@@ -461,7 +482,8 @@ export class PaymentsService {
             amount_paid: 0,
             payment_status: "succeeded",
             paid_at: new Date(),
-            promo_code: promoCode || null,
+            promo_code: promoId ? (promoCode || null) : null,
+            institution_deal_id: institutionDealId,
           },
         });
         if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
@@ -496,7 +518,8 @@ export class PaymentsService {
           checkout_type: "certification",
           certification_id: cert.id,
           promo_id: promoId || "",
-          promo_code: promoCode || "",
+          promo_code: promoId ? (promoCode || "") : "",
+          institution_deal_id: institutionDealId || "",
           original_price: String(cert.price),
         },
         line_items: [{
@@ -1721,7 +1744,7 @@ export class PaymentsService {
   }
 
   private async handleCheckoutCompleted(session: Stripe.Checkout.Session) {
-    const { user_id, checkout_type, certification_id, course_id, program_id, certificate_id, application_id, enrollment_id, promo_id, promo_code, organization_id, invitation_id } = session.metadata || {};
+    const { user_id, checkout_type, certification_id, course_id, program_id, certificate_id, application_id, enrollment_id, promo_id, promo_code, institution_deal_id, organization_id, invitation_id } = session.metadata || {};
 
     // Guest event registration — no user_id, handled entirely separately from
     // the account-based flows below (no Payment record, no affiliate
@@ -1817,6 +1840,7 @@ export class PaymentsService {
               payment_status: "succeeded",
               paid_at: new Date(),
               promo_code: promo_code || null,
+              institution_deal_id: institution_deal_id || null,
             },
           });
           this.logger.log(`Application ${existingApp.id} payment received, awaiting admin verification`);
@@ -1858,6 +1882,7 @@ export class PaymentsService {
             payment_status: "succeeded",
             paid_at: new Date(),
             promo_code: promo_code || null,
+            institution_deal_id: institution_deal_id || null,
           },
         });
         this.logger.log(`Cart certification purchase by ${user_id} for cert ${certification_id} — application created, awaiting admin review`);

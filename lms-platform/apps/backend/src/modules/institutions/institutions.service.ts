@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { UsersService } from "../users/users.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
+import { CertificatesService } from "../certificates/certificates.service";
 
 // Same quoting convention as UsersService.exportCsv.
 function toCsv(headers: string[], rows: string[][]): string {
@@ -22,6 +23,7 @@ export class InstitutionsService {
     private mail: MailService,
     private users: UsersService,
     private auditLog: AuditLogService,
+    private certificates: CertificatesService,
   ) {}
 
   // ── PAII staff (admin app) — package management ────────────────────────────
@@ -196,6 +198,105 @@ export class InstitutionsService {
   async adminUpdate(id: string, dto: Partial<{ name: string; status: "active" | "suspended"; logo_url: string | null; description: string | null; website: string | null; contact_email: string | null }>) {
     await this.prisma.institution.findUniqueOrThrow({ where: { id } }).catch(() => { throw new NotFoundException("Institution not found"); });
     return this.prisma.institution.update({ where: { id }, data: dto });
+  }
+
+  // ── PAII staff (admin app) — certification partnership deals ───────────────
+  // Negotiated business terms (discount + whether the exam is waived
+  // entirely), one row per (institution, certification) pair — PAII-staff-
+  // only to set up, same trust boundary as adminAddDomain above. Which
+  // specific students actually completed the university's program is a
+  // separate, institution-side decision (see confirmCompletion below).
+
+  async adminListCertificationDeals(institutionId: string) {
+    return this.prisma.institutionCertificationDeal.findMany({
+      where: { institution_id: institutionId },
+      include: { certification: { select: { id: true, title: true, acronym: true, price: true } } },
+      orderBy: { created_at: "desc" },
+    });
+  }
+
+  async adminCreateCertificationDeal(
+    institutionId: string,
+    dto: { certification_id: string; discount_type: "percentage" | "fixed"; discount_value: number; exam_exempt?: boolean },
+    actorUserId?: string,
+  ) {
+    await this.prisma.institution.findUniqueOrThrow({ where: { id: institutionId } }).catch(() => { throw new NotFoundException("Institution not found"); });
+    const cert = await this.prisma.certification.findUnique({ where: { id: dto.certification_id } });
+    if (!cert) throw new NotFoundException("Certification not found");
+    if (dto.discount_value < 0) throw new BadRequestException("Discount value can't be negative");
+    if (dto.discount_type === "percentage" && dto.discount_value > 100) throw new BadRequestException("A percentage discount can't exceed 100");
+
+    const existing = await this.prisma.institutionCertificationDeal.findUnique({
+      where: { institution_id_certification_id: { institution_id: institutionId, certification_id: dto.certification_id } },
+    });
+    if (existing) throw new ConflictException("A deal already exists for this institution and certification — edit it instead");
+
+    const deal = await this.prisma.institutionCertificationDeal.create({
+      data: {
+        institution_id: institutionId,
+        certification_id: dto.certification_id,
+        discount_type: dto.discount_type,
+        discount_value: dto.discount_value,
+        exam_exempt: dto.exam_exempt ?? true,
+      },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.certification_deal_created", entityType: "Institution", entityId: institutionId, newValue: dto });
+    return deal;
+  }
+
+  async adminUpdateCertificationDeal(
+    institutionId: string,
+    dealId: string,
+    dto: Partial<{ discount_type: "percentage" | "fixed"; discount_value: number; exam_exempt: boolean; is_active: boolean }>,
+    actorUserId?: string,
+  ) {
+    const before = await this.prisma.institutionCertificationDeal.findFirst({ where: { id: dealId, institution_id: institutionId } });
+    if (!before) throw new NotFoundException("Deal not found");
+    if (dto.discount_value != null) {
+      if (dto.discount_value < 0) throw new BadRequestException("Discount value can't be negative");
+      const type = dto.discount_type ?? before.discount_type;
+      if (type === "percentage" && dto.discount_value > 100) throw new BadRequestException("A percentage discount can't exceed 100");
+    }
+    const updated = await this.prisma.institutionCertificationDeal.update({ where: { id: dealId }, data: dto });
+    await this.auditLog.log({
+      userId: actorUserId,
+      action: "institution.certification_deal_updated",
+      entityType: "Institution",
+      entityId: institutionId,
+      oldValue: { discount_type: before.discount_type, discount_value: before.discount_value.toString(), exam_exempt: before.exam_exempt, is_active: before.is_active },
+      newValue: dto,
+    });
+    return updated;
+  }
+
+  async adminDeleteCertificationDeal(institutionId: string, dealId: string, actorUserId?: string) {
+    const deal = await this.prisma.institutionCertificationDeal.findFirst({ where: { id: dealId, institution_id: institutionId } });
+    if (!deal) throw new NotFoundException("Deal not found");
+    await this.prisma.institutionCertificationDeal.delete({ where: { id: dealId } });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.certification_deal_deleted", entityType: "Institution", entityId: institutionId, oldValue: { certification_id: deal.certification_id } });
+    return { deleted: true };
+  }
+
+  // Called from PaymentsService at certification checkout — finds the best
+  // active deal (if any) across every institution this user belongs to for
+  // this certification. "Best" = largest discount, never stacked with a
+  // promo code, same rule as Certification.member_discount_percentage.
+  async findApplicableCertificationDeal(userId: string, certificationId: string) {
+    const deals = await this.prisma.institutionCertificationDeal.findMany({
+      where: {
+        certification_id: certificationId,
+        is_active: true,
+        institution: { memberships: { some: { user_id: userId, status: "active" } } },
+      },
+    });
+    if (deals.length === 0) return null;
+
+    const cert = await this.prisma.certification.findUnique({ where: { id: certificationId }, select: { price: true } });
+    const basePrice = Number(cert?.price ?? 0);
+    const discountAmount = (deal: typeof deals[number]) =>
+      deal.discount_type === "percentage" ? basePrice * (Number(deal.discount_value) / 100) : Number(deal.discount_value);
+
+    return deals.reduce((best, d) => (discountAmount(d) > discountAmount(best) ? d : best), deals[0]);
   }
 
   // Manual admin verification only in Phase 1 — DNS/SSO verification methods
@@ -760,6 +861,44 @@ export class InstitutionsService {
     const headers = ["Email", "First Name", "Last Name", "Status", "Joined"];
     const csvRows = rows.map((r) => [r.email, r.first_name ?? "", r.last_name ?? "", r.status, new Date(r.joined_at).toISOString().split("T")[0]]);
     return toCsv(headers, csvRows);
+  }
+
+  // ── Institution admin (academia app) — exam-exemption confirmation ─────────
+  // PAII staff decide *that* a deal exists (above); only the institution's
+  // own admin can confirm *which* specific students actually finished its
+  // program — PAII has no visibility into that, same division of knowledge
+  // this feature was designed around from the start.
+
+  async getPendingExemptions(institutionId: string) {
+    return this.prisma.enrollment.findMany({
+      where: {
+        institution_deal: { institution_id: institutionId, exam_exempt: true },
+        certificate: null,
+        institution_completion: null,
+      },
+      include: {
+        user: { select: { id: true, email: true, profile: { select: { first_name: true, last_name: true } } } },
+        certification: { select: { id: true, title: true, acronym: true } },
+      },
+      orderBy: { enrolled_at: "desc" },
+    });
+  }
+
+  async confirmCompletion(institutionId: string, enrollmentId: string, actorUserId: string, reason?: string) {
+    const enrollment = await this.prisma.enrollment.findFirst({
+      where: { id: enrollmentId, institution_deal: { institution_id: institutionId, exam_exempt: true } },
+      include: { institution_completion: true, certificate: true },
+    });
+    if (!enrollment) throw new NotFoundException("Exempt enrollment not found for this institution");
+    if (enrollment.certificate) throw new BadRequestException("A certificate has already been issued for this enrollment");
+    if (enrollment.institution_completion) throw new BadRequestException("Completion has already been confirmed for this enrollment");
+
+    await this.prisma.enrollmentInstitutionCompletion.create({
+      data: { enrollment_id: enrollmentId, confirmed_by: actorUserId, reason: reason || null },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.completion_confirmed", entityType: "Enrollment", entityId: enrollmentId, newValue: { reason } });
+
+    return this.certificates.issue(enrollmentId, null);
   }
 
   private coursesWhere(institutionId: string, search?: string) {

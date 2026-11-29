@@ -1612,6 +1612,11 @@ export default function CertDetailPage() {
   const allPrep: any[]       = Array.isArray(prepData?.data) ? prepData.data : Array.isArray(prepData) ? prepData : [];
 
   const enrollment  = enrollments.find((e) => e.certification?.id === certId || e.certification_id === certId);
+  // True only while waiting — once the institution confirms completion,
+  // the certificate is issued and enrollment.status flips to "completed",
+  // so this naturally stops applying without any extra check.
+  const isInstitutionExempt = !!enrollment?.institution_deal?.exam_exempt && !enrollment?.institution_completion;
+  const institutionName = enrollment?.institution_deal?.institution?.name;
   const application = applications.find((a) => a.certification_id === certId);
   const cert        = enrollment?.certification ?? application?.certification ?? null;
   const prepCourses = allPrep.filter((c) => c.certification_id === certId);
@@ -1821,7 +1826,7 @@ export default function CertDetailPage() {
                   {t("viewApplication")}
                 </button>
               )}
-              {enrollment && enrollment.status === "active" && (
+              {enrollment && enrollment.status === "active" && !isInstitutionExempt && (
                 hasRequiredCourses && !requiredCoursesDone && !hasBooking ? (
                   <a
                     href="#required-courses"
@@ -1907,8 +1912,23 @@ export default function CertDetailPage() {
         </div>
       )}
 
+      {/* ── Institution exam exemption — awaiting confirmation ─────────────── */}
+      {enrollment && enrollment.status === "active" && isInstitutionExempt && (
+        <div id="schedule" className="max-w-5xl mx-auto px-6 lg:px-8 py-8">
+          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-6 flex items-start gap-4">
+            <GraduationCap size={22} className="text-blue-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-blue-900 text-sm">{t("awaitingInstitutionConfirmationTitle")}</p>
+              <p className="text-blue-800 text-sm mt-1 leading-relaxed">
+                {t("awaitingInstitutionConfirmationBody", { institution: institutionName || t("yourUniversity") })}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Exam Scheduling ──────────────────────────────────────────────── */}
-      {enrollment && enrollment.status === "active" && (hasBooking || !hasRequiredCourses || requiredCoursesDone) && (
+      {enrollment && enrollment.status === "active" && !isInstitutionExempt && (hasBooking || !hasRequiredCourses || requiredCoursesDone) && (
         <div id="schedule" className="max-w-5xl mx-auto px-6 lg:px-8 py-8">
           <h2 className="text-xl font-display font-black text-ink-900 flex items-center gap-2 mb-5">
             <CalendarDays size={20} className="text-teal-500" />

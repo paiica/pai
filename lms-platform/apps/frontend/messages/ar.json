@@ -636,6 +636,9 @@
     "noCatalogCerts": "لا توجد شهادات متاحة بعد"
   },
   "CertificateDetail": {
+    "awaitingInstitutionConfirmationTitle": "في انتظار تأكيد جامعتك",
+    "awaitingInstitutionConfirmationBody": "لا حاجة لاختبار — ستؤكد {institution} إكمالك لبرنامجها، وستصدر شهادة PAII تلقائيًا.",
+    "yourUniversity": "جامعتك",
     "stepRequirements": "المتطلبات",
     "stepRequirementsDone": "تم إرسال الطلب",
     "stepPayExam": "الدفع مقابل الاختبار",

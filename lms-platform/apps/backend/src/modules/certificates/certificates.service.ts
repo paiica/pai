@@ -302,7 +302,9 @@ export class CertificatesService {
     };
   }
 
-  async issue(enrollmentId: string, examScore: number) {
+  // examScore is null for a certificate issued via an institution
+  // exam-exemption deal — there was no exam to score.
+  async issue(enrollmentId: string, examScore: number | null) {
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
       include: {
