@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
-import { Package as PackageIcon, Plus, Loader2, Check, X, Trash2 } from "lucide-react";
+import { Package as PackageIcon, Plus, Loader2, Check, X, Trash2, Pencil } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -41,6 +41,19 @@ export default function PackagesPage() {
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
 
+  const [editingPkg, setEditingPkg] = useState<Package | null>(null);
+  const [editForm, setEditForm] = useState(EMPTY);
+  const [editSaving, setEditSaving] = useState(false);
+
+  useEffect(() => {
+    if (!editingPkg) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setEditingPkg(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingPkg]);
+
   async function createPackage() {
     if (!form.name.trim()) { toast.error("Package name is required"); return; }
     setSaving(true);
@@ -73,6 +86,40 @@ export default function PackagesPage() {
   async function togglePriceActive(pkg: Package) {
     await updateField(pkg, "is_active", !pkg.is_active);
     toast.success(pkg.is_active ? "Package deactivated" : "Package activated");
+  }
+
+  function openEdit(pkg: Package) {
+    setEditingPkg(pkg);
+    setEditForm({
+      name: pkg.name,
+      tier: pkg.tier,
+      monthly_price: pkg.monthly_price != null ? String(pkg.monthly_price) : "",
+      student_limit: pkg.student_limit != null ? String(pkg.student_limit) : "",
+      professor_limit: pkg.professor_limit != null ? String(pkg.professor_limit) : "",
+      course_limit: pkg.course_limit != null ? String(pkg.course_limit) : "",
+      features: pkg.features.join(", "),
+    });
+  }
+
+  async function saveEdit() {
+    if (!editingPkg || !editForm.name.trim()) { toast.error("Package name is required"); return; }
+    setEditSaving(true);
+    try {
+      await api.patch(`/admin/packages/${editingPkg.id}`, {
+        name: editForm.name.trim(),
+        tier: editForm.tier,
+        monthly_price: editForm.monthly_price ? Number(editForm.monthly_price) : null,
+        student_limit: editForm.student_limit ? Number(editForm.student_limit) : null,
+        professor_limit: editForm.professor_limit ? Number(editForm.professor_limit) : null,
+        course_limit: editForm.course_limit ? Number(editForm.course_limit) : null,
+        features: editForm.features.split(",").map((f) => f.trim().toUpperCase()).filter(Boolean),
+      }, accessToken!);
+      toast.success("Package updated");
+      setEditingPkg(null);
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update package");
+    } finally { setEditSaving(false); }
   }
 
   async function deletePackage(pkg: Package) {
@@ -155,9 +202,14 @@ export default function PackagesPage() {
             <div key={pkg.id} className={`card p-5 ${!pkg.is_active ? "opacity-50" : ""}`}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[10px] font-bold uppercase tracking-wide bg-navy-50 text-navy-700 px-2 py-0.5 rounded-full">{TIER_LABEL[pkg.tier]}</span>
-                <button onClick={() => deletePackage(pkg)} className="text-slate-300 hover:text-red-500 transition-colors">
-                  <Trash2 size={14} />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => openEdit(pkg)} className="text-slate-300 hover:text-navy-600 transition-colors" title="Edit">
+                    <Pencil size={14} />
+                  </button>
+                  <button onClick={() => deletePackage(pkg)} className="text-slate-300 hover:text-red-500 transition-colors" title="Delete">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
               <h3 className="font-display font-black text-navy-900 text-lg mb-1">{pkg.name}</h3>
               <p className="text-2xl font-display font-black text-navy-900 mb-4">
@@ -180,6 +232,54 @@ export default function PackagesPage() {
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {editingPkg && (
+        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+            <h3 className="font-display font-black text-navy-900 text-lg mb-4">Edit {editingPkg.name}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name *</label>
+                <input value={editForm.name} onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))} className="input-base text-sm" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tier</label>
+                <select value={editForm.tier} onChange={(e) => setEditForm((p) => ({ ...p, tier: e.target.value as Package["tier"] }))} className="input-base text-sm">
+                  <option value="starter">Starter</option>
+                  <option value="professional">Professional</option>
+                  <option value="enterprise">Enterprise</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Monthly Price (USD)</label>
+                <input type="number" min={0} step="0.01" value={editForm.monthly_price} onChange={(e) => setEditForm((p) => ({ ...p, monthly_price: e.target.value }))} className="input-base text-sm" placeholder="Leave blank for custom/contact-us" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Student Limit</label>
+                <input type="number" min={0} value={editForm.student_limit} onChange={(e) => setEditForm((p) => ({ ...p, student_limit: e.target.value }))} className="input-base text-sm" placeholder="Leave blank for unlimited" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Professor Limit</label>
+                <input type="number" min={0} value={editForm.professor_limit} onChange={(e) => setEditForm((p) => ({ ...p, professor_limit: e.target.value }))} className="input-base text-sm" placeholder="Leave blank for unlimited" />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Course Limit</label>
+                <input type="number" min={0} value={editForm.course_limit} onChange={(e) => setEditForm((p) => ({ ...p, course_limit: e.target.value }))} className="input-base text-sm" placeholder="Leave blank for unlimited" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Features (comma-separated)</label>
+                <input value={editForm.features} onChange={(e) => setEditForm((p) => ({ ...p, features: e.target.value }))} className="input-base text-sm" placeholder="PRIVATE_COURSES, CERTIFICATES, ANALYTICS" />
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setEditingPkg(null)} className="btn-outline flex-1 justify-center">Cancel</button>
+              <button onClick={saveEdit} disabled={editSaving} className="btn-primary flex-1 justify-center disabled:opacity-60">
+                {editSaving && <Loader2 size={15} className="animate-spin" />} Save Changes
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

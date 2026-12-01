@@ -6,10 +6,11 @@ import toast from "react-hot-toast";
 import { Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 
 const MARKETING = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
 
-type InstitutionCourse = { id: string; slug: string; title: string; subtitle?: string; price: number; visibility: string };
+type InstitutionCourse = { id: string; slug: string; title: string; subtitle?: string; price: number; resolved_price?: ResolvedPrice; visibility: string };
 
 // Free courses (the norm for a private institution course in Phase 1 — no
 // institution package/subscription billing yet) enroll directly here,
@@ -64,7 +65,7 @@ export function InstitutionCourseCard({ course, institutionName }: { course: Ins
       {course.subtitle && <p className="text-sm text-slate-500 line-clamp-2 mb-3">{course.subtitle}</p>}
       <span className="text-sm font-semibold text-navy-700 group-hover:text-navy-900 mt-auto flex items-center gap-1.5">
         {enrolling ? <Loader2 size={13} className="animate-spin" /> : null}
-        {isFree ? (enrolling ? "Enrolling…" : "Enroll — Free") : `$${Number(course.price).toFixed(0)}`}
+        {isFree ? (enrolling ? "Enrolling…" : "Enroll — Free") : formatResolvedPrice(course.resolved_price, Number(course.price))}
       </span>
     </a>
   );

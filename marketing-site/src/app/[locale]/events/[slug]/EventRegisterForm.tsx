@@ -125,8 +125,8 @@ function SectionToggle({ label, open, onClick }: { label: string; open: boolean;
 }
 
 export default function EventRegisterForm({
-  eventId, price, alreadyRegistered, hasEnded,
-}: { eventId: string; price: number; alreadyRegistered: boolean; hasEnded: boolean }) {
+  eventId, price, currencySymbol = "$", currencyCode, alreadyRegistered, hasEnded,
+}: { eventId: string; price: number; currencySymbol?: string; currencyCode?: string; alreadyRegistered: boolean; hasEnded: boolean }) {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(alreadyRegistered);
@@ -174,7 +174,7 @@ export default function EventRegisterForm({
         const res = await fetch(`${API}/payments/event-checkout`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ event_id: eventId, ...payload }),
+          body: JSON.stringify({ event_id: eventId, ...payload, ...(currencyCode ? { currency: currencyCode } : {}) }),
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json?.message || "Failed to start checkout");
@@ -237,7 +237,7 @@ export default function EventRegisterForm({
   return (
     <form onSubmit={submit} className="rounded-2xl border border-sand-300 bg-white p-6 space-y-4">
       <p className="font-display font-bold text-ink-900">
-        {price > 0 ? `Register — $${price.toLocaleString()}` : "Register — Free"}
+        {price > 0 ? `Register — ${currencySymbol}${price.toLocaleString()}` : "Register — Free"}
       </p>
 
       <div className="space-y-3">

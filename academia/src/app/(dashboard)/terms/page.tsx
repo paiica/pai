@@ -47,6 +47,7 @@ export default function TermsPage() {
   }
 
   async function updateStatus(term: Term, status: Term["status"]) {
+    if (status === "completed" && !confirm(`Mark "${term.name}" as completed? This typically closes out grading and activity for the term.`)) return;
     try {
       await api.patch(`/institutions/${currentInstitutionId}/terms/${term.id}`, { status }, accessToken!);
       toast.success("Status updated");

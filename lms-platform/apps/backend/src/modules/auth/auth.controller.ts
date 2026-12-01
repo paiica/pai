@@ -19,8 +19,11 @@ import { RefreshTokenDto } from "./dto/refresh-token.dto";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { RolesGuard } from "../../common/guards/roles.guard";
+import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
+import { Role } from "@prisma/client";
 
 @ApiTags("Auth")
 @Controller("auth")
@@ -127,6 +130,16 @@ export class AuthController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post("cross-app-ticket")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Generate a one-time, 60s ticket for an already-logged-in user to hand their session to another PAII app (e.g. marketing site → student portal), exchanged via POST /auth/sso/exchange" })
+  async issueCrossAppTicket(@CurrentUser("id") userId: string) {
+    return this.authService.issueSsoTicket(userId);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
   @Post("structured-exam-preview-link")
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()

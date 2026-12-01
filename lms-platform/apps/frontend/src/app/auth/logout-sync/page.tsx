@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+const MARKETING_URL = process.env.NEXT_PUBLIC_MARKETING_URL || "https://www.paii.ca";
+
 // Loaded in a hidden iframe by the marketing site's logout() — clears this
 // origin's own session so the two apps' independent localStorage copies
 // (see auth.store.ts) don't drift out of sync when the student portal
@@ -15,7 +17,7 @@ export default function LogoutSyncPage() {
     // fires once the document loads, before this effect runs, so removing
     // on onload can kill the iframe before the localStorage write above
     // ever happens (see the syncViaIframe fix on the sender side).
-    try { window.parent.postMessage({ type: "pai-sync-complete" }, "*"); } catch {}
+    try { window.parent.postMessage({ type: "pai-sync-complete" }, MARKETING_URL); } catch {}
   }, []);
 
   return null;

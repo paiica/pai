@@ -104,7 +104,10 @@ export class PaymentsService {
     if (!user) throw new NotFoundException("User not found");
 
     const successUrl = `${this.config.get("frontendUrl")}/apply/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${this.config.get("frontendUrl")}/certifications/${certificationSlug}`;
+    // Was pointing at /certifications/:slug, a page that doesn't exist
+    // anywhere in the frontend app (404) — /apply/:slug is the actual
+    // application form this checkout was started from.
+    const cancelUrl = `${this.config.get("frontendUrl")}/apply/${certificationSlug}?checkout=cancelled`;
 
     // Resolved in whatever currency the student picked on the storefront —
     // falls back to the platform default (USD) if none was requested, and
@@ -194,16 +197,22 @@ export class PaymentsService {
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/tools`;
+    const cancelUrl = `${frontendUrl}/tools?checkout=cancelled`;
 
     // If price is 0 after discount, enroll directly without Stripe
     if (price <= 0) {
+      // Consume the promo slot BEFORE granting access — incrementUsed()'s
+      // atomic cap check means a code that's already hit its max_uses
+      // throws here and nothing is granted, closing the window where many
+      // concurrent free "purchases" could all ride a single-use code at
+      // once. Ordering this after enrollment (as before) only protected
+      // the used_count column, not the free access itself.
+      if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
       const didEnroll = await this.enrollInCourse(userId, courseId, null, price);
       // A near-simultaneous duplicate request (e.g. a rapid double-click)
       // that lost the race to actually insert the enrollment shouldn't also
-      // consume the promo code a second time or send a second email.
+      // send a second email.
       if (didEnroll) {
-        if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
         await this.mail.sendFreeEnrollmentConfirmation({
           to: user.email,
           firstName: user.profile?.first_name ?? "there",
@@ -309,7 +318,7 @@ export class PaymentsService {
     // are keyed by id (`/programs/:id`), not slug, and require an active
     // enrollment (which doesn't exist yet if checkout was cancelled). The
     // "My Programs" list is always valid regardless of enrollment state.
-    const cancelUrl = `${frontendUrl}/programs`;
+    const cancelUrl = `${frontendUrl}/programs?checkout=cancelled`;
 
     const accessExpiresAt = program.access_duration_days
       ? new Date(Date.now() + program.access_duration_days * 24 * 60 * 60 * 1000)
@@ -317,13 +326,16 @@ export class PaymentsService {
 
     // If price is 0 after discount, enroll directly without Stripe
     if (price <= 0) {
+      // Consume the promo slot before granting access — see the matching
+      // comment in createCourseCheckoutSession for why this must happen
+      // first rather than after enrollment.
+      if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
       await this.prisma.programEnrollment.create({
         data: { user_id: userId, program_id: programId, status: "active", amount_paid: 0, access_expires_at: accessExpiresAt },
       });
       for (const pc of program.courses) {
         await this.enrollInCourse(userId, pc.course_id, null, 0);
       }
-      if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
       await this.mail.sendFreeEnrollmentConfirmation({
         to: user.email,
         firstName: user.profile?.first_name ?? "there",
@@ -436,7 +448,10 @@ export class PaymentsService {
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}&type=certification`;
-    const cancelUrl = `${frontendUrl}/certifications`;
+    // Was pointing at /certifications, a page that doesn't exist anywhere in
+    // the frontend app (404) — the student-facing section is actually
+    // called /certificates.
+    const cancelUrl = `${frontendUrl}/certificates?checkout=cancelled`;
 
     // Free after promo — treat as payment_submitted so admin still reviews
     if (price <= 0) {
@@ -451,6 +466,12 @@ export class PaymentsService {
       let alreadyProcessed = false;
       if (existingApp) {
         if (existingApp.status === "pending_payment") {
+          // Consume the promo slot before granting — see the matching
+          // comment in createCourseCheckoutSession for why this must
+          // happen before the grant, not after. Not done for the
+          // "alreadyProcessed" branch below since that's an idempotent
+          // no-op retry that grants nothing new.
+          if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
           await this.prisma.application.update({
             where: { id: existingApp.id },
             data: {
@@ -462,13 +483,14 @@ export class PaymentsService {
               institution_deal_id: institutionDealId,
             },
           });
-          if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
         } else {
           // Already at payment_submitted or pending_review — idempotent, skip email
           alreadyProcessed = true;
         }
       } else {
-        // No application — cart purchase without /apply form
+        // No application — cart purchase without /apply form. Consume the
+        // promo slot before granting, same reasoning as the branch above.
+        if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
         const fullName = user.profile
           ? `${user.profile.first_name ?? ""} ${user.profile.last_name ?? ""}`.trim()
           : user.email;
@@ -486,7 +508,6 @@ export class PaymentsService {
             institution_deal_id: institutionDealId,
           },
         });
-        if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
       }
 
       if (!alreadyProcessed) {
@@ -566,7 +587,7 @@ export class PaymentsService {
     // (it looks up the issued certificate within that program), not the
     // Certificate row's own id — route accordingly.
     const successUrl = `${frontendUrl}/certificates/${cert.certification_id}?renewed=1&session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/certificates/${cert.certification_id}`;
+    const cancelUrl = `${frontendUrl}/certificates/${cert.certification_id}?checkout=cancelled`;
 
     const renewalStripeClient = await this.resolveStripe();
     if (!renewalStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
@@ -715,7 +736,7 @@ export class PaymentsService {
     const price = Number(enrollment.certification.retake_fee);
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/certificates/${enrollment.certification_id}?retake_purchased=1&session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/certificates/${enrollment.certification_id}`;
+    const cancelUrl = `${frontendUrl}/certificates/${enrollment.certification_id}?checkout=cancelled`;
 
     const retakeStripeClient = await this.resolveStripe();
     if (!retakeStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
@@ -772,7 +793,7 @@ export class PaymentsService {
     const price = Number(enrollment.certification.price);
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/certificates/${enrollment.certification_id}?reactivated=1&session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/certificates/${enrollment.certification_id}`;
+    const cancelUrl = `${frontendUrl}/certificates/${enrollment.certification_id}?checkout=cancelled`;
 
     const reactivationStripeClient = await this.resolveStripe();
     if (!reactivationStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
@@ -1058,7 +1079,7 @@ export class PaymentsService {
       throw new BadRequestException("This institution already has an active subscription. Cancel it first to switch packages.");
     }
 
-    const academiaUrl = this.config.get<string>("ACADEMIA_URL", "http://localhost:3008");
+    const academiaUrl = this.config.get<string>("ACADEMIA_URL", "https://academia.paii.ca");
     const returnUrl = `${academiaUrl}/billing?subscribed=1&session_id={CHECKOUT_SESSION_ID}`;
 
     const stripeClient = await this.resolveStripe();
@@ -1253,7 +1274,7 @@ export class PaymentsService {
     const stripeClient = await this.resolveStripe();
     if (!stripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    const academiaUrl = this.config.get<string>("ACADEMIA_URL", "http://localhost:3008");
+    const academiaUrl = this.config.get<string>("ACADEMIA_URL", "https://academia.paii.ca");
     try {
       const session = await stripeClient.stripe.billingPortal.sessions.create({
         customer: sub.stripe_customer_id,
@@ -1421,8 +1442,9 @@ export class PaymentsService {
     if (!event || event.status !== "published") throw new NotFoundException("Event not found");
     if (event.end_at < new Date()) throw new BadRequestException("This event has already ended");
 
-    let price = Number(event.price);
-    if (price <= 0) throw new BadRequestException("This event is free — register directly instead of checking out");
+    const basePrice = Number(event.price);
+    if (basePrice <= 0) throw new BadRequestException("This event is free — register directly instead of checking out");
+    let price = basePrice;
 
     const existing = await this.prisma.eventRegistration.findUnique({
       where: { event_id_email: { event_id: event.id, email: dto.email } },
@@ -1441,6 +1463,17 @@ export class PaymentsService {
       price = Math.max(0, price - result.discount_amount);
       promoId = result.promo_id;
     }
+
+    // Discount is computed as a ratio of the base price (currency-agnostic),
+    // then applied to the base price resolved in whatever currency the
+    // visitor selected — same pattern as createCourseCheckoutSession, so a
+    // promo code means the same % off regardless of currency. Events have
+    // no regional_prices override column, so this is always a live FX
+    // conversion when a non-default currency is requested, never a manual
+    // override.
+    const discountRatio = basePrice > 0 ? price / basePrice : 1;
+    const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, undefined, dto.currency);
+    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
 
     const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
     const returnUrl = `${marketingUrl}/events/${event.slug}?registered=1&session_id={CHECKOUT_SESSION_ID}`;
@@ -1477,8 +1510,8 @@ export class PaymentsService {
         },
         line_items: [{
           price_data: {
-            currency: event.currency,
-            unit_amount: Math.round(price * 100),
+            currency: resolvedBase.currency_code.toLowerCase(),
+            unit_amount: Math.round(finalAmount * 100),
             // Omit entirely rather than pass "" — Stripe rejects an
             // explicit empty string for product_data.description.
             product_data: { name: event.title, ...((event.summary || event.subtitle) ? { description: (event.summary || event.subtitle) as string } : {}) },
@@ -1503,8 +1536,8 @@ export class PaymentsService {
   // need to know whether THEY were the one who inserted it, so they don't
   // double-count a promo code's use or send a duplicate confirmation email
   // for a request that didn't actually change anything.
-  private async enrollInCourse(userId: string, courseId: string, paymentIntentId: string | null, amountPaid: number): Promise<boolean> {
-    const rowsAffected = await this.prisma.$executeRawUnsafe(
+  private async enrollInCourse(userId: string, courseId: string, paymentIntentId: string | null, amountPaid: number, client: any = this.prisma): Promise<boolean> {
+    const rowsAffected = await client.$executeRawUnsafe(
       `INSERT INTO lms.course_enrollments (id, user_id, course_id, progress_percentage, enrolled_at, stripe_payment_intent_id, amount_paid)
        VALUES (gen_random_uuid(), $1, $2, 0, now(), $3, $4::numeric)
        ON CONFLICT (user_id, course_id) DO NOTHING`,
@@ -1512,6 +1545,19 @@ export class PaymentsService {
     );
     this.logger.log(`Course enrollment created: user=${userId} course=${courseId}`);
     return rowsAffected > 0;
+  }
+
+  // Called after Stripe has already confirmed payment — the student paid
+  // for whatever discount was shown at checkout, so a promo code hitting
+  // its cap at this point (e.g. lost a redemption race to another buyer)
+  // must never block the access they already paid for. Just log it for
+  // follow-up instead of letting it fail the webhook.
+  private async trackPromoUseAfterPayment(promoId: string, userId?: string) {
+    try {
+      await this.promoCodes.incrementUsed(promoId, userId);
+    } catch (e: any) {
+      this.logger.warn(`Promo code ${promoId} usage cap exceeded after payment already succeeded (user=${userId}): ${e.message}`);
+    }
   }
 
   private async enrollInCertification(userId: string, certificationId: string) {
@@ -1723,7 +1769,7 @@ export class PaymentsService {
       },
     });
 
-    if (promo_id) await this.promoCodes.incrementUsed(promo_id);
+    if (promo_id) await this.trackPromoUseAfterPayment(promo_id);
 
     const opts: Intl.DateTimeFormatOptions = { dateStyle: "long", timeStyle: "short" };
     const eventDate = `${event.start_at.toLocaleString("en-CA", opts)} – ${event.end_at.toLocaleString("en-CA", { timeStyle: "short" })} (${event.timezone})`;
@@ -1790,7 +1836,7 @@ export class PaymentsService {
 
     if (checkout_type === "course" && course_id) {
       await this.enrollInCourse(user_id, course_id, paymentIntentId!, amount);
-      if (promo_id) await this.promoCodes.incrementUsed(promo_id, user_id);
+      if (promo_id) await this.trackPromoUseAfterPayment(promo_id, user_id);
       const rows = await this.prisma.$queryRawUnsafe<any[]>(`SELECT title FROM lms.courses WHERE id = $1`, course_id);
       description = rows[0] ? `Course: ${rows[0].title}` : "Course Enrollment";
       await this.prisma.cartItem.deleteMany({ where: { user_id, course_id } });
@@ -1798,7 +1844,7 @@ export class PaymentsService {
       // No-op for the vast majority of courses (independent-professor or
       // PAII-authored, no institution_id) — only computes/records a split
       // when the course is institution-attributed.
-      await this.revenue.recordSaleIfApplicable(course_id, amount, paymentIntentId).catch((e) => {
+      await this.revenue.recordSaleIfApplicable(course_id, amount, paymentIntentId, session.currency ?? undefined).catch((e) => {
         this.logger.error(`Failed to record revenue share for course ${course_id}: ${e.message}`);
       });
 
@@ -1888,7 +1934,7 @@ export class PaymentsService {
         this.logger.log(`Cart certification purchase by ${user_id} for cert ${certification_id} — application created, awaiting admin review`);
       }
 
-      if (promo_id) await this.promoCodes.incrementUsed(promo_id, user_id);
+      if (promo_id) await this.trackPromoUseAfterPayment(promo_id, user_id);
       const cert = await this.prisma.certification.findUnique({ where: { id: certification_id } });
       description = cert ? `${cert.acronym} — ${cert.title}` : "Certification Enrollment";
       await this.prisma.cartItem.deleteMany({ where: { user_id, certification_id } });
@@ -1902,21 +1948,29 @@ export class PaymentsService {
         ? new Date(Date.now() + program.access_duration_days * 24 * 60 * 60 * 1000)
         : null;
 
-      await this.prisma.programEnrollment.upsert({
-        where: { user_id_program_id: { user_id, program_id } },
-        create: { user_id, program_id, status: "active", stripe_payment_intent_id: paymentIntentId, amount_paid: amount, access_expires_at: accessExpiresAt },
-        update: { status: "active", stripe_payment_intent_id: paymentIntentId, amount_paid: amount, access_expires_at: accessExpiresAt },
+      // Enrollment in the Program itself and in every one of its courses
+      // must land as a unit — a crash partway through this loop used to
+      // leave a student with a paid Program enrollment but only some of
+      // its courses actually granted, with no retry (Stripe's own webhook
+      // idempotency guard above would just skip a redelivery, since the
+      // Payment row isn't written until after this whole block succeeds).
+      await this.prisma.$transaction(async (tx) => {
+        await tx.programEnrollment.upsert({
+          where: { user_id_program_id: { user_id, program_id } },
+          create: { user_id, program_id, status: "active", stripe_payment_intent_id: paymentIntentId, amount_paid: amount, access_expires_at: accessExpiresAt },
+          update: { status: "active", stripe_payment_intent_id: paymentIntentId, amount_paid: amount, access_expires_at: accessExpiresAt },
+        });
+
+        // Reuses the same ON CONFLICT DO NOTHING helper every other course
+        // purchase goes through — a student who already owns one of these
+        // courses (bought separately, or via another program) just keeps
+        // their existing enrollment/progress untouched, no duplicate created.
+        for (const pc of program.courses) {
+          await this.enrollInCourse(user_id, pc.course_id, paymentIntentId ?? null, 0, tx);
+        }
       });
 
-      // Reuses the same ON CONFLICT DO NOTHING helper every other course
-      // purchase goes through — a student who already owns one of these
-      // courses (bought separately, or via another program) just keeps
-      // their existing enrollment/progress untouched, no duplicate created.
-      for (const pc of program.courses) {
-        await this.enrollInCourse(user_id, pc.course_id, paymentIntentId ?? null, 0);
-      }
-
-      if (promo_id) await this.promoCodes.incrementUsed(promo_id, user_id);
+      if (promo_id) await this.trackPromoUseAfterPayment(promo_id, user_id);
       description = `Program: ${program.title}`;
       this.logger.log(`Program enrollment created: user=${user_id} program=${program_id}, ${program.courses.length} course(s) granted`);
 
@@ -2036,6 +2090,7 @@ export class PaymentsService {
             promoCode: promo_code || undefined,
             saleAmount: amount,
             paymentIntentId: paymentIntentId || undefined,
+            currencyCode: session.currency ?? undefined,
           });
         }
       }
@@ -2061,8 +2116,20 @@ export class PaymentsService {
     promoCode?: string;
     saleAmount: number;
     paymentIntentId?: string;
+    currencyCode?: string;
   }) {
     if (opts.saleAmount <= 0) return;
+
+    // AffiliateCommission has no currency column — like RevenueTransaction,
+    // every amount in it (and the admin Commissions page's hardcoded CAD
+    // formatter) assumes USD. Convert before computing the commission so a
+    // non-USD sale doesn't silently record the wrong sale/commission amount.
+    let saleAmountUsd = opts.saleAmount;
+    if (opts.currencyCode && opts.currencyCode.toUpperCase() !== "USD") {
+      const currency = await this.prisma.currency.findUnique({ where: { code: opts.currencyCode.toUpperCase() } });
+      const rate = currency ? Number(currency.fx_rate) : 1;
+      if (rate > 0) saleAmountUsd = opts.saleAmount / rate;
+    }
 
     let affiliateProfileId: string | null = null;
     let leadId: string | null = null;
@@ -2130,7 +2197,7 @@ export class PaymentsService {
       commissionRate = Number(assignment.commission_override);
     }
 
-    const commissionAmount = Math.round(opts.saleAmount * commissionRate) / 100;
+    const commissionAmount = Math.round(saleAmountUsd * commissionRate) / 100;
 
     await this.prisma.affiliateCommission.create({
       data: {
@@ -2139,7 +2206,7 @@ export class PaymentsService {
         lead_id: leadId,
         certification_id: opts.certificationId ?? null,
         course_id: opts.courseId ?? null,
-        sale_amount: opts.saleAmount,
+        sale_amount: saleAmountUsd,
         amount: commissionAmount,
         commission_rate: commissionRate,
         promo_code: opts.promoCode ?? null,
@@ -2166,7 +2233,7 @@ export class PaymentsService {
     }
 
     this.logger.log(
-      `Affiliate commission: affiliate=${affiliateProfileId} sale=${opts.saleAmount} rate=${commissionRate}% commission=${commissionAmount}`,
+      `Affiliate commission: affiliate=${affiliateProfileId} sale=${saleAmountUsd} rate=${commissionRate}% commission=${commissionAmount}`,
     );
   }
 
@@ -2405,41 +2472,84 @@ export class PaymentsService {
     return { data: payments, total, page, limit, pages: Math.ceil(total / limit) };
   }
 
+  // Payment.amount is stored in whatever currency the checkout actually
+  // happened in (Payment.currency, lowercase Stripe code) — summing it
+  // across rows without converting mixes currencies into one meaningless
+  // number. Every total below is converted to USD using each currency's
+  // CURRENT fx_rate (same approximation already used for revenue-share and
+  // affiliate-commission conversion — no historical rate is stored per
+  // payment, so this is the best available reading, not a new inaccuracy).
+  private async usdPerCurrency(): Promise<Map<string, number>> {
+    const currencies = await this.prisma.currency.findMany();
+    const map = new Map<string, number>();
+    for (const c of currencies) map.set(c.code.toUpperCase(), Number(c.fx_rate) || 1);
+    return map;
+  }
+
+  private toUsd(amount: number, currency: string | null | undefined, rates: Map<string, number>): number {
+    const rate = rates.get((currency ?? "USD").toUpperCase()) ?? 1;
+    return rate > 0 ? amount / rate : amount;
+  }
+
   async adminStats() {
-    const [totalRevenue, byStatus, byType, monthly] = await Promise.all([
-      this.prisma.payment.aggregate({
-        _sum: { amount: true },
-        where: { status: PaymentStatus.succeeded },
-      }),
+    const [byStatusCurrency, byTypeCurrency, monthlyByCurrency, rates] = await Promise.all([
       this.prisma.payment.groupBy({
-        by: ["status"],
+        by: ["status", "currency"],
         _count: { id: true },
         _sum: { amount: true },
       }),
       this.prisma.payment.groupBy({
-        by: ["type"],
+        by: ["type", "currency"],
         _count: { id: true },
         _sum: { amount: true },
         where: { status: PaymentStatus.succeeded },
       }),
-      this.prisma.$queryRawUnsafe<{ month: string; count: string; revenue: string }[]>(`
+      this.prisma.$queryRawUnsafe<{ month: string; currency: string; count: string; revenue: string }[]>(`
         SELECT
           TO_CHAR(succeeded_at, 'YYYY-MM') AS month,
+          currency,
           COUNT(*)::text                   AS count,
           COALESCE(SUM(amount), 0)::text   AS revenue
         FROM lms.payments
         WHERE status = 'succeeded'
           AND succeeded_at >= NOW() - INTERVAL '12 months'
-        GROUP BY month
+        GROUP BY month, currency
         ORDER BY month
       `),
+      this.usdPerCurrency(),
     ]);
 
+    const byStatus = new Map<string, { status: string; _count: { id: number }; _sum: { amount: number } }>();
+    for (const r of byStatusCurrency) {
+      const entry = byStatus.get(r.status) ?? { status: r.status, _count: { id: 0 }, _sum: { amount: 0 } };
+      entry._count.id += r._count.id;
+      entry._sum.amount += this.toUsd(Number(r._sum.amount ?? 0), r.currency, rates);
+      byStatus.set(r.status, entry);
+    }
+
+    const byType = new Map<string, { type: string; _count: { id: number }; _sum: { amount: number } }>();
+    for (const r of byTypeCurrency) {
+      const entry = byType.get(r.type) ?? { type: r.type, _count: { id: 0 }, _sum: { amount: 0 } };
+      entry._count.id += r._count.id;
+      entry._sum.amount += this.toUsd(Number(r._sum.amount ?? 0), r.currency, rates);
+      byType.set(r.type, entry);
+    }
+
+    const monthly = new Map<string, { month: string; count: number; revenue: number }>();
+    for (const r of monthlyByCurrency) {
+      const entry = monthly.get(r.month) ?? { month: r.month, count: 0, revenue: 0 };
+      entry.count += Number(r.count);
+      entry.revenue += this.toUsd(Number(r.revenue), r.currency, rates);
+      monthly.set(r.month, entry);
+    }
+
+    const totalRevenue = [...byStatus.values()].find((s) => s.status === PaymentStatus.succeeded)?._sum.amount ?? 0;
+
     return {
-      total_revenue: totalRevenue._sum.amount ?? 0,
-      by_status: byStatus,
-      by_type: byType,
-      monthly: monthly.map((r) => ({ month: r.month, count: Number(r.count), revenue: Number(r.revenue) })),
+      total_revenue: totalRevenue,
+      by_status: [...byStatus.values()],
+      by_type: [...byType.values()],
+      monthly: [...monthly.values()].sort((a, b) => a.month.localeCompare(b.month)),
     };
   }
 
@@ -2668,15 +2778,20 @@ export class PaymentsService {
         include: { certification: true, certificate: true },
       });
       if (enrollment) {
-        if (enrollment.status !== "suspended") {
-          await this.prisma.enrollment.update({ where: { id: enrollment.id }, data: { status: "suspended" } });
-        }
-        if (enrollment.certificate && enrollment.certificate.status === "active") {
-          await this.prisma.certificate.update({
-            where: { id: enrollment.certificate.id },
-            data: { status: "revoked", revoked_at: new Date(), revocation_reason: "Payment refunded" },
-          });
-        }
+        // Both writes must land together — a crash between them used to be
+        // able to leave a refunded purchase with an active, verifiable
+        // certificate (enrollment suspended, revoke never ran).
+        await this.prisma.$transaction(async (tx) => {
+          if (enrollment.status !== "suspended") {
+            await tx.enrollment.update({ where: { id: enrollment.id }, data: { status: "suspended" } });
+          }
+          if (enrollment.certificate && enrollment.certificate.status === "active") {
+            await tx.certificate.update({
+              where: { id: enrollment.certificate!.id },
+              data: { status: "revoked", revoked_at: new Date(), revocation_reason: "Payment refunded" },
+            });
+          }
+        });
         this.logger.log(`Refund ${payment.id}: suspended enrollment ${enrollment.id}${enrollment.certificate ? " and revoked its certificate" : ""}`);
         return { itemName: `${enrollment.certification.acronym} — ${enrollment.certification.title}`, accessRevoked: true };
       }

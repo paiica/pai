@@ -344,6 +344,11 @@
   },
   "Apply": {
     "draftRestored": "We've restored your in-progress application — pick up where you left off.",
+    "draftFoundNamed": "Welcome back, {name} — continue your application?",
+    "draftFound": "We found a saved, in-progress application on this device.",
+    "draftFoundBody": "If this isn't you, choose \"Start Fresh\" so someone else's information isn't shown.",
+    "draftResume": "Resume",
+    "draftStartFresh": "Start Fresh",
     "stepPersonal": "Personal",
     "stepProfessional": "Professional",
     "stepEducation": "Education",
@@ -576,6 +581,9 @@
     "toastEnrolled": "Enrolled in \"{title}\"!",
     "toastCheckoutFailedFallback": "Checkout failed"
   },
+  "Checkout": {
+    "checkoutCancelled": "Payment was cancelled — nothing was charged. You can try again anytime."
+  },
   "CartSuccess": {
     "certHeading": "Payment Received!",
     "courseHeading": "Payment Successful!",
@@ -589,7 +597,11 @@
     "startLearning": "Start learning",
     "certifications": "Certifications",
     "trackProgress": "Track progress",
-    "browseMoreCourses": "Browse more courses"
+    "browseMoreCourses": "Browse more courses",
+    "continuingNextItem": "Starting payment for your next item...",
+    "continueErrorTitle": "We couldn't start payment for your next item",
+    "continueErrorBody": "This purchase went through, but something went wrong starting checkout for another item still in your cart.",
+    "continueErrorCta": "Go to cart"
   },
   "Certificates": {
     "enrolledBadge": "Enrolled",
@@ -638,6 +650,8 @@
   "CertificateDetail": {
     "awaitingInstitutionConfirmationTitle": "Awaiting confirmation from your university",
     "awaitingInstitutionConfirmationBody": "No exam needed — {institution} will confirm you've finished their program, and your PAII certificate will be issued automatically.",
+    "awaitingInstitutionConfirmationSince": "Enrolled since {date}",
+    "awaitingInstitutionConfirmationHelp": "Taking longer than expected? Reach out to your program coordinator, or contact us at",
     "yourUniversity": "your university",
     "stepRequirements": "Requirements",
     "stepRequirementsDone": "Application Submitted",
@@ -1109,6 +1123,7 @@
     "statusFailed": "Failed",
     "statusRefunded": "Refunded",
     "statusPartialRefund": "Partial Refund",
+    "contactSupport": "Contact Support",
     "orderHistory": "Order History",
     "noOrdersYet": "No orders yet",
     "orderHistoryEmptyHint": "Your order history will appear here after your first enrollment.",

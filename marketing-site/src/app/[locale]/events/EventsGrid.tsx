@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Globe, MapPin } from "lucide-react";
 
+type ResolvedPrice = { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
+
 type EventListItem = {
   id: string; slug: string; title: string; subtitle: string | null; summary: string | null;
   cover_image_url: string | null;
@@ -13,7 +15,7 @@ type EventListItem = {
   city: string | null; location_address: string | null;
   meeting_platform: "zoom" | "teams" | "google_meet" | "other" | null;
   start_at: string; end_at: string;
-  price: string; is_featured: boolean;
+  price: string; resolved_price?: ResolvedPrice; is_featured: boolean;
   _count?: { registrations: number };
 };
 
@@ -91,7 +93,10 @@ export default function EventsGrid({ events }: { events: EventListItem[] }) {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
           {filtered.map((event) => {
-            const price = Number(event.price);
+            const resolved = event.resolved_price;
+            const price = resolved ? resolved.price : Number(event.price);
+            const currencySymbol = resolved?.symbol ?? "$";
+            const currencyCode = resolved?.currency_code ?? "USD";
             const start = new Date(event.start_at);
             const isPast = new Date(event.end_at).getTime() < Date.now();
             const month = start.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
@@ -149,9 +154,12 @@ export default function EventsGrid({ events }: { events: EventListItem[] }) {
                         )}
                       </span>
                     </div>
-                    <div className="flex justify-end">
+                    <div className="flex items-baseline justify-end gap-1.5">
                       {price > 0 ? (
-                        <span className="text-2xl font-display font-black text-ink-900">${price.toLocaleString()}</span>
+                        <>
+                          <span className="text-2xl font-display font-black text-ink-900">{currencySymbol}{price.toLocaleString()}</span>
+                          <span className="text-[10px] font-semibold text-sand-400">{currencyCode}</span>
+                        </>
                       ) : (
                         <span className="text-base font-bold text-teal-600 uppercase tracking-wide">{t("free")}</span>
                       )}

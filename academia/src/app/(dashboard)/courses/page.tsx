@@ -73,8 +73,12 @@ export default function CoursesPage() {
     } finally { setSavingTerm(null); }
   }
 
-  async function deleteCourse(courseId: string) {
-    if (!confirm("Delete this course? This can't be undone.")) return;
+  async function deleteCourse(course: InstitutionCourse) {
+    const enrollmentNote = course._count.enrollments > 0
+      ? ` ${course._count.enrollments} student${course._count.enrollments === 1 ? " is" : "s are"} currently enrolled.`
+      : "";
+    if (!confirm(`Delete "${course.title}"?${enrollmentNote} This can't be undone.`)) return;
+    const courseId = course.id;
     setDeleting(courseId);
     try {
       await api.delete(`/institution-courses/${courseId}`, accessToken!);
@@ -190,7 +194,7 @@ export default function CoursesPage() {
                       <Link href={`/courses/${c.id}/builder`} className="text-slate-300 hover:text-navy-600 transition-colors" title="Open builder">
                         <Hammer size={14} />
                       </Link>
-                      <button onClick={() => deleteCourse(c.id)} disabled={deleting === c.id} className="text-slate-300 hover:text-red-500 transition-colors" title="Delete course">
+                      <button onClick={() => deleteCourse(c)} disabled={deleting === c.id} className="text-slate-300 hover:text-red-500 transition-colors" title="Delete course">
                         {deleting === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={14} />}
                       </button>
                     </div>
@@ -253,6 +257,14 @@ function CreateCourseModal({ institutionId, token, professors, onClose, onCreate
   });
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   async function create() {
     if (!form.title.trim()) { toast.error("Title is required"); return; }
     if (!form.instructor_user_id) { toast.error("Choose an instructor"); return; }
@@ -277,7 +289,7 @@ function CreateCourseModal({ institutionId, token, professors, onClose, onCreate
 
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6" role="dialog" aria-modal="true">
         <div className="flex items-start justify-between mb-5">
           <h3 className="font-display font-black text-navy-900 text-lg">Create Course</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
@@ -354,6 +366,14 @@ function ManageInstructorsModal({ course, institutionId, token, professors, onCl
   const [selected, setSelected] = useState("");
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const available = professors.filter((p) => !instructors.some((i) => i.user_id === p.user_id));
 
   async function add() {
@@ -386,7 +406,7 @@ function ManageInstructorsModal({ course, institutionId, token, professors, onCl
 
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6" role="dialog" aria-modal="true">
         <div className="flex items-start justify-between mb-5">
           <div>
             <h3 className="font-display font-black text-navy-900 text-lg">{course.title}</h3>
@@ -429,6 +449,14 @@ function EnrollCohortModal({ course, institutionId, token, onClose }: {
   const [enrolling, setEnrolling] = useState(false);
   const isPaid = Number(course.price) > 0;
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   async function enroll() {
     if (!selected) return;
     setEnrolling(true);
@@ -444,7 +472,7 @@ function EnrollCohortModal({ course, institutionId, token, onClose }: {
 
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6" role="dialog" aria-modal="true">
         <div className="flex items-start justify-between mb-5">
           <div>
             <h3 className="font-display font-black text-navy-900 text-lg">{course.title}</h3>

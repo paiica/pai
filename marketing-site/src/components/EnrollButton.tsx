@@ -39,7 +39,7 @@ export default function EnrollButton({
     if (!inCart) {
       await addItem({ id: courseId, type: "course", slug: courseSlug, title, price, level });
     }
-    window.location.href = ssoLink("/cart");
+    window.location.href = await ssoLink("/cart");
   }
 
   const base = className ?? "w-full btn-primary !py-4 !text-base justify-center flex items-center gap-2 mb-3";
@@ -50,7 +50,7 @@ export default function EnrollButton({
 
   if (inCart) {
     return (
-      <button onClick={() => { window.location.href = ssoLink("/cart"); }} className={base}>
+      <button onClick={async () => { window.location.href = await ssoLink("/cart"); }} className={base}>
         <CheckCircle2 size={18} /> {t("inCartViewCart")}
       </button>
     );

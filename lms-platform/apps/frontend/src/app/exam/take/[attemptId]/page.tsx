@@ -125,6 +125,19 @@ export default function ExamTakePage() {
   const submittedRef = useRef(false);
   const answersRestoredRef = useRef(false);
 
+  // "Go Back" just hides the confirm dialog without submitting — Escape is
+  // a safe equivalent since it can't let a student skip/bypass anything;
+  // this is a plain confirm-before-submit prompt, not a proctoring/lockdown
+  // overlay.
+  useEffect(() => {
+    if (!showConfirm) return;
+    function onKeydown(e: KeyboardEvent) {
+      if (e.key === "Escape") setShowConfirm(false);
+    }
+    document.addEventListener("keydown", onKeydown);
+    return () => document.removeEventListener("keydown", onKeydown);
+  }, [showConfirm]);
+
   // Restore any answers autosaved before a crash/disconnect on a previous
   // visit to this same in-progress attempt — only once, so it never
   // overwrites answers the student has already started picking this visit.
@@ -245,30 +258,31 @@ export default function ExamTakePage() {
   return (
     <div className="min-h-screen bg-navy-950 flex flex-col">
       {/* Top bar */}
-      <div className="bg-navy-900 border-b border-white/10 px-6 py-3 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-sm">{cert?.acronym ?? "Exam"}</span>
-          <span className="text-white/40 text-xs">·</span>
-          <span className="text-white/60 text-xs">Question {currentQ + 1} of {totalQ}</span>
+      <div className="bg-navy-900 border-b border-white/10 px-3 sm:px-6 py-2 sm:py-3 flex items-center justify-between gap-2 sticky top-0 z-20">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 overflow-hidden">
+          <span className="text-white font-bold text-xs sm:text-sm whitespace-nowrap">{cert?.acronym ?? "Exam"}</span>
+          <span className="text-white/40 text-xs hidden sm:inline">·</span>
+          <span className="text-white/60 text-[11px] sm:text-xs whitespace-nowrap">Q{currentQ + 1}/{totalQ}</span>
         </div>
 
         <div className={cn(
-          "flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-bold tabular-nums",
+          "flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-xs sm:text-sm font-bold tabular-nums flex-shrink-0",
           isWarning ? "bg-red-500/20 text-red-400 animate-pulse" : "bg-white/10 text-white/80"
         )}>
           <Clock size={13} />
           {remainingMs !== null ? formatTimer(remainingMs) : "--:--"}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-white/50 text-xs">{answeredCount}/{totalQ} answered</span>
+        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+          <span className="text-white/50 text-xs hidden sm:inline whitespace-nowrap">{answeredCount}/{totalQ} answered</span>
           <button
             onClick={() => handleSubmit()}
             disabled={submitting}
-            className="px-4 py-1.5 bg-gold-500 text-white text-sm font-bold rounded-xl hover:bg-gold-400 transition-colors flex items-center gap-1.5 disabled:opacity-60"
+            className="px-2.5 sm:px-4 py-1.5 bg-gold-500 text-white text-xs sm:text-sm font-bold rounded-xl hover:bg-gold-400 transition-colors flex items-center gap-1 sm:gap-1.5 disabled:opacity-60 whitespace-nowrap"
           >
             {submitting ? <Loader2 size={12} className="animate-spin" /> : <Flag size={12} />}
-            Submit Exam
+            <span className="hidden sm:inline">Submit Exam</span>
+            <span className="sm:hidden">Submit</span>
           </button>
         </div>
       </div>
@@ -365,7 +379,11 @@ export default function ExamTakePage() {
       {/* Unanswered confirm modal */}
       {showConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="bg-navy-900 border border-white/20 rounded-2xl p-6 max-w-sm w-full text-center space-y-4">
+          <div
+            className="bg-navy-900 border border-white/20 rounded-2xl p-6 max-w-sm w-full text-center space-y-4"
+            role="dialog"
+            aria-modal="true"
+          >
             <AlertTriangle size={32} className="text-amber-400 mx-auto" />
             <h3 className="text-white font-bold text-lg">Unanswered Questions</h3>
             <p className="text-white/60 text-sm">

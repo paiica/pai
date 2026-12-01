@@ -208,7 +208,7 @@
     "continueProgram": "Continue Program",
     "redirecting": "Redirecting…",
     "enrollFree": "Enroll Free",
-    "enrollNowPrice": "Enroll Now — ${price}"
+    "enrollNowPrice": "Enroll Now — {price}"
   },
   "InstructorCard": {
     "leadInstructor": "Lead Instructor",
@@ -374,7 +374,7 @@
     "readyToStart": "Ready to Get Started?",
     "joinThousands": "Join thousands of professionals advancing their AI skills",
     "enrollFree": "Enroll Free",
-    "getStartedPrice": "Get Started — ${price}",
+    "getStartedPrice": "Get Started — {price}",
     "viewAllCourses": "View All Courses",
     "getStarted": "Get Started",
     "inCartViewCart": "In Cart — View Cart",

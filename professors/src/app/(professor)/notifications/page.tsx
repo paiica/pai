@@ -1,6 +1,7 @@
 "use client";
 
 import useSWR from "swr";
+import toast from "react-hot-toast";
 import { Bell, CheckCircle2, XCircle, Mail, Award, ClipboardList } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -38,7 +39,7 @@ export default function ProfNotificationsPage() {
       await api.patch(`/notifications/${id}/read`, {}, token!);
       mutate();
     } catch {
-      // best-effort
+      toast.error("Couldn't mark as read — try again");
     }
   }
 
@@ -47,7 +48,7 @@ export default function ProfNotificationsPage() {
       await api.patch("/notifications/read-all", {}, token!);
       mutate();
     } catch {
-      // best-effort
+      toast.error("Couldn't mark all as read — try again");
     }
   }
 
@@ -57,7 +58,7 @@ export default function ProfNotificationsPage() {
       await api.delete("/notifications", token!);
       mutate();
     } catch {
-      // best-effort
+      toast.error("Couldn't clear notifications — try again");
     }
   }
 

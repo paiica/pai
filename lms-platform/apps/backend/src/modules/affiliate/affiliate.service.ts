@@ -507,10 +507,40 @@ export class AffiliateService {
 
   // ── admin: toggle / delete promo code ─────────────────────────────────────────
 
-  async adminTogglePromoCode(promoCodeId: string, isActive: boolean) {
+  async adminUpdatePromoCode(promoCodeId: string, dto: Partial<{
+    discount_type: string; discount_value: number; description: string;
+    min_order_value: number; is_stackable: boolean; expires_at: string;
+    max_uses: number; is_active: boolean;
+  }>) {
+    if (dto.discount_type !== undefined && !["percentage", "fixed"].includes(dto.discount_type)) {
+      throw new BadRequestException("discount_type must be percentage or fixed");
+    }
+    if (dto.discount_value !== undefined) {
+      if (!Number.isFinite(dto.discount_value) || dto.discount_value <= 0) {
+        throw new BadRequestException("discount_value must be a positive number");
+      }
+      if (dto.discount_type === "percentage" && dto.discount_value > 100) {
+        throw new BadRequestException("A percentage discount cannot exceed 100");
+      }
+    }
+    if (dto.max_uses !== undefined && dto.max_uses !== null && (!Number.isFinite(dto.max_uses) || dto.max_uses <= 0)) {
+      throw new BadRequestException("max_uses must be a positive number");
+    }
+    if (dto.min_order_value !== undefined && dto.min_order_value !== null && (!Number.isFinite(dto.min_order_value) || dto.min_order_value < 0)) {
+      throw new BadRequestException("min_order_value cannot be negative");
+    }
     return this.prisma.affiliatePromoCode.update({
       where: { id: promoCodeId },
-      data: { is_active: isActive },
+      data: {
+        ...(dto.discount_type !== undefined ? { discount_type: dto.discount_type } : {}),
+        ...(dto.discount_value !== undefined ? { discount_value: dto.discount_value } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.min_order_value !== undefined ? { min_order_value: dto.min_order_value } : {}),
+        ...(dto.is_stackable !== undefined ? { is_stackable: dto.is_stackable } : {}),
+        ...(dto.expires_at !== undefined ? { expires_at: dto.expires_at ? new Date(dto.expires_at) : null } : {}),
+        ...(dto.max_uses !== undefined ? { max_uses: dto.max_uses } : {}),
+        ...(dto.is_active !== undefined ? { is_active: dto.is_active } : {}),
+      },
     });
   }
 
@@ -724,6 +754,8 @@ export class AffiliateService {
     const ap = await this.prisma.affiliateProfile.findUnique({ where: { user_id: userId } });
     if (!ap) return { data: [], total: 0, totalPages: 1 };
 
+    page = Number.isFinite(page) && page > 0 ? page : 1;
+    limit = Number.isFinite(limit) && limit > 0 ? limit : 20;
     const offset = (page - 1) * limit;
     const params: any[] = [ap.id];
     const conditions: string[] = [`l.affiliate_id = $1`];
@@ -739,6 +771,8 @@ export class AffiliateService {
     }
 
     const whereClause = conditions.join(" AND ");
+    const limitParamIdx = params.length + 1;
+    const offsetParamIdx = params.length + 2;
 
     const [leads, countRows] = await Promise.all([
       this.prisma.$queryRawUnsafe<any[]>(
@@ -751,8 +785,8 @@ export class AffiliateService {
          LEFT JOIN lms.courses crs ON l.course_id = crs.id
          WHERE ${whereClause}
          ORDER BY l.created_at DESC
-         LIMIT ${limit} OFFSET ${offset}`,
-        ...params,
+         LIMIT $${limitParamIdx} OFFSET $${offsetParamIdx}`,
+        ...params, limit, offset,
       ),
       this.prisma.$queryRawUnsafe<any[]>(
         `SELECT COUNT(*)::int AS count FROM lms.affiliate_leads l WHERE ${whereClause}`,

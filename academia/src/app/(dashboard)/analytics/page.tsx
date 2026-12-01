@@ -6,7 +6,7 @@ import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
 } from "recharts";
-import { Loader2, TrendingUp, Users, BookOpen } from "lucide-react";
+import { Loader2, TrendingUp, Users, BookOpen, AlertCircle, RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 
@@ -36,7 +36,7 @@ export default function AnalyticsPage() {
   const { accessToken, currentInstitutionId } = useAuthStore();
   const [range, setRange] = useState<Range>("30d");
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     accessToken && currentInstitutionId ? [`/institutions/${currentInstitutionId}/analytics?range=${range}`, accessToken] : null,
     ([url, token]) => api.get<AnalyticsData>(url, token),
   );
@@ -54,8 +54,16 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {isLoading || !data ? (
+      {isLoading ? (
         <div className="p-12 flex justify-center"><Loader2 className="animate-spin text-slate-300" size={24} /></div>
+      ) : error || !data ? (
+        <div className="card p-12 text-center">
+          <AlertCircle size={28} className="text-red-300 mx-auto mb-3" />
+          <p className="text-slate-600 text-sm font-semibold">Could not load analytics</p>
+          <button onClick={() => mutate()} className="btn-outline !py-1.5 !px-4 !text-xs mx-auto mt-4">
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
       ) : (
         <>
           <div className="grid sm:grid-cols-2 gap-4">

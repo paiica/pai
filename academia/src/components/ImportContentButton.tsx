@@ -136,7 +136,7 @@ export default function ImportContentButton({
           {/* Fixed max-height with the body scrolling internally — the header
               (close button) and footer (action button) always stay reachable
               no matter how long the flagged-items list gets. */}
-          <div className="bg-white rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col">
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[85vh] flex flex-col" role="dialog" aria-modal="true">
             <div className="flex items-center justify-between p-6 pb-4 flex-shrink-0">
               <p className="font-bold text-navy-900">Import Content</p>
               <button onClick={close} className="text-slate-400 hover:text-slate-600">

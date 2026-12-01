@@ -170,10 +170,17 @@ export class SsoService {
       });
     }
 
+    // Don't let a successful IdP login silently undo an institution-side
+    // suspension — the IdP only proves identity, not that PAII still wants
+    // this person to have access. A suspended membership stays suspended;
+    // InstitutionRoleGuard is what actually keeps them out downstream.
+    const existingMembership = await this.prisma.institutionMembership.findUnique({
+      where: { user_id_institution_id: { user_id: user.id, institution_id: institutionId } },
+    });
     await this.prisma.institutionMembership.upsert({
       where: { user_id_institution_id: { user_id: user.id, institution_id: institutionId } },
       create: { user_id: user.id, institution_id: institutionId, role: "student", status: "active" },
-      update: { status: "active" },
+      update: existingMembership?.status === "suspended" ? {} : { status: "active" },
     });
 
     return user;

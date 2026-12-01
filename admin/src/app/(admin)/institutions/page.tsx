@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
-  GraduationCap, Plus, Loader2, Check, X, UserPlus, Users2, BookOpen,
+  GraduationCap, Plus, Loader2, Check, X, UserPlus, Users2, BookOpen, Trash2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -27,6 +28,7 @@ const EMPTY_OWNER = { email: "", first_name: "", last_name: "" };
 
 export default function InstitutionsPage() {
   const { accessToken } = useAuthStore();
+  const router = useRouter();
 
   const { data: raw, mutate } = useSWR(
     accessToken ? ["/admin/institutions", accessToken] : null,
@@ -46,18 +48,41 @@ export default function InstitutionsPage() {
   const [domainValue, setDomainValue] = useState("");
   const [addingDomain, setAddingDomain] = useState(false);
 
+  useEffect(() => {
+    if (!ownerModalInst) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setOwnerModalInst(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [ownerModalInst]);
+
+  useEffect(() => {
+    if (!domainModalInst) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setDomainModalInst(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [domainModalInst]);
+
   async function createInstitution() {
     if (!form.name.trim() || !form.code.trim()) { toast.error("Name and code are required"); return; }
     setSaving(true);
     try {
-      await api.post("/admin/institutions", {
+      const res = await api.post<{ data: Institution }>("/admin/institutions", {
         name: form.name.trim(),
         code: form.code.trim(),
         contact_email: form.contact_email.trim() || undefined,
         website: form.website.trim() || undefined,
       }, accessToken!);
-      toast.success("Institution created");
+      toast.success("Institution created — now add its owner");
       mutate(); setShowForm(false); setForm(EMPTY_INSTITUTION);
+      // Chain straight into step 2 of onboarding (add owner) instead of leaving
+      // the admin to hunt for the new row in the list to continue.
+      const created = res.data;
+      setOwnerModalInst({ ...created, domains: created.domains ?? [], _count: created._count ?? { memberships: 0, courses: 0 } });
+      setOwnerForm(EMPTY_OWNER);
     } catch (e: any) {
       toast.error(e.message ?? "Failed to create institution");
     } finally { setSaving(false); }
@@ -71,17 +96,48 @@ export default function InstitutionsPage() {
     }
     setProvisioning(true);
     try {
-      const res = await api.post<{ id: string; email: string; message: string }>(`/admin/institutions/${ownerModalInst.id}/owner`, {
+      const res = await api.post<{ data: { id: string; email: string; email_sent?: boolean; message: string } }>(`/admin/institutions/${ownerModalInst.id}/owner`, {
         email: ownerForm.email.trim(),
         first_name: ownerForm.first_name.trim(),
         last_name: ownerForm.last_name.trim(),
       }, accessToken!);
-      toast.success(res.message ?? "Institution owner provisioned");
+      if (res.data.email_sent === false) {
+        toast.error(res.data.message, { duration: 8000 });
+      } else {
+        toast.success(res.data.message ?? "Institution owner provisioned");
+      }
+      const institutionId = ownerModalInst.id;
       setOwnerModalInst(null); setOwnerForm(EMPTY_OWNER);
       mutate();
+      // Chain into step 3 of onboarding (certification deals) instead of
+      // leaving the admin to find their way there separately.
+      router.push(`/institutions/${institutionId}?setupDeal=1`);
     } catch (e: any) {
       toast.error(e.message ?? "Failed to provision institution owner");
     } finally { setProvisioning(false); }
+  }
+
+  async function deleteInstitution(inst: Institution) {
+    if (!confirm(`Delete "${inst.name}"? This can't be undone.`)) return;
+    try {
+      await api.delete(`/admin/institutions/${inst.id}`, accessToken!);
+      toast.success("Institution deleted");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to delete institution", { duration: 8000 });
+    }
+  }
+
+  async function toggleStatus(inst: Institution) {
+    const next = inst.status === "active" ? "suspended" : "active";
+    if (next === "suspended" && !confirm(`Suspend "${inst.name}"? Its members immediately lose access to academia.paii.ca and their courses.`)) return;
+    try {
+      await api.patch(`/admin/institutions/${inst.id}`, { status: next }, accessToken!);
+      toast.success(next === "active" ? "Institution reactivated" : "Institution suspended");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update status");
+    }
   }
 
   async function addDomain() {
@@ -164,6 +220,7 @@ export default function InstitutionsPage() {
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Institution</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Domains</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Members</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Courses</th>
@@ -178,6 +235,11 @@ export default function InstitutionsPage() {
                       {inst.name}
                     </Link>
                     <p className="text-xs text-slate-400 mt-0.5">{inst.code}{inst.contact_email ? ` · ${inst.contact_email}` : ""}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${inst.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+                      {inst.status}
+                    </span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1 items-center">
@@ -212,12 +274,27 @@ export default function InstitutionsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <button
-                      onClick={() => { setOwnerModalInst(inst); setOwnerForm(EMPTY_OWNER); }}
-                      className="btn-outline !py-1.5 !px-3 !text-xs flex items-center gap-1.5 ml-auto"
-                    >
-                      <UserPlus size={12} /> Add Owner
-                    </button>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => { setOwnerModalInst(inst); setOwnerForm(EMPTY_OWNER); }}
+                        className="btn-outline !py-1.5 !px-3 !text-xs flex items-center gap-1.5"
+                      >
+                        <UserPlus size={12} /> Add Owner
+                      </button>
+                      <button
+                        onClick={() => toggleStatus(inst)}
+                        className="btn-outline !py-1.5 !px-3 !text-xs"
+                      >
+                        {inst.status === "active" ? "Suspend" : "Reactivate"}
+                      </button>
+                      <button
+                        onClick={() => deleteInstitution(inst)}
+                        className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
+                        title="Delete institution"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -229,7 +306,7 @@ export default function InstitutionsPage() {
       {/* ── Provision owner modal ─────────────────────────────────────────────── */}
       {ownerModalInst && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Add Institution Owner</h3>
             <p className="text-sm text-slate-500 mb-5">For {ownerModalInst.name}</p>
             <div className="space-y-3 mb-5">
@@ -265,7 +342,7 @@ export default function InstitutionsPage() {
       {/* ── Add domain modal ──────────────────────────────────────────────────── */}
       {domainModalInst && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Add Domain</h3>
             <p className="text-sm text-slate-500 mb-5">For {domainModalInst.name} — manually verified, students registering with this domain auto-join.</p>
             <input value={domainValue} onChange={(e) => setDomainValue(e.target.value)}

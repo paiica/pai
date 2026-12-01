@@ -208,7 +208,7 @@
     "continueProgram": "متابعة البرنامج",
     "redirecting": "جارٍ إعادة التوجيه…",
     "enrollFree": "سجّل مجاناً",
-    "enrollNowPrice": "سجّل الآن — {price} دولار"
+    "enrollNowPrice": "سجّل الآن — {price}"
   },
   "InstructorCard": {
     "leadInstructor": "المدرّب الرئيسي",
@@ -374,7 +374,7 @@
     "readyToStart": "مستعد للبدء؟",
     "joinThousands": "انضم إلى آلاف المحترفين الذين يطوّرون مهاراتهم في الذكاء الاصطناعي",
     "enrollFree": "سجّل مجاناً",
-    "getStartedPrice": "ابدأ الآن — {price} دولار",
+    "getStartedPrice": "ابدأ الآن — {price}",
     "viewAllCourses": "عرض جميع الدورات",
     "getStarted": "ابدأ الآن",
     "inCartViewCart": "في السلة — عرض السلة",

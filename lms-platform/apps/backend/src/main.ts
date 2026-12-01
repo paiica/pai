@@ -29,6 +29,15 @@ async function initErrorTracking() {
   }
 }
 
+process.on("unhandledRejection", (reason) => {
+  console.error("[PAII Backend] Unhandled promise rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("[PAII Backend] Uncaught exception:", err);
+  process.exit(1);
+});
+
 async function bootstrap() {
   await initErrorTracking();
 
@@ -48,7 +57,14 @@ async function bootstrap() {
   const port = configService.get<number>("PORT", 4000);
   const apiPrefix = configService.get<string>("API_PREFIX", "api/v1");
   const nodeEnv = configService.get<string>("NODE_ENV", "development");
-  const frontendUrl = configService.get<string>("FRONTEND_URL", "http://localhost:3001");
+  const frontendUrlRaw = configService.get<string>("FRONTEND_URL");
+  if (!frontendUrlRaw && nodeEnv === "production") {
+    console.error(
+      "[PAII Backend] FRONTEND_URL is not set in production — falling back to http://localhost:3001, " +
+      "which will break CORS, CSP, and every email link that points back at the frontend.",
+    );
+  }
+  const frontendUrl = frontendUrlRaw || "http://localhost:3001";
   const corsOrigins = configService.get<string>("CORS_ORIGINS", frontendUrl);
   const allowedOrigins = corsOrigins.split(",").map((u) => u.trim()).filter(Boolean);
 

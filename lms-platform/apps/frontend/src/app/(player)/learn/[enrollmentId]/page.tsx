@@ -11,8 +11,10 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
+import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 import { CertIcon } from "@/lib/cert-icons";
 import toast from "react-hot-toast";
 
@@ -186,7 +188,7 @@ function LockedCourseCard({
   course, index, onAddToCart, inCart,
 }: {
   course: {
-    id: string; title: string; price: number;
+    id: string; title: string; price: number; resolved_price?: ResolvedPrice;
     enrollment_id: string | null; progress_percentage: number; completed_at: string | null;
   };
   index: number;
@@ -221,7 +223,7 @@ function LockedCourseCard({
               <span className="text-[10px] font-medium text-slate-400 flex-shrink-0 whitespace-nowrap">{course.progress_percentage}%</span>
             </div>
           ) : (
-            <p className="text-[11px] text-slate-400">Requires separate purchase — ${course.price.toFixed(0)}</p>
+            <p className="text-[11px] text-slate-400">Requires separate purchase — {formatResolvedPrice(course.resolved_price, course.price)}</p>
           )}
         </div>
         <div className="flex-shrink-0">
@@ -246,7 +248,7 @@ function LockedCourseCard({
               onClick={onAddToCart}
               className="inline-flex items-center gap-1 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white transition-colors"
             >
-              <ShoppingCart size={10} /> Buy — ${course.price.toFixed(0)}
+              <ShoppingCart size={10} /> Buy — {formatResolvedPrice(course.resolved_price, course.price)}
             </button>
           )}
         </div>
@@ -318,9 +320,13 @@ export default function CourseOverviewPage() {
   const { enrollmentId } = useParams<{ enrollmentId: string }>();
   const token = useAuthStore((s) => s.accessToken)!;
   const { addItem, hasItem } = useCartStore();
+  const currency = useCurrencyStore((s) => s.currency);
+  const initCurrencies = useCurrencyStore((s) => s.init);
+
+  useEffect(() => { initCurrencies(); }, [initCurrencies]);
 
   const { data, isLoading } = useSWR(
-    token ? [`/learn/${enrollmentId}`, token] : null,
+    token ? [`/learn/${enrollmentId}?currency=${currency}`, token] : null,
     ([url, t]) => fetcher(url, t)
   );
 

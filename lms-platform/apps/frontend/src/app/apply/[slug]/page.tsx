@@ -13,13 +13,16 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
+import { useCurrencyStore } from "@/store/currency.store";
 import { api, ApiError } from "@/lib/api";
 import { CertIcon } from "@/lib/cert-icons";
 import { getRefCookie } from "@/lib/referral";
 
 type Cert = {
   id: string; slug: string; acronym: string; title: string;
-  badge_icon: string; price: number; description: string;
+  badge_icon: string; price: number;
+  resolved_price?: { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
+  description: string;
   duration_weeks: number; passing_score: number; status: string;
   min_years_experience?: number | null;
   min_training_hours?: number | null;
@@ -60,6 +63,7 @@ function draftKey(slug: string) {
 // has to be re-typed if an anonymous applicant leaves and comes back.
 type ApplyDraft = {
   step: number;
+  savedAt: number;
   firstName: string; lastName: string; email: string;
   phone: string; dob: string; gender: string; country: string;
   careerStatus: string; jobTitle: string; company: string;
@@ -68,6 +72,11 @@ type ApplyDraft = {
   educationEntries: EducationEntry[];
   experienceEntries: ExperienceEntry[];
 };
+
+// A draft older than this is treated as abandoned rather than resumable —
+// bounds how long a stale applicant's PII could still turn up on a shared
+// device, even before the explicit confirm-to-resume prompt below.
+const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const STEPS: { id: number }[] = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];
 
@@ -188,65 +197,101 @@ export default function ApplyPage() {
   const [draftChecked, setDraftChecked] = useState(false);
   const hadDraftRef = useRef(false);
 
+  // A found draft is held here, unapplied, until the visitor confirms it's
+  // theirs — this is a public/anonymous form with no account yet, so on a
+  // shared or kiosk device a later visitor to the same URL would otherwise
+  // get a previous applicant's name/email/phone/DOB/work history silently
+  // filled into the form with no prompt at all. Only a first name (if any)
+  // is shown in the confirmation prompt; everything else stays out of the
+  // DOM until "Resume" is clicked.
+  const [pendingDraft, setPendingDraft] = useState<ApplyDraft | null>(null);
+
   useEffect(() => {
     if (!_hasHydrated) return;
     if (accessToken) fetchMe();
   }, [_hasHydrated, accessToken]);
 
-  // Restore an in-progress attempt for this exact certification, saved
+  // Detect an in-progress attempt for this exact certification, saved
   // locally as the applicant filled in fields — see the save effect further
-  // down. Runs once per slug, before the profile-prefill effect below (which
-  // skips entirely when a draft was found, since the draft already reflects
-  // whatever profile data was relevant at save time, plus any later edits).
+  // down. Runs once per slug. Does NOT apply the draft directly: it's held
+  // in `pendingDraft` for the visitor to explicitly confirm (see the banner
+  // in the render below), since this form has no logged-in user yet to bind
+  // the draft to — the only thing distinguishing "it's still me" from "a
+  // different person is now at this computer" is that explicit confirmation.
   useEffect(() => {
     try {
       const raw = localStorage.getItem(draftKey(slug));
       if (raw) {
         const d: Partial<ApplyDraft> = JSON.parse(raw);
-        hadDraftRef.current = true;
-        if (d.step != null) setStep(d.step);
-        setFirstName(d.firstName ?? "");
-        setLastName(d.lastName ?? "");
-        setEmail(d.email ?? "");
-        setPhone(d.phone ?? "");
-        setDob(d.dob ?? "");
-        setGender(d.gender ?? "");
-        setCountry(d.country ?? "");
-        setCareerStatus(d.careerStatus ?? "");
-        setJobTitle(d.jobTitle ?? "");
-        setCompany(d.company ?? "");
-        setYearsExp(d.yearsExp ?? "");
-        setTrainingHours(d.trainingHours ?? "");
-        setLinkedin(d.linkedin ?? "");
-        setMotivation(d.motivation ?? "");
-        setHowHeard(d.howHeard ?? "");
-        if (Array.isArray(d.educationEntries))  setEducationEntries(d.educationEntries);
-        if (Array.isArray(d.experienceEntries)) setExperienceEntries(d.experienceEntries);
-        toast.success(t("draftRestored"));
+        const age = Date.now() - (d.savedAt ?? 0);
+        if (!d.savedAt || age > DRAFT_MAX_AGE_MS) {
+          localStorage.removeItem(draftKey(slug));
+        } else {
+          setPendingDraft(d as ApplyDraft);
+          setDraftChecked(true);
+          return;
+        }
       }
     } catch { /* corrupt/old draft — ignore, start fresh */ }
     setDraftChecked(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
 
+  function resumeDraft() {
+    const d = pendingDraft;
+    if (!d) return;
+    hadDraftRef.current = true;
+    if (d.step != null) setStep(d.step);
+    setFirstName(d.firstName ?? "");
+    setLastName(d.lastName ?? "");
+    setEmail(d.email ?? "");
+    setPhone(d.phone ?? "");
+    setDob(d.dob ?? "");
+    setGender(d.gender ?? "");
+    setCountry(d.country ?? "");
+    setCareerStatus(d.careerStatus ?? "");
+    setJobTitle(d.jobTitle ?? "");
+    setCompany(d.company ?? "");
+    setYearsExp(d.yearsExp ?? "");
+    setTrainingHours(d.trainingHours ?? "");
+    setLinkedin(d.linkedin ?? "");
+    setMotivation(d.motivation ?? "");
+    setHowHeard(d.howHeard ?? "");
+    if (Array.isArray(d.educationEntries))  setEducationEntries(d.educationEntries);
+    if (Array.isArray(d.experienceEntries)) setExperienceEntries(d.experienceEntries);
+    setPendingDraft(null);
+    toast.success(t("draftRestored"));
+  }
+
+  function discardDraft() {
+    try { localStorage.removeItem(draftKey(slug)); } catch { /* non-critical */ }
+    setPendingDraft(null);
+  }
+
   // Autosave the whole form (minus password) on every change, once the
-  // draft-restore pass above has had a chance to run first.
+  // draft-restore pass above has had a chance to run first — and never while
+  // a found draft is still awaiting the visitor's resume/discard decision,
+  // or the still-blank form would overwrite it before they get to choose.
   useEffect(() => {
-    if (!draftChecked) return;
+    if (!draftChecked || pendingDraft) return;
     const draft: ApplyDraft = {
-      step, firstName, lastName, email, phone, dob, gender, country,
+      step, savedAt: Date.now(), firstName, lastName, email, phone, dob, gender, country,
       careerStatus, jobTitle, company, yearsExp, trainingHours, linkedin,
       motivation, howHeard, educationEntries, experienceEntries,
     };
     try { localStorage.setItem(draftKey(slug), JSON.stringify(draft)); } catch { /* storage full/unavailable — non-critical */ }
   }, [
-    draftChecked, slug, step, firstName, lastName, email, phone, dob, gender, country,
+    draftChecked, pendingDraft, slug, step, firstName, lastName, email, phone, dob, gender, country,
     careerStatus, jobTitle, company, yearsExp, trainingHours, linkedin,
     motivation, howHeard, educationEntries, experienceEntries,
   ]);
 
+  const currency = useCurrencyStore((s) => s.currency);
+  const initCurrencies = useCurrencyStore((s) => s.init);
+  useEffect(() => { initCurrencies(); }, [initCurrencies]);
+
   const { data: certData, isLoading: certLoading } = useSWR(
-    slug ? `/courses/${slug}` : null,
+    slug ? `/courses/${slug}?currency=${currency}` : null,
     (url) => api.get<any>(url),
   );
 
@@ -665,6 +710,26 @@ export default function ApplyPage() {
   return (
     <div className="max-w-2xl mx-auto">
 
+      {pendingDraft && (
+        <div className="mb-6 p-5 rounded-2xl border border-amber-200 bg-amber-50 flex items-start gap-3">
+          <AlertTriangle size={20} className="text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1">
+            <p className="font-semibold text-amber-900 text-sm">
+              {pendingDraft.firstName ? t("draftFoundNamed", { name: pendingDraft.firstName }) : t("draftFound")}
+            </p>
+            <p className="text-amber-800 text-sm mt-1">{t("draftFoundBody")}</p>
+            <div className="flex gap-3 mt-3">
+              <button onClick={resumeDraft} className="btn-primary !py-2 !px-4 !text-xs">
+                {t("draftResume")}
+              </button>
+              <button onClick={discardDraft} className="btn-outline !py-2 !px-4 !text-xs">
+                {t("draftStartFresh")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Cert header */}
       <div className="flex items-center gap-4 mb-8 p-5 bg-navy-900 rounded-2xl">
         <div className="w-14 h-14 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
@@ -673,7 +738,7 @@ export default function ApplyPage() {
         <div className="flex-1 min-w-0">
           <p className="text-white/60 text-xs font-semibold uppercase tracking-widest mb-0.5">{t("applyingFor")}</p>
           <h1 className="text-white font-display font-black text-lg leading-snug">{cert.title}</h1>
-          <p className="text-white/60 text-sm">{cert.acronym} · ${Number(cert.price).toLocaleString()}</p>
+          <p className="text-white/60 text-sm">{cert.acronym} · {cert.resolved_price?.symbol ?? "$"}{(cert.resolved_price?.price ?? Number(cert.price)).toLocaleString()}</p>
         </div>
         <Award size={28} className="text-white/20 flex-shrink-0" />
       </div>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import {
-  Camera, Loader2, Save, Plus, Trash2, Briefcase, GraduationCap,
+  Camera, Loader2, Save, Plus, Trash2, Briefcase, GraduationCap, AlertCircle, RefreshCw,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -325,10 +325,22 @@ function EducationCard({ profile, token, onSaved }: { profile: any; token: strin
 
 export default function ProfProfilePage() {
   const token = useAuthStore((s) => s.accessToken)!;
-  const { data: profile, mutate } = useSWR(
+  const { data: profile, error, mutate } = useSWR(
     token ? ["/users/me/profile", token] : null,
     ([url, t]) => fetcher(url, t)
   );
+
+  if (error) {
+    return (
+      <div className="p-10 text-center">
+        <AlertCircle size={28} className="text-red-300 mx-auto mb-3" />
+        <p className="text-slate-600 text-sm font-semibold">Could not load your profile</p>
+        <button onClick={() => mutate()} className="btn-outline !py-1.5 !px-4 !text-xs mx-auto mt-4">
+          <RefreshCw size={12} /> Retry
+        </button>
+      </div>
+    );
+  }
 
   if (!profile) {
     return (

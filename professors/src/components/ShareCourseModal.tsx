@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import {
@@ -36,6 +36,14 @@ export function ShareCourseModal({
   const [sending, setSending] = useState(false);
   const [results, setResults] = useState<{ student_id: string; email: string; status: string }[] | null>(null);
   const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const { data: students, isLoading } = useSWR(
     [`/prof/students${q ? `?q=${encodeURIComponent(q)}` : ""}`, token],
@@ -91,7 +99,7 @@ export function ShareCourseModal({
 
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto flex flex-col">
+      <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto flex flex-col">
         <div className="flex items-start justify-between mb-1">
           <h3 className="font-display font-black text-navy-900 text-lg">
             {mode === "recommend" ? "Recommend to Students" : "Share with Students"}

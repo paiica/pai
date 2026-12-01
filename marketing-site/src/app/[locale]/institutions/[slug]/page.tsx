@@ -5,6 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { GraduationCap, ChevronRight, ArrowRight, Globe, BookOpen } from "lucide-react";
+import { getCurrencyCookie } from "@/lib/currency";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -15,6 +16,7 @@ type PublicInstitution = {
 
 type PublicCourse = {
   id: string; slug: string; title: string; subtitle: string | null; price: number | string;
+  resolved_price?: { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
 };
 
 async function getInstitution(slug: string): Promise<PublicInstitution | null> {
@@ -26,9 +28,9 @@ async function getInstitution(slug: string): Promise<PublicInstitution | null> {
   } catch { return null; }
 }
 
-async function getCourses(institutionId: string): Promise<PublicCourse[]> {
+async function getCourses(institutionId: string, currency?: string): Promise<PublicCourse[]> {
   try {
-    const res = await fetch(`${API}/prep-courses/institution/${institutionId}`, { cache: "no-store" });
+    const res = await fetch(`${API}/prep-courses/institution/${institutionId}${currency ? `?currency=${currency}` : ""}`, { cache: "no-store" });
     if (!res.ok) return [];
     const json = await res.json();
     return Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
@@ -49,7 +51,8 @@ export default async function InstitutionDetailPage({ params }: { params: Promis
   const tc = await getTranslations("Common");
   const institution = await getInstitution(slug);
   if (!institution) notFound();
-  const courses = await getCourses(institution.id);
+  const currency = await getCurrencyCookie();
+  const courses = await getCourses(institution.id, currency);
 
   return (
     <>
@@ -111,26 +114,31 @@ export default async function InstitutionDetailPage({ params }: { params: Promis
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {courses.map((course) => (
-                  <Link
-                    key={course.id}
-                    href={`/courses/${course.slug}`}
-                    className="bg-white rounded-2xl border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col p-6"
-                  >
-                    <h3 className="font-display font-black text-ink-900 text-lg leading-snug mb-2">{course.title}</h3>
-                    {course.subtitle && (
-                      <p className="text-sm text-ink-900/70 leading-relaxed mb-5 flex-1 line-clamp-2">{course.subtitle}</p>
-                    )}
-                    <div className="mt-auto pt-4 border-t border-sand-200 flex items-center justify-between">
-                      <span className="text-lg font-mono font-bold text-ink-900">
-                        {Number(course.price) === 0 ? "Free" : `$${Number(course.price).toLocaleString()}`}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900">
-                        View <ArrowRight size={14} />
-                      </span>
-                    </div>
-                  </Link>
-                ))}
+                {courses.map((course) => {
+                  const resolved = course.resolved_price;
+                  const coursePrice = resolved ? resolved.price : Number(course.price);
+                  const currencySymbol = resolved?.symbol ?? "$";
+                  return (
+                    <Link
+                      key={course.id}
+                      href={`/courses/${course.slug}`}
+                      className="bg-white rounded-2xl border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col p-6"
+                    >
+                      <h3 className="font-display font-black text-ink-900 text-lg leading-snug mb-2">{course.title}</h3>
+                      {course.subtitle && (
+                        <p className="text-sm text-ink-900/70 leading-relaxed mb-5 flex-1 line-clamp-2">{course.subtitle}</p>
+                      )}
+                      <div className="mt-auto pt-4 border-t border-sand-200 flex items-center justify-between">
+                        <span className="text-lg font-mono font-bold text-ink-900">
+                          {coursePrice === 0 ? "Free" : `${currencySymbol}${coursePrice.toLocaleString()}`}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900">
+                          View <ArrowRight size={14} />
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>

@@ -6,6 +6,8 @@ import { Public } from "../../common/decorators/public.decorator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
+import { CreatePromoCodeDto } from "./dto/create-promo-code.dto";
+import { UpdatePromoCodeDto } from "./dto/update-promo-code.dto";
 
 @ApiTags("Promo Codes")
 @Controller("promo-codes")
@@ -36,14 +38,14 @@ export class PromoCodesController {
   @Roles(Role.admin, Role.super_admin)
   @Post()
   @ApiOperation({ summary: "Create promo code (admin)" })
-  adminCreate(@Body() dto: any) { return this.service.adminCreate(dto); }
+  adminCreate(@Body() dto: CreatePromoCodeDto) { return this.service.adminCreate(dto); }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.admin, Role.super_admin)
   @Patch(":id")
   @ApiOperation({ summary: "Update promo code (admin)" })
-  adminUpdate(@Param("id") id: string, @Body() dto: any) { return this.service.adminUpdate(id, dto); }
+  adminUpdate(@Param("id") id: string, @Body() dto: UpdatePromoCodeDto) { return this.service.adminUpdate(id, dto); }
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)

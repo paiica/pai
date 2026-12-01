@@ -903,7 +903,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
         lab_cells_json: labEnabled ? cells : null,
       }, token);
       toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -1051,7 +1051,7 @@ function VideoEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string
     try {
       await api.put(`/institution-courses/lessons/${lesson.id}`, { video_url: url, content_body: content }, token);
       toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -1167,7 +1167,7 @@ function DownloadEditor({ lesson, token, onSaved }: { lesson: Lesson; token: str
     try {
       await api.put(`/institution-courses/lessons/${lesson.id}`, { download_url: url, allow_download: allowDownload }, token);
       toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -1249,7 +1249,7 @@ function QuizEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string;
     try {
       await api.put(`/institution-courses/lessons/${lesson.id}`, { passing_score: passingScore, max_attempts: maxAttempts }, token);
       toast.success("Settings saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSettingsSaving(false); }
   }
 
@@ -1797,7 +1797,7 @@ function BlocksEditor({ lesson, token, onSaved, onContentSaved }: {
       const html = res?.data?.content_body ?? res?.content_body ?? "";
       onContentSaved(html);
       toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -1917,7 +1917,7 @@ function HtmlEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string;
     try {
       await api.put(`/institution-courses/lessons/${lesson.id}`, { content_body: finalCode }, token);
       toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -2118,7 +2118,7 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
         rubric_json: rubric.length ? rubric : null,
       }, token);
       toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -2503,7 +2503,7 @@ function LessonSettings({ lesson, token, onSaved }: { lesson: Lesson; token: str
     try {
       await api.put(`/institution-courses/lessons/${lesson.id}`, { title, type, duration_minutes: duration, is_published: published }, token);
       toast.success("Settings saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
+    } catch (err: any) { toast.error(err?.message ?? "Failed to save"); }
     finally { setSaving(false); }
   }
 
@@ -2777,6 +2777,14 @@ function AiModuleAssistantModal({
   const [creating, setCreating] = useState(false);
   const [proposed, setProposed] = useState<ProposedLesson[] | null>(null);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   function updateNumLessons(raw: string) {
     if (raw === "") { setNumLessons(""); setLessonTypes([]); return; }
     const n = Math.max(1, Math.min(20, parseInt(raw, 10) || 1));
@@ -2878,7 +2886,7 @@ function AiModuleAssistantModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl max-h-[88vh] flex flex-col">
+      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl max-h-[88vh] flex flex-col" role="dialog" aria-modal="true">
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-navy-900 flex items-center justify-center text-white flex-shrink-0">
@@ -3069,6 +3077,17 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   const [newLessonTitle, setNewLessonTitle] = useState("");
   const [newLessonType, setNewLessonType] = useState("reading");
 
+  useEffect(() => {
+    if (!addingModule && !addingLessonToModule) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (addingModule) setAddingModule(false);
+      if (addingLessonToModule) setAddingLessonToModule(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [addingModule, addingLessonToModule]);
+
   async function handleAddModule() {
     if (!moduleTitle.trim()) return;
     await toast.promise(
@@ -3215,7 +3234,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
       {/* Add module modal */}
       {addingModule && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl" role="dialog" aria-modal="true">
             <p className="font-bold text-navy-900 mb-4">New Module</p>
             <input value={moduleTitle} onChange={e => setModuleTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") handleAddModule(); if (e.key === "Escape") setAddingModule(false); }} className="input-base mb-4" placeholder="Module title" autoFocus />
             <div className="flex gap-2 justify-end">
@@ -3229,7 +3248,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
       {/* Add lesson modal */}
       {addingLessonToModule && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl" role="dialog" aria-modal="true">
             <p className="font-bold text-navy-900 mb-1">New Lesson</p>
             <p className="text-xs text-slate-500 mb-4">in {addingLessonToModule.title}</p>
             <input value={newLessonTitle} onChange={e => setNewLessonTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitAddLesson(); if (e.key === "Escape") setAddingLessonToModule(null); }} className="input-base mb-3" placeholder="Lesson title" autoFocus />

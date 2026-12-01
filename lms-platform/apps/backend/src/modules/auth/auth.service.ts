@@ -18,6 +18,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
+import { UploadsService, PURPOSE_FOLDERS } from "../uploads/uploads.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
@@ -47,6 +48,7 @@ export class AuthService {
     private mail: MailService,
     private auditLog: AuditLogService,
     private notifications: NotificationsService,
+    private uploads: UploadsService,
   ) {}
 
   async register(dto: RegisterDto, ipAddress?: string) {
@@ -144,10 +146,13 @@ export class AuthService {
     // Students only: professor institution membership is always invite-based
     // (see InstitutionsService.inviteProfessor), never auto-granted by domain.
     if (!isSalesRep && !isProfessor && emailDomain) {
-      const matchedDomain = await this.prisma.institutionDomain.findUnique({ where: { domain: emailDomain } });
+      const matchedDomain = await this.prisma.institutionDomain.findUnique({
+        where: { domain: emailDomain },
+        include: { institution: { select: { status: true } } },
+      });
       if (matchedDomain) {
-        // Soft capacity check only — a full institution never blocks the
-        // registration itself (the student still gets a normal PAII
+        // Soft checks only — a suspended or full institution never blocks
+        // the registration itself (the student still gets a normal PAII
         // account), it just doesn't get auto-linked to the institution.
         // No subscription at all = no configured limit = unlimited.
         const subscription = await this.prisma.institutionSubscription.findUnique({
@@ -161,7 +166,7 @@ export class AuthService {
           });
           underLimit = currentCount < subscription.package.student_limit;
         }
-        if (underLimit) {
+        if (underLimit && matchedDomain.institution.status === "active") {
           await this.prisma.institutionMembership.upsert({
             where: { user_id_institution_id: { user_id: user.id, institution_id: matchedDomain.institution_id } },
             create: { user_id: user.id, institution_id: matchedDomain.institution_id, role: "student", status: "active" },
@@ -169,7 +174,8 @@ export class AuthService {
           });
           await this.auditLog.log({ userId: user.id, action: "institution.student_joined", entityType: "Institution", entityId: matchedDomain.institution_id, newValue: { email: user.email, via: "domain_match" } });
         } else {
-          this.logger.warn(`Institution ${matchedDomain.institution_id} at student capacity — ${user.email} registered without institution membership`);
+          const reason = matchedDomain.institution.status !== "active" ? "is suspended" : "is at student capacity";
+          this.logger.warn(`Institution ${matchedDomain.institution_id} ${reason} — ${user.email} registered without institution membership`);
         }
       }
     }
@@ -600,8 +606,23 @@ export class AuthService {
     return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: attempt.id };
   }
 
+  // Records that a short-lived ticket/token's `jti` has now been redeemed.
+  // The unique constraint on ConsumedToken.jti is what actually enforces
+  // single-use — two concurrent exchange attempts of the same ticket race
+  // to insert, and only the first one's insert succeeds; the loser hits a
+  // P2002 unique-violation here and is treated as a replay.
+  private async consumeTicketOnce(jti: string, expiresAt: Date) {
+    try {
+      await this.prisma.consumedToken.create({ data: { jti, expires_at: expiresAt } });
+    } catch (err: any) {
+      if (err.code === "P2002") throw new UnauthorizedException("This link has already been used");
+      throw err;
+    }
+  }
+
   async generateExamToken(userId: string): Promise<{ exam_token: string }> {
-    const payload = { sub: userId, type: "exam_otp" };
+    const jti = uuidv4();
+    const payload = { sub: userId, type: "exam_otp", jti };
     const exam_token = this.jwtService.sign(payload, {
       secret: this.config.get<string>("jwt.accessSecret"),
       expiresIn: "5m" as any,
@@ -619,6 +640,8 @@ export class AuthService {
       throw new UnauthorizedException("Invalid or expired exam token");
     }
     if (payload.type !== "exam_otp") throw new UnauthorizedException("Invalid token type");
+    if (!payload.jti) throw new UnauthorizedException("Invalid exam token");
+    await this.consumeTicketOnce(payload.jti, new Date((payload.exp ?? 0) * 1000));
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
@@ -631,16 +654,20 @@ export class AuthService {
   }
 
   // ── SSO ticket handoff ──────────────────────────────────────────────────────
-  // Same "short-lived signed JWT, no server-side session storage needed"
-  // pattern as generateExamToken/exchangeExamToken above. SsoService issues
-  // one of these right after a successful OIDC callback and redirects the
-  // browser to the frontend with it in the query string — a single-use,
-  // 60-second-lived ticket is safe to put there (unlike a real access
-  // token), and the frontend immediately exchanges it for real tokens via
-  // this method so nothing long-lived ever appears in browser history.
+  // Same "short-lived signed JWT" pattern as generateExamToken/
+  // exchangeExamToken above, now also single-use via consumeTicketOnce (see
+  // ConsumedToken in schema.prisma — these used to be replayable any number
+  // of times within their validity window, since a stateless signed JWT has
+  // nothing server-side to mark as spent). SsoService issues one of these
+  // right after a successful OIDC callback, and AuthController's own
+  // cross-app-ticket route issues one for an already-logged-in user handing
+  // their session to another PAII app — either way, the receiving app
+  // exchanges it for real tokens via this method so nothing long-lived ever
+  // appears in a URL or browser history.
   async issueSsoTicket(userId: string): Promise<{ ticket: string }> {
+    const jti = uuidv4();
     const ticket = this.jwtService.sign(
-      { sub: userId, type: "sso_ticket" },
+      { sub: userId, type: "sso_ticket", jti },
       { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: "60s" as any },
     );
     return { ticket };
@@ -656,6 +683,8 @@ export class AuthService {
       throw new UnauthorizedException("Invalid or expired SSO ticket");
     }
     if (payload.type !== "sso_ticket") throw new UnauthorizedException("Invalid token type");
+    if (!payload.jti) throw new UnauthorizedException("Invalid SSO ticket");
+    await this.consumeTicketOnce(payload.jti, new Date((payload.exp ?? 0) * 1000));
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
@@ -830,13 +859,19 @@ export class AuthService {
     const sessionId: string = payload.session_id ?? payload.sub ?? "unknown";
     const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, "");
     const buffer = Buffer.from(base64Data, "base64");
+    const filename = `${sessionId}_${Date.now()}.jpg`;
+
+    if (await this.uploads.isS3Configured()) {
+      const url = await this.uploads.uploadBufferServerSide(buffer, filename, "image/jpeg", PURPOSE_FOLDERS.proctoring_snapshot);
+      this.logger.log(`Student photo saved: ${filename}`);
+      return { saved: true, filename, path: url };
+    }
 
     const photosDir = path.join(process.cwd(), "students-photos");
     if (!fs.existsSync(photosDir)) {
       fs.mkdirSync(photosDir, { recursive: true });
     }
 
-    const filename = `${sessionId}_${Date.now()}.jpg`;
     const filepath = path.join(photosDir, filename);
     fs.writeFileSync(filepath, buffer);
 
@@ -851,10 +886,18 @@ export class AuthService {
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async purgeExpiredStudentPhotos() {
     const retentionDays = Number(this.config.get("STUDENT_PHOTO_RETENTION_DAYS", 30));
+    const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+
+    if (await this.uploads.isS3Configured()) {
+      const deleted = await this.uploads.deleteObjectsOlderThan(`${PURPOSE_FOLDERS.proctoring_snapshot}/`, new Date(cutoff));
+      if (deleted > 0) {
+        this.logger.log(`Purged ${deleted} student proctoring photo(s) older than ${retentionDays} days from S3`);
+      }
+    }
+
     const photosDir = path.join(process.cwd(), "students-photos");
     if (!fs.existsSync(photosDir)) return;
 
-    const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
     let deleted = 0;
     for (const filename of fs.readdirSync(photosDir)) {
       const filepath = path.join(photosDir, filename);
@@ -865,7 +908,7 @@ export class AuthService {
       }
     }
     if (deleted > 0) {
-      this.logger.log(`Purged ${deleted} student proctoring photo(s) older than ${retentionDays} days`);
+      this.logger.log(`Purged ${deleted} student proctoring photo(s) older than ${retentionDays} days from local disk`);
     }
   }
 

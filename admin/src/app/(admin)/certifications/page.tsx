@@ -293,7 +293,7 @@ export default function CertificationsPage() {
                             className={`btn-outline !py-1.5 !px-3 !text-xs transition-colors disabled:opacity-50 ${cert.status === "coming_soon" ? "text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100" : "text-slate-500 hover:text-amber-600 hover:border-amber-200 hover:bg-amber-50"}`}
                           >
                             <Timer size={11} />
-                            {cert.status === "coming_soon" ? "Coming Soon" : "Coming Soon"}
+                            {cert.status === "coming_soon" ? "Coming Soon" : "Mark Coming Soon"}
                           </button>
                           <button
                             onClick={() => toggleFeatured(cert)}

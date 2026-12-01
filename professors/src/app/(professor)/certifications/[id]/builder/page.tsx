@@ -2015,6 +2015,14 @@ function AiModuleAssistantModal({
   const [creating, setCreating] = useState(false);
   const [proposed, setProposed] = useState<ProposedLesson[] | null>(null);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   function updateNumLessons(raw: string) {
     if (raw === "") { setNumLessons(""); setLessonTypes([]); return; }
     const n = Math.max(1, Math.min(20, parseInt(raw, 10) || 1));
@@ -2116,7 +2124,7 @@ function AiModuleAssistantModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl w-full max-w-xl shadow-xl max-h-[88vh] flex flex-col">
+      <div role="dialog" aria-modal="true" className="bg-white rounded-2xl w-full max-w-xl shadow-xl max-h-[88vh] flex flex-col">
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-slate-100 flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-navy-900 flex items-center justify-center text-white flex-shrink-0">
@@ -2288,6 +2296,17 @@ export default function CertBuilderPage() {
   const [newLessonType, setNewLessonType] = useState("reading");
   const [newLessonDescription, setNewLessonDescription] = useState("");
 
+  useEffect(() => {
+    if (!addingModule && !addingLessonToModule) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (addingModule) setAddingModule(false);
+      if (addingLessonToModule) setAddingLessonToModule(null);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [addingModule, addingLessonToModule]);
+
   async function handleAddModule() {
     if (!moduleTitle.trim()) return;
     await toast.promise(
@@ -2453,7 +2472,7 @@ export default function CertBuilderPage() {
       {/* Add module modal */}
       {addingModule && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
             <p className="font-bold text-navy-900 mb-4">New Module</p>
             <input value={moduleTitle} onChange={e => setModuleTitle(e.target.value)} onKeyDown={e => { if (e.key === "Escape") setAddingModule(false); }} className="input-base mb-3" placeholder="Module title" autoFocus />
             <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Instructions <span className="text-slate-400 font-normal">(optional — shown to students above this module's lessons)</span></label>
@@ -2469,7 +2488,7 @@ export default function CertBuilderPage() {
       {/* Add lesson modal */}
       {addingLessonToModule && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
             <p className="font-bold text-navy-900 mb-1">New Lesson</p>
             <p className="text-xs text-slate-500 mb-4">in {addingLessonToModule.title}</p>
             <input value={newLessonTitle} onChange={e => setNewLessonTitle(e.target.value)} onKeyDown={e => { if (e.key === "Escape") setAddingLessonToModule(null); }} className="input-base mb-3" placeholder="Lesson title" autoFocus />

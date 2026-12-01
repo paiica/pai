@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { UsersRound, Plus, Loader2, Check, X, Trash2, UserPlus } from "lucide-react";
 import toast from "react-hot-toast";
@@ -56,7 +56,10 @@ export default function CohortsPage() {
   }
 
   async function deleteCohort(cohort: Cohort) {
-    if (!confirm(`Delete "${cohort.name}"? This removes all its members.`)) return;
+    const memberNote = cohort._count.memberships > 0
+      ? ` This removes all ${cohort._count.memberships} of its members (they stay enrolled in your institution — this only removes the grouping).`
+      : "";
+    if (!confirm(`Delete "${cohort.name}"?${memberNote}`)) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/cohorts/${cohort.id}`, accessToken!);
       toast.success("Cohort deleted");
@@ -150,6 +153,14 @@ function CohortMembersModal({ cohort, institutionId, token, onClose, onChanged }
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   async function addSelected() {
     if (selected.size === 0) return;
     setAdding(true);
@@ -164,7 +175,8 @@ function CohortMembersModal({ cohort, institutionId, token, onClose, onChanged }
     } finally { setAdding(false); }
   }
 
-  async function removeMember(membershipId: string) {
+  async function removeMember(membershipId: string, name: string) {
+    if (!confirm(`Remove ${name} from "${cohort.name}"? They stay enrolled in your institution — this only removes them from this cohort.`)) return;
     try {
       await api.delete(`/institutions/${institutionId}/cohorts/${cohort.id}/members/${membershipId}`, token);
       toast.success("Removed");
@@ -185,7 +197,7 @@ function CohortMembersModal({ cohort, institutionId, token, onClose, onChanged }
 
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6" role="dialog" aria-modal="true">
         <div className="flex items-start justify-between mb-5">
           <div>
             <h3 className="font-display font-black text-navy-900 text-lg">{cohort.name}</h3>
@@ -203,7 +215,7 @@ function CohortMembersModal({ cohort, institutionId, token, onClose, onChanged }
               {members.map((m) => (
                 <div key={m.id} className="px-3 py-2 flex items-center justify-between text-sm">
                   <span className="text-navy-900">{m.user.profile?.first_name ? `${m.user.profile.first_name} ${m.user.profile.last_name ?? ""}` : m.user.email}</span>
-                  <button onClick={() => removeMember(m.id)} className="text-slate-300 hover:text-red-500"><Trash2 size={13} /></button>
+                  <button onClick={() => removeMember(m.id, m.user.profile?.first_name ? `${m.user.profile.first_name} ${m.user.profile.last_name ?? ""}` : m.user.email)} className="text-slate-300 hover:text-red-500"><Trash2 size={13} /></button>
                 </div>
               ))}
             </div>

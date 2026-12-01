@@ -781,7 +781,12 @@ export class CoursesService {
 
   private toCsv(headers: string[], rows: (string | number)[][]): string {
     const escape = (v: string | number) => {
-      const s = String(v ?? "");
+      // A cell starting with =, +, -, or @ is interpreted as a formula by
+      // Excel/Sheets/LibreOffice — these rows come from user-controlled
+      // profile fields (name, email), so without this a crafted name would
+      // execute as a live formula for whoever opens the exported sheet.
+      let s = String(v ?? "");
+      if (/^[=+\-@]/.test(s)) s = `'${s}`;
       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     return [headers, ...rows].map((row) => row.map(escape).join(",")).join("\n");

@@ -12,20 +12,35 @@ export class EnrollmentExpiryScheduler {
   // Runs every day at 02:00 UTC
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async expireStaleEnrollments() {
-    const result = await this.prisma.enrollment.updateMany({
-      where: {
-        status: { notIn: ["expired", "completed"] },
-        expires_at: { lt: new Date() },
-      },
-      data: { status: "expired" },
-    });
+    // Each pass is independent — one failing (e.g. a transient DB error) shouldn't
+    // stop the other passes from running tonight.
+    try {
+      const result = await this.prisma.enrollment.updateMany({
+        where: {
+          status: { notIn: ["expired", "completed"] },
+          expires_at: { lt: new Date() },
+        },
+        data: { status: "expired" },
+      });
 
-    if (result.count > 0) {
-      this.logger.log(`Enrollment expiry: marked ${result.count} enrollment(s) as expired`);
+      if (result.count > 0) {
+        this.logger.log(`Enrollment expiry: marked ${result.count} enrollment(s) as expired`);
+      }
+    } catch (err: any) {
+      this.logger.error(`Enrollment expiry (expired-date pass) failed: ${err?.message}`, err?.stack);
     }
 
-    await this.expireUnbookedRegistrations();
-    await this.expireStaleRetakes();
+    try {
+      await this.expireUnbookedRegistrations();
+    } catch (err: any) {
+      this.logger.error(`Enrollment expiry (unbooked-registration pass) failed: ${err?.message}`, err?.stack);
+    }
+
+    try {
+      await this.expireStaleRetakes();
+    } catch (err: any) {
+      this.logger.error(`Enrollment expiry (stale-retake pass) failed: ${err?.message}`, err?.stack);
+    }
   }
 
   // A student has `certification.registration_validity_days` (default 365)

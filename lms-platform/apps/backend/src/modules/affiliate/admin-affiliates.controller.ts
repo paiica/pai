@@ -61,11 +61,15 @@ export class AdminAffiliatesController {
   }
 
   @Patch("promo-codes/:promoId")
-  togglePromoCode(
+  updatePromoCode(
     @Param("promoId", ParseUUIDPipe) promoId: string,
-    @Body("is_active") isActive: boolean,
+    @Body() dto: Partial<{
+      discount_type: string; discount_value: number; description: string;
+      min_order_value: number; is_stackable: boolean; expires_at: string;
+      max_uses: number; is_active: boolean;
+    }>,
   ) {
-    return this.service.adminTogglePromoCode(promoId, isActive);
+    return this.service.adminUpdatePromoCode(promoId, dto);
   }
 
   @Delete("promo-codes/:promoId")

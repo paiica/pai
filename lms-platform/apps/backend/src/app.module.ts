@@ -53,6 +53,7 @@ import { LabsModule } from "./modules/labs/labs.module";
 import { LanguagesModule } from "./modules/languages/languages.module";
 import { TranslationsModule } from "./modules/translations/translations.module";
 import { AppController } from "./app.controller";
+import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
 
 @Module({
   imports: [
@@ -125,6 +126,17 @@ import { AppController } from "./app.controller";
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
+    },
+    // Default-deny: every route now requires a valid JWT unless explicitly
+    // marked @Public() or @OptionalAuth() — closes the gap where a future
+    // controller that forgets to apply JwtAuthGuard would otherwise be wide
+    // open by default instead of closed by default. Audited every existing
+    // controller first; every currently-public route already carries
+    // @Public() (webhooks, SSO pre-auth redirects, health checks), so this
+    // is additive hardening, not a behavior change for any real route today.
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
     },
   ],
 })

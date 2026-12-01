@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
+import toast from "react-hot-toast";
 import {
   ArrowLeft, GraduationCap, Award, BookOpen, CreditCard, Mail, Phone, MapPin,
   Briefcase, Calendar, Loader2, AlertCircle, RefreshCw, CheckCircle2, XCircle,
@@ -350,6 +351,19 @@ export default function StudentDetailPage() {
 
   const student = data?.data ?? data;
 
+  async function toggleActive() {
+    if (!student) return;
+    const next = student.is_active ? "deactivate" : "activate";
+    if (next === "deactivate" && !confirm(`Disable access for ${fullName(student.profile, student.email)}? They won't be able to log in until re-enabled.`)) return;
+    try {
+      await api.patch(`/users/${id}/${next}`, {}, accessToken!);
+      toast.success(student.is_active ? "Access disabled" : "Access enabled");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed");
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="p-10 text-center">
@@ -408,6 +422,12 @@ export default function StudentDetailPage() {
               <span className={cn("badge", student.is_active ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700")}>
                 {student.is_active ? "Active" : "Disabled"}
               </span>
+              <button
+                onClick={toggleActive}
+                className="text-xs font-semibold text-slate-500 hover:text-navy-700 underline underline-offset-2"
+              >
+                {student.is_active ? "Disable access" : "Enable access"}
+              </button>
               {!student.email_verified && <span className="badge bg-amber-50 text-amber-700">Email unverified</span>}
               {primaryOrg && (
                 <Link

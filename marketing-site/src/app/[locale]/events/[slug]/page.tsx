@@ -5,6 +5,7 @@ import Footer from "@/components/layout/Footer";
 import EventRegisterForm from "./EventRegisterForm";
 import SpeakerCard from "./SpeakerCard";
 import { Calendar, Globe, MapPin } from "lucide-react";
+import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 
 type Speaker = { id: string; name: string; title: string; company: string; bio: string; photo_url: string };
 type AgendaItem = { id: string; day_label: string; time: string; title: string; description: string };
@@ -17,6 +18,7 @@ type EventDetail = {
   city: string | null; location_address: string | null; meeting_link: string | null;
   meeting_platform: "zoom" | "teams" | "google_meet" | "other" | null;
   timezone: string; start_at: string; end_at: string; price: string; currency: string;
+  resolved_price?: ResolvedPrice;
   speakers: Speaker[] | null; agenda: AgendaItem[] | null; topics: string[];
 };
 
@@ -32,9 +34,9 @@ const PLATFORM_LABELS: Record<string, string> = {
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://paii.ca";
 
-async function getEvent(slug: string, locale: string): Promise<EventDetail | null> {
+async function getEvent(slug: string, locale: string, currency?: string): Promise<EventDetail | null> {
   try {
-    const res = await fetch(`${API}/events/${slug}?lang=${locale}`, { cache: "no-store" });
+    const res = await fetch(`${API}/events/${slug}?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" });
     if (!res.ok) return null;
     const json = await res.json();
     const e = json?.data ?? json;
@@ -84,10 +86,14 @@ export default async function EventDetailPage({
 }: { params: Promise<{ locale: string; slug: string }>; searchParams: Promise<{ registered?: string }> }) {
   const { locale, slug } = await params;
   const { registered } = await searchParams;
-  const event = await getEvent(slug, locale);
+  const currency = await getCurrencyCookie();
+  const event = await getEvent(slug, locale, currency);
   if (!event) notFound();
 
-  const price = Number(event.price);
+  const resolved = event.resolved_price;
+  const price = resolved ? resolved.price : Number(event.price);
+  const currencySymbol = resolved?.symbol ?? "$";
+  const currencyCode = resolved?.currency_code ?? "USD";
   const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   const speakers = Array.isArray(event.speakers) ? event.speakers.filter(isRecord) : [];
   const agenda = Array.isArray(event.agenda) ? event.agenda.filter(isRecord) : [];
@@ -110,7 +116,7 @@ export default async function EventDetailPage({
                 {event.event_type === "in_person" ? "In Person" : event.event_type === "hybrid" ? "Hybrid" : "Online"}
               </span>
               <span className="text-xs font-bold px-3 py-1 rounded-full bg-white/10 text-white">
-                {price > 0 ? `$${price.toLocaleString()}` : "Free"}
+                {price > 0 ? `${currencySymbol}${price.toLocaleString()} ${currencyCode}` : "Free"}
               </span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-display font-black text-white leading-tight mb-3 max-w-3xl">
@@ -200,6 +206,8 @@ export default async function EventDetailPage({
               <EventRegisterForm
                 eventId={event.id}
                 price={price}
+                currencySymbol={currencySymbol}
+                currencyCode={resolved?.is_converted ? currencyCode : undefined}
                 alreadyRegistered={registered === "1"}
                 hasEnded={new Date(event.end_at) < new Date()}
               />

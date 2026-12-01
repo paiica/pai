@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Users, Search, UserPlus, Mail, Phone, MapPin, Trash2, X, Loader2, CheckCircle2 } from "lucide-react";
@@ -27,7 +27,15 @@ function AddStudentModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   const [bulkText, setBulkText] = useState("");
   const [existingEmail, setExistingEmail] = useState("");
   const [saving, setSaving] = useState(false);
-  const [results, setResults] = useState<{ email: string; status: string }[] | null>(null);
+  const [results, setResults] = useState<{ email: string; status: string; email_sent?: boolean; email_error?: string }[] | null>(null);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   const bulkEmails = parseEmails(bulkText);
 
@@ -86,9 +94,16 @@ function AddStudentModal({ onClose, onDone }: { onClose: () => void; onDone: () 
     added: "added",
   };
 
+  function statusLabel(r: { status: string; email_sent?: boolean; email_error?: string }) {
+    if (r.status === "invited" && r.email_sent === false) {
+      return `invited, but the invite email failed to send${r.email_error ? ` (${r.email_error})` : ""}`;
+    }
+    return STATUS_LABEL[r.status] ?? r.status;
+  }
+
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between mb-4">
           <h3 className="font-display font-black text-navy-900 text-lg">Add Student</h3>
           <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600">
@@ -100,13 +115,16 @@ function AddStudentModal({ onClose, onDone }: { onClose: () => void; onDone: () 
           <div>
             <p className="font-semibold text-navy-900 mb-3 text-sm">Results</p>
             <ul className="space-y-2 mb-5">
-              {results.map((r) => (
-                <li key={r.email} className="flex items-center gap-2 text-sm">
-                  <CheckCircle2 size={14} className="text-emerald-500 flex-shrink-0" />
-                  <span className="text-slate-700">{r.email}</span>
-                  <span className="text-xs text-slate-400">{STATUS_LABEL[r.status] ?? r.status}</span>
-                </li>
-              ))}
+              {results.map((r) => {
+                const emailFailed = r.status === "invited" && r.email_sent === false;
+                return (
+                  <li key={r.email} className="flex items-center gap-2 text-sm">
+                    <CheckCircle2 size={14} className={`flex-shrink-0 ${emailFailed ? "text-amber-500" : "text-emerald-500"}`} />
+                    <span className="text-slate-700">{r.email}</span>
+                    <span className={`text-xs ${emailFailed ? "text-amber-600" : "text-slate-400"}`}>{statusLabel(r)}</span>
+                  </li>
+                );
+              })}
             </ul>
             <button onClick={onClose} className="btn-primary w-full justify-center">Done</button>
           </div>

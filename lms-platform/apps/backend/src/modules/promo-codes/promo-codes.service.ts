@@ -83,12 +83,27 @@ export class PromoCodesService {
     return { valid: true, discount_amount, message: `${promo.discount_type === "percentage" ? val + "% off" : "$" + val + " off"} applied`, promo_id: promo.id };
   }
 
+  // The WHERE clause's cap check and the increment happen as a single
+  // atomic UPDATE statement — Postgres row-locks the target row for the
+  // duration of the statement, so two concurrent redemptions of a
+  // max_uses-limited code can never both see "under the cap" and both
+  // succeed (the second one's WHERE re-evaluates against the first one's
+  // already-committed used_count). Without this, validate() + a separate
+  // increment left a TOCTOU window wide enough for a shared single-use
+  // code to be redeemed by many concurrent requests at once.
   async incrementUsed(promoId: string, userId?: string) {
     const result = await this.prisma.$executeRawUnsafe(
-      `UPDATE lms.promo_codes SET used_count = used_count + 1, updated_at = now() WHERE id = $1`,
+      `UPDATE lms.promo_codes SET used_count = used_count + 1, updated_at = now()
+       WHERE id = $1 AND (max_uses IS NULL OR used_count < max_uses)`,
       promoId
     );
     if (result === 0) {
+      const exists = await this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT id FROM lms.promo_codes WHERE id = $1`, promoId,
+      );
+      if (exists.length > 0) {
+        throw new BadRequestException("Promo code usage limit reached");
+      }
       // Not a general promo code — must be an affiliate code instead.
       await this.prisma.affiliatePromoCode.updateMany({
         where: { id: promoId },

@@ -23,9 +23,9 @@ export class SiteSettingsController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Get all site settings (admin)" })
+  @ApiOperation({ summary: "Get all site settings (admin) — live secrets masked" })
   getAll() {
-    return this.service.getAll();
+    return this.service.getAllForAdmin();
   }
 
   @Patch()

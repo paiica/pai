@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
-  Building2, Plus, Loader2, Check, X, UserPlus, Users2,
+  Building2, Plus, Loader2, Check, X, UserPlus, Users2, AlertCircle, RefreshCw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -51,7 +51,7 @@ function toDateInputValue(iso: string | null): string {
 export default function OrganizationsPage() {
   const { accessToken } = useAuthStore();
 
-  const { data: raw, mutate } = useSWR(
+  const { data: raw, isLoading, error, mutate } = useSWR(
     accessToken ? ["/admin/organizations", accessToken] : null,
     ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r)
   );
@@ -64,6 +64,15 @@ export default function OrganizationsPage() {
   const [adminModalOrg, setAdminModalOrg] = useState<Organization | null>(null);
   const [adminForm, setAdminForm] = useState(EMPTY_ADMIN);
   const [provisioning, setProvisioning] = useState(false);
+
+  useEffect(() => {
+    if (!adminModalOrg) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setAdminModalOrg(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [adminModalOrg]);
 
   async function createOrg() {
     if (!form.name.trim()) { toast.error("Organization name is required"); return; }
@@ -189,7 +198,17 @@ export default function OrganizationsPage() {
         </div>
       )}
 
-      {orgs.length === 0 ? (
+      {isLoading ? (
+        <div className="card p-12 flex justify-center"><Loader2 className="animate-spin text-slate-300" size={24} /></div>
+      ) : error ? (
+        <div className="card p-12 text-center">
+          <AlertCircle size={32} className="text-red-300 mx-auto mb-3" />
+          <p className="text-slate-600 text-sm font-semibold">Could not load organizations</p>
+          <button onClick={() => mutate()} className="btn-outline !py-1.5 !px-4 !text-xs mx-auto mt-4">
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
+      ) : orgs.length === 0 ? (
         <div className="card p-12 text-center">
           <Building2 size={32} className="text-slate-200 mx-auto mb-3" />
           <p className="font-semibold text-slate-500">No organizations yet</p>
@@ -310,7 +329,7 @@ export default function OrganizationsPage() {
       {/* ── Provision org admin modal ─────────────────────────────────────────── */}
       {adminModalOrg && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Add Org Admin</h3>
             <p className="text-sm text-slate-500 mb-5">For {adminModalOrg.name}</p>
             <div className="space-y-3 mb-5">

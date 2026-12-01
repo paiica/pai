@@ -117,6 +117,11 @@ export class EventCheckoutDto {
   @IsString()
   @MaxLength(60)
   promo_code?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(3)
+  currency?: string;
 }
 
 export class RenewalCheckoutDto {

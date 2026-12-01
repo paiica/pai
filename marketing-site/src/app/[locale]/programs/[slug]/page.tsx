@@ -13,6 +13,7 @@ import {
   CheckCircle2, GraduationCap, ChevronRight, Star,
   Award, Quote, Clock, Layers, Briefcase,
 } from "lucide-react";
+import { getCurrencyCookie } from "@/lib/currency";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -44,6 +45,7 @@ type Program = {
   learning_outcomes: string[]; target_audience: string[]; prerequisites: string[];
   duration_weeks?: number | null; estimated_hours?: number | null; level: string; thumbnail_url?: string;
   status: string; price: number; currency: string;
+  resolved_price?: { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
   faqs_json: FaqItem[]; testimonials: Testimonial[]; marketing_meta?: MarketingMeta;
   certificate_title?: string; certificate_description?: string;
   courses: CourseRef[];
@@ -53,20 +55,20 @@ type Program = {
 
 const LEVEL_LABEL_KEYS: Record<string, string> = { beginner: "levelBeginner", intermediate: "levelIntermediate", advanced: "levelAdvanced" };
 
-async function getProgram(slug: string, locale: string): Promise<Program | null> {
+async function getProgram(slug: string, locale: string, currency?: string): Promise<Program | null> {
   try {
-    const res = await fetch(`${API}/programs/${slug}?lang=${locale}`, { cache: "no-store" });
+    const res = await fetch(`${API}/programs/${slug}?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" });
     if (!res.ok) return null;
     const json = await res.json();
     return json?.data ?? json ?? null;
   } catch { return null; }
 }
 
-async function getRelatedPrograms(slugs: string[], locale: string): Promise<Program[]> {
+async function getRelatedPrograms(slugs: string[], locale: string, currency?: string): Promise<Program[]> {
   if (!slugs.length) return [];
   const results = await Promise.all(
     slugs.map((s) =>
-      fetch(`${API}/programs/${s}?lang=${locale}`, { cache: "no-store" })
+      fetch(`${API}/programs/${s}?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => j?.data ?? j ?? null)
         .catch(() => null)
@@ -96,11 +98,16 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function ProgramDetailPage({ params }: { params: Promise<{ locale: string; slug: string }> }) {
   const { locale, slug } = await params;
-  const program = await getProgram(slug, locale);
+  const currency = await getCurrencyCookie();
+  const program = await getProgram(slug, locale, currency);
   if (!program || program.status !== "published") notFound();
 
   const t  = await getTranslations("ProgramDetail");
   const tc = await getTranslations("Common");
+
+  const resolved = program.resolved_price;
+  const programPrice = resolved ? resolved.price : Number(program.price);
+  const currencySymbol = resolved?.symbol ?? "$";
 
   const learningOutcomes = safeArray<string>(program.learning_outcomes);
   const targetAudience   = safeArray<string>(program.target_audience);
@@ -123,7 +130,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
   const requiredCount = courses.filter((c) => c.is_required).length;
   const electiveCount = courses.length - requiredCount;
 
-  const relatedPrograms = await getRelatedPrograms(safeArray<string>(program.related_slugs), locale);
+  const relatedPrograms = await getRelatedPrograms(safeArray<string>(program.related_slugs), locale, currency);
 
   // Only jump to sections that actually have content, per the program's real data.
   const sections = [
@@ -138,7 +145,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
   return (
     <>
       <Navbar />
-      <StickyEnrollBar title={program.title} price={Number(program.price)} programId={program.id} />
+      <StickyEnrollBar title={program.title} price={programPrice} programId={program.id} currencySymbol={currencySymbol} />
 
       <main>
         {/* ── HERO ── */}
@@ -209,7 +216,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
               {/* Enrollment card */}
               <div id="enroll" className="bg-white rounded-2xl p-7 shadow-xl border border-sand-200">
                 <div className="text-4xl font-display font-black text-ink-900 mb-0.5">
-                  {Number(program.price) === 0 ? t("free") : `$${Number(program.price).toLocaleString()}`}
+                  {programPrice === 0 ? t("free") : `${currencySymbol}${programPrice.toLocaleString()}`}
                 </div>
                 <div className="text-ink-900 text-sm mb-5">{t("oneTimeFee")}</div>
                 <div className="space-y-2.5 mb-6">
@@ -226,7 +233,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
                     </div>
                   ))}
                 </div>
-                <ProgramCTAButton programId={program.id} title={program.title} price={Number(program.price)} />
+                <ProgramCTAButton programId={program.id} title={program.title} price={programPrice} currencyCode={resolved?.currency_code} currencySymbol={currencySymbol} />
                 <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
                   🔒 {t("secureCheckout")}
                 </div>
@@ -505,7 +512,9 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
                     <p className="text-xs text-slate-500 leading-relaxed flex-1 mb-4">{r.short_description}</p>
                     <div className="flex items-center justify-between">
                       <span className="text-lg font-display font-black text-ink-900">
-                        {Number(r.price) === 0 ? t("free") : `$${Number(r.price).toLocaleString()}`}
+                        {(r.resolved_price?.price ?? Number(r.price)) === 0
+                          ? t("free")
+                          : `${r.resolved_price?.symbol ?? "$"}${(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}`}
                       </span>
                       <Link href={`/programs/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs">
                         {t("learnMore")}
@@ -526,7 +535,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
               {socialProof && <p className="text-white/70 text-base mb-8">{socialProof}</p>}
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <a href="#enroll" className="btn-primary !py-4 !px-8 !text-base justify-center">
-                  <GraduationCap size={18} /> {t("enrollNow")}{Number(program.price) > 0 ? ` — $${Number(program.price).toLocaleString()}` : ""}
+                  <GraduationCap size={18} /> {t("enrollNow")}{programPrice > 0 ? ` — ${currencySymbol}${programPrice.toLocaleString()}` : ""}
                 </a>
                 <Link href="/programs" className="btn-outline-white !py-4 !px-8 !text-base justify-center">
                   {t("viewAllPrograms")}

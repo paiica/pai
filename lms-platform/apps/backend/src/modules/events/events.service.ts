@@ -6,6 +6,7 @@ import { localize, localizeMany } from "../../common/utils/localize";
 import { CreateEventDto } from "./dto/create-event.dto";
 import { UpdateEventDto } from "./dto/update-event.dto";
 import { RegisterEventDto } from "./dto/register-event.dto";
+import { CurrencyService } from "../currency/currency.service";
 
 const EVENT_LOCALIZED_FIELDS = ["title", "subtitle", "summary", "description", "topics", "agenda"];
 
@@ -15,23 +16,36 @@ export class EventsService {
     private prisma: PrismaService,
     private mail: MailService,
     private translationsService: TranslationsService,
+    private currencyService: CurrencyService,
   ) {}
 
   // ─── Public ────────────────────────────────────────────────────────────
 
-  async findAllPublished(lang?: string) {
+  // Events don't have a regional_prices override column like courses/certs —
+  // an event is always actually charged in event.currency (see
+  // payments.service.ts createEventCheckoutSession), never per-visitor. This
+  // resolved_price is display-only: a live FX estimate so a visitor who's
+  // chosen a different site-wide currency doesn't see an unconverted number
+  // right after browsing converted prices everywhere else on the site.
+  async findAllPublished(lang?: string, currency?: string) {
     const events = await this.prisma.event.findMany({
       where: { status: "published" },
       orderBy: { start_at: "asc" },
       include: { _count: { select: { registrations: { where: { status: "registered" } } } } },
     });
-    return localizeMany(events, lang, EVENT_LOCALIZED_FIELDS);
+    const localized = localizeMany(events, lang, EVENT_LOCALIZED_FIELDS);
+    return Promise.all(localized.map(async (e) => ({
+      ...e,
+      resolved_price: await this.currencyService.resolvePrice(Number(e.price), null, undefined, currency),
+    })));
   }
 
-  async findBySlug(slug: string, lang?: string) {
+  async findBySlug(slug: string, lang?: string, currency?: string) {
     const event = await this.prisma.event.findUnique({ where: { slug } });
     if (!event || event.status !== "published") throw new NotFoundException("Event not found");
-    return localize(event, lang, EVENT_LOCALIZED_FIELDS);
+    const localized = localize(event, lang, EVENT_LOCALIZED_FIELDS);
+    const resolved_price = await this.currencyService.resolvePrice(Number(event.price), null, undefined, currency);
+    return { ...localized, resolved_price };
   }
 
   // ─── Registration (free events — no Stripe) ───────────────────────────

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
@@ -53,9 +54,14 @@ export default function LoginPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
-            Password
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
+              Password
+            </label>
+            <Link href="/forgot-password" className="text-xs font-semibold text-teal-600 hover:text-teal-700">
+              Forgot password?
+            </Link>
+          </div>
           <div className="relative">
             <input
               className={`${inputCls} pr-12`}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -353,6 +353,18 @@ function AffiliateCodesTab() {
   const [form, setForm] = useState(EMPTY_AFFILIATE);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState({ discount_type: "percentage", discount_value: "", expires_at: "", max_uses: "", description: "" });
+  const [editSaving, setEditSaving] = useState(false);
+
+  useEffect(() => {
+    if (!editing) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setEditing(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editing]);
 
   const { data: codesData, mutate } = useSWR(
     accessToken
@@ -415,6 +427,36 @@ function AffiliateCodesTab() {
       toast.success("Deleted"); mutate();
     } catch { toast.error("Failed to delete"); }
     finally { setDeletingId(null); }
+  }
+
+  function openEdit(code: any) {
+    setEditing(code);
+    setEditForm({
+      discount_type: code.discount_type,
+      discount_value: String(code.discount_value),
+      expires_at: code.expires_at ? code.expires_at.slice(0, 10) : "",
+      max_uses: code.max_uses != null ? String(code.max_uses) : "",
+      description: code.description ?? "",
+    });
+  }
+
+  async function handleSaveEdit() {
+    if (!editing || !editForm.discount_value) { toast.error("Discount value is required"); return; }
+    setEditSaving(true);
+    try {
+      await api.patch(`/admin/affiliates/promo-codes/${editing.id}`, {
+        discount_type: editForm.discount_type,
+        discount_value: parseFloat(editForm.discount_value),
+        expires_at: editForm.expires_at || null,
+        max_uses: editForm.max_uses ? parseInt(editForm.max_uses) : null,
+        description: editForm.description || undefined,
+      }, accessToken!);
+      toast.success("Promo code updated");
+      setEditing(null);
+      mutate();
+    } catch (err: any) {
+      toast.error(err.message ?? "Failed to update");
+    } finally { setEditSaving(false); }
   }
 
   return (
@@ -577,10 +619,15 @@ function AffiliateCodesTab() {
                       </button>
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => handleDelete(c.id)} disabled={deletingId === c.id}
-                        className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:opacity-40">
-                        {deletingId === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-navy-700">
+                          <Edit3 size={13} />
+                        </button>
+                        <button onClick={() => handleDelete(c.id)} disabled={deletingId === c.id}
+                          className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:opacity-40">
+                          {deletingId === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -598,6 +645,50 @@ function AffiliateCodesTab() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {editing && (
+        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <h3 className="font-display font-black text-navy-900 text-lg">Edit Code</h3>
+                <p className="font-mono text-sm text-slate-500">{editing.code}</p>
+              </div>
+              <button onClick={() => setEditing(null)} aria-label="Close" className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <select className="input-base !text-sm !w-auto" value={editForm.discount_type}
+                  onChange={(e) => setEditForm((f) => ({ ...f, discount_type: e.target.value }))}>
+                  <option value="percentage">% off</option>
+                  <option value="fixed">$ off</option>
+                </select>
+                <input type="number" min="0" className="input-base !text-sm flex-1" value={editForm.discount_value}
+                  onChange={(e) => setEditForm((f) => ({ ...f, discount_value: e.target.value }))}
+                  placeholder="Discount value" />
+              </div>
+              <input className="input-base !text-sm w-full" value={editForm.description}
+                onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+                placeholder="Description (optional)" />
+              <div className="flex items-center gap-2">
+                <input type="date" className="input-base !text-sm flex-1" value={editForm.expires_at}
+                  onChange={(e) => setEditForm((f) => ({ ...f, expires_at: e.target.value }))} />
+                <input type="number" min="0" className="input-base !text-sm flex-1" value={editForm.max_uses}
+                  onChange={(e) => setEditForm((f) => ({ ...f, max_uses: e.target.value }))}
+                  placeholder="Max uses" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-5">
+              <button onClick={() => setEditing(null)} className="btn-outline !py-1.5 !px-4 !text-xs">Cancel</button>
+              <button onClick={handleSaveEdit} disabled={editSaving} className="btn-primary !py-1.5 !px-4 !text-xs disabled:opacity-60">
+                {editSaving ? <Loader2 size={13} className="animate-spin" /> : "Save Changes"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

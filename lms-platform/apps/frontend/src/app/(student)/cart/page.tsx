@@ -160,6 +160,14 @@ export default function CartPage() {
     const res  = await api.post<any>(endpoint, body, token) as any;
     const data = res?.data ?? res;
     if (data.checkout_url) {
+      // The success page's auto-continue (for a 2nd+ paid item) is a fresh
+      // page load after the Stripe round trip — it has no access to this
+      // component's `promoCode` state, so without persisting it here the
+      // promo code would silently apply to only the first item.
+      try {
+        if (promoCode.trim()) sessionStorage.setItem("paii_pending_promo", promoCode.trim());
+        else sessionStorage.removeItem("paii_pending_promo");
+      } catch { /* storage unavailable — non-critical */ }
       window.location.href = data.checkout_url;
       return "redirected";
     }

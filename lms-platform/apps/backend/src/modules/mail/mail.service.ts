@@ -26,6 +26,9 @@ export class MailService {
     const fromName = config.get<string>("EMAIL_FROM_NAME", "Professional Artificial Intelligence Institute");
     const fromAddr = config.get<string>("EMAIL_FROM", "noreply@paii.ca");
     this.envFrom = `${fromName} <${fromAddr}>`;
+    if (!config.get<string>("FRONTEND_URL") && config.get<string>("NODE_ENV") === "production") {
+      this.logger.error("FRONTEND_URL is not set in production — email links will point at localhost.");
+    }
     this.frontendUrl = config.get<string>("FRONTEND_URL", "http://localhost:3001");
     this.professorUrl = config.get<string>("PROFESSOR_URL", "https://professors.paii.ca");
     this.supportEmail = config.get<string>("SUPPORT_EMAIL", "support@paii.ca");

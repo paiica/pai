@@ -6,6 +6,7 @@ import { X, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 
 const LMS = process.env.NEXT_PUBLIC_LMS_URL || "https://learn.paii.ca";
+const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
 export default function LoginModal({
   onClose,
@@ -31,12 +32,24 @@ export default function LoginModal({
         onSuccess();
         onClose();
       } else {
-        const params = new URLSearchParams({
-          t: result.accessToken,
-          r: result.refreshToken,
-          u: encodeURIComponent(JSON.stringify(result.user)),
-        });
-        window.location.href = `${LMS}/auth/sso?${params.toString()}`;
+        // Mint a one-time handoff ticket with the token `login()` just
+        // returned directly, rather than going through the auth context's
+        // own `ssoLink()` — its `accessToken` state may not have committed
+        // yet this same tick, and this avoids ever putting the real token
+        // in the URL (see ssoLink's own comment for why that mattered).
+        let next = "/dashboard";
+        try {
+          const ticketRes = await fetch(`${API}/auth/cross-app-ticket`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${result.accessToken}` },
+          });
+          const ticketData = await ticketRes.json();
+          if (!ticketRes.ok) throw new Error(ticketData?.message || "Failed to start handoff");
+          const { ticket } = ticketData.data ?? ticketData;
+          window.location.href = `${LMS}/sso/callback?${new URLSearchParams({ ticket, next }).toString()}`;
+        } catch {
+          window.location.href = `${LMS}${next}`;
+        }
       }
     } catch (err: any) {
       setError(err.message || t("loginFailed"));

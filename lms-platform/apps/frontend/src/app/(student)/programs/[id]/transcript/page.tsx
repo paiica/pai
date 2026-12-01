@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
@@ -37,6 +37,14 @@ function ShareModal({ transcriptId, token, onClose }: { transcriptId: string; to
 
   const shareList: any[] = Array.isArray(shares) ? shares : [];
   const activeShares = shareList.filter((s) => s.status === "active");
+
+  useEffect(() => {
+    function onKeydown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKeydown);
+    return () => document.removeEventListener("keydown", onKeydown);
+  }, [onClose]);
 
   function shareUrl(shareToken: string) {
     return `${MARKETING}/transcript/share/${shareToken}`;
@@ -75,7 +83,11 @@ function ShareModal({ transcriptId, token, onClose }: { transcriptId: string; to
 
   return (
     <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto">
+      <div
+        className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+      >
         <div className="flex items-center justify-between p-5 border-b border-slate-100">
           <h3 className="font-display font-black text-navy-900 text-lg">{tt("shareTranscript")}</h3>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600">

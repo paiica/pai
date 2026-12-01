@@ -7,6 +7,7 @@ import {
   ArrowLeft, Mail, Loader2, AlertCircle, RefreshCw, Users2, BookOpen,
   Send, Award, Compass,
 } from "lucide-react";
+import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -66,6 +67,20 @@ export default function ProfessorDetailPage({ params }: { params: Promise<{ id: 
 
   const detail = data?.data ?? data;
 
+  async function toggleActive() {
+    if (!detail) return;
+    const next = detail.profile.is_active ? "deactivate" : "activate";
+    const name = `${detail.profile.first_name} ${detail.profile.last_name}`.trim() || detail.profile.email;
+    if (next === "deactivate" && !confirm(`Disable access for ${name}? They won't be able to log in until re-enabled.`)) return;
+    try {
+      await api.patch(`/users/${id}/${next}`, {}, token);
+      toast.success(detail.profile.is_active ? "Access disabled" : "Access enabled");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed");
+    }
+  }
+
   if (isLoading) {
     return (
       <div className="p-10 text-center">
@@ -107,6 +122,12 @@ export default function ProfessorDetailPage({ params }: { params: Promise<{ id: 
             <span className={`badge ${profile.is_active ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
               {profile.is_active ? "Active" : "Disabled"}
             </span>
+            <button
+              onClick={toggleActive}
+              className="text-xs font-semibold text-slate-500 hover:text-navy-700 underline underline-offset-2"
+            >
+              {profile.is_active ? "Disable access" : "Enable access"}
+            </button>
           </div>
           <p className="text-sm text-slate-500 flex items-center gap-1 mt-0.5">
             <Mail size={12} /> {profile.email}

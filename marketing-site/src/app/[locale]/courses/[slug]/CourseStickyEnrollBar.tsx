@@ -5,9 +5,9 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 
 export default function CourseStickyEnrollBar({
-  title, price, lmsEnrollUrl,
+  title, price, lmsEnrollUrl, currencySymbol = "$",
 }: {
-  title: string; price: number; lmsEnrollUrl: string;
+  title: string; price: number; lmsEnrollUrl: string; currencySymbol?: string;
 }) {
   const t = useTranslations("CourseDetail");
   const [visible, setVisible] = useState(false);
@@ -31,10 +31,10 @@ export default function CourseStickyEnrollBar({
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
           <span className="text-white font-display font-black text-lg">
-            {price === 0 ? t("free") : `$${price.toLocaleString()}`}
+            {price === 0 ? t("free") : `${currencySymbol}${price.toLocaleString()}`}
           </span>
           <Link href={lmsEnrollUrl} className="btn-primary !py-2 !px-5 !text-sm">
-            {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: price.toLocaleString() })}
+            {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: `${currencySymbol}${price.toLocaleString()}` })}
           </Link>
         </div>
       </div>

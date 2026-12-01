@@ -12,7 +12,15 @@ export default function SsoCallbackPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const ticket = new URLSearchParams(window.location.search).get("ticket");
+    const params = new URLSearchParams(window.location.search);
+    const ticket = params.get("ticket");
+    // Only an internal relative path is ever honored — a `next` value is
+    // the one thing in this URL an attacker could still freely set (it's
+    // not secret like the ticket), so without this check a crafted link
+    // could use an otherwise-legitimate ticket exchange to bounce the
+    // victim to an attacker-controlled absolute URL right after login.
+    const nextRaw = params.get("next");
+    const next = nextRaw && nextRaw.startsWith("/") && !nextRaw.startsWith("//") ? nextRaw : "/dashboard";
     if (!ticket) {
       router.replace("/login");
       return;
@@ -29,7 +37,7 @@ export default function SsoCallbackPage() {
           refreshToken: refresh_token,
           _hasHydrated: true,
         });
-        router.replace("/dashboard");
+        router.replace(next);
       })
       .catch((err) => {
         setError(err instanceof ApiError ? err.message : t("genericError"));

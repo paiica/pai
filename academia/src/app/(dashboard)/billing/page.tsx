@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
@@ -113,6 +113,16 @@ export default function BillingPage() {
   const [openingPortal, setOpeningPortal] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState<{ packageId: string; packageName: string; amountDue: number } | null>(null);
+  const [invoiceLimit, setInvoiceLimit] = useState(10);
+
+  useEffect(() => {
+    if (!confirmModal) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setConfirmModal(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmModal]);
 
   const { data: billing, isLoading, mutate } = useSWR(
     accessToken && currentInstitutionId ? [`/institutions/${currentInstitutionId}/billing`, accessToken] : null,
@@ -156,6 +166,9 @@ export default function BillingPage() {
     try {
       const res: any = await api.get<any>(`/payments/institutions/${currentInstitutionId}/subscription/preview?package_id=${pkg.id}`, accessToken!);
       const previewData = res.data ?? res;
+      if (typeof previewData?.amount_due !== "number") {
+        throw new Error("Failed to preview plan change");
+      }
       setConfirmModal({ packageId: pkg.id, packageName: pkg.name, amountDue: previewData.amount_due });
     } catch (e: any) {
       toast.error(e.message ?? "Failed to preview plan change");
@@ -370,7 +383,7 @@ export default function BillingPage() {
           </p>
           <p className="text-xs text-slate-400 mb-4">Invoices and receipts for this institution's subscription</p>
           <div className="divide-y divide-slate-100">
-            {invoices.map((inv) => (
+            {invoices.slice(0, invoiceLimit).map((inv) => (
               <div key={inv.id} className="py-2.5 flex items-center justify-between text-sm gap-3">
                 <div className="min-w-0">
                   <p className="text-navy-900 truncate">{inv.description ?? "Institution subscription"}</p>
@@ -390,6 +403,11 @@ export default function BillingPage() {
               </div>
             ))}
           </div>
+          {invoices.length > invoiceLimit && (
+            <button onClick={() => setInvoiceLimit((n) => n + 10)} className="text-xs font-semibold text-teal-700 hover:underline mt-3">
+              Show more ({invoices.length - invoiceLimit} more)
+            </button>
+          )}
         </div>
       )}
 
@@ -434,7 +452,7 @@ export default function BillingPage() {
 
       {confirmModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6" role="dialog" aria-modal="true">
             <p className="font-display font-black text-navy-900 text-lg mb-2">Switch to {confirmModal.packageName}?</p>
             <p className="text-sm text-slate-600 mb-1">
               {confirmModal.amountDue >= 0

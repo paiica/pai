@@ -344,6 +344,11 @@
   },
   "Apply": {
     "draftRestored": "Nous avons restauré votre candidature en cours — reprenez là où vous vous étiez arrêté.",
+    "draftFoundNamed": "Bon retour, {name} — continuer votre candidature ?",
+    "draftFound": "Nous avons trouvé une candidature en cours sur cet appareil.",
+    "draftFoundBody": "Si ce n'est pas vous, choisissez « Recommencer » pour ne pas afficher les informations d'une autre personne.",
+    "draftResume": "Reprendre",
+    "draftStartFresh": "Recommencer",
     "stepPersonal": "Personnel",
     "stepProfessional": "Professionnel",
     "stepEducation": "Éducation",
@@ -576,6 +581,9 @@
     "toastEnrolled": "Inscrit à « {title} » !",
     "toastCheckoutFailedFallback": "Échec du paiement"
   },
+  "Checkout": {
+    "checkoutCancelled": "Le paiement a été annulé — aucun montant n'a été débité. Vous pouvez réessayer à tout moment."
+  },
   "CartSuccess": {
     "certHeading": "Paiement reçu !",
     "courseHeading": "Paiement réussi !",
@@ -589,7 +597,11 @@
     "startLearning": "Commencer l'apprentissage",
     "certifications": "Certifications",
     "trackProgress": "Suivre la progression",
-    "browseMoreCourses": "Parcourir plus de cours"
+    "browseMoreCourses": "Parcourir plus de cours",
+    "continuingNextItem": "Démarrage du paiement pour votre prochain article...",
+    "continueErrorTitle": "Impossible de démarrer le paiement pour votre prochain article",
+    "continueErrorBody": "Cet achat a bien été effectué, mais une erreur s'est produite lors du démarrage du paiement pour un autre article resté dans votre panier.",
+    "continueErrorCta": "Aller au panier"
   },
   "Certificates": {
     "enrolledBadge": "Inscrit",
@@ -638,6 +650,8 @@
   "CertificateDetail": {
     "awaitingInstitutionConfirmationTitle": "En attente de confirmation de votre université",
     "awaitingInstitutionConfirmationBody": "Aucun examen requis — {institution} confirmera que vous avez terminé son programme, et votre certificat PAII sera délivré automatiquement.",
+    "awaitingInstitutionConfirmationSince": "Inscrit depuis le {date}",
+    "awaitingInstitutionConfirmationHelp": "Cela prend plus de temps que prévu ? Contactez votre coordinateur de programme, ou écrivez-nous à",
     "yourUniversity": "votre université",
     "stepRequirements": "Exigences",
     "stepRequirementsDone": "Candidature soumise",
@@ -1109,6 +1123,7 @@
     "statusFailed": "Échoué",
     "statusRefunded": "Remboursé",
     "statusPartialRefund": "Remboursement partiel",
+    "contactSupport": "Contacter le support",
     "orderHistory": "Historique des commandes",
     "noOrdersYet": "Aucune commande pour le moment",
     "orderHistoryEmptyHint": "Votre historique de commandes apparaîtra ici après votre première inscription.",

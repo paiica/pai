@@ -6,6 +6,7 @@ import Footer from "@/components/layout/Footer";
 import { ArrowRight, ChevronRight, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import { getCurrencyCookie } from "@/lib/currency";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -41,9 +42,9 @@ const PROGRAM_THEMES = [
 const LEVEL_LABEL_KEYS: Record<string, string> = { beginner: "levelBeginner", intermediate: "levelIntermediate", advanced: "levelAdvanced" };
 type ProgramsT = (key: string, values?: Record<string, any>) => string;
 
-async function getPrograms(locale: string): Promise<{ items: any[]; failed: boolean }> {
+async function getPrograms(locale: string, currency?: string): Promise<{ items: any[]; failed: boolean }> {
   try {
-    const res = await fetch(`${API}/programs?lang=${locale}`, { cache: "no-store" });
+    const res = await fetch(`${API}/programs?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" });
     if (!res.ok) return { items: [], failed: true };
     const json = await res.json();
     const items: any[] = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
@@ -55,7 +56,9 @@ async function getPrograms(locale: string): Promise<{ items: any[]; failed: bool
 
 function ProgramCard({ program, idx, t }: { program: any; idx: number; t: ProgramsT }) {
   const theme = PROGRAM_THEMES[idx % PROGRAM_THEMES.length];
-  const price = Number(program.price);
+  const resolved = program.resolved_price;
+  const price = resolved ? resolved.price : Number(program.price);
+  const currencySymbol = resolved?.symbol ?? "$";
 
   return (
     <div className={cn(
@@ -104,7 +107,7 @@ function ProgramCard({ program, idx, t }: { program: any; idx: number; t: Progra
         </p>
         <div className="flex items-center justify-between gap-3">
           <span className={cn("text-sm font-bold flex-shrink-0", theme.dark ? "text-white" : "text-ink-900")}>
-            {price === 0 ? t("free") : `$${price.toLocaleString()}`}
+            {price === 0 ? t("free") : `${currencySymbol}${price.toLocaleString()}`}
           </span>
           <Link
             href={`/programs/${program.slug}`}
@@ -125,7 +128,8 @@ export default async function ProgramsListPage() {
   const locale = await getLocale();
   const t = await getTranslations("Programs");
   const tc = await getTranslations("Common");
-  const { items: programs, failed } = await getPrograms(locale);
+  const currency = await getCurrencyCookie();
+  const { items: programs, failed } = await getPrograms(locale, currency);
   const cms = await getCmsPage(locale);
 
   return (

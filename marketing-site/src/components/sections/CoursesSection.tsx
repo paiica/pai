@@ -15,6 +15,7 @@ type CourseCard = {
   description: string;
   price: string;
   compare_at_price: string | null;
+  resolved_price?: { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
   duration_hours: number;
   module_count: number;
   featured: string;
@@ -27,9 +28,12 @@ function CourseCardItem({ course }: { course: CourseCard }) {
   const t = useTranslations("CoursesSection");
   const modules = Math.max(0, Math.round(course.module_count || 0));
   const railSegments = Math.min(Math.max(modules, 1), 8);
-  const coursePrice = Number(course.price);
-  const compareAtPrice = course.compare_at_price != null ? Number(course.compare_at_price) : null;
+  const resolved = course.resolved_price;
+  const coursePrice = resolved ? resolved.price : Number(course.price);
+  const compareAtPrice = resolved ? resolved.compare_at_price : (course.compare_at_price != null ? Number(course.compare_at_price) : null);
   const isLaunchPricing = compareAtPrice != null && compareAtPrice > coursePrice;
+  const currencySymbol = resolved?.symbol ?? "$";
+  const currencyCode = resolved?.currency_code ?? "USD";
 
   return (
     <div className="relative flex-shrink-0 w-[85vw] max-w-[330px] h-[460px] rounded-2xl overflow-hidden flex flex-col bg-white border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300">
@@ -88,11 +92,12 @@ function CourseCardItem({ course }: { course: CourseCard }) {
           <div className="flex items-center justify-between">
             <span className="flex items-baseline gap-2">
               {isLaunchPricing && (
-                <span className="text-sm font-mono text-sand-400 line-through">${compareAtPrice!.toLocaleString()}</span>
+                <span className="text-sm font-mono text-sand-400 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
               )}
               <span className="text-xl font-mono font-bold text-ink-900">
-                {coursePrice === 0 ? t("free") : `$${coursePrice.toLocaleString()}`}
+                {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
               </span>
+              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-400">{currencyCode}</span>}
             </span>
             <Link
               href={`/courses/${course.slug}`}
@@ -121,7 +126,13 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
   const [apicourses, setApiCourses] = useState<CourseCard[] | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE}/prep-courses/featured?lang=${locale}`)
+    // The cookie is the source of truth read server-side by every other
+    // priced page (see lib/currency.ts) — mirrored here the same way
+    // TopBar reads it back, since this section fetches its own data
+    // client-side rather than receiving it from a server component.
+    const cookieMatch = document.cookie.match(/(?:^|; )paii_currency=([^;]+)/);
+    const currency = cookieMatch ? decodeURIComponent(cookieMatch[1]) : undefined;
+    fetch(`${API_BASE}/prep-courses/featured?lang=${locale}${currency ? `&currency=${currency}` : ""}`)
       .then((r) => r.json())
       .then((r) => {
         const items: any[] = Array.isArray(r.data) ? r.data : Array.isArray(r) ? r : [];
@@ -132,6 +143,7 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
           description: c.subtitle || c.description || "",
           price: c.price != null ? String(Math.round(Number(c.price))) : "0",
           compare_at_price: c.compare_at_price != null ? String(Math.round(Number(c.compare_at_price))) : null,
+          resolved_price: c.resolved_price,
           duration_hours: Number(c.duration_hours) || 0,
           module_count: Number(c.module_count) || 0,
           featured: "true",

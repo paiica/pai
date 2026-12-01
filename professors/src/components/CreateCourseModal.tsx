@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -34,6 +34,14 @@ export function CreateCourseModal({ onClose }: { onClose: () => void }) {
   const [visibility, setVisibility] = useState<"private" | "public">("private");
   const [termId, setTermId] = useState("");
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   // Only fetched/shown for professors who actually belong to an institution
   // — an independent professor sees exactly the same modal as before.
@@ -78,7 +86,7 @@ export function CreateCourseModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[85vh] overflow-y-auto">
         <div className="flex items-start justify-between mb-1">
           <h3 className="font-display font-black text-navy-900 text-lg">Create a Course</h3>
           <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600">

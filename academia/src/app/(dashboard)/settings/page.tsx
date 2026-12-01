@@ -244,12 +244,33 @@ function SsoSection({ institutionCode }: { institutionCode: string }) {
   const [form, setForm] = useState({ issuer_url: "", client_id: "", client_secret: "", is_enabled: false });
   const [saving, setSaving] = useState(false);
 
+  // Fixed for every institution — the IdP redirects here after login, and
+  // this exact URL has to be registered as an allowed redirect URI in
+  // whatever identity provider the admin configures below (Google
+  // Workspace/Entra ID/Okta all reject a callback with "redirect_uri
+  // mismatch" if this isn't registered first). NEXT_PUBLIC_API_URL has to
+  // match the backend's own API_BASE_URL for anything in this app to work
+  // at all, so it's safe to compute this client-side rather than fetching it.
+  const callbackUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1"}/sso/callback`;
+
+  function copySsoCallback() {
+    navigator.clipboard.writeText(callbackUrl);
+    toast.success("Copied");
+  }
+
   useEffect(() => {
     if (sso) setForm({ issuer_url: sso.issuer_url, client_id: sso.client_id, client_secret: "", is_enabled: sso.is_enabled });
   }, [sso]);
 
   async function save() {
     if (!form.issuer_url.trim() || !form.client_id.trim()) { toast.error("Issuer URL and Client ID are required"); return; }
+    try {
+      const parsed = new URL(form.issuer_url.trim());
+      if (parsed.protocol !== "https:") throw new Error();
+    } catch {
+      toast.error("Issuer URL must be a valid https:// URL");
+      return;
+    }
     if (!sso?.has_client_secret && !form.client_secret.trim()) { toast.error("Client Secret is required"); return; }
     setSaving(true);
     try {
@@ -277,6 +298,15 @@ function SsoSection({ institutionCode }: { institutionCode: string }) {
         Let your students/staff sign in with your own identity provider (Google Workspace, Microsoft Entra ID, Okta, etc.)
         instead of a PAII password. Your institution code for the SSO login screen is <span className="font-mono font-semibold text-navy-700">{institutionCode}</span>.
       </p>
+
+      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Callback / Redirect URI</p>
+        <p className="text-xs text-slate-400 mb-1.5">Register this exact URL in your identity provider's app settings before saving below — logins will fail with a redirect-mismatch error otherwise.</p>
+        <div className="flex items-center gap-1.5">
+          <span className="font-mono text-xs text-navy-800 break-all">{callbackUrl}</span>
+          <button onClick={() => copySsoCallback()} className="text-slate-400 hover:text-navy-600 flex-shrink-0"><Copy size={12} /></button>
+        </div>
+      </div>
 
       <div>
         <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Issuer URL</label>

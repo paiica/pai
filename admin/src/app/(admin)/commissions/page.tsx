@@ -37,8 +37,13 @@ function StatCard({
   );
 }
 
+// AffiliateCommission has no currency column — sale_amount/amount are
+// always converted to USD before being stored (payments.service.ts's
+// _handleAffiliateCommission), regardless of what currency the underlying
+// sale was actually charged in. CAD here mislabeled every commission
+// amount — USD is the one that's actually always correct.
 function fmt(n: number) {
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 2 }).format(n);
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n);
 }
 
 export default function CommissionsPage() {

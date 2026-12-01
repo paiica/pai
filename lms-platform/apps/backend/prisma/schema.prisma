@@ -571,6 +571,25 @@ model PasswordReset {
   @@schema("lms")
 }
 
+// Replay-protection for the short-lived signed-JWT "ticket" pattern used by
+// SSO tickets and exam tokens (AuthService.issueSsoTicket/generateExamToken)
+// — those tokens are stateless and self-verifying (signature + expiry), so
+// without this they could be redeemed any number of times within their
+// validity window. One row per `jti` actually exchanged; the unique
+// constraint on `jti` is what makes a race between two concurrent exchange
+// attempts of the SAME ticket resolve to exactly one winner. `expires_at`
+// mirrors the token's own expiry purely so a future cleanup job has a safe
+// cutoff — rows are never read by expiry, only ever looked up by `jti`.
+model ConsumedToken {
+  id          String   @id @default(uuid())
+  jti         String   @unique
+  expires_at  DateTime
+  consumed_at DateTime @default(now())
+
+  @@map("consumed_tokens")
+  @@schema("lms")
+}
+
 // ─────────────────────────────────────────────
 // CERTIFICATIONS & CURRICULUM
 // ─────────────────────────────────────────────

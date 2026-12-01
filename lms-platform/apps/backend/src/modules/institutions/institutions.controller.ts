@@ -86,6 +86,14 @@ export class InstitutionsController {
     return this.service.adminUpdate(id, dto);
   }
 
+  @Delete("admin/institutions/:id")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: delete an institution — only allowed if it has no members, courses, subscription, or revenue history" })
+  adminDeleteInstitution(@CurrentUser("id") userId: string, @Param("id") id: string) {
+    return this.service.adminDeleteInstitution(id, userId);
+  }
+
   @Post("admin/institutions/:id/domains")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
@@ -108,6 +116,18 @@ export class InstitutionsController {
   @ApiOperation({ summary: "Admin: provision the first owner account for an institution" })
   adminProvisionOwner(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { email: string; first_name: string; last_name: string }) {
     return this.service.adminProvisionOwner(id, dto, userId);
+  }
+
+  // The institution-side resend route (further down) requires someone to
+  // already be logged in at that institution — no help if the very first
+  // invite email (owner included) never arrived. This gives PAII staff a
+  // way to retry without that chicken-and-egg problem.
+  @Post("admin/institutions/:id/memberships/:membershipId/resend-invite")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: resend a still-pending invite's password-setup email" })
+  adminResendInvite(@CurrentUser("id") userId: string, @Param("id") id: string, @Param("membershipId") membershipId: string) {
+    return this.service.resendProfessorInvite(id, membershipId, userId);
   }
 
   @Get("admin/institutions/:id/certification-deals")
@@ -299,6 +319,14 @@ export class InstitutionsController {
   @ApiOperation({ summary: "Institution admin: suspend a professor's membership" })
   removeProfessor(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string, @Param("membershipId") membershipId: string) {
     return this.service.removeProfessor(institutionId, membershipId, userId);
+  }
+
+  @Delete("institutions/:institutionId/professors/:membershipId/permanent")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: permanently delete a professor's membership — blocked if they've authored any courses here" })
+  deleteProfessor(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string, @Param("membershipId") membershipId: string) {
+    return this.service.deleteProfessor(institutionId, membershipId, userId);
   }
 
   @Get("institutions/:institutionId/students")

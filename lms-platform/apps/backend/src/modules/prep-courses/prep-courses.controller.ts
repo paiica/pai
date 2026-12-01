@@ -212,8 +212,8 @@ export class PrepCoursesController {
   @Public()
   @Get("recommended-by-cert/:certificationId")
   @ApiOperation({ summary: "Get courses recommended for a certification" })
-  getRecommendedByCert(@Param("certificationId") certificationId: string) {
-    return this.service.getRecommendedCoursesByCert(certificationId);
+  getRecommendedByCert(@Param("certificationId") certificationId: string, @Query("currency") currency?: string) {
+    return this.service.getRecommendedCoursesByCert(certificationId, currency);
   }
 
   @OptionalAuth()

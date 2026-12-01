@@ -227,8 +227,8 @@ export default function TopBar({
             )}
 
             {/* Cart */}
-            <a
-              href={ssoLink("/cart")}
+            <button
+              onClick={async () => { window.location.href = await ssoLink("/cart"); }}
               className="relative flex items-center gap-2 text-white/60 hover:text-white text-[13px] font-medium transition-colors"
             >
               <ShoppingCart size={16} />
@@ -238,7 +238,7 @@ export default function TopBar({
                   {count}
                 </span>
               )}
-            </a>
+            </button>
 
             <div className="h-4 w-px bg-white/10" />
 
@@ -264,13 +264,12 @@ export default function TopBar({
                       <p className="text-[13px] font-semibold text-ink-900 truncate">{user.profile?.first_name} {user.profile?.last_name}</p>
                       <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
                     </div>
-                    <a
-                      href={ssoLink("/dashboard")}
-                      onClick={() => setMenuOpen(false)}
-                      className="flex items-center gap-2 px-3.5 py-2.5 text-sm text-ink-900 hover:bg-sand-50 transition-colors"
+                    <button
+                      onClick={async () => { setMenuOpen(false); window.location.href = await ssoLink("/dashboard"); }}
+                      className="w-full flex items-center gap-2 px-3.5 py-2.5 text-sm text-ink-900 hover:bg-sand-50 transition-colors"
                     >
                       <ExternalLink size={13} /> {t("myLearningPortal")}
-                    </a>
+                    </button>
                     <button
                       onClick={() => { logout(); setMenuOpen(false); }}
                       className="w-full flex items-center gap-2 px-3.5 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"

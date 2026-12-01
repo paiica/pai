@@ -57,7 +57,16 @@ interface AuthState {
 // live: this silently dropped logout-sync every time). Wait for the sync
 // page's own "done" postMessage instead, with a timeout fallback so a
 // blocked or unusually slow load can't leave the iframe stuck forever.
-function syncViaIframe(url: string) {
+//
+// `payload`, when given (the login-sync case), is handed to the iframe via
+// postMessage rather than baked into its `src` URL. The access/refresh
+// tokens and profile JSON used to ride in the iframe's query string, which
+// meant every login wrote live session credentials into the marketing
+// site's own server/CDN access logs. postMessage never touches a URL, a
+// server log, or a Referer header, so it closes that off. `targetOrigin`
+// must be the real destination origin (not "*") so the browser itself
+// refuses to deliver the payload if the iframe ever ends up somewhere else.
+function syncViaIframe(url: string, targetOrigin: string, payload?: Record<string, unknown>) {
   const iframe = document.createElement("iframe");
   iframe.src = url;
   iframe.style.display = "none";
@@ -73,7 +82,12 @@ function syncViaIframe(url: string) {
     // quick succession (e.g. login immediately followed by logout) would
     // have its completion message satisfy the wrong listener and get
     // removed early, reintroducing a narrower version of the onload race.
-    if (e.data?.type === "pai-sync-complete" && e.source === iframe.contentWindow) cleanup();
+    if (e.source !== iframe.contentWindow) return;
+    if (e.data?.type === "pai-sync-ready" && payload) {
+      iframe.contentWindow?.postMessage({ type: "pai-sync-data", ...payload }, targetOrigin);
+    } else if (e.data?.type === "pai-sync-complete") {
+      cleanup();
+    }
   }
   window.addEventListener("message", onMessage);
   setTimeout(cleanup, 4000);
@@ -119,9 +133,9 @@ export const useAuthStore = create<AuthState>()(
           // logout-sync silently never took effect while pointed at the
           // bare (redirecting) domain.
           const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://www.paii.ca";
-            const params = new URLSearchParams({ t: data.data.access_token, r: data.data.refresh_token });
-            params.set("u", JSON.stringify(data.data.user));
-            syncViaIframe(`${marketingUrl}/auth/login-sync?${params.toString()}`);
+            syncViaIframe(`${marketingUrl}/auth/login-sync`, marketingUrl, {
+              t: data.data.access_token, r: data.data.refresh_token, u: data.data.user,
+            });
           }
         } finally {
           set({ isLoading: false });
@@ -158,7 +172,7 @@ export const useAuthStore = create<AuthState>()(
           // logout-sync silently never took effect while pointed at the
           // bare (redirecting) domain.
           const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://www.paii.ca";
-          syncViaIframe(`${marketingUrl}/auth/logout-sync`);
+          syncViaIframe(`${marketingUrl}/auth/logout-sync`, marketingUrl);
         }
       },
 

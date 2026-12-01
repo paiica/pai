@@ -17,6 +17,25 @@ import { ConfirmUploadDto } from "./dto/confirm-upload.dto";
 
 const localUploadLogger = new Logger("LocalUploadFallback");
 
+// Mirrors PresignDto's ALLOWED_TYPES (presign.dto.ts) for the browser-direct-to-S3 path —
+// kept separate here since these routes buffer the file server-side instead of validating
+// a declared mime_type up front, so the actual multipart file must be checked itself.
+const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/plain",
+  "application/zip",
+];
+
+function allowMimeTypes(allowed: string[]) {
+  return (_req: any, file: Express.Multer.File, cb: (error: Error | null, acceptFile: boolean) => void) => {
+    if (allowed.includes(file.mimetype)) cb(null, true);
+    else cb(new BadRequestException(`Unsupported file type: ${file.mimetype}`), false);
+  };
+}
+
 // Custom in-memory storage that avoids importing multer v2 directly (ESM-only package).
 // Implements the multer StorageEngine contract: _handleFile buffers the stream,
 // _removeFile is a no-op. The buffer is merged into file.buffer by multer.
@@ -47,6 +66,9 @@ function saveLocally(file: Express.Multer.File): { filename: string; fileUrl: st
   const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extname(file.originalname)}`;
   writeFileSync(join(dir, filename), file.buffer);
 
+  if (process.env.NODE_ENV === "production" && !process.env.API_URL) {
+    localUploadLogger.error("API_URL is not set in production — generated upload URLs will point at localhost.");
+  }
   const baseUrl = process.env.API_URL || "http://localhost:4000";
   return { filename, fileUrl: `${baseUrl}/uploads/local/${filename}` };
 }
@@ -88,7 +110,11 @@ export class UploadsController {
 
   @Post("local")
   @ApiOperation({ summary: "Upload a general-purpose file (documents, avatars, banners) — R2 when configured, local disk fallback in dev" })
-  @UseInterceptors(FileInterceptor("file", { storage: RAM_STORAGE, limits: { fileSize: 50 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor("file", {
+    storage: RAM_STORAGE,
+    limits: { fileSize: 50 * 1024 * 1024 },
+    fileFilter: allowMimeTypes([...IMAGE_MIME_TYPES, ...DOCUMENT_MIME_TYPES]),
+  }))
   async uploadLocal(
     @UploadedFile() file: Express.Multer.File,
     @Query("purpose") purpose = "document",
@@ -124,7 +150,11 @@ export class UploadsController {
 
   @Post("content-image")
   @ApiOperation({ summary: "Upload an image for lesson content (block builder, rich text editors)" })
-  @UseInterceptors(FileInterceptor("file", { storage: RAM_STORAGE, limits: { fileSize: 15 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor("file", {
+    storage: RAM_STORAGE,
+    limits: { fileSize: 15 * 1024 * 1024 },
+    fileFilter: allowMimeTypes(IMAGE_MIME_TYPES),
+  }))
   async uploadContentImage(@UploadedFile() file: Express.Multer.File, @Query("purpose") purpose = "lesson_content") {
     if (!file) throw new BadRequestException("No file received");
     const folder = PURPOSE_FOLDERS[purpose] ?? DEFAULT_FOLDER;
@@ -134,7 +164,11 @@ export class UploadsController {
 
   @Post("document")
   @ApiOperation({ summary: "Upload a document — R2 when configured, local disk fallback in dev" })
-  @UseInterceptors(FileInterceptor("file", { storage: RAM_STORAGE, limits: { fileSize: 50 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor("file", {
+    storage: RAM_STORAGE,
+    limits: { fileSize: 50 * 1024 * 1024 },
+    fileFilter: allowMimeTypes([...IMAGE_MIME_TYPES, ...DOCUMENT_MIME_TYPES]),
+  }))
   async uploadDocument(@UploadedFile() file: Express.Multer.File, @Query("purpose") purpose = "document") {
     if (!file) throw new BadRequestException("No file received");
     const folder = PURPOSE_FOLDERS[purpose] ?? DEFAULT_FOLDER;

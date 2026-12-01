@@ -74,6 +74,8 @@ export default function SublessonOverlay({
       <div
         className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
       >
         <div className="sticky top-0 bg-white border-b border-slate-100 px-5 sm:px-6 py-4 flex items-start justify-between gap-3 z-10">
           <div className="min-w-0">

@@ -128,8 +128,8 @@ export class ProfessorStudentsService {
       await this.prisma.passwordReset.create({
         data: { user_id: user.id, token_hash: tokenHash, expires_at: new Date(Date.now() + 60 * 60 * 1000) },
       });
-      this.mail.sendStudentInvite({ to: user.email, firstName: user.profile?.first_name || "there", professorName, token }).catch(() => {});
-      return { email: user.email, status: "invited" as const };
+      const mailResult = await this.mail.sendStudentInvite({ to: user.email, firstName: user.profile?.first_name || "there", professorName, token });
+      return { email: user.email, status: "invited" as const, email_sent: mailResult.sent, email_error: mailResult.sent ? undefined : mailResult.reason };
     }
 
     if (rosterResult === "added") {

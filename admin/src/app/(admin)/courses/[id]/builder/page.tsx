@@ -2994,10 +2994,18 @@ function AiAssistantPanel({
 
   const anyBusy = lessonBusy || modBusy || courseBusy;
 
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !anyBusy) onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [anyBusy, onClose]);
+
   return (
     <>
       <div className="fixed inset-0 bg-black/20 z-30" onClick={anyBusy ? undefined : onClose} />
-      <div className="fixed right-0 top-0 h-full w-[400px] bg-white border-l border-slate-200 shadow-2xl z-40 flex flex-col">
+      <div role="dialog" aria-modal="true" className="fixed right-0 top-0 h-full w-[400px] bg-white border-l border-slate-200 shadow-2xl z-40 flex flex-col">
 
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3.5 bg-gradient-to-r from-violet-600 to-indigo-600 flex-shrink-0">
@@ -3290,6 +3298,19 @@ export default function CourseBuilderPage() {
   const [addingSublessonTo, setAddingSublessonTo] = useState<{ lesson: Lesson; module: Module } | null>(null);
   const [newSublessonTitle, setNewSublessonTitle] = useState("");
 
+  // Close whichever "add" modal is open on Escape
+  useEffect(() => {
+    if (!addingModule && !addingLessonToModule && !addingSublessonTo) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (addingModule) setAddingModule(false);
+      if (addingLessonToModule) setAddingLessonToModule(null);
+      if (addingSublessonTo) setAddingSublessonTo(null);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [addingModule, addingLessonToModule, addingSublessonTo]);
+
   const { data: courseRaw } = useSWR(
     token && courseId ? [`/admin/courses/${courseId}`, token] : null,
     ([url, t]) => api.get<any>(url, t)
@@ -3523,7 +3544,7 @@ export default function CourseBuilderPage() {
       {/* Add module modal */}
       {addingModule && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
             <p className="font-bold text-navy-900 mb-4">New Module</p>
             <input value={moduleTitle} onChange={e => setModuleTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") handleAddModule(); if (e.key === "Escape") setAddingModule(false); }} className="input-base mb-4" placeholder="Module title" autoFocus />
             <div className="flex gap-2 justify-end">
@@ -3537,7 +3558,7 @@ export default function CourseBuilderPage() {
       {/* Add lesson modal */}
       {addingLessonToModule && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
             <p className="font-bold text-navy-900 mb-1">New Lesson</p>
             <p className="text-xs text-slate-500 mb-4">in {addingLessonToModule.title}</p>
             <input value={newLessonTitle} onChange={e => setNewLessonTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitAddLesson(); if (e.key === "Escape") setAddingLessonToModule(null); }} className="input-base mb-3" placeholder="Lesson title" autoFocus />
@@ -3563,7 +3584,7 @@ export default function CourseBuilderPage() {
           afterward in the created sublesson's own Settings panel, not here. */}
       {addingSublessonTo && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
             <p className="font-bold text-navy-900 mb-1">New Sublesson</p>
             <p className="text-xs text-slate-500 mb-4">under &ldquo;{addingSublessonTo.lesson.title}&rdquo;</p>
             <input

@@ -33,8 +33,13 @@ export default function CertCTAButton({
   const [checking,  setChecking]        = useState(false);
 
   const inCart    = hasItem(certId);
-  const applyUrl  = ssoLink(`/apply/${certSlug}`);
   const base      = className ?? "w-full btn-primary !py-4 !text-base justify-center flex items-center gap-2 mb-3";
+
+  // A ticket is only valid for 60s, so it has to be minted at click time,
+  // not pre-computed once at render and left to go stale before the click.
+  async function goToApply() {
+    window.location.href = await ssoLink(`/apply/${certSlug}`);
+  }
 
   useEffect(() => {
     if (!user || !accessToken) return;
@@ -60,7 +65,7 @@ export default function CertCTAButton({
     if (!inCart) {
       await addItem({ id: certId, type: "certification", slug: certSlug, title, price });
     }
-    window.location.href = ssoLink("/cart");
+    window.location.href = await ssoLink("/cart");
   }
 
   if (!hydrated) {
@@ -103,7 +108,7 @@ export default function CertCTAButton({
   if (appStatus === "approved") {
     if (inCart) {
       return (
-        <button onClick={() => { window.location.href = ssoLink("/cart"); }} className={base}>
+        <button onClick={async () => { window.location.href = await ssoLink("/cart"); }} className={base}>
           <CheckCircle2 size={18} /> {t("inCartViewCart")}
         </button>
       );
@@ -117,16 +122,16 @@ export default function CertCTAButton({
 
   if (appStatus === "pending_payment") {
     return (
-      <a href={applyUrl} className={base}>
+      <button onClick={goToApply} className={base}>
         <Award size={18} /> {t("completePayment")}
-      </a>
+      </button>
     );
   }
 
   return (
-    <a href={applyUrl} className={base}>
+    <button onClick={goToApply} className={base}>
       <Award size={18} />
       {appStatus === "rejected" || appStatus === "withdrawn" ? t("applyAgain") : t("completeApplication")}
-    </a>
+    </button>
   );
 }

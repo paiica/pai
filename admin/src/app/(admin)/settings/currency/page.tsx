@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import {
@@ -37,6 +37,15 @@ function CurrenciesSection() {
   const [refreshing, setRefreshing] = useState(false);
   const [editingRate, setEditingRate] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState("");
+
+  useEffect(() => {
+    if (!showAdd) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setShowAdd(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAdd]);
 
   async function addCurrency() {
     if (!newCode.trim() || !newSymbol.trim() || !newName.trim()) { toast.error("Code, symbol, and name are required"); return; }
@@ -195,7 +204,7 @@ function CurrenciesSection() {
 
       {showAdd && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <div className="flex items-start justify-between mb-4">
               <h3 className="font-display font-black text-navy-900 text-lg">Add Currency</h3>
               <button onClick={() => setShowAdd(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>

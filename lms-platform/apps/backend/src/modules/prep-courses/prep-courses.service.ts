@@ -1025,9 +1025,9 @@ export class PrepCoursesService {
   // not that course also happens to have an unrelated direct
   // Course.certification_id link. is_required here is the single source of
   // truth for the "Required"/"Recommended" distinction shown to students.
-  async getRecommendedCoursesByCert(certificationId: string) {
-    return this.prisma.$queryRawUnsafe<any[]>(`
-      SELECT c.id, c.title, c.slug, c.subtitle, c.description, c.price::text, c.level,
+  async getRecommendedCoursesByCert(certificationId: string, currency?: string) {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT c.id, c.title, c.slug, c.subtitle, c.description, c.price::text, c.regional_prices, c.level,
              c.duration_hours::text, c.thumbnail_url, c.status,
              cert.acronym AS cert_acronym, cert.title AS cert_title,
              r.is_required, r.is_free,
@@ -1038,6 +1038,7 @@ export class PrepCoursesService {
       WHERE r.certification_id = $1
       ORDER BY r.is_required DESC, c.title
     `, certificationId);
+    return this.attachResolvedPriceMany(rows, currency);
   }
 
   // A student's course-purchase discount from holding a certification —
@@ -1866,8 +1867,13 @@ export class PrepCoursesService {
   //     this repo; a CSV opens fine in Excel). ─────────────────────────────
 
   private toCsv(headers: string[], rows: (string | number | null)[][]): string {
+    // A cell starting with =, +, -, or @ is interpreted as a formula by
+    // Excel/Sheets/LibreOffice — these rows come from user-controlled
+    // profile fields (name, email), so without this a crafted name would
+    // execute as a live formula for whoever opens the exported sheet.
+    const csvSafe = (s: string) => (/^[=+\-@]/.test(s) ? `'${s}` : s);
     return [headers, ...rows]
-      .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+      .map((row) => row.map((cell) => `"${csvSafe(String(cell ?? "")).replace(/"/g, '""')}"`).join(","))
       .join("\r\n");
   }
 

@@ -34,8 +34,17 @@ export type OrderDocumentData = {
   };
 };
 
+// The order's own stored currency from when it was actually charged — not
+// the viewer's current display preference. Intl handles the right symbol
+// for any real ISO code without needing a network round-trip just to print
+// a receipt; falls back to the old plain-dollar format for a malformed code.
 function money(amount: number, currency: string) {
-  return `$${amount.toFixed(2)} ${currency.toUpperCase()}`;
+  try {
+    const formatted = new Intl.NumberFormat("en-CA", { style: "currency", currency: currency.toUpperCase() }).format(amount);
+    return `${formatted} ${currency.toUpperCase()}`;
+  } catch {
+    return `$${amount.toFixed(2)} ${currency.toUpperCase()}`;
+  }
 }
 
 function formatDate(iso: string) {

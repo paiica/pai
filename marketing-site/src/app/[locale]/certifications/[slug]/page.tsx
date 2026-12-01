@@ -82,11 +82,11 @@ async function getCert(slug: string, locale: string, currency?: string): Promise
   } catch { return null; }
 }
 
-async function getRelatedCerts(slugs: string[], locale: string): Promise<Cert[]> {
+async function getRelatedCerts(slugs: string[], locale: string, currency?: string): Promise<Cert[]> {
   if (!slugs.length) return [];
   const results = await Promise.all(
     slugs.map((s) =>
-      fetch(`${API}/courses/${s}?lang=${locale}`, { cache: "no-store" })
+      fetch(`${API}/courses/${s}?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" })
         .then((r) => r.ok ? r.json() : null)
         .then((j) => j?.data ?? j ?? null)
         .catch(() => null)
@@ -159,13 +159,13 @@ export default async function CertificationDetailPage({ params }: { params: Prom
   ]);
 
   const certPreviewUrl = cert.certificate_preview_url || "";
-  const relatedCerts   = await getRelatedCerts(relatedSlugsRaw, locale);
+  const relatedCerts   = await getRelatedCerts(relatedSlugsRaw, locale, currency);
   const isComingSoon   = cert.status === "coming_soon";
 
   return (
     <>
       <Navbar />
-      {!isComingSoon && <StickyEnrollBar title={cert.title} acronym={cert.acronym} price={certPrice} applyUrl={applyUrl} />}
+      {!isComingSoon && <StickyEnrollBar title={cert.title} acronym={cert.acronym} price={certPrice} applyUrl={applyUrl} currencySymbol={currencySymbol} />}
 
       <main>
         {/* ── HERO ── */}
@@ -422,7 +422,9 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                     <h3 className="font-display font-bold text-ink-900 text-base mb-2 leading-snug">{r.title}</h3>
                     <p className="text-xs text-slate-500 leading-relaxed flex-1 mb-4">{r.description}</p>
                     <div className="flex items-center justify-between">
-                      <span className="text-lg font-display font-black text-ink-900">${Number(r.price).toLocaleString()}</span>
+                      <span className="text-lg font-display font-black text-ink-900">
+                        {r.resolved_price?.symbol ?? "$"}{(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}
+                      </span>
                       <Link href={`/certifications/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs">
                         {t("learnMore")} <ArrowRight size={12} />
                       </Link>

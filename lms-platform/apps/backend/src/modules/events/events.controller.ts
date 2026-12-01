@@ -12,14 +12,14 @@ export class EventsController {
 
   @Get()
   @ApiOperation({ summary: "List published events" })
-  findAll(@Query("lang") lang?: string) {
-    return this.service.findAllPublished(lang);
+  findAll(@Query("lang") lang?: string, @Query("currency") currency?: string) {
+    return this.service.findAllPublished(lang, currency);
   }
 
   @Get(":slug")
   @ApiOperation({ summary: "Get a published event by slug" })
-  findOne(@Param("slug") slug: string, @Query("lang") lang?: string) {
-    return this.service.findBySlug(slug, lang);
+  findOne(@Param("slug") slug: string, @Query("lang") lang?: string, @Query("currency") currency?: string) {
+    return this.service.findBySlug(slug, lang, currency);
   }
 
   @Post(":id/register")

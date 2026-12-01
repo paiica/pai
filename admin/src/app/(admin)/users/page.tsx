@@ -257,6 +257,22 @@ export default function UsersPage() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  // Close whichever modal is open on Escape
+  useEffect(() => {
+    if (!roleModal && !bulkRoleModal && !deleteModal && !bulkDeleteModal && !permissionsModal && !inviteModal) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (roleModal) setRoleModal(null);
+      if (bulkRoleModal) setBulkRoleModal(false);
+      if (deleteModal) setDeleteModal(null);
+      if (bulkDeleteModal) setBulkDeleteModal(false);
+      if (permissionsModal) setPermissionsModal(null);
+      if (inviteModal) setInviteModal(false);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [roleModal, bulkRoleModal, deleteModal, bulkDeleteModal, permissionsModal, inviteModal]);
+
   const qs = new URLSearchParams({ limit: String(LIMIT), page: String(page) });
   if (debouncedQ)  qs.set("q", debouncedQ);
   if (roleFilter)  qs.set("role", roleFilter);
@@ -851,7 +867,7 @@ export default function UsersPage() {
       {/* ── Single-user Role Modal ─────────────────────────────────────────────── */}
       {roleModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 max-h-[85vh] overflow-y-auto">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 max-h-[85vh] overflow-y-auto">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Change Role</h3>
             <p className="text-sm text-slate-500 mb-5 truncate">{roleModal.email}</p>
             <RoleMultiSelector
@@ -893,7 +909,7 @@ export default function UsersPage() {
       {/* ── Bulk Role Modal ────────────────────────────────────────────────────── */}
       {bulkRoleModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Change Role</h3>
             <p className="text-sm text-slate-500 mb-5">Apply to {selectedCount} selected users</p>
             <RoleMultiSelector
@@ -926,7 +942,7 @@ export default function UsersPage() {
       {/* ── Single-user Delete Modal ───────────────────────────────────────────── */}
       {deleteModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Delete User?</h3>
             <p className="text-sm text-slate-600 mb-3">
               Permanently delete <strong>{fullName(deleteModal)}</strong>?
@@ -943,7 +959,7 @@ export default function UsersPage() {
       {/* ── Bulk Delete Modal ──────────────────────────────────────────────────── */}
       {bulkDeleteModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Delete {selectedCount} Users?</h3>
             <p className="text-sm text-slate-600 mb-3">
               This will permanently delete all {selectedCount} selected accounts and their data.
@@ -960,7 +976,7 @@ export default function UsersPage() {
       {/* ── Manage Permissions Modal ───────────────────────────────────────────── */}
       {permissionsModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6">
             <div className="flex items-start justify-between mb-1">
               <h3 className="font-display font-black text-navy-900 text-lg">Admin Permissions</h3>
               <button onClick={() => setPermissionsModal(null)} aria-label="Close" className="text-slate-400 hover:text-slate-600">
@@ -995,7 +1011,7 @@ export default function UsersPage() {
       {/* ── Invite Admin Modal ─────────────────────────────────────────────────── */}
       {inviteModal && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-start justify-between mb-1">
               <h3 className="font-display font-black text-navy-900 text-lg">Invite Admin</h3>
               <button onClick={() => setInviteModal(false)} aria-label="Close" className="text-slate-400 hover:text-slate-600">

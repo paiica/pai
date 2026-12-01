@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import useSWR from "swr";
-import { UserPlus, Loader2, Trash2, BookOpen, Search, Download, Mail, ChevronLeft, ChevronRight } from "lucide-react";
+import { UserPlus, Loader2, Trash2, Ban, BookOpen, Search, Download, Mail, ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -60,13 +60,24 @@ export default function ProfessorsPage() {
   }
 
   async function remove(membershipId: string) {
-    if (!confirm("Suspend this person's access to your institution?")) return;
+    if (!confirm("Suspend this person's access to your institution? Their course history stays intact — you can re-invite them later.")) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/professors/${membershipId}`, accessToken!);
       toast.success("Suspended");
       mutate();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to suspend");
+    }
+  }
+
+  async function hardDelete(membershipId: string) {
+    if (!confirm("Permanently delete this membership? This can't be undone. Blocked if they've authored any courses here.")) return;
+    try {
+      await api.delete(`/institutions/${currentInstitutionId}/professors/${membershipId}/permanent`, accessToken!);
+      toast.success("Deleted");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to delete", { duration: 8000 });
     }
   }
 
@@ -205,9 +216,14 @@ export default function ProfessorsPage() {
                           </button>
                         )}
                         {p.role !== "owner" && (
-                          <button onClick={() => remove(p.membership_id)} className="text-slate-300 hover:text-red-500 transition-colors" title="Suspend">
-                            <Trash2 size={14} />
-                          </button>
+                          <>
+                            <button onClick={() => remove(p.membership_id)} className="text-slate-300 hover:text-amber-500 transition-colors" title="Suspend — revokes access, keeps their course history">
+                              <Ban size={14} />
+                            </button>
+                            <button onClick={() => hardDelete(p.membership_id)} className="text-slate-300 hover:text-red-500 transition-colors" title="Permanently delete — blocked if they've authored courses">
+                              <Trash2 size={14} />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>

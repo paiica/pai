@@ -33,10 +33,17 @@ export class InstitutionRoleGuard implements CanActivate {
 
     const membership = await this.prisma.institutionMembership.findUnique({
       where: { user_id_institution_id: { user_id: user.id, institution_id: institutionId } },
+      include: { institution: { select: { status: true } } },
     });
 
     if (!membership || membership.status !== "active") {
       throw new ForbiddenException("You don't have active access to this institution");
+    }
+    // A membership can be individually active while the institution itself
+    // has been suspended (admin.paii.ca) — that suspension needs to actually
+    // block academia.paii.ca access, not just sit as a cosmetic flag.
+    if (membership.institution.status !== "active") {
+      throw new ForbiddenException("This institution's Academic Cloud access has been suspended");
     }
     if (requiredRoles.length > 0 && !requiredRoles.includes(membership.role)) {
       throw new ForbiddenException(`Access denied. Required institution role: ${requiredRoles.join(" or ")}`);

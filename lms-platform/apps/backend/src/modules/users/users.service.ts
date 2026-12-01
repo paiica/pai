@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { EmailService } from "../email/email.service";
 import { MailService } from "../mail/mail.service";
 import { CertificatesService } from "../certificates/certificates.service";
+import { toCsv } from "../../common/utils/csv";
 
 @Injectable()
 export class UsersService {
@@ -249,20 +250,34 @@ export class UsersService {
   async deleteUser(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException("User not found");
-    try {
-      await this.prisma.user.delete({ where: { id: userId } });
-      return { deleted: true };
-    } catch (err: any) {
-      if (err.code === "P2003" || err.code === "P2014") {
-        throw new BadRequestException(
-          "Cannot delete a user with enrollments or certificates. Disable their access instead.",
-        );
-      }
-      throw err;
+
+    // User.enrollments/certificates/payments/course_enrollments are all
+    // onDelete: Cascade — a plain delete would never throw the FK violation
+    // this method used to rely on catching; it would just silently cascade
+    // and permanently destroy certificates and financial/payment history.
+    // Must check up front instead.
+    const [enrollmentCount, certificateCount, paymentCount, courseEnrollmentCount] = await Promise.all([
+      this.prisma.enrollment.count({ where: { user_id: userId } }),
+      this.prisma.certificate.count({ where: { user_id: userId } }),
+      this.prisma.payment.count({ where: { user_id: userId } }),
+      this.prisma.courseEnrollment.count({ where: { user_id: userId } }),
+    ]);
+    if (enrollmentCount || certificateCount || paymentCount || courseEnrollmentCount) {
+      throw new BadRequestException(
+        "Cannot delete a user with enrollments, certificates, course enrollments, or payment history. Disable their access instead.",
+      );
     }
+
+    await this.prisma.user.delete({ where: { id: userId } });
+    return { deleted: true };
   }
 
-  async requirePasswordReset(userId: string) {
+  // baseUrl lets a caller point the reset link at a different app than the
+  // student frontend (e.g. academia.paii.ca for an institution invite) —
+  // defaults to MailService's own frontendUrl when omitted. The return
+  // value reflects whether the email actually sent, rather than always
+  // claiming success — callers surface this instead of assuming it worked.
+  async requirePasswordReset(userId: string, baseUrl?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { profile: true },
@@ -277,12 +292,17 @@ export class UsersService {
       data: { user_id: user.id, token_hash: tokenHash, expires_at: expiresAt },
     });
 
-    await this.mail.sendPasswordResetEmail(
+    const result = await this.mail.sendPasswordResetEmail(
       user.email,
       user.profile?.first_name ?? "there",
       token,
+      baseUrl,
     );
-    return { message: "Password reset email sent" };
+    return {
+      sent: result.sent,
+      reason: result.reason,
+      message: result.sent ? "Password reset email sent" : `Password reset created, but the email failed to send: ${result.reason}`,
+    };
   }
 
   async exportCsv({ q, role, status }: { q?: string; role?: string; status?: string }) {
@@ -331,9 +351,7 @@ export class UsersService {
         u.last_login_at ? new Date(u.last_login_at).toISOString().split("T")[0] : "",
       ];
     });
-    return [headers, ...rows]
-      .map((row) => row.map((cell: any) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
-      .join("\r\n");
+    return toCsv(headers, rows);
   }
 
   async updateProfile(userId: string, dto: Record<string, any>) {
@@ -526,11 +544,29 @@ export class UsersService {
   }
 
   async setActive(userId: string, is_active: boolean) {
-    return this.prisma.user.update({
+    // A professor applicant registers with is_active: false (see
+    // auth.service.ts's register()) and this activate toggle IS the
+    // approval action for them — there's no separate "approve application"
+    // endpoint. Fetch role/prior state first so a plain re-enable of some
+    // other already-active-before user (or disabling someone) never fires
+    // the "you've been approved" email, only a genuine inactive→active
+    // transition for a professor does.
+    const before = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, is_active: true, profile: { select: { first_name: true } } },
+    });
+
+    const updated = await this.prisma.user.update({
       where: { id: userId },
       data: { is_active },
       select: { id: true, email: true, is_active: true },
     });
+
+    if (is_active && before && !before.is_active && before.role === Role.professor) {
+      this.mail.sendProfessorGranted({ to: updated.email, firstName: before.profile?.first_name ?? "there" }).catch(() => {});
+    }
+
+    return updated;
   }
 
   async bulkSetActive(ids: string[], is_active: boolean) {
@@ -607,17 +643,23 @@ export class UsersService {
   }
 
   async bulkDelete(ids: string[]) {
-    try {
-      const result = await this.prisma.user.deleteMany({ where: { id: { in: ids } } });
-      return { deleted: result.count };
-    } catch (err: any) {
-      if (err.code === "P2003" || err.code === "P2014") {
-        throw new BadRequestException(
-          "One or more selected users have enrollments or certificates and cannot be deleted.",
-        );
-      }
-      throw err;
+    // Same cascade issue as deleteUser() above — check up front rather than
+    // relying on a FK violation that these relations' onDelete: Cascade
+    // means will never actually happen.
+    const [enrollmentCount, certificateCount, paymentCount, courseEnrollmentCount] = await Promise.all([
+      this.prisma.enrollment.count({ where: { user_id: { in: ids } } }),
+      this.prisma.certificate.count({ where: { user_id: { in: ids } } }),
+      this.prisma.payment.count({ where: { user_id: { in: ids } } }),
+      this.prisma.courseEnrollment.count({ where: { user_id: { in: ids } } }),
+    ]);
+    if (enrollmentCount || certificateCount || paymentCount || courseEnrollmentCount) {
+      throw new BadRequestException(
+        "One or more selected users have enrollments, certificates, course enrollments, or payment history and cannot be deleted.",
+      );
     }
+
+    const result = await this.prisma.user.deleteMany({ where: { id: { in: ids } } });
+    return { deleted: result.count };
   }
 
   // ── Admin Permissions ────────────────────────────────────────────────────────

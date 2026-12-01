@@ -243,6 +243,36 @@ export class UploadsService {
     return deleted;
   }
 
+  // Like deleteObjectsByPrefix, but only objects older than `olderThan` — used for
+  // retention purges (e.g. proctoring photos, which are biometric data with no
+  // business need to exist past their retention window) where newer objects under
+  // the same prefix must be kept.
+  async deleteObjectsOlderThan(prefix: string, olderThan: Date): Promise<number> {
+    const cfg = await this.getS3Config();
+    if (!cfg.accessKeyId || !cfg.secretAccessKey) return 0;
+
+    const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
+    const s3 = await this.getS3Client(cfg);
+    let deleted = 0;
+    let continuationToken: string | undefined;
+    do {
+      const list = await s3.send(new ListObjectsV2Command({
+        Bucket: cfg.bucket,
+        Prefix: prefix,
+        ContinuationToken: continuationToken,
+      }));
+      const keys = (list.Contents ?? [])
+        .filter((o) => o.Key && o.LastModified && o.LastModified < olderThan)
+        .map((o) => o.Key!);
+      if (keys.length) {
+        await this.deleteObjectsByKeys(keys);
+        deleted += keys.length;
+      }
+      continuationToken = list.IsTruncated ? list.NextContinuationToken : undefined;
+    } while (continuationToken);
+    return deleted;
+  }
+
   // Cleans up whatever R2 objects a lesson's content referenced, before its
   // row is deleted — otherwise the file just stays orphaned in the bucket
   // forever. Best-effort: pattern-matches our own known key prefixes

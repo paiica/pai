@@ -12,11 +12,15 @@ export default function ProgramCTAButton({
   programId,
   title,
   price,
+  currencyCode,
+  currencySymbol = "$",
   className,
 }: {
   programId: string;
   title: string;
   price: number;
+  currencyCode?: string;
+  currencySymbol?: string;
   className?: string;
 }) {
   const t = useTranslations("ProgramDetail");
@@ -53,12 +57,12 @@ export default function ProgramCTAButton({
       const res = await fetch(`${API}/payments/program-checkout`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ program_id: programId }),
+        body: JSON.stringify({ program_id: programId, currency: currencyCode }),
       });
       if (!res.ok) throw new Error("Checkout failed");
       const json = await res.json();
       const data = json?.data ?? json;
-      window.location.href = data.checkout_url || ssoLink("/dashboard");
+      window.location.href = data.checkout_url || await ssoLink("/dashboard");
     } catch {
       setPurchasing(false);
     }
@@ -93,16 +97,16 @@ export default function ProgramCTAButton({
 
   if (enrolled) {
     return (
-      <a href={ssoLink("/dashboard")} className={base}>
+      <button onClick={async () => { window.location.href = await ssoLink("/dashboard"); }} className={base}>
         <CheckCircle2 size={18} /> {t("continueProgram")}
-      </a>
+      </button>
     );
   }
 
   return (
     <button onClick={handleEnroll} disabled={purchasing} className={`${base} disabled:opacity-60`}>
       {purchasing ? <Loader2 size={18} className="animate-spin" /> : <ShoppingCart size={18} />}
-      {purchasing ? t("redirecting") : price === 0 ? t("enrollFree") : t("enrollNowPrice", { price: price.toLocaleString() })}
+      {purchasing ? t("redirecting") : price === 0 ? t("enrollFree") : t("enrollNowPrice", { price: `${currencySymbol}${price.toLocaleString()}` })}
     </button>
   );
 }

@@ -394,17 +394,30 @@ export class OrganizationsService {
     // An account that never verified its email never actually became a real
     // person using the product — most likely a self-service join that was
     // added by mistake or never followed through on. Delete it outright
-    // instead of leaving an orphaned, org-less student record behind.
+    // instead of leaving an orphaned, org-less student record behind — but
+    // only once confirmed there's genuinely nothing real to lose: User's
+    // Certificate/Payment relations are onDelete: Cascade, same as the
+    // users.service.ts deleteUser() guard, so this check isn't optional even
+    // though an unverified account reaching this state should be rare.
     if (accountDeleted) {
-      await this.prisma.user.delete({ where: { id: userId } });
-      return { removed: true, account_deleted: true };
+      const [certCount, paymentCount] = await Promise.all([
+        this.prisma.certificate.count({ where: { user_id: userId } }),
+        this.prisma.payment.count({ where: { user_id: userId } }),
+      ]);
+      if (certCount === 0 && paymentCount === 0) {
+        await this.prisma.user.delete({ where: { id: userId } });
+        return { removed: true, account_deleted: true };
+      }
+      // Has real data despite an unverified email — fall through to the
+      // same non-destructive unenroll path used for verified accounts.
     }
 
-    // An already-verified account is a real person who may have real
-    // progress (or an already-issued certificate) tied to these enrollments
-    // — hard-deleting them would cascade-wipe lesson progress/exam attempts,
-    // and would outright fail on a completed enrollment (Certificate has no
-    // cascade rule). Unenroll instead: drop the org link (frees the seat,
+    // A real person (verified email, or unverified but holding real data)
+    // may have real progress (or an already-issued certificate) tied to
+    // these enrollments — hard-deleting them would cascade-wipe lesson
+    // progress/exam attempts/certificates/payments (User's relations to all
+    // of these are onDelete: Cascade). Unenroll instead: drop the org link
+    // (frees the seat,
     // removes them from this org's employee list) and suspend anything not
     // already completed, so they can't keep progressing on PAII's dime once
     // the org has stopped paying for their seat — but nothing already done

@@ -4,6 +4,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import EventsGrid from "./EventsGrid";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 
 type EventListItem = {
   id: string; slug: string; title: string; subtitle: string | null; summary: string | null;
@@ -13,7 +14,7 @@ type EventListItem = {
   city: string | null; location_address: string | null;
   meeting_platform: "zoom" | "teams" | "google_meet" | "other" | null;
   start_at: string; end_at: string;
-  price: string; is_featured: boolean;
+  price: string; resolved_price?: ResolvedPrice; is_featured: boolean;
   _count?: { registrations: number };
 };
 
@@ -41,9 +42,9 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-async function getEvents(locale: string): Promise<EventListItem[]> {
+async function getEvents(locale: string, currency?: string): Promise<EventListItem[]> {
   try {
-    const res = await fetch(`${API}/events?lang=${locale}`, { cache: "no-store" });
+    const res = await fetch(`${API}/events?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" });
     if (!res.ok) return [];
     const json = await res.json();
     return (json.data ?? json) as EventListItem[];
@@ -55,7 +56,8 @@ async function getEvents(locale: string): Promise<EventListItem[]> {
 export default async function EventsPage() {
   const locale = await getLocale();
   const t = await getTranslations("EventsPage");
-  const events = await getEvents(locale);
+  const currency = await getCurrencyCookie();
+  const events = await getEvents(locale, currency);
   const cms = await getCmsPage(locale);
 
   return (

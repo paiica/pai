@@ -5,9 +5,9 @@ import { useTranslations } from "next-intl";
 import { GraduationCap } from "lucide-react";
 
 export default function StickyEnrollBar({
-  title, price, programId,
+  title, price, programId, currencySymbol = "$",
 }: {
-  title: string; price: number; programId: string;
+  title: string; price: number; programId: string; currencySymbol?: string;
 }) {
   const t = useTranslations("ProgramDetail");
   const [visible, setVisible] = useState(false);
@@ -30,7 +30,7 @@ export default function StickyEnrollBar({
           <span className="font-display font-black text-white text-sm truncate block">{title}</span>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
-          <span className="text-white font-display font-black text-lg">{price === 0 ? t("free") : `$${price.toLocaleString()}`}</span>
+          <span className="text-white font-display font-black text-lg">{price === 0 ? t("free") : `${currencySymbol}${price.toLocaleString()}`}</span>
           <a href="#enroll" className="btn-primary !py-2 !px-5 !text-sm">
             <GraduationCap size={14} /> {t("enrollNow")}
           </a>

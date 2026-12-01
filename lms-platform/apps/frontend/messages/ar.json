@@ -344,6 +344,11 @@
   },
   "Apply": {
     "draftRestored": "لقد استعدنا طلبك قيد التقديم — تابع من حيث توقفت.",
+    "draftFoundNamed": "مرحبًا بعودتك، {name} — هل تريد متابعة طلبك؟",
+    "draftFound": "وجدنا طلبًا محفوظًا قيد التقديم على هذا الجهاز.",
+    "draftFoundBody": "إذا لم يكن هذا طلبك، اختر \"البدء من جديد\" حتى لا تظهر معلومات شخص آخر.",
+    "draftResume": "متابعة",
+    "draftStartFresh": "البدء من جديد",
     "stepPersonal": "البيانات الشخصية",
     "stepProfessional": "الخبرة المهنية",
     "stepEducation": "التعليم",
@@ -576,6 +581,9 @@
     "toastEnrolled": "تم تسجيلك في \"{title}\"!",
     "toastCheckoutFailedFallback": "فشلت عملية الدفع"
   },
+  "Checkout": {
+    "checkoutCancelled": "تم إلغاء الدفع — لم يتم خصم أي مبلغ. يمكنك إعادة المحاولة في أي وقت."
+  },
   "CartSuccess": {
     "certHeading": "تم استلام الدفع!",
     "courseHeading": "تم الدفع بنجاح!",
@@ -589,7 +597,11 @@
     "startLearning": "ابدأ التعلّم",
     "certifications": "الشهادات",
     "trackProgress": "تتبّع التقدم",
-    "browseMoreCourses": "تصفح المزيد من الدورات"
+    "browseMoreCourses": "تصفح المزيد من الدورات",
+    "continuingNextItem": "جارٍ بدء الدفع للعنصر التالي...",
+    "continueErrorTitle": "تعذّر بدء الدفع للعنصر التالي",
+    "continueErrorBody": "تم إتمام هذه العملية بنجاح، لكن حدث خطأ عند بدء الدفع لعنصر آخر متبقٍ في سلتك.",
+    "continueErrorCta": "الانتقال إلى السلة"
   },
   "Certificates": {
     "enrolledBadge": "مسجّل",
@@ -638,6 +650,8 @@
   "CertificateDetail": {
     "awaitingInstitutionConfirmationTitle": "في انتظار تأكيد جامعتك",
     "awaitingInstitutionConfirmationBody": "لا حاجة لاختبار — ستؤكد {institution} إكمالك لبرنامجها، وستصدر شهادة PAII تلقائيًا.",
+    "awaitingInstitutionConfirmationSince": "مسجّل منذ {date}",
+    "awaitingInstitutionConfirmationHelp": "يستغرق الأمر وقتًا أطول من المتوقع؟ تواصل مع منسق برنامجك، أو راسلنا على",
     "yourUniversity": "جامعتك",
     "stepRequirements": "المتطلبات",
     "stepRequirementsDone": "تم إرسال الطلب",
@@ -1109,6 +1123,7 @@
     "statusFailed": "فشل",
     "statusRefunded": "مسترد",
     "statusPartialRefund": "استرداد جزئي",
+    "contactSupport": "تواصل مع الدعم",
     "orderHistory": "سجل الطلبات",
     "noOrdersYet": "لا توجد طلبات بعد",
     "orderHistoryEmptyHint": "سيظهر سجل طلباتك هنا بعد تسجيلك الأول.",

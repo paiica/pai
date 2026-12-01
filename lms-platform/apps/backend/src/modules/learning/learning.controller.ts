@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Put, Patch, Body, Param, UseGuards, ParseUUIDPipe, HttpCode, HttpStatus,
+  Controller, Get, Post, Put, Patch, Body, Param, Query, UseGuards, ParseUUIDPipe, HttpCode, HttpStatus,
 } from "@nestjs/common";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { LearningService } from "./learning.service";
@@ -34,8 +34,9 @@ export class LearningController {
   getCourseOutline(
     @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
     @CurrentUser("id") userId: string,
+    @Query("currency") currency?: string,
   ) {
-    return this.learningService.getCourseOutline(enrollmentId, userId);
+    return this.learningService.getCourseOutline(enrollmentId, userId, currency);
   }
 
   @Get(":enrollmentId/lesson/:lessonId")

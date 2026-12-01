@@ -54,12 +54,12 @@ type AuthContextType = {
   hydrated: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
   logout: () => void;
-  ssoLink: (path: string) => string;
+  ssoLink: (path: string) => Promise<string>;
 };
 
 const AuthContext = createContext<AuthContextType>({
   user: null, accessToken: null, refreshToken: null, hydrated: false,
-  login: async () => ({} as LoginResult), logout: () => {}, ssoLink: (path) => `${LMS}${path}`,
+  login: async () => ({} as LoginResult), logout: () => {}, ssoLink: async (path) => `${LMS}${path}`,
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -105,13 +105,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // /lms/*), so localStorage is naturally shared and a plain link would be
   // enough. In production they're on separate origins (paii.ca vs
   // learn.paii.ca) — a plain link lands the student portal on its own login
-  // page with no idea who you are. Route through its /auth/sso receiver
-  // instead, handing off the current session via URL params (one-time, not
-  // a standing link between the sessions — see the logout() comment below).
-  // The affiliate ref code rides along inside `next` (rather than as its own
-  // top-level param) purely so it survives to the final destination without
-  // the /auth/sso page needing to know anything about referral tracking.
-  const ssoLink = useCallback((path: string) => {
+  // page with no idea who you are. Route through its /sso/callback receiver
+  // instead, handing off the session via a one-time ticket (not a standing
+  // link between the sessions — see the logout() comment below).
+  //
+  // This used to put the actual access/refresh tokens and profile JSON
+  // directly in this URL, which meant every "Enroll"/"Cart"/"Dashboard"
+  // click from a logged-in visitor wrote live session credentials into
+  // learn.paii.ca's own server/CDN access logs. A ticket is a one-time,
+  // 60-second-lived, single-use reference minted server-side — useless to
+  // anyone who sees it in a log after the fact, and useless a second time
+  // even within its own window.
+  //
+  // The affiliate ref code rides along inside `next` (rather than as its
+  // own top-level param) purely so it survives to the final destination
+  // without /sso/callback needing to know anything about referral tracking.
+  const ssoLink = useCallback(async (path: string) => {
     const ref = getRefCookie();
     const targetPath = ref
       ? `${path}${path.includes("?") ? "&" : "?"}ref=${encodeURIComponent(ref)}`
@@ -119,11 +128,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!accessToken) return `${LMS}${targetPath}`;
 
-    const params = new URLSearchParams({ t: accessToken, next: targetPath });
-    if (refreshToken) params.set("r", refreshToken);
-    if (user) params.set("u", JSON.stringify(user));
-    return `${LMS}/auth/sso?${params.toString()}`;
-  }, [accessToken, refreshToken, user]);
+    try {
+      const res = await fetch(`${API}/auth/cross-app-ticket`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.message || "Failed to start handoff");
+      const { ticket } = data.data ?? data;
+      const params = new URLSearchParams({ ticket, next: targetPath });
+      return `${LMS}/sso/callback?${params.toString()}`;
+    } catch {
+      // Falls back to a plain, logged-out link rather than leaving the
+      // click dead — the student just has to log in again on that side,
+      // never worse than a dead link.
+      return `${LMS}${targetPath}`;
+    }
+  }, [accessToken]);
 
   const logout = useCallback(() => {
     const token = accessToken;

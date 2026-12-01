@@ -102,6 +102,15 @@ export class ExamSessionsService {
 
   async adminDelete(id: string) {
     await this.findSessionOrThrow(id);
+    // ExamBooking.exam_session is onDelete: Cascade — a plain delete would
+    // silently destroy every student's paid booking record for this
+    // session with no trace. Block it if any booking exists.
+    const bookingCount = await (this.prisma as any).examBooking.count({ where: { exam_session_id: id } });
+    if (bookingCount > 0) {
+      throw new BadRequestException(
+        `Cannot delete an exam session with ${bookingCount} student booking(s). Cancel the session instead.`,
+      );
+    }
     return (this.prisma as any).examSession.delete({ where: { id } });
   }
 

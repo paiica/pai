@@ -264,6 +264,17 @@ export class ProgramsService {
   }
 
   async adminDelete(id: string) {
+    // ProgramEnrollment/ProgramCertificate/Transcript are all onDelete:
+    // Cascade from Program — a plain delete would silently destroy every
+    // student's enrollment, earned credential, and transcript (plus its
+    // public share links) with no trace. Block it the same way
+    // adminDeleteInstitution blocks deleting an institution with real data.
+    const enrollmentCount = await this.prisma.programEnrollment.count({ where: { program_id: id } });
+    if (enrollmentCount > 0) {
+      throw new BadRequestException(
+        `Cannot delete a program with ${enrollmentCount} student enrollment(s). Archive it instead.`,
+      );
+    }
     await this.prisma.program.delete({ where: { id } });
     return { message: "Program deleted" };
   }

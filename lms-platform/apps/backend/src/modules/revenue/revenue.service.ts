@@ -53,15 +53,27 @@ export class RevenueService {
   // Called from the course-purchase webhook — a no-op for courses with no
   // institution attribution (the overwhelming majority of courses), so this
   // never touches independent-professor or PAII-authored course sales.
-  async recordSaleIfApplicable(courseId: string, saleAmount: number, paymentIntentId?: string) {
+  // RevenueTransaction has no currency column — every amount in it (and
+  // every $ shown for it in the admin Revenue page) is assumed USD. Since
+  // checkout can now happen in any active currency, saleAmount arriving
+  // here must be converted to its USD equivalent FIRST, or a CAD/EUR sale
+  // would silently record (and split) the wrong number.
+  async recordSaleIfApplicable(courseId: string, saleAmount: number, paymentIntentId?: string, currencyCode?: string) {
     if (saleAmount <= 0) return;
     const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { institution_id: true, created_by: true } });
     if (!course?.institution_id) return;
 
+    let usdSaleAmount = saleAmount;
+    if (currencyCode && currencyCode.toUpperCase() !== "USD") {
+      const currency = await this.prisma.currency.findUnique({ where: { code: currencyCode.toUpperCase() } });
+      const rate = currency ? Number(currency.fx_rate) : 1;
+      if (rate > 0) usdSaleAmount = saleAmount / rate;
+    }
+
     const split = await this.resolveSplit(courseId, course.institution_id);
-    const institutionAmount = Math.round(saleAmount * split.institution_percentage) / 100;
-    const professorAmount = Math.round(saleAmount * split.professor_percentage) / 100;
-    const paiiAmount = Math.round((saleAmount * 100 - institutionAmount * 100 - professorAmount * 100)) / 100; // remainder to PAII, avoids rounding leaks
+    const institutionAmount = Math.round(usdSaleAmount * split.institution_percentage) / 100;
+    const professorAmount = Math.round(usdSaleAmount * split.professor_percentage) / 100;
+    const paiiAmount = Math.round((usdSaleAmount * 100 - institutionAmount * 100 - professorAmount * 100)) / 100; // remainder to PAII, avoids rounding leaks
 
     await this.prisma.revenueTransaction.create({
       data: {
@@ -69,7 +81,7 @@ export class RevenueService {
         institution_id: course.institution_id,
         professor_user_id: course.created_by,
         stripe_payment_intent_id: paymentIntentId,
-        sale_amount: saleAmount,
+        sale_amount: usdSaleAmount,
         institution_amount: institutionAmount,
         professor_amount: professorAmount,
         paii_amount: paiiAmount,

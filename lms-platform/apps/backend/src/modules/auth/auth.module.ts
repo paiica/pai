@@ -11,12 +11,14 @@ import { RolesGuard } from "../../common/guards/roles.guard";
 import { MailModule } from "../mail/mail.module";
 import { AuditLogModule } from "../audit-log/audit-log.module";
 import { NotificationsModule } from "../notifications/notifications.module";
+import { UploadsModule } from "../uploads/uploads.module";
 
 @Module({
   imports: [
     MailModule,
     AuditLogModule,
     NotificationsModule,
+    UploadsModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

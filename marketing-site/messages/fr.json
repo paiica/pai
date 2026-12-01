@@ -208,7 +208,7 @@
     "continueProgram": "Continuer le programme",
     "redirecting": "Redirection…",
     "enrollFree": "S'inscrire gratuitement",
-    "enrollNowPrice": "S'inscrire maintenant — {price} $"
+    "enrollNowPrice": "S'inscrire maintenant — {price}"
   },
   "InstructorCard": {
     "leadInstructor": "Instructeur principal",
@@ -374,7 +374,7 @@
     "readyToStart": "Prêt à commencer ?",
     "joinThousands": "Rejoignez des milliers de professionnels qui font progresser leurs compétences en IA",
     "enrollFree": "S'inscrire gratuitement",
-    "getStartedPrice": "Commencer — {price} $",
+    "getStartedPrice": "Commencer — {price}",
     "viewAllCourses": "Voir tous les cours",
     "getStarted": "Commencer",
     "inCartViewCart": "Dans le panier — Voir le panier",

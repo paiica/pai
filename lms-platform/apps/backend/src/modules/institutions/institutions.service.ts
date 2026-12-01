@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Role, InstitutionRole, InstitutionMembershipStatus, PaymentType } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
@@ -8,23 +9,25 @@ import { MailService } from "../mail/mail.service";
 import { UsersService } from "../users/users.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CertificatesService } from "../certificates/certificates.service";
-
-// Same quoting convention as UsersService.exportCsv.
-function toCsv(headers: string[], rows: string[][]): string {
-  return [headers, ...rows]
-    .map((row) => row.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
-    .join("\r\n");
-}
+import { toCsv } from "../../common/utils/csv";
 
 @Injectable()
 export class InstitutionsService {
+  // Institution staff (owner/admin/professor) sign in at academia.paii.ca,
+  // a separate app from the student frontend UsersService.requirePasswordReset
+  // defaults to — only student invites should use that default.
+  private readonly academiaUrl: string;
+
   constructor(
     private prisma: PrismaService,
     private mail: MailService,
     private users: UsersService,
     private auditLog: AuditLogService,
     private certificates: CertificatesService,
-  ) {}
+    private config: ConfigService,
+  ) {
+    this.academiaUrl = this.config.get<string>("ACADEMIA_URL", "https://academia.paii.ca");
+  }
 
   // ── PAII staff (admin app) — package management ────────────────────────────
   // Admin-configurable pricing tiers (spec: never hard-code prices).
@@ -198,6 +201,30 @@ export class InstitutionsService {
   async adminUpdate(id: string, dto: Partial<{ name: string; status: "active" | "suspended"; logo_url: string | null; description: string | null; website: string | null; contact_email: string | null }>) {
     await this.prisma.institution.findUniqueOrThrow({ where: { id } }).catch(() => { throw new NotFoundException("Institution not found"); });
     return this.prisma.institution.update({ where: { id }, data: dto });
+  }
+
+  // Deleting cascades to memberships, domains, SSO config, academic terms,
+  // cohorts, and certification deals — fine for an institution that was
+  // created by mistake or never actually onboarded, but destructive for one
+  // with real history. Blocked once there's anything real to lose; the
+  // correct action at that point is suspending it (adminUpdate above), not
+  // deleting it.
+  async adminDeleteInstitution(id: string, actorUserId?: string) {
+    const institution = await this.prisma.institution.findUnique({
+      where: { id },
+      include: { _count: { select: { memberships: true, courses: true, revenue_transactions: true } }, subscription: true },
+    });
+    if (!institution) throw new NotFoundException("Institution not found");
+
+    if (institution._count.memberships > 0 || institution._count.courses > 0 || institution._count.revenue_transactions > 0 || institution.subscription) {
+      throw new BadRequestException(
+        "This institution has members, courses, a subscription, or revenue history — deleting would destroy that. Deactivate it instead (Edit → Suspended).",
+      );
+    }
+
+    await this.prisma.institution.delete({ where: { id } });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.deleted", entityType: "Institution", entityId: id, oldValue: { name: institution.name, code: institution.code } });
+    return { deleted: true };
   }
 
   // ── PAII staff (admin app) — certification partnership deals ───────────────
@@ -419,9 +446,14 @@ export class InstitutionsService {
       },
     });
 
-    await this.users.requirePasswordReset(user.id);
+    const reset = await this.users.requirePasswordReset(user.id, this.academiaUrl);
     await this.auditLog.log({ userId: actorUserId, action: "institution.owner_provisioned", entityType: "Institution", entityId: institutionId, newValue: { email: user.email } });
-    return { id: user.id, email: user.email, message: "Institution owner invited — password setup email sent." };
+    return {
+      id: user.id,
+      email: user.email,
+      email_sent: reset.sent,
+      message: reset.sent ? "Institution owner invited — password setup email sent." : `Owner added, but the invite email failed to send: ${reset.reason}. Use "Resend invite" once the issue is fixed.`,
+    };
   }
 
   // ── Institution admin (academia app) ───────────────────────────────────────
@@ -706,9 +738,14 @@ export class InstitutionsService {
       },
     });
 
-    await this.users.requirePasswordReset(user.id);
+    const reset = await this.users.requirePasswordReset(user.id, this.academiaUrl);
     await this.auditLog.log({ userId: invitedByUserId, action: "institution.member_invited", entityType: "Institution", entityId: institutionId, newValue: { email: user.email, role } });
-    return { id: user.id, email: user.email, message: "Invited — password setup email sent." };
+    return {
+      id: user.id,
+      email: user.email,
+      email_sent: reset.sent,
+      message: reset.sent ? "Invited — password setup email sent." : `Added, but the invite email failed to send: ${reset.reason}. Use "Resend invite" once the issue is fixed.`,
+    };
   }
 
   // Students today only ever join by registering with a verified email
@@ -761,11 +798,19 @@ export class InstitutionsService {
       },
     });
 
-    await this.users.requirePasswordReset(user.id);
+    const reset = await this.users.requirePasswordReset(user.id);
     await this.auditLog.log({ userId: invitedByUserId, action: "institution.member_invited", entityType: "Institution", entityId: institutionId, newValue: { email: user.email, role: "student" } });
-    return { id: user.id, email: user.email, message: "Invited — password setup email sent." };
+    return {
+      id: user.id,
+      email: user.email,
+      email_sent: reset.sent,
+      message: reset.sent ? "Invited — password setup email sent." : `Added, but the invite email failed to send: ${reset.reason}. Use "Resend invite" once the issue is fixed.`,
+    };
   }
 
+  // Shared by both the professor/admin and student resend-invite routes —
+  // only students sign in at the student frontend; owner/admin/professor
+  // all go to academia.paii.ca instead.
   async resendProfessorInvite(institutionId: string, membershipId: string, actorUserId?: string) {
     const membership = await this.prisma.institutionMembership.findFirst({
       where: { id: membershipId, institution_id: institutionId },
@@ -774,9 +819,13 @@ export class InstitutionsService {
     if (!membership) throw new NotFoundException("Membership not found");
     if (membership.status !== InstitutionMembershipStatus.invited) throw new BadRequestException("This person has already joined — nothing to resend.");
 
-    await this.users.requirePasswordReset(membership.user.id);
+    const baseUrl = membership.role === InstitutionRole.student ? undefined : this.academiaUrl;
+    const reset = await this.users.requirePasswordReset(membership.user.id, baseUrl);
     await this.auditLog.log({ userId: actorUserId, action: "institution.invite_resent", entityType: "Institution", entityId: institutionId, newValue: { email: membership.user.email } });
-    return { message: "Invite email resent." };
+    return {
+      email_sent: reset.sent,
+      message: reset.sent ? "Invite email resent." : `Failed to resend the invite email: ${reset.reason}`,
+    };
   }
 
   async updateMembershipRole(institutionId: string, membershipId: string, newRole: "admin" | "professor", actorUserId: string) {
@@ -806,6 +855,30 @@ export class InstitutionsService {
     await this.prisma.institutionMembership.update({ where: { id: membershipId }, data: { status: InstitutionMembershipStatus.suspended } });
     await this.auditLog.log({ userId: actorUserId, action: "institution.professor_suspended", entityType: "Institution", entityId: institutionId, oldValue: { email: membership.user.email } });
     return { suspended: true };
+  }
+
+  // Permanently removes the membership row itself — only the membership,
+  // never the person's global PAII account, which may hold other roles or
+  // memberships elsewhere. Blocked once they've actually authored a course
+  // at this institution, since that content needs to be reassigned or
+  // handled deliberately first; removeProfessor (suspend) above is the
+  // right move for someone with real history. This is for "invited by
+  // mistake, never did anything."
+  async deleteProfessor(institutionId: string, membershipId: string, actorUserId?: string) {
+    const membership = await this.prisma.institutionMembership.findFirst({ where: { id: membershipId, institution_id: institutionId }, include: { user: { select: { email: true } } } });
+    if (!membership) throw new NotFoundException("Membership not found");
+    if (membership.role === InstitutionRole.owner) throw new BadRequestException("Cannot remove the institution owner");
+
+    const courseCount = await this.prisma.course.count({ where: { institution_id: institutionId, created_by: membership.user_id } });
+    if (courseCount > 0) {
+      throw new BadRequestException(
+        `This person has authored ${courseCount} course(s) at your institution — deleting would orphan that content. Suspend them instead to revoke access while keeping their course history.`,
+      );
+    }
+
+    await this.prisma.institutionMembership.delete({ where: { id: membershipId } });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.professor_deleted", entityType: "Institution", entityId: institutionId, oldValue: { email: membership.user.email } });
+    return { deleted: true };
   }
 
   private studentsWhere(institutionId: string, search?: string) {

@@ -22,6 +22,17 @@ const PUBLIC_KEYS = [
 // the requested locale. Works for any enabled language, not just Arabic.
 const LOCALIZABLE_SETTING_KEYS = ["site_title", "site_description"];
 
+// Live Stripe/Resend/S3/etc credentials — never safe to hand back in full,
+// even to a logged-in admin. getApiSettings()/getPaymentSettings() already
+// mask these; getAll() (consumed by unrelated pages like the certificate
+// template and email template editors, which never read these keys) must
+// mask them too, since it was otherwise a second, unmasked path to the same
+// secrets with no narrower role requirement.
+const SENSITIVE_SETTING_KEYS = [
+  "resend_api_key", "s3_access_key_id", "s3_secret_access_key", "e2b_api_key",
+  "stripe_secret_key", "stripe_webhook_secret",
+];
+
 @Injectable()
 export class SiteSettingsService {
   constructor(private prisma: PrismaService) {}
@@ -43,9 +54,25 @@ export class SiteSettingsService {
     return map;
   }
 
+  // Used internally by MailService/PaymentsService/AiService/LabsService/
+  // RevenueService to resolve the REAL working credentials needed to
+  // actually send mail, charge cards, etc. — must never mask anything.
   async getAll(): Promise<Record<string, string>> {
     const settings = await this.prisma.siteSetting.findMany();
     return Object.fromEntries(settings.map((s) => [s.key, s.value]));
+  }
+
+  // What the admin `GET /site-settings` controller route actually returns —
+  // same data as getAll(), but with live secrets redacted. Several admin
+  // pages (certificate template, email templates, general settings) read
+  // this bare endpoint for ordinary branding/config keys and never needed
+  // the secrets that were riding along in the same unmasked payload.
+  async getAllForAdmin(): Promise<Record<string, string>> {
+    const all = await this.getAll();
+    for (const key of SENSITIVE_SETTING_KEYS) {
+      if (key in all) all[key] = "";
+    }
+    return all;
   }
 
   async upsert(key: string, value: string) {

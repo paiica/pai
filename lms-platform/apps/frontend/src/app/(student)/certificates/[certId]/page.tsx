@@ -13,8 +13,10 @@ import {
   Users, Check, Info, Award, Download, FileImage, Share2, Shield, Linkedin, Twitter, Link2,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
+import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 import { CertIcon } from "@/lib/cert-icons";
 import toast from "react-hot-toast";
 
@@ -299,11 +301,23 @@ function ApplicationDrawer({ app, onClose, onWithdraw }: { app: any; onClose: ()
     withdrawn:         "bg-slate-100 text-slate-500",
   };
 
+  useEffect(() => {
+    function onKeydown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKeydown);
+    return () => document.removeEventListener("keydown", onKeydown);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative w-full max-w-md bg-white shadow-2xl flex flex-col h-full overflow-y-auto">
+      <div
+        className="relative w-full max-w-md bg-white shadow-2xl flex flex-col h-full overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+      >
         {/* Header */}
         <div className="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
           <div>
@@ -648,7 +662,8 @@ function RequiredCourseRow({ course }: { course: any }) {
 }
 
 function PrepCourseCard({ course }: { course: any }) {
-  const price = Number(course.price);
+  const resolved: ResolvedPrice | undefined = course.resolved_price;
+  const price = resolved ? resolved.price : Number(course.price);
   const t = useTranslations("CertificateDetail");
   return (
     <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col shadow-sm hover:shadow-md transition-shadow">
@@ -675,7 +690,7 @@ function PrepCourseCard({ course }: { course: any }) {
         )}
         <div className="flex items-center justify-between pt-3 border-t border-slate-100">
           <span className="font-black text-navy-900 text-sm">
-            {price === 0 ? t("free") : `$${price.toFixed(2)}`}
+            {price === 0 ? t("free") : formatResolvedPrice(resolved, price)}
           </span>
           <Link
             href={`/tools/course/${course.slug}`}
@@ -1560,8 +1575,12 @@ export default function CertDetailPage() {
     { refreshInterval: 7000, revalidateOnFocus: true },
   );
 
+  const currency = useCurrencyStore((s) => s.currency);
+  const initCurrencies = useCurrencyStore((s) => s.init);
+  useEffect(() => { initCurrencies(); }, [initCurrencies]);
+
   const { data: prepData } = useSWR(
-    "/prep-courses",
+    `/prep-courses?currency=${currency}`,
     (url) => api.get<any>(url),
     { revalidateOnFocus: false },
   );
@@ -1921,6 +1940,17 @@ export default function CertDetailPage() {
               <p className="font-semibold text-blue-900 text-sm">{t("awaitingInstitutionConfirmationTitle")}</p>
               <p className="text-blue-800 text-sm mt-1 leading-relaxed">
                 {t("awaitingInstitutionConfirmationBody", { institution: institutionName || t("yourUniversity") })}
+              </p>
+              {enrollment.enrolled_at && (
+                <p className="text-blue-700/70 text-xs mt-2">
+                  {t("awaitingInstitutionConfirmationSince", { date: formatDate(enrollment.enrolled_at) })}
+                </p>
+              )}
+              <p className="text-blue-800 text-sm mt-3">
+                {t("awaitingInstitutionConfirmationHelp")}{" "}
+                <a href="mailto:support@paii.ca" className="font-semibold underline hover:text-blue-900">
+                  support@paii.ca
+                </a>
               </p>
             </div>
           </div>

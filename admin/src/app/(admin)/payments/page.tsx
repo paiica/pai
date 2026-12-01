@@ -70,7 +70,7 @@ export default function TransactionsPage() {
   }
 
   async function refund(payment: any) {
-    if (!confirm(`Issue full refund of $${Number(payment.amount).toFixed(2)} to ${payment.user?.email}?`)) return;
+    if (!confirm(`Issue full refund of ${Number(payment.amount).toFixed(2)} ${(payment.currency || "usd").toUpperCase()} to ${payment.user?.email}?`)) return;
     setRefunding(payment.id);
     try {
       await api.post(`/payments/admin/${payment.id}/refund`, {}, accessToken!);
@@ -185,10 +185,10 @@ export default function TransactionsPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 font-semibold text-navy-900">
-                        ${Number(p.amount).toFixed(2)}
+                        {Number(p.amount).toFixed(2)} {(p.currency || "usd").toUpperCase()}
                         {p.refund_amount && (
                           <span className="block text-[11px] text-slate-400 font-normal">
-                            −${Number(p.refund_amount).toFixed(2)} refunded
+                            −{Number(p.refund_amount).toFixed(2)} {(p.currency || "usd").toUpperCase()} refunded
                           </span>
                         )}
                       </td>

@@ -84,11 +84,11 @@ async function getCourse(slug: string, locale: string, currency?: string): Promi
   } catch { return null; }
 }
 
-async function getRelatedCourses(slugs: string[], locale: string): Promise<Course[]> {
+async function getRelatedCourses(slugs: string[], locale: string, currency?: string): Promise<Course[]> {
   if (!slugs.length) return [];
   const results = await Promise.all(
     slugs.map(s =>
-      fetch(`${API}/prep-courses/${s}?lang=${locale}`, { cache: "no-store" })
+      fetch(`${API}/prep-courses/${s}?lang=${locale}${currency ? `&currency=${currency}` : ""}`, { cache: "no-store" })
         .then(r => r.ok ? r.json() : null)
         .then(j => j?.data ?? j ?? null)
         .catch(() => null)
@@ -149,7 +149,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   ].filter(Boolean) as { id: string; label: string }[];
 
   const relatedSlugs = safeArray<string>(content.related_course_slugs);
-  const relatedCourses = await getRelatedCourses(relatedSlugs, locale);
+  const relatedCourses = await getRelatedCourses(relatedSlugs, locale, currency);
   const totalLessons = modules.reduce((s, m) => s + (m.lessons?.length ?? 0), 0);
 
   const enrollmentIncludes = prepItems.length > 0 ? prepItems : [
@@ -160,7 +160,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   return (
     <>
       <Navbar />
-      <CourseStickyEnrollBar title={course.title} price={price} lmsEnrollUrl={lmsEnrollUrl} />
+      <CourseStickyEnrollBar title={course.title} price={price} lmsEnrollUrl={lmsEnrollUrl} currencySymbol={currencySymbol} />
       <main>
         {/* ── HERO ── */}
         <section
@@ -494,7 +494,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                       )}
                       <div className="flex items-center justify-between mt-auto">
                         <span className="text-lg font-display font-black text-ink-900">
-                          {Number(r.price) === 0 ? t("free") : `$${Number(r.price).toLocaleString()}`}
+                          {(r.resolved_price?.price ?? Number(r.price)) === 0
+                            ? t("free")
+                            : `${r.resolved_price?.symbol ?? "$"}${(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}`}
                         </span>
                         <Link href={`/courses/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs flex items-center gap-1">
                           {t("learnMore")} <ArrowRight size={12} />
@@ -521,7 +523,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link href={lmsEnrollUrl} className="btn-primary !py-4 !px-8 !text-base justify-center flex items-center gap-2">
                   <ShoppingCart size={18} />
-                  {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: price.toLocaleString() })}
+                  {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: `${currencySymbol}${price.toLocaleString()}` })}
                 </Link>
                 <Link href="/courses" className="btn-outline-white !py-4 !px-8 !text-base justify-center">
                   {t("viewAllCourses")}

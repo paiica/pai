@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import useSWR from "swr";
-import { UserPlus, Loader2, Trash2, Search, Download, Mail, ChevronLeft, ChevronRight, CheckCircle2, GraduationCap } from "lucide-react";
+import { UserPlus, Loader2, Ban, Search, Download, Mail, ChevronLeft, ChevronRight, CheckCircle2, GraduationCap } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -167,7 +167,7 @@ export default function StudentsPage() {
                         </button>
                       )}
                       <button onClick={() => remove(s.membership_id)} className="text-slate-300 hover:text-red-500 transition-colors" title="Suspend">
-                        <Trash2 size={14} />
+                        <Ban size={14} />
                       </button>
                     </div>
                   </td>

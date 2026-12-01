@@ -10,8 +10,10 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
+import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 import toast from "react-hot-toast";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -64,6 +66,7 @@ function CertBannerCard({
   const [open, setOpen] = useState(false);
   const cert = enrollment.certification;
   const certId = cert?.id;
+  const currency = useCurrencyStore((s) => s.currency);
 
   // Every course the admin selected on this cert's Prep Courses tab —
   // required or not. is_required (set via the "Required for exam" checkbox)
@@ -73,14 +76,14 @@ function CertBannerCard({
   const [certCourses, setCertCourses] = useState<any[]>([]);
   useEffect(() => {
     if (!certId) return;
-    fetch(`${API_BASE}/prep-courses/recommended-by-cert/${certId}`)
+    fetch(`${API_BASE}/prep-courses/recommended-by-cert/${certId}?currency=${currency}`)
       .then(r => r.json())
       .then(r => setCertCourses(Array.isArray(r.data) ? r.data : []))
       .catch(() => {
         // A transient network blip shouldn't crash the page — just leave
         // the required/recommended course list empty for this render.
       });
-  }, [certId]);
+  }, [certId, currency]);
   const requiredCourses = certCourses.filter((c) => c.is_required);
   const recommendedCourses = certCourses.filter((c) => !c.is_required);
   const pct = enrollment.progress_percentage ?? 0;
@@ -340,7 +343,7 @@ function CertBannerCard({
         <div className="flex gap-3 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
           {recommendedCourses.map((course: any) => {
             const prepEnrollment = prepEnrollments.find((e: any) => e.course_id === course.id);
-            const price = parseFloat(course.price) || 0;
+            const price = course.resolved_price ? course.resolved_price.price : parseFloat(course.price) || 0;
             const inCart = hasItem(course.id);
 
             return (
@@ -354,7 +357,7 @@ function CertBannerCard({
                       </span>
                     )}
                     <span className="text-[10px] font-black text-navy-900 ml-auto">
-                      {price === 0 ? t("free") : `$${price.toFixed(0)}`}
+                      {price === 0 ? t("free") : `${course.resolved_price?.symbol ?? "$"}${price.toFixed(0)}`}
                     </span>
                   </div>
                 </div>
@@ -441,7 +444,9 @@ function CatalogCourseCard({
   memberDiscount: { percentage: number; certification: { acronym: string } | null };
 }) {
   const t = useTranslations("MyLearning");
-  const price = parseFloat(course.price) || 0;
+  const resolved: ResolvedPrice | undefined = course.resolved_price;
+  const price = resolved ? resolved.price : parseFloat(course.price) || 0;
+  const currencySymbol = resolved?.symbol ?? "$";
   const pct = memberDiscount.percentage;
   const finalPrice = pct > 0 ? Math.max(0, Math.round(price * (1 - pct / 100) * 100) / 100) : price;
   const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
@@ -494,8 +499,8 @@ function CatalogCourseCard({
         )}
         <div className="flex items-center justify-between pt-3 border-t border-slate-100">
           <span className="font-black text-navy-900 text-sm flex items-center gap-1.5">
-            {pct > 0 && <span className="text-slate-400 font-semibold text-xs line-through">${price.toFixed(2)}</span>}
-            {finalPrice === 0 ? t("free") : `$${finalPrice.toFixed(2)}`}
+            {pct > 0 && <span className="text-slate-400 font-semibold text-xs line-through">{currencySymbol}{price.toFixed(2)}</span>}
+            {finalPrice === 0 ? t("free") : `${currencySymbol}${finalPrice.toFixed(2)}`}
           </span>
           {isEnrolled ? (
             <Link
@@ -542,6 +547,10 @@ export default function MyCoursesPage() {
   const { addItem, hasItem, items } = useCartStore();
   const [tab, setTab] = useState<"active" | "completed">("active");
   const [certFilter, setCertFilter] = useState<string | null>(null);
+  const currency = useCurrencyStore((s) => s.currency);
+  const initCurrencies = useCurrencyStore((s) => s.init);
+
+  useEffect(() => { initCurrencies(); }, [initCurrencies]);
 
   const { data, isLoading } = useSWR(
     token ? ["/enrollments/my", token] : null,
@@ -556,7 +565,7 @@ export default function MyCoursesPage() {
     ([url, t]) => authFetcher(url, t)
   );
   const { data: catalogRaw, isLoading: loadingCatalog } = useSWR(
-    "/prep-courses",
+    `/prep-courses?currency=${currency}`,
     publicFetcher
   );
   const { data: memberDiscountRaw } = useSWR(

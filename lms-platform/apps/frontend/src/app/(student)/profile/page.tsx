@@ -13,6 +13,7 @@ import {
   Award, Mail, CheckCircle2, XCircle, ClipboardList,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
+import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
 
 function fetcher(url: string, token: string) {
@@ -1023,12 +1024,24 @@ function PaymentSection() {
 function OrdersSection() {
   const t = useTranslations("Profile");
   const token = useAuthStore((s) => s.accessToken) ?? "";
+  const currencies = useCurrencyStore((s) => s.currencies);
+  const initCurrencies = useCurrencyStore((s) => s.init);
+
+  useEffect(() => { initCurrencies(); }, [initCurrencies]);
+
   const { data, isLoading } = useSWR(
     token ? ["/payments/my-orders", token] : null,
     ([url, tok]) => api.get<any>(url, tok),
     { revalidateOnFocus: false },
   );
   const orders: any[] = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+  // Each order's own stored currency (set at checkout time, back when it
+  // actually happened) — never the viewer's current display preference,
+  // since re-converting a historical receipt to today's rate would
+  // misrepresent what was actually charged.
+  function symbolFor(code: string | undefined) {
+    return currencies.find((c) => c.code === code?.toUpperCase())?.symbol ?? "$";
+  }
 
   const statusColor: Record<string, string> = {
     succeeded:          "bg-emerald-100 text-emerald-700",
@@ -1079,7 +1092,7 @@ function OrdersSection() {
                     {new Date(o.date).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" })}
                   </p>
                   <span className="text-xs font-bold text-slate-700">
-                    {o.amount === 0 ? t("free") : `$${Number(o.amount).toFixed(2)} ${o.currency?.toUpperCase()}`}
+                    {o.amount === 0 ? t("free") : `${symbolFor(o.currency)}${Number(o.amount).toFixed(2)} ${o.currency?.toUpperCase()}`}
                   </span>
                 </div>
               </div>
@@ -1093,6 +1106,14 @@ function OrdersSection() {
                   <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${statusColor[o.status] ?? "bg-slate-100 text-slate-600"}`}>
                     {statusLabel[o.status] ?? o.status}
                   </span>
+                )}
+                {o.status === "failed" && (
+                  <a
+                    href="mailto:support@paii.ca"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 px-3 py-1.5 rounded-lg transition-colors"
+                  >
+                    {t("contactSupport")}
+                  </a>
                 )}
                 {o.source === "payment" && (
                   <>

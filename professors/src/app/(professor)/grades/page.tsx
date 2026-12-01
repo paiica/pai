@@ -210,7 +210,9 @@ export default function ProfGradesPage() {
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="font-semibold text-navy-900">
-                              {s.user?.profile?.display_name ?? s.user?.profile?.first_name + " " + s.user?.profile?.last_name}
+                              {s.user?.profile?.display_name
+                                || [s.user?.profile?.first_name, s.user?.profile?.last_name].filter(Boolean).join(" ")
+                                || s.user?.email}
                             </p>
                             <span className={STATUS_STYLES[s.status] ?? "badge bg-slate-100 text-slate-600"}>{s.status}</span>
                             {s.is_late && <span className="badge bg-amber-100 text-amber-700">late</span>}

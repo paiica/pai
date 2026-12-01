@@ -9,6 +9,7 @@ import { CompleteLessonDto } from "./dto/complete-lesson.dto";
 import { SubmitQuizDto } from "./dto/submit-quiz.dto";
 import { SubmitAssignmentDto } from "./dto/submit-assignment.dto";
 import { UpdateProgressDto } from "./dto/update-progress.dto";
+import { CurrencyService } from "../currency/currency.service";
 
 @Injectable()
 export class LearningService {
@@ -16,6 +17,7 @@ export class LearningService {
     private prisma: PrismaService,
     private notifications: NotificationsService,
     private aiService: AiService,
+    private currencyService: CurrencyService,
   ) {}
 
   // ─── Course Access ────────────────────────────────────────────────────
@@ -41,7 +43,7 @@ export class LearningService {
     return enrollment;
   }
 
-  async getCourseOutline(enrollmentId: string, userId: string) {
+  async getCourseOutline(enrollmentId: string, userId: string, currency?: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
       where: { id: enrollmentId, user_id: userId },
       include: {
@@ -87,7 +89,7 @@ export class LearningService {
     // their own separate CourseEnrollment.
     const requiredRows = await this.prisma.courseCertRecommendation.findMany({
       where: { certification_id: enrollment.certification_id, is_required: true },
-      include: { course: { select: { id: true, title: true, slug: true, price: true, status: true, sort_order: true, ai_professor_enabled: true } } },
+      include: { course: { select: { id: true, title: true, slug: true, price: true, regional_prices: true, status: true, sort_order: true, ai_professor_enabled: true } } },
       orderBy: { course: { sort_order: "asc" } },
     });
     const requiredCourses = requiredRows
@@ -145,15 +147,16 @@ export class LearningService {
         where: { user_id: userId, course_id: { in: paidCourses.map((c) => c.id) } },
       });
       const byId = new Map(courseEnrollments.map((e) => [e.course_id, e]));
-      lockedCourses = paidCourses.map((c) => {
+      lockedCourses = await Promise.all(paidCourses.map(async (c) => {
         const ce = byId.get(c.id);
         return {
           id: c.id, title: c.title, slug: c.slug, price: Number(c.price),
+          resolved_price: await this.currencyService.resolvePrice(Number(c.price), null, c.regional_prices, currency),
           enrollment_id: ce?.id ?? null,
           progress_percentage: ce?.progress_percentage ?? 0,
           completed_at: ce?.completed_at ?? null,
         };
-      });
+      }));
     }
 
     return {

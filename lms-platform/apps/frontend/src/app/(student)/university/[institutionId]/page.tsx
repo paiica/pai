@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
 import { ArrowLeft, GraduationCap } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
+import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
 import { InstitutionCourseCard } from "@/components/university/InstitutionCourseCard";
 
@@ -17,9 +19,13 @@ export default function InstitutionCataloguePage() {
   const searchParams = useSearchParams();
   const institutionName = searchParams.get("name") ?? "Your University";
   const token = useAuthStore((s) => s.accessToken);
+  const currency = useCurrencyStore((s) => s.currency);
+  const initCurrencies = useCurrencyStore((s) => s.init);
+
+  useEffect(() => { initCurrencies(); }, [initCurrencies]);
 
   const { data, isLoading } = useSWR(
-    [`/prep-courses/institution/${institutionId}`, token],
+    [`/prep-courses/institution/${institutionId}?currency=${currency}`, token],
     ([url, tok]) => (tok ? fetcher(url, tok) : fetcher(url, "")),
   );
   const courses: any[] = Array.isArray(data) ? data : [];
