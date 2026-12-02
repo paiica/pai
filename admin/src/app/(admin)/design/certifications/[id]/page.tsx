@@ -38,7 +38,7 @@ const DEFAULT_MARKETING: MarketingMeta = {
     "Practice exam & study guides",
     "Digital certificate + Open Badge",
     "LinkedIn credential integration",
-    "30-day money-back guarantee",
+    "10-day refund before your exam attempt",
   ],
 };
 

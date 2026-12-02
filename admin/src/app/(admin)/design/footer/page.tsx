@@ -58,7 +58,7 @@ const DEFAULT_TRUST_ITEMS = [
   "Globally Recognized Credentials",
   "ISO 17024 Aligned Framework",
   "3,200+ Certified Professionals",
-  "30-Day Money-Back Guarantee",
+  "10-Day Refund Before Your Exam Attempt",
 ];
 
 const DEFAULT_BOTTOM_LINKS: FooterLink[] = [
