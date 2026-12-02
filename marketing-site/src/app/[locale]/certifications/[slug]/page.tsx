@@ -14,6 +14,7 @@ import {
 import CertCTAButton from "@/components/CertCTAButton";
 import InstructorCard from "@/components/InstructorCard";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
+import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -103,6 +104,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: `${cert.title} (${cert.acronym})`,
     description: cert.description,
+    alternates: localizedAlternates(`/certifications/${slug}`, locale),
     openGraph: {
       title: `${cert.title} | Professional Artificial Intelligence Institute`,
       description: cert.description,
@@ -162,8 +164,22 @@ export default async function CertificationDetailPage({ params }: { params: Prom
   const relatedCerts   = await getRelatedCerts(relatedSlugsRaw, locale, currency);
   const isComingSoon   = cert.status === "coming_soon";
 
+  const ratingValue  = Number(meta?.reviews_rating);
+  const reviewCount  = Number(meta?.reviews_count);
+  const courseJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: `${cert.title} (${cert.acronym})`,
+    description: cert.description,
+    provider: { "@type": "Organization", name: "Professional Artificial Intelligence Institute", sameAs: "https://paii.ca" },
+    ...(certPrice > 0 && { offers: { "@type": "Offer", price: certPrice, priceCurrency: currencyCode, availability: "https://schema.org/InStock", url: `https://paii.ca/certifications/${cert.slug}` } }),
+    hasCourseInstance: { "@type": "CourseInstance", courseMode: "online" },
+    ...(ratingValue > 0 && reviewCount > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue, reviewCount } }),
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(courseJsonLd) }} />
       <Navbar />
       {!isComingSoon && <StickyEnrollBar title={cert.title} acronym={cert.acronym} price={certPrice} applyUrl={applyUrl} currencySymbol={currencySymbol} />}
 
@@ -275,7 +291,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                     title={cert.title}
                     price={certPrice}
                   />
-                  <Link href="/corporate" className="w-full flex items-center justify-center gap-2 border-2 border-ink-800 text-ink-900 font-semibold py-3 rounded-xl text-sm transition-all hover:bg-ink-800 hover:text-white">
+                  <Link href="/corporate" className="w-full flex items-center justify-center gap-1.5 text-ink-900/60 font-medium py-2 text-xs transition-colors hover:text-ink-900">
                     {t("corporateGroupPricing")} →
                   </Link>
                   <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">

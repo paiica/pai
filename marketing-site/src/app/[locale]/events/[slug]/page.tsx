@@ -205,6 +205,7 @@ export default async function EventDetailPage({
             <div className="sticky top-24 space-y-4">
               <EventRegisterForm
                 eventId={event.id}
+                title={event.title}
                 price={price}
                 currencySymbol={currencySymbol}
                 currencyCode={resolved?.is_converted ? currencyCode : undefined}

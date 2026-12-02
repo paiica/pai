@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ShareButtons from "./ShareButtons";
 import { Calendar, Clock, ArrowLeft, Tag } from "lucide-react";
+import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
 type Post = {
   id: string; slug: string; title: string; excerpt: string; content: string;
@@ -37,6 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: post.title,
     description: post.excerpt || undefined,
+    alternates: localizedAlternates(`/blog/${slug}`, locale),
     openGraph: {
       title: post.title,
       description: post.excerpt || undefined,
@@ -59,8 +61,22 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
   const postUrl = `${SITE_URL}/blog/${post.slug}`;
 
+  const articleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.excerpt || undefined,
+    image: post.cover_image_url ? [post.cover_image_url] : undefined,
+    datePublished: post.published_at ?? post.created_at,
+    dateModified: post.published_at ?? post.created_at,
+    author: post.author_name ? { "@type": "Person", name: post.author_name } : { "@type": "Organization", name: "Professional Artificial Intelligence Institute" },
+    publisher: { "@type": "Organization", name: "Professional Artificial Intelligence Institute", logo: { "@type": "ImageObject", url: `${SITE_URL}/paii.logo.png` } },
+    mainEntityOfPage: { "@type": "WebPage", "@id": postUrl },
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(articleJsonLd) }} />
       <Navbar />
       <main className="bg-white">
         {/* Hero */}

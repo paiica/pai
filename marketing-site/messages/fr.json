@@ -298,7 +298,8 @@
     "getCertified": "Obtenir la certification",
     "completePayment": "Finaliser le paiement",
     "applyAgain": "Postuler à nouveau",
-    "completeApplication": "Compléter la candidature"
+    "completeApplication": "Compléter la candidature",
+    "redirecting": "Redirection…"
   },
   "CertTabs": {
     "yearsExperienceItem": "{count}+ ans d'expérience professionnelle",
@@ -379,7 +380,8 @@
     "getStarted": "Commencer",
     "inCartViewCart": "Dans le panier — Voir le panier",
     "signInToEnroll": "Se connecter pour s'inscrire",
-    "addToCart": "Ajouter au panier"
+    "addToCart": "Ajouter au panier",
+    "redirecting": "Redirection…"
   },
   "EventsPage": {
     "eventsBadge": "Événements",

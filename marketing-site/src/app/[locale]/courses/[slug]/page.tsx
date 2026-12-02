@@ -13,6 +13,7 @@ import CourseTabs from "./CourseTabs";
 import CourseStickyEnrollBar from "./CourseStickyEnrollBar";
 import InstructorCard from "@/components/InstructorCard";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
+import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 const LMS = process.env.NEXT_PUBLIC_LMS_URL || "https://learn.paii.ca";
@@ -105,6 +106,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: `${course.title} | Professional Artificial Intelligence Institute`,
     description: course.subtitle || course.description,
+    alternates: localizedAlternates(`/courses/${slug}`, locale),
     openGraph: {
       title: `${course.title} | Professional Artificial Intelligence Institute`,
       description: course.description,
@@ -157,8 +159,19 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
     t("lifetimeAccess"),
   ];
 
+  const courseJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Course",
+    name: course.title,
+    description: course.subtitle || course.description,
+    provider: { "@type": "Organization", name: "Professional Artificial Intelligence Institute", sameAs: "https://paii.ca" },
+    ...(price > 0 && { offers: { "@type": "Offer", price, priceCurrency: currencyCode, availability: "https://schema.org/InStock", url: `https://paii.ca/courses/${course.slug}` } }),
+    hasCourseInstance: { "@type": "CourseInstance", courseMode: "online" },
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(courseJsonLd) }} />
       <Navbar />
       <CourseStickyEnrollBar title={course.title} price={price} lmsEnrollUrl={lmsEnrollUrl} currencySymbol={currencySymbol} />
       <main>

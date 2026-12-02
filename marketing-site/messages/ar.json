@@ -298,7 +298,8 @@
     "getCertified": "احصل على شهادتك",
     "completePayment": "إتمام الدفع",
     "applyAgain": "تقديم مجدداً",
-    "completeApplication": "إتمام الطلب"
+    "completeApplication": "إتمام الطلب",
+    "redirecting": "جارٍ إعادة التوجيه…"
   },
   "CertTabs": {
     "yearsExperienceItem": "أكثر من {count} سنوات خبرة مهنية",
@@ -379,7 +380,8 @@
     "getStarted": "ابدأ الآن",
     "inCartViewCart": "في السلة — عرض السلة",
     "signInToEnroll": "سجّل الدخول للتسجيل",
-    "addToCart": "أضف إلى السلة"
+    "addToCart": "أضف إلى السلة",
+    "redirecting": "جارٍ إعادة التوجيه…"
   },
   "EventsPage": {
     "eventsBadge": "الفعاليات",

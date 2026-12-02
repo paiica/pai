@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
+import { sendGAEvent } from "@next/third-parties/google";
 import { GraduationCap, ShoppingCart, Loader2, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import LoginModal from "@/components/LoginModal";
@@ -62,6 +63,9 @@ export default function ProgramCTAButton({
       if (!res.ok) throw new Error("Checkout failed");
       const json = await res.json();
       const data = json?.data ?? json;
+      if (data.checkout_url) {
+        sendGAEvent("event", "begin_checkout", { currency: currencyCode ?? "USD", value: price, items: [{ item_id: programId, item_name: title, price }] });
+      }
       window.location.href = data.checkout_url || await ssoLink("/dashboard");
     } catch {
       setPurchasing(false);

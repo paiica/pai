@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
+import { sendGAEvent } from "@next/third-parties/google";
 import { CheckCircle2, ChevronDown, Loader2, CalendarX } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -125,8 +126,8 @@ function SectionToggle({ label, open, onClick }: { label: string; open: boolean;
 }
 
 export default function EventRegisterForm({
-  eventId, price, currencySymbol = "$", currencyCode, alreadyRegistered, hasEnded,
-}: { eventId: string; price: number; currencySymbol?: string; currencyCode?: string; alreadyRegistered: boolean; hasEnded: boolean }) {
+  eventId, title, price, currencySymbol = "$", currencyCode, alreadyRegistered, hasEnded,
+}: { eventId: string; title?: string; price: number; currencySymbol?: string; currencyCode?: string; alreadyRegistered: boolean; hasEnded: boolean }) {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(alreadyRegistered);
@@ -180,6 +181,7 @@ export default function EventRegisterForm({
         if (!res.ok) throw new Error(json?.message || "Failed to start checkout");
         const data = json?.data ?? json;
         if (data?.client_secret && data?.publishable_key) {
+          sendGAEvent("event", "begin_checkout", { currency: currencyCode ?? "USD", value: price, items: [{ item_id: eventId, item_name: title ?? "Event", price }] });
           setCheckout({ clientSecret: data.client_secret, publishableKey: data.publishable_key });
           return;
         }
@@ -192,6 +194,7 @@ export default function EventRegisterForm({
         });
         const json = await res.json();
         if (!res.ok) throw new Error(json?.message || "Failed to register");
+        sendGAEvent("event", "sign_up", { method: "event_registration" });
         setDone(true);
       }
     } catch (err: any) {
@@ -277,6 +280,7 @@ export default function EventRegisterForm({
         {submitting ? <Loader2 size={14} className="animate-spin" /> : null}
         {price > 0 ? "Continue to Payment" : "Register Now"}
       </button>
+      {price > 0 && <p className="text-[11px] text-sand-500 text-center">🔒 Secure checkout</p>}
       <p className="text-[11px] text-sand-500 text-center">No account needed — just the details above.</p>
     </form>
   );

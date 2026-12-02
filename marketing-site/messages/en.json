@@ -298,7 +298,8 @@
     "getCertified": "Get Certified",
     "completePayment": "Complete Payment",
     "applyAgain": "Apply Again",
-    "completeApplication": "Complete Application"
+    "completeApplication": "Complete Application",
+    "redirecting": "Redirecting…"
   },
   "CertTabs": {
     "yearsExperienceItem": "{count}+ year{count, plural, one {} other {s}} of professional experience",
@@ -379,7 +380,8 @@
     "getStarted": "Get Started",
     "inCartViewCart": "In Cart — View Cart",
     "signInToEnroll": "Sign In to Enroll",
-    "addToCart": "Add to Cart"
+    "addToCart": "Add to Cart",
+    "redirecting": "Redirecting…"
   },
   "EventsPage": {
     "eventsBadge": "Events",
