@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -10,8 +10,10 @@ import { useAuthStore } from "@/store/auth.store";
 const inputCls =
   "w-full h-12 px-4 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder:text-sand-500 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition-all text-sm";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get("redirect") || "/dashboard";
   const login = useAuthStore((s) => s.login);
   const isLoading = useAuthStore((s) => s.isLoading);
 
@@ -23,7 +25,7 @@ export default function LoginPage() {
     e.preventDefault();
     try {
       await login(email, password);
-      router.replace("/dashboard");
+      router.replace(redirectTo);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Login failed. Check your credentials.";
       toast.error(msg);
@@ -101,5 +103,13 @@ export default function LoginPage() {
         Don&apos;t have organization access yet? Contact your PAII account manager.
       </p>
     </>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginContent />
+    </Suspense>
   );
 }

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   // A session is defined by having a token, not by already having a
   // resolved user profile object — e.g. right after the SSO handoff from
   // the marketing site, the token is valid immediately but the profile is
@@ -16,9 +18,15 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (_hasHydrated && !accessToken) {
-      router.replace("/login");
+      // Preserve where they were actually headed (e.g. /cart) — otherwise
+      // the login page has nothing to go on and falls back to /dashboard,
+      // so a signed-out visitor clicking "Cart" ends up on their dashboard
+      // with no cart in sight instead of back where they clicked from.
+      const query = searchParams.toString();
+      const target = query ? `${pathname}?${query}` : pathname;
+      router.replace(`/login?redirect=${encodeURIComponent(target)}`);
     }
-  }, [_hasHydrated, accessToken]);
+  }, [_hasHydrated, accessToken, pathname, searchParams, router]);
 
   if (!_hasHydrated) return null;
   if (!accessToken) return null;
