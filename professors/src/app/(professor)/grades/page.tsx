@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -87,6 +87,14 @@ function LessonStatsHeader({ lessonId, token }: { lessonId: string; token: strin
 }
 
 export default function ProfGradesPage() {
+  return (
+    <Suspense>
+      <ProfGradesPageContent />
+    </Suspense>
+  );
+}
+
+function ProfGradesPageContent() {
   const token = useAuthStore((s) => s.accessToken)!;
   const searchParams = useSearchParams();
   const certFromQuery = searchParams.get("cert");
