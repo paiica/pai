@@ -7,12 +7,12 @@ import { Link } from "@/i18n/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
-type Acronym = "CAIP" | "CAIM" | "CAIE" | "AIDA" | "CAAE";
+type Acronym = "CAIP" | "CAIM" | "CAIE" | "CAIDA" | "CAAE";
 
 // Weights are grounded in each certification's real target_audience/skills
 // data (verified directly against the database, not guessed) — e.g. CAIE's
 // real audience is teachers/instructional designers, CAIM's is leaders and
-// operational managers, AIDA's is data analysts/engineers, CAAE's is
+// operational managers, CAIDA's is data analysts/engineers, CAAE's is
 // software/ML engineers building AI agents. CAIP is the broadest,
 // business-generalist credential, so it's the sensible fallback when no
 // other certification scores a clear lead.
@@ -30,9 +30,9 @@ const QUESTIONS: Question[] = [
       { key: "student", weights: { CAIP: 2 } },
       { key: "educator", weights: { CAIE: 3 } },
       { key: "business", weights: { CAIP: 2, CAIM: 1 } },
-      { key: "data", weights: { AIDA: 3 } },
+      { key: "data", weights: { CAIDA: 3 } },
       { key: "tech", weights: { CAAE: 2, CAIP: 1 } },
-      { key: "practitioner", weights: { CAAE: 2, AIDA: 1 } },
+      { key: "practitioner", weights: { CAAE: 2, CAIDA: 1 } },
       { key: "manager", weights: { CAIM: 3 } },
       { key: "careerChanger", weights: { CAIP: 2 } },
     ],
@@ -41,8 +41,8 @@ const QUESTIONS: Question[] = [
     id: "experience",
     options: [
       { key: "beginner", weights: { CAIP: 2 } },
-      { key: "some", weights: { CAIP: 1, AIDA: 1 } },
-      { key: "intermediate", weights: { AIDA: 1, CAIM: 1 } },
+      { key: "some", weights: { CAIP: 1, CAIDA: 1 } },
+      { key: "intermediate", weights: { CAIDA: 1, CAIM: 1 } },
       { key: "advanced", weights: { CAAE: 2, CAIM: 1 } },
     ],
   },
@@ -50,12 +50,12 @@ const QUESTIONS: Question[] = [
     id: "goal",
     options: [
       { key: "fundamentals", weights: { CAIP: 3 } },
-      { key: "apply", weights: { CAIP: 2, AIDA: 1 } },
+      { key: "apply", weights: { CAIP: 2, CAIDA: 1 } },
       { key: "teach", weights: { CAIE: 3 } },
       { key: "tools", weights: { CAIP: 2 } },
       { key: "lead", weights: { CAIM: 3 } },
       { key: "build", weights: { CAAE: 3 } },
-      { key: "advance", weights: { CAIP: 1, CAIM: 1, AIDA: 1 } },
+      { key: "advance", weights: { CAIP: 1, CAIM: 1, CAIDA: 1 } },
     ],
   },
   {
@@ -64,8 +64,8 @@ const QUESTIONS: Question[] = [
       { key: "fundamentals", weights: { CAIP: 3 } },
       { key: "genai", weights: { CAIP: 1, CAAE: 1 } },
       { key: "education", weights: { CAIE: 3 } },
-      { key: "implementation", weights: { CAAE: 2, AIDA: 1 } },
-      { key: "data", weights: { AIDA: 3 } },
+      { key: "implementation", weights: { CAAE: 2, CAIDA: 1 } },
+      { key: "data", weights: { CAIDA: 3 } },
       { key: "leadership", weights: { CAIM: 3 } },
       { key: "responsible", weights: { CAIP: 1, CAIM: 1 } },
       { key: "technology", weights: { CAAE: 2 } },

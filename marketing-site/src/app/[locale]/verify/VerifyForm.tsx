@@ -8,6 +8,7 @@ export default function VerifyForm({ initialId }: { initialId: string }) {
   const t = useTranslations("VerifyPage");
   const [certId, setCertId] = useState(initialId);
   const [status, setStatus] = useState<"idle" | "loading" | "found" | "not_found">("idle");
+  const [showSample, setShowSample] = useState(false);
   const [result, setResult] = useState<null | {
     name: string;
     cert: string;
@@ -87,6 +88,45 @@ export default function VerifyForm({ initialId }: { initialId: string }) {
           }
         </button>
       </form>
+
+      {status === "idle" && (
+        <button
+          type="button"
+          onClick={() => setShowSample((v) => !v)}
+          className="mt-4 text-xs font-semibold text-ink-900 underline decoration-dotted"
+        >
+          {showSample ? t("hideSampleResult") : t("seeSampleResult")}
+        </button>
+      )}
+
+      {status === "idle" && showSample && (
+        <div className="mt-3 bg-sand-100 border border-sand-300 rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={20} className="text-ink-900" />
+              <span className="font-display font-bold text-ink-900">{t("validCertificate")}</span>
+            </div>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-ink-900/50 bg-white px-2 py-1 rounded-full">
+              {t("sampleBadge")}
+            </span>
+          </div>
+          <div className="space-y-2">
+            {[
+              { label: t("certificateHolder"), value: "Jordan Smith" },
+              { label: t("certificationLabel"), value: "Certified AI Professional (CAIP)" },
+              { label: t("issueDate"), value: "2026-03-14" },
+              { label: t("validUntil"), value: "2028-03-14" },
+              { label: t("statusLabel"), value: "Active" },
+            ].map(({ label, value }) => (
+              <div key={label} className="flex justify-between text-sm">
+                <span className="text-ink-900 font-medium">{label}</span>
+                <span className="font-semibold text-ink-900">{value}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-ink-900/60 mt-4">{t("sampleDisclaimer")}</p>
+        </div>
+      )}
 
       {status === "found" && result && (
         <div className="mt-6 bg-emerald-50 border border-emerald-200 rounded-2xl p-5">

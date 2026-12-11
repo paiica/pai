@@ -475,7 +475,11 @@
     "certificateNotFound": "Certificate Not Found",
     "notFoundBody": "The certificate ID you entered could not be found. Please check the ID and try again.",
     "contactPrefix": "Contact",
-    "contactSuffix": "if you believe this is an error."
+    "contactSuffix": "if you believe this is an error.",
+    "seeSampleResult": "See what a verification result looks like",
+    "hideSampleResult": "Hide sample result",
+    "sampleBadge": "Sample",
+    "sampleDisclaimer": "This is an illustrative example, not a real certificate record."
   },
   "SupportPage": {
     "badge": "Support",
@@ -508,7 +512,7 @@
     "cat1q1Q": "Do I need a technical background to enroll?",
     "cat1q1A": "No. PAII certifications are designed for business professionals, not engineers. CAIP, CAIM, and CAIE require no programming or data science background. CAIDA benefits from familiarity with data tools but doesn't require coding.",
     "cat1q2Q": "Which certification should I start with?",
-    "cat1q2A": "87% of PAII professionals start with CAIP regardless of seniority. It establishes a common foundation. After CAIP, choose CAIM (management), CAIDA (data), or CAIE (Educator) based on your role.",
+    "cat1q2A": "Most PAII professionals start with CAIP regardless of seniority. It establishes a common foundation. After CAIP, choose CAIM (management), CAIDA (data), or CAIE (Educator) based on your role.",
     "cat1q3Q": "Can I take multiple certifications?",
     "cat1q3A": "Yes. Many professionals complete CAIP followed by CAIM or CAIDA. CAIP alumni receive a 15% discount on subsequent certifications.",
     "cat1q4Q": "Are there prerequisites?",
@@ -535,7 +539,7 @@
     "cat4q2Q": "How do employers verify my credential?",
     "cat4q2A": "Each certificate includes a unique ID and QR code. Employers can verify instantly at paii.ca/verify. You can also add your credential directly to LinkedIn.",
     "cat4q3Q": "Are PAII credentials recognized internationally?",
-    "cat4q3A": "Yes. PAII credentials are recognized by employers across 48 countries. Our ISO/IEC 17024:2026-aligned framework aligns with international standards for professional certifications.",
+    "cat4q3A": "Yes. PAII credentials are independently verifiable by any employer, anywhere, free and in seconds at paii.ca/verify. Our curriculum and exam blueprint are designed using ISO/IEC 17024 personnel certification principles.",
     "cat5Label": "Payments & Refunds",
     "cat5q1Q": "What payment methods are accepted?",
     "cat5q1A": "All major credit cards (Visa, Mastercard, Amex), debit cards, and bank transfers for corporate orders. Payments are processed via Stripe.",

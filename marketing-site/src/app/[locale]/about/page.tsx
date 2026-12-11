@@ -31,12 +31,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const BOARD = [
-  { name: "Dr. Lisa Chen", title: "Chief AI Officer, Magna International", avatar: "LC", bg: "bg-purple-500" },
-  { name: "James Osei", title: "Former VP Engineering, Google DeepMind", avatar: "JO", bg: "bg-blue-500" },
-  { name: "Priya Sharma", title: "AI Policy Lead, Government of Canada", avatar: "PS", bg: "bg-emerald-500" },
-  { name: "Marcus Rivera", title: "Partner, McKinsey Digital", avatar: "MR", bg: "bg-teal-500" },
-  { name: "Dr. Fatima Al-Hassan", title: "Professor of AI Ethics, University of Toronto", avatar: "FA", bg: "bg-rose-500" },
-  { name: "Tom Whitfield", title: "CTO, Shopify", avatar: "TW", bg: "bg-ink-600" },
+  { name: "Dr. Zahid Hussain", title: "Associate Professor, University of Bradford", avatar: "ZH", bg: "bg-purple-500" },
+  { name: "Dr. Manal Yunis", title: "Associate Professor of Management, Lebanese American University", avatar: "MY", bg: "bg-blue-500" },
 ];
 
 const VALUES = [
@@ -91,9 +87,9 @@ export default async function AboutPage() {
                       inaccessible to most professionals.
                     </p>
                     <p className="text-ink-900 leading-relaxed mb-5">
-                      PAII was founded to solve that problem — to create the professional certification
-                      infrastructure for AI, modeled after institutions like the CPA, PMI, and CSI that
-                      define credentialing in other professions.
+                      PAII was founded to solve that problem — to create professional certification
+                      infrastructure for AI skills, playing the same credentialing role that organizations
+                      like PMI and CSI play in their own professions.
                     </p>
                     <p className="text-ink-900 leading-relaxed">
                       We build programs that are rigorous enough to mean something, accessible enough for
@@ -105,9 +101,9 @@ export default async function AboutPage() {
                       "Founded by AI practitioners and credential design experts",
                       "Curriculum reviewed quarterly to stay current",
                       "Independent psychometric exam development",
-                      "ISO 17024-aligned credentialing framework",
+                      "ISO/IEC 17024-aligned credentialing framework",
                       "No sponsorship from AI vendors — 100% independent",
-                      "Advisory board includes practitioners from 12 industries",
+                      "Guided by an academic and industry advisory board",
                     ].map((item) => (
                       <div key={item} className="flex items-start gap-3 bg-sand-100 rounded-xl p-4 border border-sand-200">
                         <CheckCircle2 size={16} className="text-ink-900 flex-shrink-0 mt-0.5" />
@@ -148,7 +144,7 @@ export default async function AboutPage() {
                     Our programs are shaped by active practitioners and thought leaders from the world's leading organizations.
                   </p>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl mx-auto">
                   {BOARD.map((member) => (
                     <div key={member.name} className="card-base p-6 flex items-center gap-4">
                       <div className={`w-14 h-14 ${member.bg} rounded-2xl flex items-center justify-center text-white text-sm font-black flex-shrink-0`}>
@@ -169,9 +165,10 @@ export default async function AboutPage() {
                 <span className="badge-teal mb-4">Accreditation</span>
                 <h2 className="section-title mb-5">Standards-Aligned Credentialing</h2>
                 <p className="text-ink-900 max-w-2xl mx-auto mb-10 leading-relaxed">
-                  PAII's certification framework aligns with ISO 17024 — the international standard for
-                  personnel certification bodies. Our exam development follows best practices from the
-                  National Commission for Certifying Agencies (NCCA).
+                  PAII is an independent certification body. We are not accredited by ISO, IEC, or the
+                  National Commission for Certifying Agencies (NCCA) — our curriculum and exam blueprint
+                  are designed using ISO/IEC 17024 personnel certification principles and psychometric
+                  best practices.
                 </p>
                 <Link href="/certifications" className="btn-primary !py-4 !px-8 !text-base">
                   Explore Certifications <ArrowRight size={16} />

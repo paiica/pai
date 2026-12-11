@@ -475,7 +475,11 @@
     "certificateNotFound": "Certificat introuvable",
     "notFoundBody": "L'identifiant de certificat que vous avez entré est introuvable. Veuillez vérifier l'identifiant et réessayer.",
     "contactPrefix": "Contactez",
-    "contactSuffix": "si vous pensez qu'il s'agit d'une erreur."
+    "contactSuffix": "si vous pensez qu'il s'agit d'une erreur.",
+    "seeSampleResult": "Voir à quoi ressemble un résultat de vérification",
+    "hideSampleResult": "Masquer l'exemple",
+    "sampleBadge": "Exemple",
+    "sampleDisclaimer": "Ceci est un exemple illustratif, pas un vrai certificat."
   },
   "SupportPage": {
     "badge": "Assistance",
@@ -508,7 +512,7 @@
     "cat1q1Q": "Ai-je besoin d'une formation technique pour m'inscrire ?",
     "cat1q1A": "Non. Les certifications PAII sont conçues pour les professionnels des affaires, pas pour les ingénieurs. Les certifications CAIP, CAIM et CAIE ne nécessitent aucune expérience en programmation ou en science des données. Le CAIDA bénéficie d'une familiarité avec les outils de données, mais ne nécessite pas de codage.",
     "cat1q2Q": "Par quelle certification devrais-je commencer ?",
-    "cat1q2A": "87 % des professionnels de PAII commencent par le CAIP, quel que soit leur niveau d'ancienneté. Il établit une base commune. Après le CAIP, choisissez le CAIM (gestion), le CAIDA (données) ou le CAIE (éducateur) selon votre rôle.",
+    "cat1q2A": "La plupart des professionnels de PAII commencent par le CAIP, quel que soit leur niveau d'ancienneté. Il établit une base commune. Après le CAIP, choisissez le CAIM (gestion), le CAIDA (données) ou le CAIE (éducateur) selon votre rôle.",
     "cat1q3Q": "Puis-je obtenir plusieurs certifications ?",
     "cat1q3A": "Oui. De nombreux professionnels complètent le CAIP puis le CAIM ou le CAIDA. Les anciens du CAIP bénéficient d'une réduction de 15 % sur les certifications suivantes.",
     "cat1q4Q": "Y a-t-il des prérequis ?",
@@ -535,7 +539,7 @@
     "cat4q2Q": "Comment les employeurs vérifient-ils mon diplôme ?",
     "cat4q2A": "Chaque certificat comprend un identifiant unique et un code QR. Les employeurs peuvent le vérifier instantanément sur paii.ca/verify. Vous pouvez aussi ajouter votre diplôme directement à LinkedIn.",
     "cat4q3Q": "Les diplômes PAII sont-ils reconnus à l'international ?",
-    "cat4q3A": "Oui. Les diplômes PAII sont reconnus par des employeurs dans 48 pays. Notre cadre aligné sur la norme ISO/IEC 17024:2026 correspond aux normes internationales pour les certifications professionnelles.",
+    "cat4q3A": "Oui. Les diplômes PAII sont vérifiables de manière indépendante par n'importe quel employeur, n'importe où, gratuitement et en quelques secondes sur paii.ca/verify. Notre programme et nos référentiels d'examen sont conçus selon les principes de certification du personnel ISO/IEC 17024.",
     "cat5Label": "Paiements et remboursements",
     "cat5q1Q": "Quels moyens de paiement sont acceptés ?",
     "cat5q1A": "Toutes les principales cartes de crédit (Visa, Mastercard, Amex), les cartes de débit et les virements bancaires pour les commandes d'entreprise. Les paiements sont traités via Stripe.",

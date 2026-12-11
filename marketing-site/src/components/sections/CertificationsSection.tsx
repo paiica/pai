@@ -149,7 +149,7 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
             {levelLabel}
           </p>
           <p className={cn("font-display font-black text-3xl uppercase tracking-wide mb-2 leading-none", theme.dark ? "text-white" : "text-ink-900")}>
-            {cert.acronym}<span className="text-xs align-super font-semibold">™</span>
+            {cert.acronym}
           </p>
           <h3 className={cn("font-display font-bold text-xl leading-snug mb-3.5", theme.dark ? "text-white" : "text-ink-900")}>
             {cert.title}
