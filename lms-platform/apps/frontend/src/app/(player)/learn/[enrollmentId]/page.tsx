@@ -386,7 +386,7 @@ export default function CourseOverviewPage() {
             <CertIcon iconKey={cert?.badge_icon} size={30} className="text-navy-700" />
           </div>
           <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-0.5">{cert?.acronym}™</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-0.5">{cert?.acronym}</p>
             <h1 className="text-2xl font-display font-black text-navy-900 leading-tight">{cert?.title}</h1>
           </div>
         </div>

@@ -192,7 +192,7 @@ export default function ExamPage() {
           <CertIcon iconKey={cert?.badge_icon} size={30} className="text-navy-700" />
         </div>
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-1">{cert?.acronym}™ Certification Exam</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-1">{cert?.acronym} Certification Exam</p>
           <h1 className="text-2xl font-display font-black text-navy-900 leading-tight">{cert?.title}</h1>
         </div>
       </div>
