@@ -45,8 +45,8 @@ export class UsersController {
 
   @Post("me/email-change")
   @ApiOperation({ summary: "Request email address change (sends verification email)" })
-  requestEmailChange(@CurrentUser("id") userId: string, @Body("new_email") newEmail: string) {
-    return this.usersService.requestEmailChange(userId, newEmail);
+  requestEmailChange(@CurrentUser("id") userId: string, @Body("new_email") newEmail: string, @Body("app") app?: string) {
+    return this.usersService.requestEmailChange(userId, newEmail, app);
   }
 
   @Get("email-change/verify")
@@ -55,8 +55,8 @@ export class UsersController {
   async verifyEmailChange(@Query("token") token: string, @Res() res: Response) {
     const frontendUrl = process.env.FRONTEND_URL || "http://localhost:3001";
     try {
-      await this.usersService.verifyEmailChange(token);
-      return res.redirect(`${frontendUrl}/profile?emailChanged=true`);
+      const result = await this.usersService.verifyEmailChange(token);
+      return res.redirect(result.redirect_url);
     } catch (err: any) {
       return res.redirect(`${frontendUrl}/profile?emailError=${encodeURIComponent(err.message)}`);
     }

@@ -145,7 +145,8 @@ export class InstitutionsService {
     return this.prisma.institution.findMany({
       include: {
         domains: true,
-        _count: { select: { memberships: true, courses: true } },
+        _count: { select: { memberships: true, courses: true, revenue_transactions: true } },
+        subscription: { select: { id: true, status: true, stripe_subscription_id: true } },
       },
       orderBy: { created_at: "desc" },
     });
@@ -165,7 +166,7 @@ export class InstitutionsService {
     return slug;
   }
 
-  async adminCreate(dto: { name: string; code: string; contact_email?: string; website?: string; description?: string }, actorUserId?: string) {
+  async adminCreate(dto: { name: string; code: string; contact_email?: string; website?: string; description?: string; has_partnership?: boolean; has_access_pass?: boolean }, actorUserId?: string) {
     const code = dto.code.trim().toUpperCase();
     const existing = await this.prisma.institution.findUnique({ where: { code } });
     if (existing) throw new ConflictException("An institution with this code already exists");
@@ -179,8 +180,13 @@ export class InstitutionsService {
         contact_email: dto.contact_email?.trim() || null,
         website: dto.website?.trim() || null,
         description: dto.description?.trim() || null,
+        has_partnership: dto.has_partnership ?? true,
+        has_access_pass: dto.has_access_pass ?? false,
       },
     });
+    if (dto.has_access_pass) {
+      await this.prisma.institutionSeatLicense.upsert({ where: { institution_id: institution.id }, create: { institution_id: institution.id }, update: {} });
+    }
     await this.auditLog.log({ userId: actorUserId, action: "institution.created", entityType: "Institution", entityId: institution.id, newValue: { name: institution.name, code: institution.code } });
     return institution;
   }
@@ -192,6 +198,13 @@ export class InstitutionsService {
         domains: true,
         memberships: { include: { user: { select: { id: true, email: true } } }, orderBy: { created_at: "desc" } },
         courses: { select: { id: true, title: true, visibility: true, approval_status: true, status: true } },
+        subscription: {
+          select: {
+            id: true, status: true, stripe_subscription_id: true, current_period_end: true, cancel_at_period_end: true,
+            package: { select: { id: true, name: true, tier: true, monthly_price: true } },
+          },
+        },
+        _count: { select: { revenue_transactions: true } },
       },
     });
     if (!institution) throw new NotFoundException("Institution not found");
@@ -204,11 +217,17 @@ export class InstitutionsService {
   }
 
   // Deleting cascades to memberships, domains, SSO config, academic terms,
-  // cohorts, and certification deals — fine for an institution that was
-  // created by mistake or never actually onboarded, but destructive for one
-  // with real history. Blocked once there's anything real to lose; the
-  // correct action at that point is suspending it (adminUpdate above), not
-  // deleting it.
+  // cohorts, and certification deals — losing those is fine for an
+  // institution being decommissioned, and courses aren't lost either
+  // (Course.institution_id is onDelete: SetNull, so they just become
+  // unaffiliated PAII courses instead of being deleted). The one thing
+  // still hard-blocked is real money: an un-canceled Stripe subscription
+  // would otherwise keep billing with no institution record left to manage
+  // it (see adminCancelInstitutionSubscription in PaymentsService — a
+  // canceled subscription's row is kept, not deleted, so this checks
+  // status rather than mere existence), and revenue_transactions is the
+  // payout ledger for institutions/professors — settle payouts first,
+  // everything else can go.
   async adminDeleteInstitution(id: string, actorUserId?: string) {
     const institution = await this.prisma.institution.findUnique({
       where: { id },
@@ -216,15 +235,38 @@ export class InstitutionsService {
     });
     if (!institution) throw new NotFoundException("Institution not found");
 
-    if (institution._count.memberships > 0 || institution._count.courses > 0 || institution._count.revenue_transactions > 0 || institution.subscription) {
+    if ((institution.subscription && institution.subscription.status !== "canceled") || institution._count.revenue_transactions > 0) {
       throw new BadRequestException(
-        "This institution has members, courses, a subscription, or revenue history — deleting would destroy that. Deactivate it instead (Edit → Suspended).",
+        "This institution has an active billing subscription or revenue/payout history — cancel the subscription and settle any payouts first. Members and courses alone don't block deletion.",
       );
     }
 
     await this.prisma.institution.delete({ where: { id } });
-    await this.auditLog.log({ userId: actorUserId, action: "institution.deleted", entityType: "Institution", entityId: id, oldValue: { name: institution.name, code: institution.code } });
+    await this.auditLog.log({
+      userId: actorUserId, action: "institution.deleted", entityType: "Institution", entityId: id,
+      oldValue: { name: institution.name, code: institution.code, members: institution._count.memberships, courses: institution._count.courses },
+    });
     return { deleted: true };
+  }
+
+  // ── PAII staff (admin app) — exports ────────────────────────────────────────
+  // Admin-side equivalent of exportProfessorsCsv/exportStudentsCsv combined
+  // (every role in one file, not split) — PAII staff reviewing or backing up
+  // an institution's roster doesn't have an institution membership of their
+  // own, so the institution-scoped /institutions/:id/... export routes
+  // (InstitutionRoleGuard) aren't reachable from the admin app.
+  async adminExportMembersCsv(institutionId: string) {
+    const memberships = await this.prisma.institutionMembership.findMany({
+      where: { institution_id: institutionId },
+      include: { user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } } },
+      orderBy: { created_at: "desc" },
+    });
+    const headers = ["Email", "First Name", "Last Name", "Role", "Status", "Joined"];
+    const rows = memberships.map((m) => [
+      m.user.email, m.user.profile?.first_name ?? "", m.user.profile?.last_name ?? "",
+      m.role, m.status, new Date(m.created_at).toISOString().split("T")[0],
+    ]);
+    return toCsv(headers, rows);
   }
 
   // ── PAII staff (admin app) — certification partnership deals ───────────────
@@ -456,6 +498,117 @@ export class InstitutionsService {
     };
   }
 
+  // ── Public application (marketing site) ─────────────────────────────────────
+  // Front door into the exact same adminCreate/adminProvisionOwner flow PAII
+  // staff already use — nothing goes live (no tenant, no owner account, no
+  // invite email) until a reviewer approves it below. package_id is a hint
+  // for the reviewer, not something approval acts on: creating a real
+  // subscription here would skip actual Stripe payment for self-service
+  // tiers, so the owner still subscribes themselves (or PAII grants an
+  // Enterprise one manually) after being invited.
+  async submitApplication(dto: {
+    institution_name: string; institution_type?: string;
+    contact_name: string; contact_title?: string; contact_email: string; contact_phone?: string;
+    website?: string; domain?: string;
+    address_line1?: string; city?: string; state_province?: string; postal_code?: string; country?: string;
+    student_count?: number; programs_offered?: string;
+    wants_partnership?: boolean; wants_access_pass?: boolean;
+    package_id?: string; message?: string;
+  }) {
+    if (!dto.institution_name?.trim() || !dto.contact_name?.trim() || !dto.contact_email?.trim()) {
+      throw new BadRequestException("Institution name, contact name, and contact email are required");
+    }
+    if (dto.wants_partnership === false && dto.wants_access_pass === false) {
+      throw new BadRequestException("Select at least one of Partnership or Access Pass");
+    }
+    if (dto.package_id) {
+      const pkg = await this.prisma.package.findUnique({ where: { id: dto.package_id } });
+      if (!pkg) throw new BadRequestException("Invalid package");
+    }
+    const application = await this.prisma.institutionApplication.create({
+      data: {
+        institution_name: dto.institution_name.trim(),
+        institution_type: dto.institution_type?.trim() || null,
+        contact_name: dto.contact_name.trim(),
+        contact_title: dto.contact_title?.trim() || null,
+        contact_email: dto.contact_email.trim().toLowerCase(),
+        contact_phone: dto.contact_phone?.trim() || null,
+        website: dto.website?.trim() || null,
+        domain: dto.domain?.trim().toLowerCase().replace(/^@/, "") || null,
+        address_line1: dto.address_line1?.trim() || null,
+        city: dto.city?.trim() || null,
+        state_province: dto.state_province?.trim() || null,
+        postal_code: dto.postal_code?.trim() || null,
+        country: dto.country?.trim() || null,
+        student_count: dto.student_count != null && !isNaN(dto.student_count) ? Math.max(0, Math.trunc(dto.student_count)) : null,
+        programs_offered: dto.programs_offered?.trim() || null,
+        wants_partnership: dto.wants_partnership ?? true,
+        wants_access_pass: dto.wants_access_pass ?? false,
+        package_id: dto.package_id || null,
+        message: dto.message?.trim() || null,
+      },
+    });
+    const firstName = application.contact_name.trim().split(/\s+/)[0];
+    await this.mail.sendInstitutionApplicationReceived({ to: application.contact_email, firstName, institutionName: application.institution_name });
+    return { submitted: true, id: application.id };
+  }
+
+  async adminListApplications(status?: "pending" | "approved" | "rejected") {
+    return this.prisma.institutionApplication.findMany({
+      where: status ? { status } : undefined,
+      include: { package: { select: { id: true, name: true, tier: true } } },
+      orderBy: { created_at: "desc" },
+    });
+  }
+
+  async adminApproveApplication(id: string, dto: { code: string }, actorUserId?: string) {
+    const application = await this.prisma.institutionApplication.findUnique({ where: { id } });
+    if (!application) throw new NotFoundException("Application not found");
+    if (application.status !== "pending") throw new BadRequestException("This application has already been reviewed");
+
+    const institution = await this.adminCreate(
+      { name: application.institution_name, code: dto.code, contact_email: application.contact_email, website: application.website ?? undefined },
+      actorUserId,
+    );
+    await this.adminSetInstitutionPaths(institution.id, { has_partnership: application.wants_partnership, has_access_pass: application.wants_access_pass });
+
+    if (application.domain) {
+      // Best-effort — a domain collision shouldn't block approval, the
+      // reviewer can add/retry it from the institution page afterward.
+      await this.adminAddDomain(institution.id, application.domain, actorUserId).catch(() => {});
+    }
+
+    const [first_name, ...rest] = application.contact_name.trim().split(/\s+/);
+    const ownerResult = await this.adminProvisionOwner(
+      institution.id,
+      { email: application.contact_email, first_name, last_name: rest.join(" ") || first_name },
+      actorUserId,
+    );
+
+    await this.prisma.institutionApplication.update({
+      where: { id },
+      data: { status: "approved", reviewed_at: new Date(), resulting_institution_id: institution.id },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.application_approved", entityType: "Institution", entityId: institution.id, newValue: { application_id: id } });
+
+    return { institution, owner: ownerResult };
+  }
+
+  async adminRejectApplication(id: string, dto: { reason?: string }, actorUserId?: string) {
+    const application = await this.prisma.institutionApplication.findUnique({ where: { id } });
+    if (!application) throw new NotFoundException("Application not found");
+    if (application.status !== "pending") throw new BadRequestException("This application has already been reviewed");
+
+    await this.prisma.institutionApplication.update({
+      where: { id },
+      data: { status: "rejected", reviewed_at: new Date(), rejection_reason: dto.reason?.trim() || null },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.application_rejected", entityType: "Institution", entityId: id, oldValue: { institution_name: application.institution_name } });
+    const firstName = application.contact_name.trim().split(/\s+/)[0];
+    await this.mail.sendInstitutionApplicationRejected({ to: application.contact_email, firstName, institutionName: application.institution_name, reason: dto.reason?.trim() || null });
+    return { rejected: true };
+  }
+
   // ── Institution admin (academia app) ───────────────────────────────────────
 
   async getDashboard(institutionId: string) {
@@ -676,10 +829,14 @@ export class InstitutionsService {
     const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
     if (!institution) throw new NotFoundException("Institution not found");
 
-    // Admins are institutional overhead (account management), not a teaching
-    // seat, so they never count against — or need to be checked against —
-    // the plan's professor_limit (same convention as owners; see
-    // getUsageCounts' own comment).
+    // Admins are institutional overhead (account management), not a
+    // teaching seat — they never count against the plan's professor_limit,
+    // AND unlike professors, inviting one doesn't require a Partnership
+    // subscription to exist at all. An Access-Pass-only institution has no
+    // InstitutionSubscription row and no reason to need one just to bring
+    // on a second admin to help manage seats/billing. Professors are the
+    // one role still gated: they need real course-authoring capacity,
+    // which only a Partnership plan grants.
     if (role === InstitutionRole.professor) {
       const subscription = await this.assertActiveSubscription(institutionId);
       const pkg = await this.prisma.package.findUnique({ where: { id: subscription.package_id } });
@@ -689,8 +846,6 @@ export class InstitutionsService {
           throw new BadRequestException(`Your ${pkg.name} plan allows up to ${pkg.professor_limit} professors. Upgrade your package to invite more.`);
         }
       }
-    } else {
-      await this.assertActiveSubscription(institutionId);
     }
 
     const existing = await this.prisma.user.findUnique({ where: { email: normalized }, include: { profile: true } });
@@ -881,6 +1036,22 @@ export class InstitutionsService {
     return { deleted: true };
   }
 
+  // Permanently removes the membership row itself — same "membership only,
+  // never the global account" scope as deleteProfessor above. No
+  // course-authorship-style block needed here: a student's enrollments,
+  // certificates, and submissions all hang off their user_id directly, not
+  // this membership row, so deleting it can't orphan any of their academic
+  // history — it only removes them from this institution's roster.
+  async deleteStudent(institutionId: string, membershipId: string, actorUserId?: string) {
+    const membership = await this.prisma.institutionMembership.findFirst({ where: { id: membershipId, institution_id: institutionId }, include: { user: { select: { email: true } } } });
+    if (!membership) throw new NotFoundException("Membership not found");
+    if (membership.role !== InstitutionRole.student) throw new BadRequestException("This endpoint only removes student memberships");
+
+    await this.prisma.institutionMembership.delete({ where: { id: membershipId } });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.student_deleted", entityType: "Institution", entityId: institutionId, oldValue: { email: membership.user.email } });
+    return { deleted: true };
+  }
+
   private studentsWhere(institutionId: string, search?: string) {
     return {
       institution_id: institutionId,
@@ -1011,6 +1182,289 @@ export class InstitutionsService {
       String(c._count.enrollments), new Date(c.created_at).toISOString().split("T")[0],
     ]);
     return toCsv(headers, csvRows);
+  }
+
+  // ── Access Pass (seat licensing) ────────────────────────────────────────────
+  // The second, independent partnership path: instead of running a branded
+  // portal with its own courses (Partnership — everything above), an
+  // institution buys a block of seats so its students get PAII's existing
+  // catalog for free. Mirrors OrganizationsService's seats_purchased/
+  // price_per_seat/invite_token shape closely, but price is resolved from
+  // SeatPriceTier by volume, and a seat is only consumed via an explicit
+  // SeatRedemption row (never just institution membership — a Partnership
+  // student joining for the institution's own courses costs nothing here).
+
+  async adminListSeatPriceTiers() {
+    return this.prisma.seatPriceTier.findMany({ orderBy: { sort_order: "asc" } });
+  }
+
+  async adminUpdateSeatPriceTier(id: string, dto: Partial<{ min_seats: number; max_seats: number | null; price_per_seat: number }>) {
+    await this.prisma.seatPriceTier.findUniqueOrThrow({ where: { id } }).catch(() => { throw new NotFoundException("Price tier not found"); });
+    return this.prisma.seatPriceTier.update({ where: { id }, data: dto });
+  }
+
+  // Lowest-matching tier by seat count — throws if the count falls below
+  // every configured tier's minimum (e.g. buying fewer than the smallest
+  // tier's floor), since there's no price to charge in that case.
+  async resolveSeatPrice(seatCount: number): Promise<number> {
+    const tiers = await this.prisma.seatPriceTier.findMany({ orderBy: { min_seats: "asc" } });
+    const match = tiers.find((t) => seatCount >= t.min_seats && (t.max_seats == null || seatCount <= t.max_seats));
+    if (!match) throw new BadRequestException(`No pricing tier covers ${seatCount} seats — the minimum purchase is ${tiers[0]?.min_seats ?? "N/A"} seats.`);
+    return Number(match.price_per_seat);
+  }
+
+  async adminSetInstitutionPaths(institutionId: string, dto: Partial<{ has_partnership: boolean; has_access_pass: boolean }>) {
+    await this.prisma.institution.findUniqueOrThrow({ where: { id: institutionId } }).catch(() => { throw new NotFoundException("Institution not found"); });
+    const updated = await this.prisma.institution.update({ where: { id: institutionId }, data: dto });
+    if (dto.has_access_pass) {
+      await this.prisma.institutionSeatLicense.upsert({
+        where: { institution_id: institutionId },
+        create: { institution_id: institutionId },
+        update: {},
+      });
+    }
+    return updated;
+  }
+
+  // PAII-staff manual seat grant — the Access Pass equivalent of
+  // adminGrantInstitutionSubscription above, for a negotiated/invoiced
+  // deal with no real Stripe charge behind it. Adds to whatever's already
+  // there rather than replacing it, same "top-up" semantics as the Stripe
+  // webhook branch.
+  async adminGrantSeats(institutionId: string, dto: { seat_count: number; expires_at?: string | null }, actorUserId?: string) {
+    const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
+    if (!institution) throw new NotFoundException("Institution not found");
+    if (!institution.has_access_pass) throw new BadRequestException("Access Pass isn't enabled for this institution");
+    if (!Number.isInteger(dto.seat_count) || dto.seat_count < 1) throw new BadRequestException("Seat count must be a positive whole number");
+
+    let expiresAt: Date | null | undefined = undefined;
+    if (dto.expires_at !== undefined) {
+      expiresAt = dto.expires_at ? new Date(dto.expires_at) : null;
+      if (expiresAt && isNaN(expiresAt.getTime())) throw new BadRequestException("Invalid expiration date");
+    }
+
+    const license = await this.prisma.institutionSeatLicense.upsert({
+      where: { institution_id: institutionId },
+      create: { institution_id: institutionId, seats_purchased: dto.seat_count, expires_at: expiresAt ?? undefined },
+      update: { seats_purchased: { increment: dto.seat_count }, ...(expiresAt !== undefined ? { expires_at: expiresAt } : {}) },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.access_pass_seats_granted", entityType: "Institution", entityId: institutionId, newValue: { seat_count: dto.seat_count, manual: true } });
+    return license;
+  }
+
+  async getSeatLicense(institutionId: string) {
+    const institution = await this.prisma.institution.findUnique({ where: { id: institutionId }, select: { has_access_pass: true } });
+    if (!institution) throw new NotFoundException("Institution not found");
+    if (!institution.has_access_pass) return null;
+
+    const license = await this.prisma.institutionSeatLicense.upsert({
+      where: { institution_id: institutionId },
+      create: { institution_id: institutionId },
+      update: {},
+    });
+    const seatsUsed = await this.prisma.seatRedemption.count({ where: { seat_license_id: license.id } });
+    const tiers = await this.adminListSeatPriceTiers();
+    return {
+      ...license,
+      seats_used: seatsUsed,
+      seats_available: Math.max(0, license.seats_purchased - seatsUsed),
+      is_expired: !!license.expires_at && license.expires_at < new Date(),
+      tiers,
+    };
+  }
+
+  // Roster of who's actually consumed a seat, plus a per-method breakdown
+  // — without this, seats_used on the main page is just a number with no
+  // way to see who, or check whether a CSV import/invite link is actually
+  // what's driving adoption versus manual adds.
+  async getSeatRedemptions(institutionId: string) {
+    const license = await this.prisma.institutionSeatLicense.findUnique({ where: { institution_id: institutionId } });
+    if (!license) return { redemptions: [], by_method: {} };
+
+    const redemptions = await this.prisma.seatRedemption.findMany({
+      where: { seat_license_id: license.id },
+      include: { user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } } },
+      orderBy: { redeemed_at: "desc" },
+    });
+
+    const by_method: Record<string, number> = {};
+    for (const r of redemptions) by_method[r.added_via] = (by_method[r.added_via] ?? 0) + 1;
+
+    return {
+      redemptions: redemptions.map((r) => ({
+        email: r.user.email,
+        first_name: r.user.profile?.first_name ?? null,
+        last_name: r.user.profile?.last_name ?? null,
+        added_via: r.added_via,
+        redeemed_at: r.redeemed_at,
+      })),
+      by_method,
+    };
+  }
+
+  // Lazily generated, same convention as Organization.invite_token — the
+  // first time an owner/admin opens the Access Pass page, they get one.
+  // Lives on the marketing site (students aren't academia users).
+  async getSeatInviteLink(institutionId: string) {
+    const license = await this.prisma.institutionSeatLicense.upsert({
+      where: { institution_id: institutionId },
+      create: { institution_id: institutionId },
+      update: {},
+    });
+    const token = license.invite_token ?? await this.assignSeatInviteToken(institutionId);
+    return { token, url: this.seatInviteLinkUrl(token) };
+  }
+
+  async regenerateSeatInviteLink(institutionId: string) {
+    const token = await this.assignSeatInviteToken(institutionId);
+    return { token, url: this.seatInviteLinkUrl(token) };
+  }
+
+  private async assignSeatInviteToken(institutionId: string): Promise<string> {
+    const token = randomBytes(16).toString("hex");
+    await this.prisma.institutionSeatLicense.update({ where: { institution_id: institutionId }, data: { invite_token: token } });
+    return token;
+  }
+
+  private seatInviteLinkUrl(token: string): string {
+    const marketingUrl = this.config.get<string>("NEXT_PUBLIC_MARKETING_URL", "https://paii.ca");
+    return `${marketingUrl.replace(/\/$/, "")}/access-pass/join/${token}`;
+  }
+
+  // Shared seat-consumption check — returns false (never throws) when
+  // there's nothing to consume, so every caller (manual add, CSV import,
+  // invite-link join, domain auto-join in AuthService) can call this
+  // without needing its own capacity branch. A student already redeemed
+  // under this license is a no-op success, not a double-charge.
+  async consumeSeatIfAvailable(institutionId: string, userId: string, method: "domain" | "manual" | "csv" | "invite_link"): Promise<boolean> {
+    const institution = await this.prisma.institution.findUnique({ where: { id: institutionId }, select: { has_access_pass: true } });
+    if (!institution?.has_access_pass) return false;
+
+    const license = await this.prisma.institutionSeatLicense.upsert({
+      where: { institution_id: institutionId }, create: { institution_id: institutionId }, update: {},
+    });
+    if (license.expires_at && license.expires_at < new Date()) return false;
+
+    const existing = await this.prisma.seatRedemption.findUnique({
+      where: { seat_license_id_user_id: { seat_license_id: license.id, user_id: userId } },
+    });
+    if (existing) return true;
+
+    const seatsUsed = await this.prisma.seatRedemption.count({ where: { seat_license_id: license.id } });
+    if (seatsUsed >= license.seats_purchased) return false;
+
+    await this.prisma.seatRedemption.create({ data: { seat_license_id: license.id, user_id: userId, added_via: method } });
+    return true;
+  }
+
+  // Creates the account (or reuses an existing one) + institution student
+  // membership + seat redemption. Deliberately separate from inviteStudent
+  // above rather than a shared helper with a branch — that method's
+  // capacity check is assertActiveSubscription/package.student_limit
+  // (Partnership-only), which doesn't apply here; an Access-Pass-only
+  // institution has no Package subscription at all.
+  private async addAccessPassStudent(institutionId: string, dto: { email: string; first_name?: string; last_name?: string }, method: "manual" | "csv", actorUserId?: string) {
+    const normalized = dto.email.toLowerCase().trim();
+    let userId: string;
+    let created = false;
+
+    const existingUser = await this.prisma.user.findUnique({ where: { email: normalized } });
+    if (existingUser) {
+      userId = existingUser.id;
+      await this.prisma.institutionMembership.upsert({
+        where: { user_id_institution_id: { user_id: userId, institution_id: institutionId } },
+        create: { user_id: userId, institution_id: institutionId, role: InstitutionRole.student, status: InstitutionMembershipStatus.active },
+        update: {},
+      });
+    } else {
+      if (!dto.first_name || !dto.last_name) throw new BadRequestException(`First and last name are required for a new account (${normalized})`);
+      const tempPassword = randomBytes(16).toString("hex");
+      const passwordHash = await bcrypt.hash(tempPassword, 12);
+      const user = await this.prisma.user.create({
+        data: {
+          email: normalized, password_hash: passwordHash, role: Role.student, is_active: true, email_verified: true,
+          profile: { create: { first_name: dto.first_name, last_name: dto.last_name, display_name: `${dto.first_name} ${dto.last_name}` } },
+          institution_memberships: { create: { institution_id: institutionId, role: InstitutionRole.student, status: InstitutionMembershipStatus.invited } },
+        },
+      });
+      userId = user.id;
+      created = true;
+      await this.users.requirePasswordReset(userId);
+    }
+
+    const seated = await this.consumeSeatIfAvailable(institutionId, userId, method);
+    if (!seated) throw new BadRequestException(`No Access Pass seats available for ${normalized}`);
+    await this.auditLog.log({ userId: actorUserId, action: "institution.access_pass_student_added", entityType: "Institution", entityId: institutionId, newValue: { email: normalized, via: method } });
+    return { email: normalized, created };
+  }
+
+  async addAccessPassStudentManual(institutionId: string, dto: { email: string; first_name?: string; last_name?: string }, actorUserId?: string) {
+    return this.addAccessPassStudent(institutionId, dto, "manual", actorUserId);
+  }
+
+  // Best-effort per row — one bad email in a 500-row CSV shouldn't fail
+  // the other 499, so every row gets its own try/catch and a result line.
+  async addAccessPassStudentsBulk(institutionId: string, rows: { email: string; first_name?: string; last_name?: string }[], actorUserId?: string) {
+    const results: { email: string; ok: boolean; message?: string }[] = [];
+    for (const row of rows) {
+      try {
+        await this.addAccessPassStudent(institutionId, row, "csv", actorUserId);
+        results.push({ email: row.email, ok: true });
+      } catch (err: any) {
+        results.push({ email: row.email, ok: false, message: err.message ?? "Failed" });
+      }
+    }
+    return { added: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length, results };
+  }
+
+  // ── Access Pass — public self-service join (marketing site) ────────────────
+
+  async getSeatJoinInfo(token: string) {
+    const license = await this.prisma.institutionSeatLicense.findUnique({
+      where: { invite_token: token }, include: { institution: { select: { name: true } } },
+    });
+    if (!license) throw new NotFoundException("This invite link is invalid or has been deactivated.");
+    const seatsUsed = await this.prisma.seatRedemption.count({ where: { seat_license_id: license.id } });
+    return {
+      institution_name: license.institution.name,
+      is_expired: !!license.expires_at && license.expires_at < new Date(),
+      seats_available: Math.max(0, license.seats_purchased - seatsUsed),
+    };
+  }
+
+  async joinViaSeatLink(token: string, dto: { email: string; password: string; first_name: string; last_name: string }) {
+    const license = await this.prisma.institutionSeatLicense.findUnique({ where: { invite_token: token } });
+    if (!license) throw new NotFoundException("This invite link is invalid or has been deactivated.");
+    if (license.expires_at && license.expires_at < new Date()) {
+      throw new BadRequestException("This Access Pass has expired. Contact your institution.");
+    }
+
+    const normalized = dto.email.toLowerCase().trim();
+    const existing = await this.prisma.user.findUnique({ where: { email: normalized } });
+    if (existing) throw new ConflictException("An account with this email already exists. Sign in instead.");
+
+    const seatsUsed = await this.prisma.seatRedemption.count({ where: { seat_license_id: license.id } });
+    if (seatsUsed >= license.seats_purchased) throw new BadRequestException("No seats available. Contact your institution.");
+
+    // Self-service signup via an unauthenticated link — unlike the admin-
+    // driven add-student flows above (a trusted institution admin typed
+    // the email), we can't assume the caller owns this address, so it goes
+    // through the same verify-before-login gate as the public /register
+    // flow (mirrors OrganizationsService.joinViaLink's identical reasoning).
+    const passwordHash = await bcrypt.hash(dto.password, 12);
+    const verifyToken = randomBytes(32).toString("hex");
+    const user = await this.prisma.user.create({
+      data: {
+        email: normalized, password_hash: passwordHash, role: Role.student, is_active: true, email_verified: false,
+        email_verify_token: verifyToken, email_verify_token_expires_at: new Date(Date.now() + 48 * 60 * 60 * 1000),
+        profile: { create: { first_name: dto.first_name, last_name: dto.last_name, display_name: `${dto.first_name} ${dto.last_name}` } },
+        institution_memberships: { create: { institution_id: license.institution_id, role: InstitutionRole.student, status: InstitutionMembershipStatus.active } },
+      },
+    });
+    await this.prisma.seatRedemption.create({ data: { seat_license_id: license.id, user_id: user.id, added_via: "invite_link" } });
+    await this.auditLog.log({ userId: user.id, action: "institution.access_pass_student_added", entityType: "Institution", entityId: license.institution_id, newValue: { email: normalized, via: "invite_link" } });
+    await this.mail.sendVerificationEmail(user.email, dto.first_name, verifyToken);
+    return { id: user.id, email: user.email };
   }
 
   // ── Academic terms & cohorts (academia app, institution self-service) ──────
@@ -1182,7 +1636,7 @@ export class InstitutionsService {
   async getMyMemberships(userId: string) {
     const memberships = await this.prisma.institutionMembership.findMany({
       where: { user_id: userId, status: "active" },
-      include: { institution: { select: { id: true, name: true, code: true, logo_url: true } } },
+      include: { institution: { select: { id: true, name: true, code: true, logo_url: true, has_partnership: true, has_access_pass: true } } },
     });
     return memberships.map((m) => ({ institution: m.institution, role: m.role }));
   }

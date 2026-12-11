@@ -52,6 +52,48 @@ export class InstitutionsController {
     return this.service.adminDeletePackage(id);
   }
 
+  // ── PAII staff (admin app) — Access Pass seat pricing ───────────────────────
+
+  @Get("admin/seat-price-tiers")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: list Access Pass volume-discount price tiers" })
+  adminListSeatPriceTiers() {
+    return this.service.adminListSeatPriceTiers();
+  }
+
+  @Patch("admin/seat-price-tiers/:id")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: update an Access Pass price tier's range/price" })
+  adminUpdateSeatPriceTier(@Param("id") id: string, @Body() dto: Partial<{ min_seats: number; max_seats: number | null; price_per_seat: number }>) {
+    return this.service.adminUpdateSeatPriceTier(id, dto);
+  }
+
+  @Patch("admin/institutions/:id/paths")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: enable/disable an institution's Partnership and/or Access Pass path" })
+  adminSetInstitutionPaths(@Param("id") id: string, @Body() dto: Partial<{ has_partnership: boolean; has_access_pass: boolean }>) {
+    return this.service.adminSetInstitutionPaths(id, dto);
+  }
+
+  @Get("admin/institutions/:id/access-pass")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: Access Pass seat pool for this institution — null if not enabled" })
+  adminGetSeatLicense(@Param("id") id: string) {
+    return this.service.getSeatLicense(id);
+  }
+
+  @Post("admin/institutions/:id/access-pass/grant")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: manually grant Access Pass seats without Stripe — for an invoiced/negotiated deal" })
+  adminGrantSeats(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { seat_count: number; expires_at?: string | null }) {
+    return this.service.adminGrantSeats(id, dto, userId);
+  }
+
   // ── PAII staff (admin app) ─────────────────────────────────────────────────
 
   @Get("admin/institutions")
@@ -66,7 +108,7 @@ export class InstitutionsController {
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Admin: create an institution" })
-  adminCreate(@CurrentUser("id") userId: string, @Body() dto: { name: string; code: string; contact_email?: string; website?: string; description?: string }) {
+  adminCreate(@CurrentUser("id") userId: string, @Body() dto: { name: string; code: string; contact_email?: string; website?: string; description?: string; has_partnership?: boolean; has_access_pass?: boolean }) {
     return this.service.adminCreate(dto, userId);
   }
 
@@ -86,10 +128,32 @@ export class InstitutionsController {
     return this.service.adminUpdate(id, dto);
   }
 
+  @Get("admin/institutions/:id/members/export")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: export this institution's full member roster (all roles) as CSV" })
+  async adminExportMembers(@Param("id") id: string, @Res() res: Response) {
+    const csv = await this.service.adminExportMembersCsv(id);
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename="members-${new Date().toISOString().split("T")[0]}.csv"`);
+    res.send(csv);
+  }
+
+  @Get("admin/institutions/:id/courses/export")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: export this institution's courses as CSV" })
+  async adminExportCourses(@Param("id") id: string, @Res() res: Response) {
+    const csv = await this.service.exportCoursesCsv(id);
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Disposition", `attachment; filename="courses-${new Date().toISOString().split("T")[0]}.csv"`);
+    res.send(csv);
+  }
+
   @Delete("admin/institutions/:id")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: delete an institution — only allowed if it has no members, courses, subscription, or revenue history" })
+  @ApiOperation({ summary: "Admin: delete an institution — blocked only if it has a billing subscription or revenue/payout history" })
   adminDeleteInstitution(@CurrentUser("id") userId: string, @Param("id") id: string) {
     return this.service.adminDeleteInstitution(id, userId);
   }
@@ -169,6 +233,32 @@ export class InstitutionsController {
   @ApiOperation({ summary: "Admin: delete a certification deal" })
   adminDeleteCertificationDeal(@CurrentUser("id") userId: string, @Param("id") id: string, @Param("dealId") dealId: string) {
     return this.service.adminDeleteCertificationDeal(id, dealId, userId);
+  }
+
+  // ── PAII staff (admin app) — institution applications ───────────────────────
+
+  @Get("admin/institution-applications")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: review queue of public institution applications" })
+  adminListApplications(@Query("status") status?: "pending" | "approved" | "rejected") {
+    return this.service.adminListApplications(status);
+  }
+
+  @Post("admin/institution-applications/:id/approve")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: approve an application — creates the institution and invites the owner" })
+  adminApproveApplication(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { code: string }) {
+    return this.service.adminApproveApplication(id, dto, userId);
+  }
+
+  @Post("admin/institution-applications/:id/reject")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: reject an application" })
+  adminRejectApplication(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { reason?: string }) {
+    return this.service.adminRejectApplication(id, dto, userId);
   }
 
   // ── Institution admin (academia app) ───────────────────────────────────────
@@ -371,9 +461,17 @@ export class InstitutionsController {
   @Delete("institutions/:institutionId/students/:membershipId")
   @UseGuards(InstitutionRoleGuard)
   @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: remove a directly-added student's membership" })
+  @ApiOperation({ summary: "Institution admin: suspend a directly-added student's membership" })
   removeStudent(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string, @Param("membershipId") membershipId: string) {
     return this.service.removeProfessor(institutionId, membershipId, userId);
+  }
+
+  @Delete("institutions/:institutionId/students/:membershipId/permanent")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: permanently delete a student's membership (their account/enrollments/certificates elsewhere are untouched)" })
+  deleteStudent(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string, @Param("membershipId") membershipId: string) {
+    return this.service.deleteStudent(institutionId, membershipId, userId);
   }
 
   @Get("institutions/:institutionId/pending-exemptions")
@@ -395,6 +493,64 @@ export class InstitutionsController {
     @Body() dto: { reason?: string },
   ) {
     return this.service.confirmCompletion(institutionId, enrollmentId, userId, dto?.reason);
+  }
+
+  // ── Access Pass (academia app, institution self-service) ───────────────────
+
+  @Get("institutions/:institutionId/access-pass")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: Access Pass seat pool (purchased/used/available), expiry, and current price tiers — null if Access Pass isn't enabled" })
+  getSeatLicense(@Param("institutionId") institutionId: string) {
+    return this.service.getSeatLicense(institutionId);
+  }
+
+  @Get("institutions/:institutionId/access-pass/redemptions")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: roster of students who've redeemed an Access Pass seat, plus a breakdown by how they were added" })
+  getSeatRedemptions(@Param("institutionId") institutionId: string) {
+    return this.service.getSeatRedemptions(institutionId);
+  }
+
+  @Get("institutions/:institutionId/access-pass/invite-link")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: get (or lazily create) the self-service student redemption link" })
+  getSeatInviteLink(@Param("institutionId") institutionId: string) {
+    return this.service.getSeatInviteLink(institutionId);
+  }
+
+  @Post("institutions/:institutionId/access-pass/invite-link/regenerate")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: regenerate the student redemption link (invalidates the old one)" })
+  regenerateSeatInviteLink(@Param("institutionId") institutionId: string) {
+    return this.service.regenerateSeatInviteLink(institutionId);
+  }
+
+  @Post("institutions/:institutionId/access-pass/students")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: add one student by email, consuming an Access Pass seat" })
+  addAccessPassStudentManual(
+    @CurrentUser("id") userId: string,
+    @Param("institutionId") institutionId: string,
+    @Body() dto: { email: string; first_name?: string; last_name?: string },
+  ) {
+    return this.service.addAccessPassStudentManual(institutionId, dto, userId);
+  }
+
+  @Post("institutions/:institutionId/access-pass/students/bulk")
+  @UseGuards(InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @ApiOperation({ summary: "Institution admin: bulk-add students (e.g. from a CSV), consuming an Access Pass seat per row — best-effort, reports per-row success/failure" })
+  addAccessPassStudentsBulk(
+    @CurrentUser("id") userId: string,
+    @Param("institutionId") institutionId: string,
+    @Body() dto: { rows: { email: string; first_name?: string; last_name?: string }[] },
+  ) {
+    return this.service.addAccessPassStudentsBulk(institutionId, dto.rows, userId);
   }
 
   @Get("institutions/:institutionId/courses")
@@ -507,6 +663,49 @@ export class InstitutionsController {
   }
 
   // ── Public storefront (marketing-site) ──────────────────────────────────────
+
+  @Public()
+  @Post("institutions/apply")
+  @ApiOperation({ summary: "Public: submit an application for an institution Academic Cloud account — reviewed by PAII staff before anything goes live" })
+  submitApplication(@Body() dto: {
+    institution_name: string; institution_type?: string;
+    contact_name: string; contact_title?: string; contact_email: string; contact_phone?: string;
+    website?: string; domain?: string;
+    address_line1?: string; city?: string; state_province?: string; postal_code?: string; country?: string;
+    student_count?: number; programs_offered?: string;
+    wants_partnership?: boolean; wants_access_pass?: boolean;
+    package_id?: string; message?: string;
+  }) {
+    return this.service.submitApplication(dto);
+  }
+
+  @Public()
+  @Get("institutions/apply/packages")
+  @ApiOperation({ summary: "Public: list active packages, for the apply-for-Academic-Cloud form's plan picker" })
+  getApplyPackages() {
+    return this.service.getAvailablePackages();
+  }
+
+  @Public()
+  @Get("institutions/apply/seat-price-tiers")
+  @ApiOperation({ summary: "Public: list Access Pass volume-discount price tiers, for the apply form's pricing preview" })
+  getApplySeatPriceTiers() {
+    return this.service.adminListSeatPriceTiers();
+  }
+
+  @Public()
+  @Get("access-pass/join/:token")
+  @ApiOperation({ summary: "Public: look up an Access Pass redemption link (institution name, seats available, expired?)" })
+  getSeatJoinInfo(@Param("token") token: string) {
+    return this.service.getSeatJoinInfo(token);
+  }
+
+  @Public()
+  @Post("access-pass/join/:token")
+  @ApiOperation({ summary: "Public: redeem an Access Pass seat — creates the student's account directly" })
+  joinViaSeatLink(@Param("token") token: string, @Body() dto: { email: string; password: string; first_name: string; last_name: string }) {
+    return this.service.joinViaSeatLink(token, dto);
+  }
 
   @Public()
   @Get("institutions/public")

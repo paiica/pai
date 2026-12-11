@@ -557,6 +557,31 @@ export class MailService {
     return this.send({ to: opts.to, subject: resolvedSubject, html });
   }
 
+  // Institution Academic Cloud applications (separate from the student
+  // certification Application model above) — received on submit, and
+  // rejected if PAII staff decline it. There's deliberately no separate
+  // "approved" email here: adminApproveApplication already sends the
+  // owner-invite/password-setup email, which is the actual next action
+  // for an approved applicant — a second "congrats" email with no
+  // immediate next step would be redundant.
+  async sendInstitutionApplicationReceived(opts: { to: string; firstName: string; institutionName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_application_received");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName })
+      : await this.wrapper(this.institutionApplicationReceivedBody(opts));
+    return this.send({ to: opts.to, subject: subject ?? "We received your Academic Cloud application", html });
+  }
+
+  async sendInstitutionApplicationRejected(opts: { to: string; firstName: string; institutionName: string; reason: string | null }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_application_rejected");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName, reason: opts.reason ?? "No reason provided." })
+      : await this.wrapper(this.institutionApplicationRejectedBody(opts));
+    return this.send({ to: opts.to, subject: subject ?? "Update on your Academic Cloud application", html });
+  }
+
   async sendEventRegistrationConfirmed(opts: {
     to: string; name: string; eventTitle: string; eventDate: string; location: string; meetingLink?: string;
     amountPaid?: number; currency?: string; receiptUrl?: string | null;
@@ -638,6 +663,10 @@ export class MailService {
         return this.sendApplicationApproved({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym });
       case "application_rejected":
         return this.sendApplicationRejected({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "Sample reason for testing." });
+      case "institution_application_received":
+        return this.sendInstitutionApplicationReceived({ to, firstName: "John", institutionName: "University of Niagara Falls Canada" });
+      case "institution_application_rejected":
+        return this.sendInstitutionApplicationRejected({ to, firstName: "John", institutionName: "University of Niagara Falls Canada", reason: "Sample reason for testing." });
       case "affiliate_invite":
         return this.sendAffiliateInvite({ to, recipientName: "John", senderName: "Jane Rep", inviteLink: `${this.frontendUrl}/register?ref=SAMPLE` });
       case "affiliate_approved":
@@ -771,6 +800,18 @@ export class MailService {
         defaultSubject: "Update on your {acronym} application",
         variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
         defaultBody: this.applicationRejectedBody({ firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "You do not meet the minimum years of experience requirement." }),
+      },
+      {
+        key: "institution_application_received", name: "Institution Application Received",
+        defaultSubject: "We received your Academic Cloud application",
+        variables: ["{{firstName}}", "{{institutionName}}"],
+        defaultBody: this.institutionApplicationReceivedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada" }),
+      },
+      {
+        key: "institution_application_rejected", name: "Institution Application Rejected",
+        defaultSubject: "Update on your Academic Cloud application",
+        variables: ["{{firstName}}", "{{institutionName}}", "{{reason}}"],
+        defaultBody: this.institutionApplicationRejectedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada", reason: "We're not currently onboarding institutions in your region." }),
       },
       {
         key: "event_registered", name: "Event Registration Confirmed",
@@ -1223,6 +1264,26 @@ export class MailService {
       <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">After careful review, we are unable to approve your application for the <strong>${opts.certAcronym} — ${opts.certTitle}</strong> certification at this time.</p>
       ${reasonSection}
       <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">If you have questions about this decision or believe you meet the eligibility requirements, please contact us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a>. You may reapply once the noted requirements are met.</p>
+    `;
+  }
+
+  private institutionApplicationReceivedBody(opts: { firstName: string; institutionName: string }): string {
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Thanks, ${opts.firstName}!</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">We received <strong>${opts.institutionName}</strong>'s application to join PAII's Academic Cloud. Our team reviews every application personally — we'll follow up at this email once we've taken a look.</p>
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Questions in the meantime? Reach us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a>.</p>
+    `;
+  }
+
+  private institutionApplicationRejectedBody(opts: { firstName: string; institutionName: string; reason: string | null }): string {
+    const reasonSection = opts.reason
+      ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px 20px;margin:0 0 24px"><p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#dc2626;text-transform:uppercase;letter-spacing:0.5px">Reason</p><p style="margin:0;font-size:13px;color:#7f1d1d;line-height:1.6">${opts.reason}</p></div>`
+      : "";
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Application Update — ${opts.firstName}</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">After review, we're unable to approve <strong>${opts.institutionName}</strong>'s Academic Cloud application at this time.</p>
+      ${reasonSection}
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Questions about this decision? Reach us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a> — you're welcome to reapply once any noted concerns are addressed.</p>
     `;
   }
 

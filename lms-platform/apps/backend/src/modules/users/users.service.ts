@@ -421,7 +421,24 @@ export class UsersService {
     return rows[0] ?? null;
   }
 
-  async requestEmailChange(userId: string, newEmail: string) {
+  // Resolves which app a change was requested from to that app's own base
+  // URL, server-side only — never trusts a client-supplied redirect target
+  // (that would be an open-redirect hole). Unrecognized/missing `app`
+  // falls back to the student frontend, preserving the original behavior
+  // for existing callers that don't pass one.
+  private resolveAppUrl(app: string | null | undefined): string {
+    switch (app) {
+      case "academia": return this.config.get<string>("ACADEMIA_URL", "http://localhost:3008");
+      case "affiliate": return this.config.get<string>("AFFILIATE_URL", "http://localhost:3006");
+      default: return this.config.get<string>("FRONTEND_URL", "http://localhost:3001");
+    }
+  }
+
+  private appProfilePath(app: string | null | undefined): string {
+    return app === "academia" ? "/settings" : "/profile";
+  }
+
+  async requestEmailChange(userId: string, newEmail: string, app?: string) {
     const normalized = newEmail.toLowerCase().trim();
 
     const conflict = await this.prisma.user.findFirst({
@@ -434,8 +451,8 @@ export class UsersService {
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
     await this.prisma.$executeRawUnsafe(
-      `UPDATE lms.users SET "pending_email" = $1, "email_change_token_hash" = $2, "email_change_expires_at" = $3 WHERE "id" = $4`,
-      normalized, tokenHash, expiresAt.toISOString(), userId,
+      `UPDATE lms.users SET "pending_email" = $1, "email_change_token_hash" = $2, "email_change_expires_at" = $3, "email_change_app" = $4 WHERE "id" = $5`,
+      normalized, tokenHash, expiresAt.toISOString(), app ?? null, userId,
     );
 
     const rows = await this.prisma.$queryRawUnsafe<any[]>(
@@ -443,9 +460,12 @@ export class UsersService {
     );
     const firstName = rows[0]?.first_name ?? "there";
 
-    const frontendUrl = this.config.get<string>("FRONTEND_URL", "http://localhost:3001");
-    // /api/users/* is proxied by Next.js rewrites to the backend
-    const verifyUrl = `${frontendUrl}/api/users/email-change/verify?token=${token}`;
+    // Hits the backend's own public API directly (a plain link navigation,
+    // not a fetch/XHR, so CORS doesn't apply) instead of going through a
+    // frontend's proxy route — that only ever existed for the student app,
+    // and every other app would've needed its own equivalent proxy to work.
+    const apiUrl = this.config.get<string>("API_BASE_URL", "http://localhost:4000/api/v1");
+    const verifyUrl = `${apiUrl}/users/email-change/verify?token=${token}`;
 
     await this.email.sendEmailChangeVerification(normalized, verifyUrl, firstName);
     return { message: `Verification email sent to ${normalized}` };
@@ -455,7 +475,7 @@ export class UsersService {
     const tokenHash = createHash("sha256").update(token).digest("hex");
 
     const rows = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT id, pending_email, email_change_expires_at FROM lms.users WHERE email_change_token_hash = $1`,
+      `SELECT id, pending_email, email_change_expires_at, email_change_app FROM lms.users WHERE email_change_token_hash = $1`,
       tokenHash,
     );
 
@@ -468,11 +488,14 @@ export class UsersService {
     }
 
     await this.prisma.$executeRawUnsafe(
-      `UPDATE lms.users SET "email" = $1, "pending_email" = NULL, "email_change_token_hash" = NULL, "email_change_expires_at" = NULL WHERE "id" = $2`,
+      `UPDATE lms.users SET "email" = $1, "pending_email" = NULL, "email_change_token_hash" = NULL, "email_change_expires_at" = NULL, "email_change_app" = NULL WHERE "id" = $2`,
       user.pending_email, user.id,
     );
 
-    return { message: "Email address updated successfully", email: user.pending_email };
+    return {
+      message: "Email address updated successfully", email: user.pending_email,
+      redirect_url: `${this.resolveAppUrl(user.email_change_app)}${this.appProfilePath(user.email_change_app)}?emailChanged=true`,
+    };
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string) {

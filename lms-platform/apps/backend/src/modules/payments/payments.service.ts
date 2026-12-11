@@ -670,6 +670,59 @@ export class PaymentsService {
     } catch (err) { this.stripeError(err); }
   }
 
+  // Access Pass seat purchase — same one-time "payment" mode and
+  // redirect-style checkout as createOrgSeatsCheckoutSession above (not
+  // the embedded-subscription flow Partnership billing uses), since this
+  // is a single upfront charge for a block of seats, not a recurring plan.
+  // Price is resolved from SeatPriceTier by volume rather than a stored
+  // per-institution number.
+  async createInstitutionSeatsCheckoutSession(userId: string, institutionId: string, seatCount: number) {
+    if (!Number.isInteger(seatCount) || seatCount < 1) {
+      throw new BadRequestException("Seat count must be a positive whole number");
+    }
+    const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
+    if (!institution) throw new NotFoundException("Institution not found");
+    if (!institution.has_access_pass) throw new BadRequestException("Access Pass isn't enabled for this institution");
+
+    const pricePerSeat = await this.institutions.resolveSeatPrice(seatCount);
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+
+    const academiaUrl = this.config.get<string>("ACADEMIA_URL", "https://academia.paii.ca");
+    const successUrl = `${academiaUrl}/access-pass?success=1&session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${academiaUrl}/access-pass`;
+
+    const stripeClient = await this.resolveStripe();
+    if (!stripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+    try {
+      const session = await this.startCheckout(stripeClient.stripe, {
+        mode: "payment",
+        customer_email: user.email,
+        metadata: {
+          user_id: userId,
+          checkout_type: "institution_seats",
+          institution_id: institutionId,
+          seat_count: String(seatCount),
+        },
+        line_items: [{
+          price_data: {
+            currency: "usd",
+            unit_amount: Math.round(pricePerSeat * 100),
+            product_data: {
+              name: `${institution.name} — Access Pass Seats`,
+              description: `${seatCount} seat(s) at $${pricePerSeat.toFixed(2)}/seat`,
+            },
+          },
+          quantity: seatCount,
+        }],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      return { checkout_url: session.url, session_id: session.id };
+    } catch (err) { this.stripeError(err); }
+  }
+
   async createOrgRenewalCheckoutSession(userId: string, organizationId: string) {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
     if (!org) throw new NotFoundException("Organization not found");
@@ -1085,7 +1138,12 @@ export class PaymentsService {
     const stripeClient = await this.resolveStripe();
     if (!stripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
     try {
-      const customerId = await this.getOrCreateStripeCustomer(stripeClient.stripe, institution.contact_email || actingUserEmail);
+      // Whoever is actually at the keyboard subscribing is the billing
+      // contact for this Stripe customer — not Institution.contact_email,
+      // which is a static field set once at creation and can easily belong
+      // to a different (e.g. original/departed) owner by the time someone
+      // else subscribes.
+      const customerId = await this.getOrCreateStripeCustomer(stripeClient.stripe, actingUserEmail || institution.contact_email || "");
       const session = await this.startCheckout(stripeClient.stripe, {
         mode: "subscription",
         ui_mode: "embedded",
@@ -1136,6 +1194,66 @@ export class PaymentsService {
     });
     await this.auditLog.log({ userId: actorUserId, action: "institution.subscription_cancel_scheduled", entityType: "Institution", entityId: institutionId });
     return { cancelAtPeriodEnd: true, currentPeriodEnd: updated.current_period_end };
+  }
+
+  // PAII-staff version of the above — cancels right now instead of at
+  // period end, for decommissioning an institution (e.g. clearing the way
+  // to delete it) without waiting on the institution's own admin to act.
+  // A manual/comped subscription (no stripe_subscription_id) has nothing to
+  // cancel in Stripe, so this just marks the DB row canceled directly.
+  async adminCancelInstitutionSubscription(institutionId: string, actorUserId?: string) {
+    const sub = await this.prisma.institutionSubscription.findUnique({ where: { institution_id: institutionId } });
+    if (!sub) throw new NotFoundException("No subscription found for this institution");
+    if (sub.status === "canceled") return { canceled: true };
+
+    if (sub.stripe_subscription_id) {
+      const stripeClient = await this.resolveStripe();
+      if (!stripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+      try {
+        await stripeClient.stripe.subscriptions.cancel(sub.stripe_subscription_id);
+      } catch (err) { this.stripeError(err); }
+    }
+
+    await this.prisma.institutionSubscription.update({
+      where: { institution_id: institutionId },
+      data: { status: "canceled", cancel_at_period_end: false },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.subscription_ended", entityType: "Institution", entityId: institutionId });
+    return { canceled: true };
+  }
+
+  // Activates the Enterprise/"Contact us" path (Package.monthly_price null)
+  // that previously had no way to actually turn into a working subscription
+  // once PAII sales closed a deal outside Stripe (invoice, PO, annual
+  // contract) — same null-stripe_subscription_id shape the schema always
+  // anticipated for comped/manual billing, just never had a UI to create.
+  // Blocked only if a real self-service Stripe subscription is already
+  // active, so this can't silently clobber billing the institution is
+  // already paying for themselves — cancel that first if replacing it.
+  async adminGrantInstitutionSubscription(institutionId: string, dto: { package_id: string; current_period_end?: string | null }, actorUserId?: string) {
+    const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
+    if (!institution) throw new NotFoundException("Institution not found");
+    const pkg = await this.prisma.package.findUnique({ where: { id: dto.package_id } });
+    if (!pkg) throw new NotFoundException("Package not found");
+
+    const existing = await this.prisma.institutionSubscription.findUnique({ where: { institution_id: institutionId } });
+    if (existing?.stripe_subscription_id && existing.status !== "canceled") {
+      throw new BadRequestException("This institution already has an active self-service Stripe subscription — cancel it first if you want to replace it with a manual one.");
+    }
+
+    let periodEnd: Date | null = null;
+    if (dto.current_period_end) {
+      periodEnd = new Date(dto.current_period_end);
+      if (isNaN(periodEnd.getTime())) throw new BadRequestException("Invalid expiration date");
+    }
+
+    const sub = await this.prisma.institutionSubscription.upsert({
+      where: { institution_id: institutionId },
+      create: { institution_id: institutionId, package_id: dto.package_id, status: "active", current_period_end: periodEnd },
+      update: { package_id: dto.package_id, status: "active", current_period_end: periodEnd, cancel_at_period_end: false, stripe_customer_id: null, stripe_subscription_id: null },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.subscription_created", entityType: "Institution", entityId: institutionId, newValue: { package_id: dto.package_id, manual: true } });
+    return sub;
   }
 
   async resumeInstitutionSubscription(institutionId: string, actorUserId?: string) {
@@ -1790,7 +1908,7 @@ export class PaymentsService {
   }
 
   private async handleCheckoutCompleted(session: Stripe.Checkout.Session) {
-    const { user_id, checkout_type, certification_id, course_id, program_id, certificate_id, application_id, enrollment_id, promo_id, promo_code, institution_deal_id, organization_id, invitation_id } = session.metadata || {};
+    const { user_id, checkout_type, certification_id, course_id, program_id, certificate_id, application_id, enrollment_id, promo_id, promo_code, institution_deal_id, organization_id, institution_id, invitation_id } = session.metadata || {};
 
     // Guest event registration — no user_id, handled entirely separately from
     // the account-based flows below (no Payment record, no affiliate
@@ -2004,6 +2122,22 @@ export class PaymentsService {
       });
       description = `Seat Top-Up: +${seats} seat(s)`;
 
+    } else if (checkout_type === "institution_seats" && institution_id) {
+      const seats = Number(session.metadata?.seat_count ?? 0);
+      const license = await this.prisma.institutionSeatLicense.upsert({
+        where: { institution_id },
+        create: { institution_id, seats_purchased: seats },
+        update: { seats_purchased: { increment: seats } },
+      });
+      // Extends from whichever is later — "now" for a fresh/lapsed license,
+      // or the existing expiry for a top-up before it's run out — same
+      // "never shorten, only extend" rule as the org renewal branch below.
+      const base = license.expires_at && license.expires_at > new Date() ? license.expires_at : new Date();
+      const next = new Date(base);
+      next.setMonth(next.getMonth() + license.renewal_period_months);
+      await this.prisma.institutionSeatLicense.update({ where: { institution_id }, data: { expires_at: next } });
+      description = `Access Pass: +${seats} seat(s)`;
+
     } else if (checkout_type === "org_renewal" && organization_id) {
       const org = await this.prisma.organization.findUniqueOrThrow({ where: { id: organization_id } });
       const base = org.subscription_expires_at && org.subscription_expires_at > new Date()
@@ -2045,11 +2179,13 @@ export class PaymentsService {
             : checkout_type === "retake" ? PaymentType.retake_fee
             : checkout_type === "program" ? PaymentType.program
             : checkout_type?.startsWith("org_") ? PaymentType.corporate_bundle
+            : checkout_type === "institution_seats" ? PaymentType.institution_seats
             : PaymentType.enrollment,
           status: PaymentStatus.succeeded,
           amount,
           currency: session.currency ?? "usd",
           organization_id: organization_id || undefined,
+          institution_id: institution_id || undefined,
           stripe_payment_intent_id: paymentIntentId,
           stripe_checkout_session_id: session.id,
           stripe_charge_id: chargeId,
@@ -2079,8 +2215,8 @@ export class PaymentsService {
           receiptUrl,
         });
 
-        // Org billing isn't a referral-driven purchase — skip commission wiring.
-        if (!checkout_type?.startsWith("org_")) {
+        // Org/institution bulk billing isn't a referral-driven purchase — skip commission wiring.
+        if (!checkout_type?.startsWith("org_") && checkout_type !== "institution_seats") {
           await this._handleAffiliateCommission({
             userId: user_id,
             userEmail: user.email,

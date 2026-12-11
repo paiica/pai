@@ -12,6 +12,7 @@ import { MailModule } from "../mail/mail.module";
 import { AuditLogModule } from "../audit-log/audit-log.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { UploadsModule } from "../uploads/uploads.module";
+import { InstitutionsModule } from "../institutions/institutions.module";
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { UploadsModule } from "../uploads/uploads.module";
     AuditLogModule,
     NotificationsModule,
     UploadsModule,
+    InstitutionsModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

@@ -19,6 +19,7 @@ import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { UploadsService, PURPOSE_FOLDERS } from "../uploads/uploads.service";
+import { InstitutionsService } from "../institutions/institutions.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
@@ -49,6 +50,7 @@ export class AuthService {
     private auditLog: AuditLogService,
     private notifications: NotificationsService,
     private uploads: UploadsService,
+    private institutions: InstitutionsService,
   ) {}
 
   async register(dto: RegisterDto, ipAddress?: string) {
@@ -148,7 +150,7 @@ export class AuthService {
     if (!isSalesRep && !isProfessor && emailDomain) {
       const matchedDomain = await this.prisma.institutionDomain.findUnique({
         where: { domain: emailDomain },
-        include: { institution: { select: { status: true } } },
+        include: { institution: { select: { status: true, has_access_pass: true } } },
       });
       if (matchedDomain) {
         // Soft checks only — a suspended or full institution never blocks
@@ -173,6 +175,12 @@ export class AuthService {
             update: {},
           });
           await this.auditLog.log({ userId: user.id, action: "institution.student_joined", entityType: "Institution", entityId: matchedDomain.institution_id, newValue: { email: user.email, via: "domain_match" } });
+          // Best-effort — Access Pass may not be enabled, or seats may be
+          // exhausted; either way that never blocks the membership itself,
+          // it just means no seat is consumed on their behalf.
+          if (matchedDomain.institution.has_access_pass) {
+            await this.institutions.consumeSeatIfAvailable(matchedDomain.institution_id, user.id, "domain");
+          }
         } else {
           const reason = matchedDomain.institution.status !== "active" ? "is suspended" : "is at student capacity";
           this.logger.warn(`Institution ${matchedDomain.institution_id} ${reason} — ${user.email} registered without institution membership`);

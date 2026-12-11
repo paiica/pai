@@ -190,6 +190,41 @@ export class PaymentsController {
   }
 
   @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @Post("admin/institutions/:institutionId/subscription/cancel")
+  @ApiOperation({ summary: "Admin: cancel an institution's subscription immediately (not at period end) — e.g. to unblock deleting the institution" })
+  adminCancelInstitutionSubscription(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string) {
+    return this.paymentsService.adminCancelInstitutionSubscription(institutionId, userId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @Post("admin/institutions/:institutionId/subscription/grant")
+  @ApiOperation({ summary: "Admin: manually grant/change an institution's subscription without Stripe — for invoiced/contract (Enterprise) billing" })
+  adminGrantInstitutionSubscription(
+    @CurrentUser("id") userId: string,
+    @Param("institutionId") institutionId: string,
+    @Body() dto: { package_id: string; current_period_end?: string | null },
+  ) {
+    return this.paymentsService.adminGrantInstitutionSubscription(institutionId, dto, userId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
+  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
+  @Post("institutions/:institutionId/seats/checkout")
+  @ApiOperation({ summary: "Institution admin: buy a block of Access Pass seats (one-time payment, volume-tiered price)" })
+  checkoutInstitutionSeats(
+    @CurrentUser("id") userId: string,
+    @Param("institutionId") institutionId: string,
+    @Body() dto: { seat_count: number },
+  ) {
+    return this.paymentsService.createInstitutionSeatsCheckoutSession(userId, institutionId, dto.seat_count);
+  }
+
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
   @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
   @Get("institutions/:institutionId/subscription/preview")

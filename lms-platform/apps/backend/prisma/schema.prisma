@@ -258,6 +258,7 @@ enum PaymentType {
   program
   lab_sandbox
   institution_subscription
+  institution_seats
 
   @@schema("lms")
 }
@@ -402,6 +403,10 @@ model User {
   pending_email                 String?
   email_change_token_hash    String?   @unique
   email_change_expires_at    DateTime?
+  // Which app the change was requested from (student/academia/affiliate/…)
+  // — the verify link always hits the backend directly now, and this is
+  // how it knows which app's own page to redirect back to afterward.
+  email_change_app           String?
   password_hash              String
   pending_referral_code      String?
   role               Role      @default(student)
@@ -477,6 +482,7 @@ model User {
   institution_memberships  InstitutionMembership[]
   revenue_transactions_as_professor RevenueTransaction[] @relation("RevenueTransactionProfessor")
   cohort_memberships CohortMembership[]
+  seat_redemptions   SeatRedemption[]
 
   @@index([email])
   @@map("users")
@@ -2235,6 +2241,10 @@ model Payment {
   organization_id String?
   organization    Organization? @relation(fields: [organization_id], references: [id])
 
+  // Set only for institution seat-purchase payments (type: institution_seats).
+  institution_id String?
+  institution    Institution? @relation(fields: [institution_id], references: [id])
+
   amount   Decimal @db.Decimal(10, 2)
   currency String  @default("USD")
 
@@ -2687,8 +2697,159 @@ model Institution {
   cohorts              Cohort[]
   sso_config           InstitutionSsoConfig?
   certification_deals  InstitutionCertificationDeal[]
+  application          InstitutionApplication?
+  seat_payments        Payment[]
+
+  // The two independently-selectable partnership paths: run a branded
+  // portal with your own courses (the original model — Package
+  // subscription + revenue share), and/or buy bulk seats so your students
+  // get PAII's existing catalog for free (Access Pass). Not mutually
+  // exclusive — an institution can have one, the other, or both, and
+  // which nav/pages it sees in academia is driven by these two flags.
+  has_partnership Boolean @default(true)
+  has_access_pass Boolean @default(false)
+  seat_license    InstitutionSeatLicense?
 
   @@map("institutions")
+  @@schema("lms")
+}
+
+// Admin-configurable volume-discount bands for Access Pass seat pricing
+// (spec precedent: Package also keeps prices in the DB, not hard-coded) —
+// e.g. seeded at 10-100 seats/$600, 101-600/$400, 601+/$250. max_seats
+// null means unbounded (the top tier).
+model SeatPriceTier {
+  id             String  @id @default(uuid())
+  min_seats      Int
+  max_seats      Int?
+  price_per_seat Decimal @db.Decimal(10, 2)
+  sort_order     Int     @default(0)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("seat_price_tiers")
+  @@schema("lms")
+}
+
+// One per institution with Access Pass enabled. Mirrors Organization's
+// seats_purchased/price_per_seat/renewal_period_months/invite_token
+// shape closely — it's the same bulk-seat-license mechanic, just for a
+// university's students instead of a company's employees — but price is
+// resolved from SeatPriceTier by volume rather than a single staff-set
+// number, and seat consumption is tracked explicitly via SeatRedemption
+// rather than derived from enrollment rows (an Access Pass student might
+// be added before they've redeemed anything yet).
+model InstitutionSeatLicense {
+  id             String      @id @default(uuid())
+  institution_id String      @unique
+  institution    Institution @relation(fields: [institution_id], references: [id], onDelete: Cascade)
+
+  seats_purchased       Int       @default(0)
+  renewal_period_months Int       @default(12)
+  // Null = no expiration enforced (same convention as
+  // InstitutionSubscription.current_period_end / Organization.subscription_expires_at).
+  // Only gates new redemptions once past, never revokes an already-redeemed student.
+  expires_at DateTime?
+
+  // Self-service student redemption link — lives on the marketing site
+  // (students aren't academia users), same lazy-generate/regenerate
+  // pattern as Organization.invite_token.
+  invite_token String? @unique
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  redemptions SeatRedemption[]
+
+  @@map("institution_seat_licenses")
+  @@schema("lms")
+}
+
+enum SeatAddMethod {
+  domain
+  manual
+  csv
+  invite_link
+
+  @@schema("lms")
+}
+
+// One row per student who has ever redeemed an Access Pass seat — this
+// is what actually consumes a seat from the license's pool (not just
+// being an InstitutionMembership, since a Partnership-path student
+// joining for the institution's OWN courses shouldn't cost a seat at
+// all). Unique per (license, user) so re-adding the same student via a
+// different method never double-consumes.
+model SeatRedemption {
+  id              String                 @id @default(uuid())
+  seat_license_id String
+  seat_license    InstitutionSeatLicense @relation(fields: [seat_license_id], references: [id], onDelete: Cascade)
+  user_id         String
+  user            User                   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  added_via       SeatAddMethod
+
+  redeemed_at DateTime @default(now())
+
+  @@unique([seat_license_id, user_id])
+  @@map("seat_redemptions")
+  @@schema("lms")
+}
+
+enum InstitutionApplicationStatus {
+  pending
+  approved
+  rejected
+
+  @@schema("lms")
+}
+
+// Public "Apply for Academic Cloud" submissions (marketing site) — kept
+// separate from Institution itself so nothing goes live (no tenant, no
+// owner account, no invite email) until a PAII staff reviewer approves it.
+// Approving one calls the exact same adminCreate/adminProvisionOwner flow
+// PAII staff already use for manually-onboarded institutions — this model
+// is just the public-facing front door to that, not a parallel path.
+model InstitutionApplication {
+  id               String                        @id @default(uuid())
+  institution_name String
+  institution_type String?
+  contact_name     String
+  contact_title    String?
+  contact_email    String
+  contact_phone    String?
+  website          String?
+  domain           String?
+  address_line1    String?
+  city             String?
+  state_province   String?
+  postal_code      String?
+  country          String?
+  student_count    Int?
+  programs_offered String?
+  // Which of the two partnership paths they want — carried through
+  // verbatim onto the resulting Institution's own has_partnership/
+  // has_access_pass flags on approval.
+  wants_partnership Boolean @default(true)
+  wants_access_pass Boolean @default(false)
+  // What they asked for, not what they're granted — approval never
+  // auto-creates a subscription (that would skip real Stripe payment for
+  // self-service tiers). It's shown to the reviewer as a hint for which
+  // plan to expect them to subscribe to, or to grant manually for Enterprise.
+  package_id String?
+  package    Package? @relation(fields: [package_id], references: [id], onDelete: SetNull)
+  message    String?
+
+  status                   InstitutionApplicationStatus @default(pending)
+  rejection_reason         String?
+  reviewed_at              DateTime?
+  resulting_institution_id String?      @unique
+  resulting_institution    Institution? @relation(fields: [resulting_institution_id], references: [id], onDelete: SetNull)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("institution_applications")
   @@schema("lms")
 }
 
@@ -2731,6 +2892,7 @@ model Package {
   updated_at DateTime @updatedAt
 
   subscriptions InstitutionSubscription[]
+  applications  InstitutionApplication[]
 
   @@map("packages")
   @@schema("lms")
