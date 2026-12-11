@@ -95,7 +95,12 @@ async function bootstrap() {
     origin: (origin, callback) => {
       // Allow non-browser requests (server-to-server, curl) and allowed origins
       if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      callback(new Error(`CORS: origin ${origin} not allowed`));
+      // Passing an Error here makes the `cors` middleware call next(err),
+      // which NestJS's default exception filter turns into a bare 500 —
+      // callback(null, false) is the correct rejection: no ACAO header is
+      // set, so the browser itself blocks the response (the real CORS
+      // enforcement point), and the server still answers cleanly.
+      callback(null, false);
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
