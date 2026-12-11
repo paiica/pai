@@ -1,11 +1,30 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="text-center">
+        <Loader2 size={28} className="animate-spin text-navy-400 mx-auto mb-3" />
+        <p className="text-sm text-slate-400 font-medium">Loading…</p>
+      </div>
+    </div>
+  );
+}
+
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <AuthGuardInner>{children}</AuthGuardInner>
+    </Suspense>
+  );
+}
+
+function AuthGuardInner({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -43,14 +62,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [syncDone, user, router]);
 
   if (!syncDone || !user || !user.organization_id) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 size={28} className="animate-spin text-navy-400 mx-auto mb-3" />
-          <p className="text-sm text-slate-400 font-medium">Loading…</p>
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   return <>{children}</>;
