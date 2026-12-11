@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Plus, Trash2, Eye, EyeOff, Save, X, Briefcase } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type CareerProfile = {
   id: string;
@@ -20,6 +21,7 @@ function listToText(r: string[]) { return (r ?? []).join(", "); }
 function textToList(s: string): string[] { return s.split(",").map((x) => x.trim()).filter(Boolean); }
 
 function ProfileRow({ item, token, onMutate }: { item: CareerProfile; token: string; onMutate: () => void }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [roleTitle, setRoleTitle] = useState(item.role_title);
   const [summary, setSummary] = useState(item.summary);
@@ -43,7 +45,7 @@ function ProfileRow({ item, token, onMutate }: { item: CareerProfile; token: str
   }
 
   async function remove() {
-    if (!confirm(`Delete "${item.role_title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${item.role_title}"?`, danger: true }))) return;
     try {
       await api.delete(`/career-profiles/${item.id}`, token);
       toast.success("Deleted");

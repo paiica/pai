@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate, cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // ─── General promo code form ──────────────────────────────────────────────────
 
@@ -104,6 +105,7 @@ function GeneralCodesTab() {
   const [form, setForm] = useState(EMPTY_GENERAL);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   function startNew() { setForm(EMPTY_GENERAL); setEditId(null); setShowForm(true); }
   function startEdit(c: any) {
@@ -155,7 +157,7 @@ function GeneralCodesTab() {
   }
 
   async function del(id: string) {
-    if (!confirm("Delete this promo code?")) return;
+    if (!(await confirm({ description: "Delete this promo code?", danger: true }))) return;
     setDeletingId(id);
     try {
       await api.delete(`/promo-codes/${id}`, accessToken!);
@@ -356,6 +358,7 @@ function AffiliateCodesTab() {
   const [editing, setEditing] = useState<any | null>(null);
   const [editForm, setEditForm] = useState({ discount_type: "percentage", discount_value: "", expires_at: "", max_uses: "", description: "" });
   const [editSaving, setEditSaving] = useState(false);
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (!editing) return;
@@ -420,7 +423,7 @@ function AffiliateCodesTab() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this promo code?")) return;
+    if (!(await confirm({ description: "Delete this promo code?", danger: true }))) return;
     setDeletingId(id);
     try {
       await api.delete(`/admin/affiliates/promo-codes/${id}`, accessToken!);

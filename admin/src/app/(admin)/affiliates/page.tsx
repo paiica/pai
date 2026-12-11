@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Status = "" | "pending" | "approved" | "suspended";
 
@@ -22,6 +23,7 @@ const STATUS_BADGE: Record<string, string> = {
 
 export default function AffiliatesPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const [page, setPage]               = useState(1);
   const [status, setStatus]           = useState<Status>("");
   const [searchInput, setSearchInput] = useState("");
@@ -90,7 +92,7 @@ export default function AffiliatesPage() {
     }
     const targets = reps.filter((r) => r.status === "approved");
     if (!targets.length) { toast.error("No approved reps to update"); return; }
-    if (!confirm(`Set ${rate}% commission for all ${targets.length} approved rep(s)?`)) return;
+    if (!(await confirm({ description: `Set ${rate}% commission for all ${targets.length} approved rep(s)?` }))) return;
     setApplyingBulk(true);
     try {
       await Promise.all(

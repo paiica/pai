@@ -12,6 +12,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const STATUS_BADGE: Record<string, string> = {
   pending:   "bg-amber-100 text-amber-700",
@@ -37,6 +38,7 @@ type Tab = "overview" | "leads" | "products" | "promo-codes" | "commissions";
 export default function AffiliateDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<Tab>("overview");
   const [commissionRate, setCommissionRate] = useState<string>("");
   const [notes, setNotes] = useState("");
@@ -173,7 +175,7 @@ export default function AffiliateDetailPage({ params }: { params: Promise<{ id: 
   }
 
   async function handleDeletePromo(promoId: string) {
-    if (!confirm("Delete this promo code?")) return;
+    if (!(await confirm({ description: "Delete this promo code?", danger: true }))) return;
     try {
       await api.delete(`/admin/affiliates/promo-codes/${promoId}`, accessToken!);
       toast.success("Promo code deleted");

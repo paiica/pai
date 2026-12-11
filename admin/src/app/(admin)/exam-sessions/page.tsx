@@ -10,6 +10,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -39,6 +40,7 @@ function seatsLabel(session: any) {
 
 export default function ExamSessionsPage() {
   const token = useAuthStore((s) => s.accessToken)!;
+  const confirm = useConfirm();
 
   const { data: certsRaw } = useSWR(
     token ? ["/admin/certifications", token] : null,
@@ -117,7 +119,7 @@ export default function ExamSessionsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this exam session? All bookings will also be removed.")) return;
+    if (!(await confirm({ description: "Delete this exam session? All bookings will also be removed.", danger: true }))) return;
     setDeletingId(id);
     try {
       await api.delete(`/exam-sessions/admin/${id}`, token);

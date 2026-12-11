@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Magnet, Search, Trash2, ChevronLeft, ChevronRight, Loader2, MessageSquareText } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Lead {
   id: string;
@@ -32,6 +33,7 @@ export default function LeadsPage() {
   const [debouncedQ, setDQ]       = useState("");
   const [page, setPage]           = useState(1);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
@@ -52,7 +54,7 @@ export default function LeadsPage() {
   const totalPages: number = (data as any)?.data?.totalPages ?? 1;
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this lead?")) return;
+    if (!(await confirm({ description: "Delete this lead?", danger: true }))) return;
     setDeletingId(id);
     try {
       await api.delete(`/leads/${id}`, accessToken!);

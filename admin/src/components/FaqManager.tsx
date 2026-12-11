@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Plus, Trash2, Eye, EyeOff, GripVertical, Save, X, HelpCircle } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Faq = {
   id: string;
@@ -25,6 +26,7 @@ function FaqRow({
   onDragStart: () => void; onDragEnter: () => void; onDrop: () => void; onDragEnd: () => void;
   existingCategories: string[];
 }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [question, setQuestion] = useState(item.question);
   const [answer, setAnswer] = useState(item.answer);
@@ -48,7 +50,7 @@ function FaqRow({
   }
 
   async function remove() {
-    if (!confirm(`Delete this FAQ?\n\n"${item.question}"`)) return;
+    if (!(await confirm({ description: `Delete this FAQ?\n\n"${item.question}"`, danger: true }))) return;
     try {
       await api.delete(`/faqs/${item.id}`, token);
       toast.success("Deleted");

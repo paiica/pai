@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Trash2, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // Delete a prep-course enrollment — shared by the admin Courses "Enrollments"
 // tab (compact icon button, table row) and the Students profile page
@@ -18,10 +19,11 @@ export function DeleteCourseEnrollmentButton({
   onRefresh: () => void;
   variant?: "icon" | "labeled";
 }) {
+  const confirm = useConfirm();
   const [deleting, setDeleting] = useState(false);
 
   async function handleDelete() {
-    if (!confirm(`Delete ${studentName}'s enrollment in "${courseName}"? This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Delete ${studentName}'s enrollment in "${courseName}"? This cannot be undone.`, danger: true }))) return;
     setDeleting(true);
     try {
       await api.delete(`/admin/courses/enrollments/${enrollmentId}`, token);

@@ -11,6 +11,7 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const APPROVAL_COLORS: Record<string, string> = {
   none: "bg-slate-100 text-slate-500",
@@ -59,6 +60,7 @@ function SectionCard({ title, icon: Icon, count, children }: { title: string; ic
 export default function ProfessorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const token = useAuthStore((s) => s.accessToken)!;
+  const confirm = useConfirm();
 
   const { data, isLoading, error, mutate } = useSWR(
     token ? [`/admin/professors/${id}`, token] : null,
@@ -71,7 +73,7 @@ export default function ProfessorDetailPage({ params }: { params: Promise<{ id: 
     if (!detail) return;
     const next = detail.profile.is_active ? "deactivate" : "activate";
     const name = `${detail.profile.first_name} ${detail.profile.last_name}`.trim() || detail.profile.email;
-    if (next === "deactivate" && !confirm(`Disable access for ${name}? They won't be able to log in until re-enabled.`)) return;
+    if (next === "deactivate" && !(await confirm({ description: `Disable access for ${name}? They won't be able to log in until re-enabled.`, danger: true }))) return;
     try {
       await api.patch(`/users/${id}/${next}`, {}, token);
       toast.success(detail.profile.is_active ? "Access disabled" : "Access enabled");

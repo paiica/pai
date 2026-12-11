@@ -16,6 +16,7 @@ import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 const STATUSES = ["draft", "active", "archived"] as const;
@@ -72,6 +73,7 @@ type CourseContent = {
 };
 
 function DocumentsTab({ courseId, token }: { courseId: string; token: string }) {
+  const confirm = useConfirm();
   const { data: docsRaw, mutate } = useSWR(
     token && courseId ? [`/admin/courses/${courseId}/documents`, token] : null,
     ([url, t]) => api.get<any>(url, t)
@@ -135,7 +137,7 @@ function DocumentsTab({ courseId, token }: { courseId: string; token: string }) 
   }
 
   async function deleteDocument(doc: CourseDocument) {
-    if (!confirm(`Delete "${doc.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${doc.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/${courseId}/documents/${doc.id}`, token).then(() => mutate()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -230,6 +232,7 @@ export default function CourseDetailPage() {
   const courseId = params.id as string;
   const token = useAuthStore((s) => s.accessToken)!;
   const refreshTokens = useAuthStore((s) => s.refreshTokens);
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [saving, setSaving] = useState(false);
   const [fillingFromBuild, setFillingFromBuild] = useState(false);
@@ -539,7 +542,7 @@ export default function CourseDetailPage() {
   }
 
   async function deleteCourse() {
-    if (!confirm(`Delete course "${course.title}"? This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Delete course "${course.title}"? This cannot be undone.`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/${courseId}`, token).then(() => router.push("/courses?tab=manage")),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }

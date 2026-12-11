@@ -12,6 +12,7 @@ import {
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 import { cn, formatDate } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r: any) => r.data ?? r);
@@ -94,6 +95,7 @@ export default function EventEditorPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { accessToken, refreshTokens } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data: event, mutate } = useSWR(
     accessToken && id ? [`/admin/events/${id}`, accessToken] : null,
@@ -308,7 +310,7 @@ export default function EventEditorPage() {
   }
 
   async function notifyStudents() {
-    if (!confirm(`Email every active student about "${title}"? This sends once — there's no undo.`)) return;
+    if (!(await confirm({ description: `Email every active student about "${title}"? This sends once — there's no undo.`, danger: true }))) return;
     setNotifying(true);
     try {
       const res = await api.post<any>(`/admin/events/${id}/notify`, {}, accessToken!);
@@ -353,7 +355,7 @@ export default function EventEditorPage() {
   }
 
   async function deleteEvent() {
-    if (!confirm(`Permanently delete "${title}"? This cannot be undone. Registrations for this event will also be removed.`)) return;
+    if (!(await confirm({ description: `Permanently delete "${title}"? This cannot be undone. Registrations for this event will also be removed.`, danger: true }))) return;
     setDeleting(true);
     try {
       await api.delete(`/admin/events/${id}`, accessToken!);

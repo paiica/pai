@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -37,6 +38,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 export default function TransactionsPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
 
   const [page,      setPage]      = useState(1);
   const [search,    setSearch]    = useState("");
@@ -70,7 +72,7 @@ export default function TransactionsPage() {
   }
 
   async function refund(payment: any) {
-    if (!confirm(`Issue full refund of ${Number(payment.amount).toFixed(2)} ${(payment.currency || "usd").toUpperCase()} to ${payment.user?.email}?`)) return;
+    if (!(await confirm({ description: `Issue full refund of ${Number(payment.amount).toFixed(2)} ${(payment.currency || "usd").toUpperCase()} to ${payment.user?.email}?`, danger: true }))) return;
     setRefunding(payment.id);
     try {
       await api.post(`/payments/admin/${payment.id}/refund`, {}, accessToken!);

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { EnrollmentActions } from "@/components/EnrollmentActions";
 import { DeleteCourseEnrollmentButton } from "@/components/CourseEnrollmentActions";
 import { RequiredCourseWaivers } from "@/components/RequiredCourseWaivers";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -342,6 +343,7 @@ function CourseCard({ enrollment, token, studentName, onRefresh }: {
 export default function StudentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data, isLoading, error, mutate } = useSWR(
     accessToken ? [`/users/${id}/full`, accessToken] : null,
@@ -354,7 +356,7 @@ export default function StudentDetailPage() {
   async function toggleActive() {
     if (!student) return;
     const next = student.is_active ? "deactivate" : "activate";
-    if (next === "deactivate" && !confirm(`Disable access for ${fullName(student.profile, student.email)}? They won't be able to log in until re-enabled.`)) return;
+    if (next === "deactivate" && !(await confirm({ description: `Disable access for ${fullName(student.profile, student.email)}? They won't be able to log in until re-enabled.`, danger: true }))) return;
     try {
       await api.patch(`/users/${id}/${next}`, {}, accessToken!);
       toast.success(student.is_active ? "Access disabled" : "Access enabled");

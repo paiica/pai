@@ -6,6 +6,7 @@ import { PieChart, Save, Loader2, Check, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Split { institution_percentage: number; professor_percentage: number; paii_percentage: number; }
 interface Rule extends Split { id: string; institution_id: string | null; course_id: string | null; institution?: { name: string } | null; course?: { title: string } | null; }
@@ -41,6 +42,7 @@ export default function RevenuePage() {
 
   const [form, setForm] = useState({ institution_percentage: "0", professor_percentage: "0", paii_percentage: "100" });
   const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (defaultSplit) {
@@ -68,7 +70,7 @@ export default function RevenuePage() {
   }
 
   async function deleteRule(id: string) {
-    if (!confirm("Remove this override? It'll fall back to the next rule in resolution order.")) return;
+    if (!(await confirm({ description: "Remove this override? It'll fall back to the next rule in resolution order.", danger: true }))) return;
     try {
       await api.delete(`/admin/revenue/rules/${id}`, accessToken!);
       toast.success("Override removed");

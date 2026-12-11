@@ -5,9 +5,10 @@ import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
 import toast from "react-hot-toast";
-import { ArrowLeft, GraduationCap, Loader2, BookOpen, Plus, Trash2, Percent, DollarSign, Mail, Pencil, AlertCircle, RefreshCw } from "lucide-react";
+import { ArrowLeft, GraduationCap, Loader2, BookOpen, Plus, Trash2, Percent, DollarSign, Mail, Pencil, AlertCircle, RefreshCw, CreditCard, X, Check } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return "—";
@@ -28,6 +29,7 @@ export default function InstitutionDetailPage() {
   const router = useRouter();
   const setupDeal = searchParams.get("setupDeal") === "1";
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (setupDeal) router.replace(`/institutions/${id}`);
@@ -44,7 +46,7 @@ export default function InstitutionDetailPage() {
   async function toggleStatus() {
     if (!data) return;
     const next = data.status === "active" ? "suspended" : "active";
-    if (next === "suspended" && !confirm(`Suspend "${data.name}"? Its members immediately lose access to academia.paii.ca and their courses.`)) return;
+    if (next === "suspended" && !(await confirm({ description: `Suspend "${data.name}"? Its members immediately lose access to academia.paii.ca and their courses.`, danger: true }))) return;
     setTogglingStatus(true);
     try {
       await api.patch(`/admin/institutions/${id}`, { status: next }, accessToken!);
@@ -167,7 +169,293 @@ export default function InstitutionDetailPage() {
         </div>
       </div>
 
+      <PathsSection institutionId={id} hasPartnership={data.has_partnership} hasAccessPass={data.has_access_pass} onChanged={mutate} />
+
+      {data.has_access_pass && <AccessPassSection institutionId={id} />}
+
+      <BillingSection institutionId={id} subscription={data.subscription} onChanged={mutate} />
+
       <CertificationDealsSection institutionId={id} autoOpenAdd={setupDeal} />
+    </div>
+  );
+}
+
+// ── Billing ──────────────────────────────────────────────────────────────────
+// Most subscriptions are self-service Stripe, created by the institution's
+// own owner at academia.paii.ca/billing — this section is for the other
+// case: Enterprise deals closed outside Stripe (invoice, PO, annual
+// contract), where PAII staff need to activate a subscription by hand since
+// there's no checkout session to drive it. Granting is blocked server-side
+// if a real Stripe subscription is already active, so this can't silently
+// clobber billing the institution is already paying for themselves.
+interface Subscription {
+  id: string; status: string; stripe_subscription_id: string | null;
+  current_period_end: string | null; cancel_at_period_end: boolean;
+  package: { id: string; name: string; tier: string; monthly_price: string | null };
+}
+interface Package { id: string; name: string; tier: string; monthly_price: string | null; }
+
+function BillingSection({ institutionId, subscription, onChanged }: { institutionId: string; subscription: Subscription | null; onChanged: () => void }) {
+  const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
+  const [showGrant, setShowGrant] = useState(false);
+  const [packageId, setPackageId] = useState("");
+  const [periodEnd, setPeriodEnd] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+
+  const { data: packagesRaw } = useSWR(
+    showGrant && accessToken ? ["/admin/packages", accessToken] : null,
+    ([url, token]) => api.get<any>(url, token).then((r) => r.data ?? r),
+  );
+  const packages: Package[] = Array.isArray(packagesRaw) ? packagesRaw : [];
+
+  const isManual = !!subscription && !subscription.stripe_subscription_id;
+  const isActive = !!subscription && subscription.status !== "canceled";
+
+  useEffect(() => {
+    if (!showGrant) return;
+    function onKey(e: KeyboardEvent) { if (e.key === "Escape") setShowGrant(false); }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showGrant]);
+
+  async function grant() {
+    if (!packageId) { toast.error("Pick a package"); return; }
+    setSaving(true);
+    try {
+      await api.post(`/payments/admin/institutions/${institutionId}/subscription/grant`, {
+        package_id: packageId,
+        current_period_end: periodEnd || null,
+      }, accessToken!);
+      toast.success("Subscription granted");
+      setShowGrant(false); setPackageId(""); setPeriodEnd("");
+      onChanged();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to grant subscription");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function cancelNow() {
+    if (!(await confirm({ description: "Immediately cancel this institution's subscription? This stops billing right now, not at the end of the current period.", danger: true }))) return;
+    setCanceling(true);
+    try {
+      await api.post(`/payments/admin/institutions/${institutionId}/subscription/cancel`, {}, accessToken!);
+      toast.success("Subscription canceled");
+      onChanged();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to cancel subscription");
+    } finally {
+      setCanceling(false);
+    }
+  }
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <p className="font-semibold text-navy-900 text-sm">Billing</p>
+        <button onClick={() => setShowGrant(true)} className="btn-outline !py-1.5 !px-3 !text-xs inline-flex items-center gap-1">
+          <Plus size={13} /> {isActive ? "Change Subscription" : "Grant Subscription"}
+        </button>
+      </div>
+
+      {!subscription ? (
+        <p className="text-sm text-slate-400">No subscription — this institution hasn't subscribed, and PAII staff haven't granted one manually.</p>
+      ) : (
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-navy-50 flex items-center justify-center flex-shrink-0">
+              <CreditCard size={16} className="text-navy-700" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-navy-900">
+                {subscription.package.name}
+                <span className="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                  {isManual ? "Manual" : "Stripe"}
+                </span>
+              </p>
+              <p className="text-xs text-slate-400">
+                {subscription.status}
+                {subscription.current_period_end && ` · ${subscription.cancel_at_period_end ? "ends" : "renews"} ${fmtDate(subscription.current_period_end)}`}
+              </p>
+            </div>
+          </div>
+          {isActive && (
+            <button onClick={cancelNow} disabled={canceling} className="btn-outline !py-1.5 !px-3 !text-xs disabled:opacity-60 flex items-center gap-1.5">
+              {canceling && <Loader2 size={12} className="animate-spin" />} Cancel Now
+            </button>
+          )}
+        </div>
+      )}
+
+      {showGrant && (
+        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+            <div className="flex items-start justify-between mb-1">
+              <h3 className="font-display font-black text-navy-900 text-lg">Grant Subscription</h3>
+              <button onClick={() => setShowGrant(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+            </div>
+            <p className="text-sm text-slate-500 mb-5">For deals closed outside Stripe — invoice, PO, or annual contract.</p>
+            <div className="space-y-3 mb-5">
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Package *</label>
+                <select value={packageId} onChange={(e) => setPackageId(e.target.value)} className="input-base text-sm">
+                  <option value="">Select a package…</option>
+                  {packages.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.tier})</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Expires (optional)</label>
+                <input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} className="input-base text-sm" />
+                <p className="text-[11px] text-slate-400 mt-1">Leave blank for no expiration — manage renewal yourselves outside the app.</p>
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setShowGrant(false)} className="btn-outline flex-1 justify-center">Cancel</button>
+              <button onClick={grant} disabled={saving} className="btn-primary flex-1 justify-center disabled:opacity-60">
+                {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Grant
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Partnership paths ────────────────────────────────────────────────────────
+// The two independently-selectable products: run a branded portal with its
+// own courses (Partnership), and/or buy bulk seats so students get PAII's
+// existing catalog free (Access Pass). Not mutually exclusive.
+
+function PathsSection({ institutionId, hasPartnership, hasAccessPass, onChanged }: {
+  institutionId: string; hasPartnership: boolean; hasAccessPass: boolean; onChanged: () => void;
+}) {
+  const { accessToken } = useAuthStore();
+  const [saving, setSaving] = useState<"partnership" | "access_pass" | null>(null);
+
+  async function toggle(key: "has_partnership" | "has_access_pass", current: boolean) {
+    const next = !current;
+    if (!next && key === "has_partnership" && !hasAccessPass) { toast.error("At least one path must stay enabled"); return; }
+    if (!next && key === "has_access_pass" && !hasPartnership) { toast.error("At least one path must stay enabled"); return; }
+    setSaving(key === "has_partnership" ? "partnership" : "access_pass");
+    try {
+      await api.patch(`/admin/institutions/${institutionId}/paths`, { [key]: next }, accessToken!);
+      toast.success(next ? "Enabled" : "Disabled");
+      onChanged();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update");
+    } finally { setSaving(null); }
+  }
+
+  return (
+    <div className="card p-5">
+      <p className="font-semibold text-navy-900 text-sm mb-3">Partnership Paths</p>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer">
+          <div>
+            <p className="text-sm font-semibold text-navy-900">Partnership</p>
+            <p className="text-xs text-slate-400">Branded portal, own courses, revenue share</p>
+          </div>
+          {saving === "partnership" ? <Loader2 size={16} className="animate-spin text-slate-400" /> : (
+            <input type="checkbox" checked={hasPartnership} onChange={() => toggle("has_partnership", hasPartnership)} className="w-4 h-4" />
+          )}
+        </label>
+        <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer">
+          <div>
+            <p className="text-sm font-semibold text-navy-900">Access Pass</p>
+            <p className="text-xs text-slate-400">Bulk seats, free access to PAII's catalog</p>
+          </div>
+          {saving === "access_pass" ? <Loader2 size={16} className="animate-spin text-slate-400" /> : (
+            <input type="checkbox" checked={hasAccessPass} onChange={() => toggle("has_access_pass", hasAccessPass)} className="w-4 h-4" />
+          )}
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function AccessPassSection({ institutionId }: { institutionId: string }) {
+  const { accessToken } = useAuthStore();
+  const [showGrant, setShowGrant] = useState(false);
+  const [seatCount, setSeatCount] = useState("");
+  const [granting, setGranting] = useState(false);
+
+  const { data: license, mutate } = useSWR(
+    accessToken ? [`/admin/institutions/${institutionId}/access-pass`, accessToken] : null,
+    ([url, token]) => api.get<any>(url, token).then((r) => r.data ?? r),
+  );
+
+  useEffect(() => {
+    if (!showGrant) return;
+    function onKey(e: KeyboardEvent) { if (e.key === "Escape") setShowGrant(false); }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showGrant]);
+
+  async function grant() {
+    const count = Number(seatCount);
+    if (!count || count < 1) { toast.error("Enter a seat count"); return; }
+    setGranting(true);
+    try {
+      await api.post(`/admin/institutions/${institutionId}/access-pass/grant`, { seat_count: count }, accessToken!);
+      toast.success(`Granted ${count} seats`);
+      setShowGrant(false); setSeatCount("");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to grant seats");
+    } finally { setGranting(false); }
+  }
+
+  if (!license) return null;
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <p className="font-semibold text-navy-900 text-sm">Access Pass — Seat Pool</p>
+        <button onClick={() => setShowGrant(true)} className="btn-outline !py-1.5 !px-3 !text-xs inline-flex items-center gap-1">
+          <Plus size={13} /> Grant Seats
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-4 text-sm">
+        <div>
+          <p className="text-xl font-display font-black text-navy-900">{license.seats_purchased}</p>
+          <p className="text-xs text-slate-400">Purchased</p>
+        </div>
+        <div>
+          <p className="text-xl font-display font-black text-navy-900">{license.seats_used}</p>
+          <p className="text-xs text-slate-400">Used</p>
+        </div>
+        <div>
+          <p className="text-xl font-display font-black text-navy-900">{license.seats_available}</p>
+          <p className="text-xs text-slate-400">Available</p>
+        </div>
+      </div>
+      {license.expires_at && (
+        <p className="text-xs text-slate-400 mt-3">{license.is_expired ? "Expired" : "Expires"} {new Date(license.expires_at).toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" })}</p>
+      )}
+
+      {showGrant && (
+        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
+            <div className="flex items-start justify-between mb-1">
+              <h3 className="font-display font-black text-navy-900 text-lg">Grant Seats</h3>
+              <button onClick={() => setShowGrant(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+            </div>
+            <p className="text-sm text-slate-500 mb-5">For a deal closed outside Stripe — adds to whatever's already purchased.</p>
+            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Seat count</label>
+            <input type="number" min={1} value={seatCount} onChange={(e) => setSeatCount(e.target.value)} className="input-base text-sm mb-5" placeholder="100" />
+            <div className="flex gap-3">
+              <button onClick={() => setShowGrant(false)} className="btn-outline flex-1 justify-center">Cancel</button>
+              <button onClick={grant} disabled={granting} className="btn-primary flex-1 justify-center disabled:opacity-60">
+                {granting ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Grant
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -180,6 +468,7 @@ export default function InstitutionDetailPage() {
 
 function CertificationDealsSection({ institutionId, autoOpenAdd }: { institutionId: string; autoOpenAdd?: boolean }) {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const [adding, setAdding] = useState(!!autoOpenAdd);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [certId, setCertId] = useState("");
@@ -257,7 +546,7 @@ function CertificationDealsSection({ institutionId, autoOpenAdd }: { institution
   }
 
   async function deleteDeal(dealId: string) {
-    if (!confirm("Delete this deal? Students won't get the discount or exemption going forward — existing enrollments are unaffected.")) return;
+    if (!(await confirm({ description: "Delete this deal? Students won't get the discount or exemption going forward — existing enrollments are unaffected.", danger: true }))) return;
     try {
       await api.delete(`/admin/institutions/${institutionId}/certification-deals/${dealId}`, accessToken!);
       toast.success("Deal deleted");

@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Plus, Trash2, Eye, EyeOff, GripVertical, Save, X, ExternalLink, ChevronRight, Languages, Sparkles, Loader2, Info } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Cert = {
   id: string; slug: string; title: string;
@@ -180,6 +181,7 @@ function ItemRow({
   onDragStart: () => void; onDragEnter: () => void; onDrop: () => void; onDragEnd: () => void;
   expanded?: boolean; onToggleExpand?: () => void; siblingGroups?: string[];
 }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(item.label);
   const [href, setHref] = useState(item.href);
@@ -240,7 +242,7 @@ function ItemRow({
   }
 
   async function remove() {
-    if (!confirm(`Delete "${item.label}"?`)) return;
+    if (!(await confirm({ description: `Delete "${item.label}"?`, danger: true }))) return;
     try {
       await api.delete(`/navigation/${item.id}`, token);
       toast.success("Deleted");
@@ -367,9 +369,9 @@ function ItemRow({
                   Rename
                 </button>
                 <button
-                  onClick={() => {
+                  onClick={async () => {
                     const count = children.filter((c) => c.group_label === child.group_label).length;
-                    if (confirm(`Ungroup all ${count} items from "${child.group_label}"? They stay as sub-items, just no longer columned together.`)) {
+                    if (await confirm({ description: `Ungroup all ${count} items from "${child.group_label}"? They stay as sub-items, just no longer columned together.`, danger: false })) {
                       renameGroup(child.group_label!, "");
                     }
                   }}

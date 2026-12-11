@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Plus, Trash2, Eye, EyeOff, Save, X, BookOpen } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Term = {
   id: string;
@@ -22,6 +23,7 @@ function relatedToText(r: string[]) { return (r ?? []).join(", "); }
 function textToRelated(s: string): string[] { return s.split(",").map((x) => x.trim()).filter(Boolean); }
 
 function TermRow({ item, token, onMutate, existingCategories }: { item: Term; token: string; onMutate: () => void; existingCategories: string[] }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [term, setTerm] = useState(item.term);
   const [category, setCategory] = useState(item.category);
@@ -47,7 +49,7 @@ function TermRow({ item, token, onMutate, existingCategories }: { item: Term; to
   }
 
   async function remove() {
-    if (!confirm(`Delete "${item.term}"?`)) return;
+    if (!(await confirm({ description: `Delete "${item.term}"?`, danger: true }))) return;
     try {
       await api.delete(`/glossary/${item.id}`, token);
       toast.success("Deleted");

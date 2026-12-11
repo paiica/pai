@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, Loader2, AlertTriangle, RotateCcw, Trash2, Check
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // Mirrors the student portal's getProgress() — returns the last completed step (0–4)
 // and a variant string describing the current state. Shared by the Issued
@@ -66,6 +67,7 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
 }) {
   const [score, setScore]     = useState("");
   const [loading, setLoading] = useState<"grant" | "fail" | "revoke" | "reactivate" | "reset" | "delete" | `step${1|2|3|4}` | null>(null);
+  const confirm = useConfirm();
 
   const cert = row.certificate;
   const canAct = !cert && row.status !== "suspended" && row.status !== "completed";
@@ -89,7 +91,7 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
   }
 
   async function handleReactivate() {
-    if (!confirm(`Reactivate certificate #${cert.certificate_number}? It will be valid for verification again.`)) return;
+    if (!(await confirm({ description: `Reactivate certificate #${cert.certificate_number}? It will be valid for verification again.`, danger: false }))) return;
     setLoading("reactivate");
     try {
       await api.patch(`/certificates/reactivate/${cert.id}`, {}, token);
@@ -103,7 +105,7 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
   }
 
   async function handleRevoke() {
-    if (!confirm(`Revoke this certificate (#${cert.certificate_number})? The holder will no longer be able to verify it.`)) return;
+    if (!(await confirm({ description: `Revoke this certificate (#${cert.certificate_number})? The holder will no longer be able to verify it.`, danger: true }))) return;
     setLoading("revoke");
     try {
       await api.patch(`/certificates/revoke/${cert.id}`, {}, token);
@@ -117,7 +119,7 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
   }
 
   async function handleReset() {
-    if (!confirm(`Reset this enrollment to "Active"? The student will be able to rebook an exam session.${cert ? " The certificate will also be revoked." : ""}`)) return;
+    if (!(await confirm({ description: `Reset this enrollment to "Active"? The student will be able to rebook an exam session.${cert ? " The certificate will also be revoked." : ""}`, danger: true }))) return;
     setLoading("reset");
     try {
       await api.patch(`/certificates/reset-enrollment/${row.id}`, {}, token);
@@ -131,7 +133,7 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
   }
 
   async function handleResetToStep(step: 1 | 2 | 3 | 4, description: string) {
-    if (!confirm(`Return student to Step ${step}?\n\n${description}\n\nThis cannot be undone.`)) return;
+    if (!(await confirm({ description: `Return student to Step ${step}?\n\n${description}\n\nThis cannot be undone.`, danger: true }))) return;
     setLoading(`step${step}`);
     try {
       await api.patch(`/certificates/reset-to-step/${row.id}`, { step }, token);
@@ -158,7 +160,7 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
   }
 
   async function handleDelete() {
-    if (!confirm(`Permanently delete ${studentName}'s enrollment in ${row.certification?.acronym}?\n\nThis will also delete all lesson progress, exam attempts, and any issued certificate. This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Permanently delete ${studentName}'s enrollment in ${row.certification?.acronym}?\n\nThis will also delete all lesson progress, exam attempts, and any issued certificate. This cannot be undone.`, danger: true }))) return;
     setLoading("delete");
     try {
       await api.delete(`/enrollments/${row.id}`, token);

@@ -6,6 +6,7 @@ import { Package as PackageIcon, Plus, Loader2, Check, X, Trash2, Pencil } from 
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Package {
   id: string;
@@ -28,8 +29,72 @@ function limitLabel(n: number | null) {
   return n == null ? "Unlimited" : String(n);
 }
 
+interface SeatPriceTier { id: string; min_seats: number; max_seats: number | null; price_per_seat: string; sort_order: number; }
+
+// Access Pass's volume-discount bands — e.g. 10-100 seats/$600, 101-600/$400,
+// 601+/$250. Separate from Package above: this prices the bulk-seat-license
+// path (students get PAII's existing catalog free), not the branded-portal
+// subscription.
+function SeatPriceTiersSection() {
+  const { accessToken } = useAuthStore();
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const { data: raw, mutate } = useSWR(
+    accessToken ? ["/admin/seat-price-tiers", accessToken] : null,
+    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+  );
+  const tiers: SeatPriceTier[] = Array.isArray(raw) ? raw : [];
+
+  async function savePrice(tier: SeatPriceTier) {
+    const value = edits[tier.id];
+    if (value === undefined) return;
+    const price = Number(value);
+    if (!price || price <= 0) { toast.error("Enter a valid price"); return; }
+    setSaving(tier.id);
+    try {
+      await api.patch(`/admin/seat-price-tiers/${tier.id}`, { price_per_seat: price }, accessToken!);
+      toast.success("Price updated");
+      setEdits((p) => { const n = { ...p }; delete n[tier.id]; return n; });
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update price");
+    } finally { setSaving(null); }
+  }
+
+  if (tiers.length === 0) return null;
+
+  return (
+    <div className="card p-5">
+      <p className="font-semibold text-navy-900 text-sm mb-1">Access Pass — Seat Pricing</p>
+      <p className="text-xs text-slate-400 mb-4">Volume-discount bands for bulk student seats — institutions pay this per seat, students get PAII's catalog free</p>
+      <div className="divide-y divide-slate-100">
+        {tiers.map((t) => (
+          <div key={t.id} className="py-3 flex items-center justify-between gap-3">
+            <p className="text-sm text-slate-600">{t.min_seats}{t.max_seats ? `–${t.max_seats}` : "+"} students</p>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-slate-400">$</span>
+              <input
+                type="number" min={0} step="0.01"
+                value={edits[t.id] ?? Number(t.price_per_seat).toFixed(0)}
+                onChange={(e) => setEdits((p) => ({ ...p, [t.id]: e.target.value }))}
+                className="input-base !py-1.5 !text-sm !w-24"
+              />
+              <span className="text-sm text-slate-400">/seat</span>
+              <button onClick={() => savePrice(t)} disabled={saving === t.id || edits[t.id] === undefined} className="btn-outline !py-1.5 !px-3 !text-xs disabled:opacity-40">
+                {saving === t.id ? <Loader2 size={12} className="animate-spin" /> : "Save"}
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function PackagesPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data: raw, mutate } = useSWR(
     accessToken ? ["/admin/packages", accessToken] : null,
@@ -123,7 +188,7 @@ export default function PackagesPage() {
   }
 
   async function deletePackage(pkg: Package) {
-    if (!confirm(`Delete "${pkg.name}"? Only allowed if no institution has ever subscribed to it.`)) return;
+    if (!(await confirm({ description: `Delete "${pkg.name}"? Only allowed if no institution has ever subscribed to it.`, danger: true }))) return;
     try {
       await api.delete(`/admin/packages/${pkg.id}`, accessToken!);
       toast.success("Package deleted");
@@ -234,6 +299,8 @@ export default function PackagesPage() {
           ))}
         </div>
       )}
+
+      <SeatPriceTiersSection />
 
       {editingPkg && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">

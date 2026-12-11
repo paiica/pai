@@ -15,6 +15,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { DeleteCourseEnrollmentButton } from "@/components/CourseEnrollmentActions";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 const STATUSES = ["draft", "active", "archived"] as const;
@@ -67,6 +68,7 @@ function fetcher(url: string, token: string) {
 export default function AdminCoursesPage() {
   const searchParams = useSearchParams();
   const token = useAuthStore((s) => s.accessToken)!;
+  const confirm = useConfirm();
   const activeTab = (searchParams.get("tab") as "manage" | "enrollments") || "manage";
 
   const { data: coursesRaw, mutate, isLoading, error } = useSWR(
@@ -228,7 +230,7 @@ export default function AdminCoursesPage() {
 
   async function bulkDelete() {
     const ids = [...selectedIds];
-    if (!confirm(`Delete ${ids.length} course${ids.length !== 1 ? "s" : ""}? This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Delete ${ids.length} course${ids.length !== 1 ? "s" : ""}? This cannot be undone.`, danger: true }))) return;
     setBulkWorking(true);
     try {
       await Promise.all(ids.map((id) => api.delete(`/admin/courses/${id}`, token)));
@@ -347,7 +349,7 @@ export default function AdminCoursesPage() {
   }
 
   async function deleteCourse(course: Course) {
-    if (!confirm(`Delete course "${course.title}"? This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Delete course "${course.title}"? This cannot be undone.`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/${course.id}`, token).then(mutate),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }

@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Plus, Trash2, Eye, EyeOff, Save, X, Wrench } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Tool = {
   id: string;
@@ -18,6 +19,7 @@ type Tool = {
 };
 
 function ToolRow({ item, token, onMutate }: { item: Tool; token: string; onMutate: () => void }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState(item.category);
@@ -42,7 +44,7 @@ function ToolRow({ item, token, onMutate }: { item: Tool; token: string; onMutat
   }
 
   async function remove() {
-    if (!confirm(`Delete "${item.name}"?`)) return;
+    if (!(await confirm({ description: `Delete "${item.name}"?`, danger: true }))) return;
     try {
       await api.delete(`/ai-tools/${item.id}`, token);
       toast.success("Deleted");

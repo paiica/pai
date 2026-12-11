@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const STATUS_COLORS: Record<string, string> = {
   pending_payment:   "bg-blue-50 text-blue-700",
@@ -445,6 +446,7 @@ function ApplicationDrawer({
 
 export default function ApplicationsPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const initialStatus = searchParams.get("status") ?? "";
   const [filter,        setFilter]        = useState<string>(initialStatus);
@@ -481,7 +483,7 @@ export default function ApplicationsPage() {
 
   async function handleDeleteOne(app: any, e: React.MouseEvent) {
     e.stopPropagation();
-    if (!confirm(`Delete application from ${app.full_name}? This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Delete application from ${app.full_name}? This cannot be undone.`, danger: true }))) return;
     setActionLoading("delete-" + app.id);
     try {
       await api.delete(`/applications/${app.id}`, accessToken!);
@@ -496,7 +498,7 @@ export default function ApplicationsPage() {
 
   async function handleBulkDelete() {
     const ids = Array.from(checkedIds);
-    if (!confirm(`Permanently delete ${ids.length} application${ids.length !== 1 ? "s" : ""}? This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Permanently delete ${ids.length} application${ids.length !== 1 ? "s" : ""}? This cannot be undone.`, danger: true }))) return;
     setBulkDeleting(true);
     try {
       await api.delete(`/applications/bulk`, accessToken!, { ids });

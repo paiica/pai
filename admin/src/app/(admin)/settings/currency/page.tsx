@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r: any) => r.data ?? r);
@@ -37,6 +38,7 @@ function CurrenciesSection() {
   const [refreshing, setRefreshing] = useState(false);
   const [editingRate, setEditingRate] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState("");
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (!showAdd) return;
@@ -67,7 +69,7 @@ function CurrenciesSection() {
   }
 
   async function setDefault(c: Currency) {
-    if (!confirm(`Make ${c.code} the platform's default currency? Every price everywhere is stored in whatever currency is default — this doesn't convert existing prices.`)) return;
+    if (!(await confirm({ description: `Make ${c.code} the platform's default currency? Every price everywhere is stored in whatever currency is default — this doesn't convert existing prices.`, danger: false }))) return;
     try {
       const res = await api.post<any>(`/admin/currencies/${c.id}/set-default`, {}, accessToken!);
       toast.success((res as any).message ?? `${c.code} is now the default`);
@@ -87,7 +89,7 @@ function CurrenciesSection() {
   }
 
   async function deleteCurrency(c: Currency) {
-    if (!confirm(`Remove ${c.code}? Anything priced in ${c.code} via a regional override will fall back to FX-converted USD.`)) return;
+    if (!(await confirm({ description: `Remove ${c.code}? Anything priced in ${c.code} via a regional override will fall back to FX-converted USD.`, danger: true }))) return;
     try {
       await api.delete(`/admin/currencies/${c.id}`, accessToken!);
       toast.success(`${c.code} removed`);

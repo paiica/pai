@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Save, Loader2, Palette, Upload, Eye, Copy, Check, RotateCcw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data);
@@ -72,6 +73,7 @@ const SAMPLE_TOKENS: Record<string, string> = {
 
 export default function CertificateTemplatePage() {
   const { accessToken, refreshTokens } = useAuthStore();
+  const confirm = useConfirm();
   const { data, mutate } = useSWR(
     accessToken ? ["/site-settings", accessToken] : null,
     ([url, t]: [string, string]) => fetcher(url, t)
@@ -270,7 +272,7 @@ export default function CertificateTemplatePage() {
             <div className="flex items-center gap-3">
               <button
                 type="button"
-                onClick={() => { if (confirm("Reset to the last-saved default template? Unsaved edits will be lost.")) setTemplateHtml(defaultTemplateHtml); }}
+                onClick={async () => { if (await confirm({ description: "Reset to the last-saved default template? Unsaved edits will be lost.", danger: true })) setTemplateHtml(defaultTemplateHtml); }}
                 className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700"
               >
                 <RotateCcw size={12} /> Reset

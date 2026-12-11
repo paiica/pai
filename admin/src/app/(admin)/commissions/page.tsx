@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const STATUS_BADGE: Record<string, string> = {
   pending:  "bg-amber-50 text-amber-700 border border-amber-200",
@@ -48,6 +49,7 @@ function fmt(n: number) {
 
 export default function CommissionsPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const [statusFilter, setStatusFilter] = useState("");
   const [repFilter, setRepFilter] = useState("");
   const [acting, setActing] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export default function CommissionsPage() {
   async function approveAll() {
     const pending = commissions.filter((c) => c.status === "pending");
     if (!pending.length) return;
-    if (!confirm(`Approve all ${pending.length} pending commission(s)?`)) return;
+    if (!(await confirm({ description: `Approve all ${pending.length} pending commission(s)?`, danger: false }))) return;
     setActing("bulk_approve");
     try {
       await Promise.all(pending.map((c) => api.patch(`/admin/affiliates/commissions/${c.id}/approve`, {}, accessToken!)));
@@ -117,7 +119,7 @@ export default function CommissionsPage() {
   async function payAll() {
     const approved = commissions.filter((c) => c.status === "approved");
     if (!approved.length) return;
-    if (!confirm(`Mark all ${approved.length} approved commission(s) as paid?`)) return;
+    if (!(await confirm({ description: `Mark all ${approved.length} approved commission(s) as paid?`, danger: false }))) return;
     setActing("bulk_pay");
     try {
       await Promise.all(approved.map((c) => api.patch(`/admin/affiliates/commissions/${c.id}/paid`, {}, accessToken!)));

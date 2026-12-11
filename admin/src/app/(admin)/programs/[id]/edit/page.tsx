@@ -16,6 +16,7 @@ import { api, ApiError } from "@/lib/api";
 import { cn, formatDate } from "@/lib/utils";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 type Tab = "overview" | "curriculum" | "instructors" | "faqs" | "marketing" | "testimonials" | "certificate" | "enrollments" | "pricing" | "translations";
@@ -662,6 +663,7 @@ export default function EditProgramPage() {
   const token = useAuthStore((s) => s.accessToken)!;
   const refreshTokens = useAuthStore((s) => s.refreshTokens);
   const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const confirm = useConfirm();
 
   const { data: languagesData } = useSWR<LanguageOpt[]>(
     token ? ["/languages", token] : null,
@@ -1156,7 +1158,7 @@ export default function EditProgramPage() {
   }
 
   async function handleAction(action: "publish" | "unpublish" | "archive" | "duplicate" | "delete") {
-    if (action === "delete" && !confirm(`Delete program "${program.title}"? This cannot be undone.`)) return;
+    if (action === "delete" && !(await confirm({ description: `Delete program "${program.title}"? This cannot be undone.`, danger: true }))) return;
     try {
       if (action === "duplicate") {
         const res = await api.post<any>(`/admin/programs/${programId}/duplicate`, {}, token);

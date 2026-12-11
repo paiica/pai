@@ -10,6 +10,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -52,6 +53,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function OnlineToolsAdminPage() {
   const token = useAuthStore((s) => s.accessToken)!;
+  const confirm = useConfirm();
 
   const { data: raw, mutate } = useSWR(
     token ? ["/online-tools/admin/all", token] : null,
@@ -165,7 +167,7 @@ export default function OnlineToolsAdminPage() {
   }
 
   async function del(id: string) {
-    if (!confirm("Delete this tool?")) return;
+    if (!(await confirm({ description: "Delete this tool?", danger: true }))) return;
     setDeletingId(id);
     try {
       await api.delete(`/online-tools/${id}`, token);

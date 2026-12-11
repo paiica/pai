@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { CertIcon, CertIconPicker } from "@/lib/cert-icons";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type CurriculumItem  = { title: string; description: string; lessons: number };
 type FaqItem         = { question: string; answer: string };
@@ -563,6 +564,7 @@ function CertEnrollmentsTab({ certId, token }: { certId: string; token: string }
     ([,id,,t]) => api.get<any>(`/admin/certifications/${id}/enrollments`, t),
   );
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const enrollments: any[] = (() => {
     const d = (raw as any)?.data ?? raw;
@@ -571,7 +573,7 @@ function CertEnrollmentsTab({ certId, token }: { certId: string; token: string }
 
   async function handleDelete(enrollment: any) {
     const name = `${enrollment.user?.profile?.first_name ?? ""} ${enrollment.user?.profile?.last_name ?? ""}`.trim() || enrollment.user?.email;
-    if (!confirm(`Remove ${name}'s enrollment? This will delete all their progress and exam attempts for this certification.`)) return;
+    if (!(await confirm({ description: `Remove ${name}'s enrollment? This will delete all their progress and exam attempts for this certification.`, danger: true }))) return;
     setDeletingId(enrollment.id);
     try {
       await api.delete(`/enrollments/${enrollment.id}`, token);

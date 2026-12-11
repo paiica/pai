@@ -8,6 +8,7 @@ import { Loader2, PlusCircle, Award, Globe, EyeOff, Clock, Pencil, AlertCircle, 
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { CertIcon, CertIconPicker } from "@/lib/cert-icons";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const LEVELS   = ["pre_certificate", "foundation", "advanced", "executive", "specialist", "other"] as const;
 const STATUSES = ["coming_soon", "active", "archived"] as const;
@@ -31,6 +32,7 @@ type Cert = {
 
 export default function CertificationsPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data, isLoading, error, mutate } = useSWR(
     accessToken ? ["/admin/certifications", accessToken] : null,
@@ -115,7 +117,7 @@ export default function CertificationsPage() {
   }
 
   async function deleteCert(cert: Cert) {
-    if (!confirm(`Delete "${cert.title}"? This will permanently remove all enrollments, applications, and exam data. This cannot be undone.`)) return;
+    if (!(await confirm({ description: `Delete "${cert.title}"? This will permanently remove all enrollments, applications, and exam data. This cannot be undone.`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/certifications/${cert.id}`, accessToken!).then(() => mutate()),
       { loading: "Deleting…", success: "Certification deleted", error: "Failed to delete" }

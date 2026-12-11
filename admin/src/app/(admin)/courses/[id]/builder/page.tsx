@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import ImportContentButton from "@/components/ImportContentButton";
 import ClearBuildButton from "@/components/ClearBuildButton";
 import { enhanceSortingExercises } from "@/lib/interactive-content";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // Wraps a dangerouslySetInnerHTML render with the click-to-categorize sorting
 // enhancer (accordion/tabs/flashcards need no JS — this is only for sorting).
@@ -1054,6 +1055,7 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
 // ─── Quiz Editor ──────────────────────────────────────────────────────────────
 
 function QuizEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
+  const confirm = useConfirm();
   const questionsKey = token ? [`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/questions`, token] : null;
   const { data: qRaw, mutate: mutateQ } = useSWR(questionsKey, ([url, t]) => api.get<any>(url, t), { dedupingInterval: 0 });
   const questions: QuizQuestion[] = (() => { try { const d = (qRaw as any)?.data ?? qRaw; return Array.isArray(d) ? d : []; } catch { return []; } })();
@@ -1097,7 +1099,7 @@ function QuizEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Le
   }
 
   async function deleteQuestion(qId: string) {
-    if (!confirm("Delete this question?")) return;
+    if (!(await confirm({ description: "Delete this question?", danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/questions/${qId}`, token).then(() => mutateQ()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -2245,6 +2247,7 @@ function RubricEditor({ rubric, onChange }: { rubric: { criterion: string; descr
 }
 
 function LessonResourcesEditor({ lessonId, token }: { lessonId: string; token: string }) {
+  const confirm = useConfirm();
   const { data: resourcesRaw, mutate } = useSWR(
     token && lessonId ? [`/admin/courses/lessons/${lessonId}/resources`, token] as const : null,
     ([url, t]) => api.get<any>(url, t)
@@ -2290,7 +2293,7 @@ function LessonResourcesEditor({ lessonId, token }: { lessonId: string; token: s
   }
 
   async function deleteResource(r: LessonResource) {
-    if (!confirm(`Delete "${r.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${r.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/lessons/${lessonId}/resources/${r.id}`, token).then(() => mutate()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -3258,6 +3261,7 @@ function AiAssistantPanel({
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function CourseBuilderPage() {
+  const confirm = useConfirm();
   const params = useParams();
   const courseId = params.id as string;
   const token = useAuthStore((s) => s.accessToken)!;
@@ -3269,7 +3273,7 @@ export default function CourseBuilderPage() {
   const [publishing, setPublishing] = useState(false);
 
   async function handlePublishAll() {
-    if (!confirm("Publish all modules and lessons in this course? Students will immediately have access.")) return;
+    if (!(await confirm({ description: "Publish all modules and lessons in this course? Students will immediately have access.", danger: false }))) return;
     setPublishing(true);
     try {
       const res = await api.post<any>(`/admin/courses/${courseId}/publish-all`, {}, token) as any;
@@ -3350,7 +3354,7 @@ export default function CourseBuilderPage() {
   }
 
   async function handleDeleteModule(mod: Module) {
-    if (!confirm(`Delete "${mod.title}" and all its lessons?`)) return;
+    if (!(await confirm({ description: `Delete "${mod.title}" and all its lessons?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/${courseId}/modules/${mod.id}`, token).then(() => { if (selectedLesson?.module.id === mod.id) setSelectedLesson(null); mutate(); }),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -3407,7 +3411,7 @@ export default function CourseBuilderPage() {
   }
 
   async function handleDeleteLesson(lesson: Lesson, mod: Module) {
-    if (!confirm(`Delete "${lesson.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${lesson.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/admin/courses/${courseId}/modules/${mod.id}/lessons/${lesson.id}`, token).then(() => { if (selectedLesson?.lesson.id === lesson.id) setSelectedLesson(null); mutate(); }),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }

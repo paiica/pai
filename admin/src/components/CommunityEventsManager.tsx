@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Plus, Trash2, Eye, EyeOff, Save, X, CalendarDays } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type CommunityEvent = {
   id: string;
@@ -23,6 +24,7 @@ function toDateInput(iso: string | null): string {
 }
 
 function EventRow({ item, token, onMutate }: { item: CommunityEvent; token: string; onMutate: () => void }) {
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description);
@@ -47,7 +49,7 @@ function EventRow({ item, token, onMutate }: { item: CommunityEvent; token: stri
   }
 
   async function remove() {
-    if (!confirm(`Delete "${item.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${item.title}"?`, danger: true }))) return;
     try {
       await api.delete(`/community-events/${item.id}`, token);
       toast.success("Deleted");
