@@ -16,6 +16,8 @@ export interface Institution {
   code: string;
   slug: string;
   logo_url: string | null;
+  has_partnership: boolean;
+  has_access_pass: boolean;
 }
 
 export interface InstitutionMembership {

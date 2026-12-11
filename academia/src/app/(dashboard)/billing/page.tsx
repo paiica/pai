@@ -9,6 +9,8 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
+import RequiresPartnership from "@/components/RequiresPartnership";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Package {
   id: string; name: string; tier: string; monthly_price: string | null;
@@ -53,33 +55,44 @@ function PackageCard({ pkg, isCurrent, loading, disabled, onSelect, ctaLabel }: 
   pkg: Package; isCurrent: boolean; loading: boolean; disabled: boolean; onSelect: () => void; ctaLabel: string;
 }) {
   return (
-    <div className={`card p-5 flex flex-col ${isCurrent ? "ring-2 ring-teal-500" : ""}`}>
-      <span className="text-[10px] font-bold uppercase tracking-wide bg-navy-50 text-navy-700 px-2 py-0.5 rounded-full w-fit mb-2">{pkg.tier}</span>
-      <h3 className="font-display font-black text-navy-900 text-lg mb-1">{pkg.name}</h3>
-      <p className="text-2xl font-display font-black text-navy-900 mb-4">
-        {pkg.monthly_price != null ? `$${Number(pkg.monthly_price).toFixed(0)}/mo` : "Contact us"}
-      </p>
-      <ul className="space-y-1.5 text-sm text-slate-600 mb-5 flex-1">
-        <li>{limitLabel(pkg.student_limit)} students</li>
-        <li>{limitLabel(pkg.professor_limit)} professors</li>
-        <li>{limitLabel(pkg.course_limit)} courses</li>
+    <div className={`card p-6 flex flex-col transition-all duration-200 ${isCurrent ? "ring-2 ring-navy-700" : "hover:shadow-md hover:-translate-y-0.5"}`}>
+      {isCurrent ? (
+        <span className="badge bg-navy-50 text-navy-700 w-fit mb-3">Current Plan</span>
+      ) : (
+        <span className="text-[11px] font-black uppercase tracking-[0.1em] text-slate-400 mb-3">{pkg.tier}</span>
+      )}
+      <h3 className="font-display font-black text-navy-900 text-xl mb-1">{pkg.name}</h3>
+      <div className="flex items-baseline gap-1 mb-5">
+        {pkg.monthly_price != null ? (
+          <>
+            <span className="text-3xl font-display font-black text-navy-900">${Number(pkg.monthly_price).toFixed(0)}</span>
+            <span className="text-sm text-slate-400">/month</span>
+          </>
+        ) : (
+          <span className="text-2xl font-display font-black text-navy-900">Custom pricing</span>
+        )}
+      </div>
+      <ul className="space-y-2.5 text-sm text-slate-600 mb-6 flex-1">
+        <li className="flex items-center gap-2"><Check size={14} className="text-teal-600 flex-shrink-0" /> {limitLabel(pkg.student_limit)} students</li>
+        <li className="flex items-center gap-2"><Check size={14} className="text-teal-600 flex-shrink-0" /> {limitLabel(pkg.professor_limit)} staff</li>
+        <li className="flex items-center gap-2"><Check size={14} className="text-teal-600 flex-shrink-0" /> {limitLabel(pkg.course_limit)} courses</li>
         {pkg.features.map((f) => (
-          <li key={f} className="flex items-center gap-1.5"><Check size={12} className="text-emerald-600" /> {f.replace(/_/g, " ")}</li>
+          <li key={f} className="flex items-center gap-2"><Check size={14} className="text-teal-600 flex-shrink-0" /> {f.replace(/_/g, " ")}</li>
         ))}
       </ul>
       {isCurrent ? (
-        <span className="btn-outline !py-2 !text-xs w-full justify-center opacity-60 cursor-default">Current plan</span>
+        <span className="btn-outline opacity-60 cursor-default w-full justify-center">Current plan</span>
       ) : pkg.monthly_price == null ? (
-        <a href={CONTACT_SALES_HREF} className="btn-primary !py-2 !text-xs w-full justify-center">
+        <a href={CONTACT_SALES_HREF} className="btn-primary w-full justify-center">
           Contact sales
         </a>
       ) : (
         <button
           onClick={onSelect}
           disabled={disabled}
-          className="btn-primary !py-2 !text-xs w-full justify-center disabled:opacity-50"
+          className="btn-primary w-full justify-center"
         >
-          {loading ? <Loader2 size={12} className="animate-spin" /> : null}
+          {loading ? <Loader2 size={14} className="animate-spin" /> : null}
           {ctaLabel}
         </button>
       )}
@@ -91,13 +104,13 @@ function UsageBar({ label, used, limit }: { label: string; used: number; limit: 
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
   return (
     <div>
-      <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+      <div className="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1.5">
         <span>{label}</span>
-        <span>{used} / {limitLabel(limit)}</span>
+        <span className="text-slate-400 font-normal">{used} / {limitLabel(limit)}</span>
       </div>
       {limit != null && (
-        <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-          <div className={`h-full rounded-full ${pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-teal-500"}`} style={{ width: `${pct}%` }} />
+        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+          <div className={`h-full rounded-full transition-all ${pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-teal-500"}`} style={{ width: `${pct}%` }} />
         </div>
       )}
     </div>
@@ -105,7 +118,12 @@ function UsageBar({ label, used, limit }: { label: string; used: number; limit: 
 }
 
 export default function BillingPage() {
+  return <RequiresPartnership feature="Billing"><BillingPageContent /></RequiresPartnership>;
+}
+
+function BillingPageContent() {
   const { accessToken, currentInstitutionId } = useAuthStore();
+  const confirm = useConfirm();
   const [checkout, setCheckout] = useState<{ clientSecret: string; publishableKey: string } | null>(null);
   const [subscribing, setSubscribing] = useState<string | null>(null);
   const [changingPlan, setChangingPlan] = useState<string | null>(null);
@@ -193,7 +211,7 @@ export default function BillingPage() {
   }
 
   async function cancelSubscription() {
-    if (!confirm("Stop auto-renewal? Your institution keeps access until the end of the current billing period.")) return;
+    if (!(await confirm({ description: "Stop auto-renewal? Your institution keeps access until the end of the current billing period." }))) return;
     setUpdatingSub(true);
     try {
       await api.post(`/payments/institutions/${currentInstitutionId}/subscription/cancel`, {}, accessToken!);
@@ -256,17 +274,18 @@ export default function BillingPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-3xl">
+    <div className="p-6 lg:p-8 space-y-8 max-w-3xl">
       {billing.subscription ? (
-        <div className="card p-5">
-          <div className="flex items-center justify-between mb-4">
+        <div className="card p-7">
+          <p className="section-label mb-4">Current Plan</p>
+          <div className="flex items-start justify-between flex-wrap gap-4 mb-5">
             <div>
-              <p className="font-display font-black text-navy-900 text-lg">{billing.subscription.package.name} Plan</p>
+              <p className="font-display font-black text-navy-900 text-2xl mb-1">{billing.subscription.package.name}</p>
               <p className="text-sm text-slate-500">
                 {billing.subscription.package.monthly_price != null ? `$${Number(billing.subscription.package.monthly_price).toFixed(0)}/month` : "Custom pricing"}
               </p>
             </div>
-            <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${billing.subscription.status === "active" ? "bg-emerald-50 text-emerald-700" : billing.subscription.status === "past_due" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
+            <span className={`badge ${billing.subscription.status === "active" ? "bg-emerald-50 text-emerald-700" : billing.subscription.status === "past_due" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>
               {billing.subscription.status}
             </span>
           </div>
@@ -286,7 +305,7 @@ export default function BillingPage() {
                 <button
                   onClick={openBillingPortal}
                   disabled={openingPortal}
-                  className="btn-primary !bg-amber-600 hover:!bg-amber-700 !py-1.5 !px-3 !text-xs mt-2 disabled:opacity-60"
+                  className="btn-primary !bg-amber-600 hover:!bg-amber-700 !py-1.5 !px-3 !text-xs mt-2"
                 >
                   {openingPortal ? <Loader2 size={12} className="animate-spin" /> : null}
                   Update payment method
@@ -295,18 +314,19 @@ export default function BillingPage() {
             </div>
           )}
 
-          <div className="space-y-3 mb-5">
+          <p className="section-label mb-3">Usage</p>
+          <div className="space-y-4 mb-6">
             <UsageBar label="Students" used={billing.usage.student_count} limit={billing.subscription.package.student_limit} />
-            <UsageBar label="Professors" used={billing.usage.staff_count} limit={billing.subscription.package.professor_limit} />
+            <UsageBar label="Staff" used={billing.usage.staff_count} limit={billing.subscription.package.professor_limit} />
             <UsageBar label="Courses" used={billing.usage.course_count} limit={billing.subscription.package.course_limit} />
           </div>
 
           {billing.subscription.stripe_subscription_id && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 pt-5 border-t border-slate-100">
               <button
                 onClick={openBillingPortal}
                 disabled={openingPortal}
-                className="btn-outline !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5"
+                className="btn-outline !py-2 !px-4 !text-xs flex items-center gap-1.5"
               >
                 {openingPortal ? <Loader2 size={12} className="animate-spin" /> : <Settings size={12} />}
                 Manage billing
@@ -314,7 +334,7 @@ export default function BillingPage() {
               <button
                 onClick={billing.subscription.cancel_at_period_end ? resumeSubscription : cancelSubscription}
                 disabled={updatingSub}
-                className="btn-outline !py-2 !px-4 !text-xs disabled:opacity-60"
+                className="btn-outline !py-2 !px-4 !text-xs"
               >
                 {updatingSub ? <Loader2 size={12} className="animate-spin" /> : null}
                 {billing.subscription.cancel_at_period_end ? "Resume auto-renewal" : "Cancel auto-renewal"}
@@ -325,9 +345,9 @@ export default function BillingPage() {
       ) : null}
 
       {hasStripeSubscription && packages && packages.length > 0 && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div>
-            <p className="font-display font-black text-navy-900 text-base">Change Plan</p>
+            <p className="section-label mb-1.5">Change Plan</p>
             <p className="text-xs text-slate-400">Switching takes effect immediately — you're charged or credited a prorated difference right away.</p>
           </div>
           <div className="grid sm:grid-cols-3 gap-4">
@@ -347,11 +367,14 @@ export default function BillingPage() {
       )}
 
       {!hasStripeSubscription && (
-        <>
+        <div className="space-y-4">
           {!billing.subscription ? (
-            <div className="card p-5 bg-amber-50 border-amber-200">
-              <p className="text-sm text-amber-800 font-semibold">No active subscription</p>
-              <p className="text-xs text-amber-700 mt-1">Subscribe to a package to invite professors and create institution courses.</p>
+            <div className="card p-10 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 flex items-center justify-center mx-auto mb-4">
+                <CreditCard size={24} className="text-amber-600" />
+              </div>
+              <p className="font-display font-black text-navy-900 text-lg mb-1.5">No active subscription</p>
+              <p className="text-sm text-slate-500 max-w-sm mx-auto">Subscribe to a package below to invite staff and start creating institution courses.</p>
             </div>
           ) : (
             <div className="card p-5 bg-teal-50 border-teal-100">
@@ -360,6 +383,7 @@ export default function BillingPage() {
             </div>
           )}
 
+          <p className="section-label">Available Plans</p>
           <div className="grid sm:grid-cols-3 gap-4">
             {(packages ?? []).map((pkg) => (
               <PackageCard
@@ -373,29 +397,30 @@ export default function BillingPage() {
               />
             ))}
           </div>
-        </>
+        </div>
       )}
 
       {invoices && invoices.length > 0 && (
-        <div className="card p-5">
-          <p className="font-display font-black text-navy-900 text-lg mb-1 flex items-center gap-2">
-            <Receipt size={18} className="text-teal-600" /> Billing History
-          </p>
-          <p className="text-xs text-slate-400 mb-4">Invoices and receipts for this institution's subscription</p>
+        <div className="card p-6">
+          <div className="flex items-center gap-2 mb-1">
+            <Receipt size={17} className="text-navy-700" />
+            <p className="font-display font-black text-navy-900 text-lg">Billing History</p>
+          </div>
+          <p className="text-xs text-slate-400 mb-5">Invoices and receipts for this institution's subscription</p>
           <div className="divide-y divide-slate-100">
             {invoices.slice(0, invoiceLimit).map((inv) => (
-              <div key={inv.id} className="py-2.5 flex items-center justify-between text-sm gap-3">
+              <div key={inv.id} className="py-3 flex items-center justify-between text-sm gap-3">
                 <div className="min-w-0">
-                  <p className="text-navy-900 truncate">{inv.description ?? "Institution subscription"}</p>
-                  <p className="text-xs text-slate-400">{formatDate(inv.succeeded_at ?? inv.created_at)}</p>
+                  <p className="font-medium text-navy-900 truncate">{inv.description ?? "Institution subscription"}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{formatDate(inv.succeeded_at ?? inv.created_at)}</p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-semibold text-navy-900">${Number(inv.amount).toFixed(2)}</span>
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${inv.status === "succeeded" ? "bg-emerald-50 text-emerald-700" : inv.status === "failed" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500"}`}>
+                <div className="flex items-center gap-3 shrink-0">
+                  <span className="font-display font-bold text-navy-900">${Number(inv.amount).toFixed(2)}</span>
+                  <span className={`badge ${inv.status === "succeeded" ? "bg-emerald-50 text-emerald-700" : inv.status === "failed" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500"}`}>
                     {inv.status}
                   </span>
                   {inv.stripe_receipt_url && (
-                    <a href={inv.stripe_receipt_url} target="_blank" rel="noopener noreferrer" className="text-xs text-teal-700 font-semibold hover:underline">
+                    <a href={inv.stripe_receipt_url} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-2 !py-1 !text-xs">
                       View
                     </a>
                   )}
@@ -404,7 +429,7 @@ export default function BillingPage() {
             ))}
           </div>
           {invoices.length > invoiceLimit && (
-            <button onClick={() => setInvoiceLimit((n) => n + 10)} className="text-xs font-semibold text-teal-700 hover:underline mt-3">
+            <button onClick={() => setInvoiceLimit((n) => n + 10)} className="btn-ghost !px-0 !text-xs text-teal-700 mt-2">
               Show more ({invoices.length - invoiceLimit} more)
             </button>
           )}
@@ -412,35 +437,36 @@ export default function BillingPage() {
       )}
 
       {earnings && earnings.transactions.length > 0 && (
-        <div className="card p-5">
-          <p className="font-display font-black text-navy-900 text-lg mb-1 flex items-center gap-2">
-            <DollarSign size={18} className="text-teal-600" /> Course Sales Revenue
-          </p>
-          <p className="text-xs text-slate-400 mb-4">Your institution's share of public paid course sales</p>
-          <div className="grid grid-cols-3 gap-4 mb-5">
+        <div className="card p-6">
+          <div className="flex items-center gap-2 mb-1">
+            <DollarSign size={17} className="text-navy-700" />
+            <p className="font-display font-black text-navy-900 text-lg">Course Sales Revenue</p>
+          </div>
+          <p className="text-xs text-slate-400 mb-5">Your institution's share of public paid course sales</p>
+          <div className="grid grid-cols-3 gap-4 mb-6 pb-6 border-b border-slate-100">
             <div>
-              <p className="text-xl font-display font-black text-navy-900">${earnings.totalEarned.toFixed(2)}</p>
-              <p className="text-xs text-slate-400">Total earned</p>
+              <p className="text-2xl font-display font-black text-navy-900">${earnings.totalEarned.toFixed(2)}</p>
+              <p className="text-xs text-slate-400 mt-0.5">Total earned</p>
             </div>
             <div>
-              <p className="text-xl font-display font-black text-amber-600">${earnings.totalPending.toFixed(2)}</p>
-              <p className="text-xs text-slate-400">Pending payout</p>
+              <p className="text-2xl font-display font-black text-amber-600">${earnings.totalPending.toFixed(2)}</p>
+              <p className="text-xs text-slate-400 mt-0.5">Pending payout</p>
             </div>
             <div>
-              <p className="text-xl font-display font-black text-emerald-600">${earnings.totalPaid.toFixed(2)}</p>
-              <p className="text-xs text-slate-400">Paid out</p>
+              <p className="text-2xl font-display font-black text-emerald-600">${earnings.totalPaid.toFixed(2)}</p>
+              <p className="text-xs text-slate-400 mt-0.5">Paid out</p>
             </div>
           </div>
           <div className="divide-y divide-slate-100">
             {earnings.transactions.slice(0, 10).map((tx) => (
-              <div key={tx.id} className="py-2.5 flex items-center justify-between text-sm">
+              <div key={tx.id} className="py-3 flex items-center justify-between text-sm">
                 <div>
-                  <p className="text-navy-900">{tx.course.title}</p>
-                  <p className="text-xs text-slate-400">{formatDate(tx.created_at)}</p>
+                  <p className="font-medium text-navy-900">{tx.course.title}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">{formatDate(tx.created_at)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-semibold text-navy-900">${Number(tx.institution_amount).toFixed(2)}</span>
-                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${tx.institution_status === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                  <span className="font-display font-bold text-navy-900">${Number(tx.institution_amount).toFixed(2)}</span>
+                  <span className={`badge ${tx.institution_status === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
                     {tx.institution_status}
                   </span>
                 </div>
@@ -462,7 +488,7 @@ export default function BillingPage() {
             <p className="text-xs text-slate-400 mb-5">This takes effect immediately.</p>
             <div className="flex gap-2">
               <button onClick={() => setConfirmModal(null)} className="btn-outline !py-2 !px-4 !text-xs flex-1 justify-center">Cancel</button>
-              <button onClick={commitChangePlan} disabled={changingPlan !== null} className="btn-primary !py-2 !px-4 !text-xs flex-1 justify-center disabled:opacity-60 flex items-center gap-1.5">
+              <button onClick={commitChangePlan} disabled={changingPlan !== null} className="btn-primary !py-2 !px-4 !text-xs flex-1 justify-center">
                 {changingPlan !== null ? <Loader2 size={12} className="animate-spin" /> : null} Confirm
               </button>
             </div>

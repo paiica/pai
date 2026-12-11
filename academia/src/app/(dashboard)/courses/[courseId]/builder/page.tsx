@@ -20,6 +20,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import ImportContentButton from "@/components/ImportContentButton";
 import { enhanceSortingExercises } from "@/lib/interactive-content";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const RichTextEditor = dynamic(
   () => import("@/components/RichTextEditor"),
@@ -491,6 +492,7 @@ function ContentTab({ course, courseId, token, onSaved }: { course: any; courseI
 // ─── Documents tab ────────────────────────────────────────────────────────────
 
 function DocumentsTab({ courseId, token }: { courseId: string; token: string }) {
+  const confirm = useConfirm();
   const { data: docsRaw, mutate } = useSWR(
     token && courseId ? [`/institution-courses/${courseId}/documents`, token] as const : null,
     ([url, t]) => api.get<any>(url, t)
@@ -554,7 +556,7 @@ function DocumentsTab({ courseId, token }: { courseId: string; token: string }) 
   }
 
   async function deleteDocument(doc: CourseDocument) {
-    if (!confirm(`Delete "${doc.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${doc.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/institution-courses/${courseId}/documents/${doc.id}`, token).then(() => mutate()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -874,6 +876,7 @@ function LabCellsEditor({ cells, onChange }: { cells: LabCell[]; onChange: (cell
 }
 
 function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string; onSaved: () => void }) {
+  const confirm = useConfirm();
   const [content, setContent] = useState(lesson.content ?? "");
   const [labEnabled, setLabEnabled] = useState(Array.isArray(lesson.lab_cells_json) && lesson.lab_cells_json.length > 0);
   const [cells, setCells] = useState<LabCell[]>(lesson.lab_cells_json ?? []);
@@ -938,7 +941,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
 
   async function handleGenerateAi() {
     if (!aiPrompt.trim() && !aiDocText.trim()) { toast.error("Describe the lesson or upload a document"); return; }
-    if (content.trim() && !confirm("This will replace the current content. Continue?")) return;
+    if (content.trim() && !(await confirm({ description: "This will replace the current content. Continue?" }))) return;
     setAiGenerating(true);
     try {
       const body: Record<string, any> = { lesson_title: lesson.title, lesson_type: "reading", word_count: aiWordCount };
@@ -1229,6 +1232,7 @@ function DownloadEditor({ lesson, token, onSaved }: { lesson: Lesson; token: str
 // ─── Quiz Editor ──────────────────────────────────────────────────────────────
 
 function QuizEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string; onSaved: () => void }) {
+  const confirm = useConfirm();
   const questionsKey = token ? [`/institution-courses/lessons/${lesson.id}/questions`, token] : null;
   const { data: qRaw, mutate: mutateQ } = useSWR(questionsKey, ([url, t]) => api.get<any>(url, t), { dedupingInterval: 0 });
   const questions: QuizQuestion[] = (() => { try { const d = (qRaw as any)?.data ?? qRaw; return Array.isArray(d) ? d : []; } catch { return []; } })();
@@ -1271,7 +1275,7 @@ function QuizEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string;
   }
 
   async function deleteQuestion(qId: string) {
-    if (!confirm("Delete this question?")) return;
+    if (!(await confirm({ description: "Delete this question?", danger: true }))) return;
     await toast.promise(
       api.delete(`/institution-courses/lessons/${lesson.id}/questions/${qId}`, token).then(() => mutateQ()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -2402,6 +2406,7 @@ function RubricEditor({ rubric, onChange }: { rubric: { criterion: string; descr
 }
 
 function LessonResourcesEditor({ lessonId, token }: { lessonId: string; token: string }) {
+  const confirm = useConfirm();
   const { data: resourcesRaw, mutate } = useSWR(
     token && lessonId ? [`/institution-courses/lessons/${lessonId}/resources`, token] as const : null,
     ([url, t]) => api.get<any>(url, t)
@@ -2447,7 +2452,7 @@ function LessonResourcesEditor({ lessonId, token }: { lessonId: string; token: s
   }
 
   async function deleteResource(r: LessonResource) {
-    if (!confirm(`Delete "${r.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${r.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/institution-courses/lessons/${lessonId}/resources/${r.id}`, token).then(() => mutate()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -3021,6 +3026,7 @@ function AiModuleAssistantModal({
 // ─── Curriculum tab ─────────────────────────────────────────────────────────
 
 function CurriculumTab({ courseId, token }: { courseId: string; token: string }) {
+  const confirm = useConfirm();
   const [showStudentView, setShowStudentView] = useState(false);
   const [selectedLesson, setSelectedLesson] = useState<{ lesson: Lesson; module: Module } | null>(null);
   const [activeTab, setActiveTab] = useState<"content" | "settings">("content");
@@ -3056,7 +3062,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   }, [modulesRaw]);
 
   async function handlePublishAll() {
-    if (!confirm("Publish all modules and lessons in this course? Students will immediately have access.")) return;
+    if (!(await confirm({ description: "Publish all modules and lessons in this course? Students will immediately have access." }))) return;
     setPublishing(true);
     try {
       const res = await api.post<any>(`/institution-courses/${courseId}/publish-all`, {}, token) as any;
@@ -3098,7 +3104,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   }
 
   async function handleDeleteModule(mod: Module) {
-    if (!confirm(`Delete "${mod.title}" and all its lessons?`)) return;
+    if (!(await confirm({ description: `Delete "${mod.title}" and all its lessons?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/institution-courses/modules/${mod.id}`, token).then(() => { if (selectedLesson?.module.id === mod.id) setSelectedLesson(null); mutate(); }),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -3121,7 +3127,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   }
 
   async function handleDeleteLesson(lesson: Lesson, mod: Module) {
-    if (!confirm(`Delete "${lesson.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${lesson.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/institution-courses/lessons/${lesson.id}`, token).then(() => { if (selectedLesson?.lesson.id === lesson.id) setSelectedLesson(null); mutate(); }),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }

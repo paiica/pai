@@ -3,8 +3,8 @@ import Link from "next/link";
 import { GraduationCap, BookOpen, Users2, Building2 } from "lucide-react";
 
 const BENEFITS = [
-  { icon: Building2,    title: "Your Own Branded Portal",  desc: "Institution-branded courses, professors, and students, all in one place." },
-  { icon: Users2,       title: "Manage Professors & Students", desc: "Invite professors, and your students join automatically by email domain." },
+  { icon: Building2,    title: "Your Own Branded Portal",  desc: "Institution-branded courses, staff, and students, all in one place." },
+  { icon: Users2,       title: "Manage Staff & Students", desc: "Invite staff, and your students join automatically by email domain." },
   { icon: BookOpen,     title: "Private & Public Courses",   desc: "Keep courses institution-only, or publish to the PAII marketplace." },
   { icon: GraduationCap,title: "Built on PAII",              desc: "The same platform behind PAII's own certifications and courses."          },
 ];
@@ -100,7 +100,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               </h1>
 
               <p style={{ fontSize: "15px", lineHeight: "1.7", color: "rgba(255,255,255,0.55)" }}>
-                Manage your professors, students, and courses under your own institutional brand.
+                Manage your staff, students, and courses under your own institutional brand.
               </p>
             </div>
 

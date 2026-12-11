@@ -25,7 +25,7 @@ export function describeActivity(entry: AuditLogEntry): string {
     case "institution.professor_suspended":
       return `${who} suspended ${ov?.email ?? "a member"}`;
     case "institution.professor_invited": // legacy name, before role-aware invites
-      return `${who} invited ${nv?.email ?? "a professor"}`;
+      return `${who} invited ${nv?.email ?? "a staff member"}`;
     case "institution.owner_provisioned":
       return `${who} added ${nv?.email ?? "an owner"} as institution owner`;
     case "institution.subscription_created":
@@ -40,6 +40,12 @@ export function describeActivity(entry: AuditLogEntry): string {
       return `Subscription ended`;
     case "institution.term_created":
       return `${who} created the term "${nv?.name ?? ""}"`;
+    case "institution.access_pass_student_added": {
+      const viaLabel: Record<string, string> = { domain: "an email domain match", manual: "manual add", csv: "CSV import", invite_link: "the self-service link" };
+      return `${nv?.email ?? "A student"} redeemed an Access Pass seat via ${viaLabel[nv?.via] ?? "Access Pass"}`;
+    }
+    case "institution.access_pass_seats_granted":
+      return `${who} added ${nv?.seat_count ?? "more"} Access Pass seat(s)`;
     default:
       return entry.action.replace(/^institution\./, "").replace(/_/g, " ");
   }

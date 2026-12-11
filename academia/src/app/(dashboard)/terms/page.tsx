@@ -7,6 +7,8 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
+import RequiresPartnership from "@/components/RequiresPartnership";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Term {
   id: string; name: string; start_date: string; end_date: string; status: "upcoming" | "active" | "completed";
@@ -22,7 +24,12 @@ const STATUS_COLOR: Record<Term["status"], string> = {
 };
 
 export default function TermsPage() {
+  return <RequiresPartnership feature="Terms"><TermsPageContent /></RequiresPartnership>;
+}
+
+function TermsPageContent() {
   const { accessToken, currentInstitutionId } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data: raw, isLoading, mutate } = useSWR(
     accessToken && currentInstitutionId ? [`/institutions/${currentInstitutionId}/terms`, accessToken] : null,
@@ -47,7 +54,7 @@ export default function TermsPage() {
   }
 
   async function updateStatus(term: Term, status: Term["status"]) {
-    if (status === "completed" && !confirm(`Mark "${term.name}" as completed? This typically closes out grading and activity for the term.`)) return;
+    if (status === "completed" && !(await confirm({ description: `Mark "${term.name}" as completed? This typically closes out grading and activity for the term.` }))) return;
     try {
       await api.patch(`/institutions/${currentInstitutionId}/terms/${term.id}`, { status }, accessToken!);
       toast.success("Status updated");
@@ -58,7 +65,7 @@ export default function TermsPage() {
   }
 
   async function deleteTerm(term: Term) {
-    if (!confirm(`Delete "${term.name}"? Cohorts/courses linked to it will just become unscoped, not deleted.`)) return;
+    if (!(await confirm({ description: `Delete "${term.name}"? Cohorts/courses linked to it will just become unscoped, not deleted.`, danger: true }))) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/terms/${term.id}`, accessToken!);
       toast.success("Term deleted");

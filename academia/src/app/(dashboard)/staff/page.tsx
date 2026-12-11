@@ -7,15 +7,18 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
+import { useConfirm } from "@/components/ConfirmDialog";
 import type { InstitutionPerson, Paginated } from "@/types";
 
 const EMPTY_INVITE = { email: "", first_name: "", last_name: "", role: "professor" as "professor" | "admin" };
 const LIMIT = 20;
 
-const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Admin", professor: "Professor" };
+const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Admin", professor: "Staff" };
 
-export default function ProfessorsPage() {
-  const { accessToken, currentInstitutionId, user } = useAuthStore();
+export default function StaffPage() {
+  const { accessToken, currentInstitutionId, user, memberships } = useAuthStore();
+  const hasPartnership = (memberships.find((m) => m.institution.id === currentInstitutionId) ?? memberships[0])?.institution.has_partnership ?? true;
+  const confirm = useConfirm();
 
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -35,7 +38,7 @@ export default function ProfessorsPage() {
   const professors = data?.data ?? [];
 
   const [showInvite, setShowInvite] = useState(false);
-  const [form, setForm] = useState(EMPTY_INVITE);
+  const [form, setForm] = useState(() => ({ ...EMPTY_INVITE, role: hasPartnership ? "professor" as const : "admin" as const }));
   const [inviting, setInviting] = useState(false);
   const [changingRole, setChangingRole] = useState<string | null>(null);
   const [resending, setResending] = useState<string | null>(null);
@@ -52,7 +55,7 @@ export default function ProfessorsPage() {
         role: form.role,
       }, accessToken!);
       toast.success(res.message ?? "Invited");
-      setShowInvite(false); setForm(EMPTY_INVITE);
+      setShowInvite(false); setForm({ ...EMPTY_INVITE, role: hasPartnership ? "professor" : "admin" });
       mutate();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to send invite");
@@ -60,7 +63,7 @@ export default function ProfessorsPage() {
   }
 
   async function remove(membershipId: string) {
-    if (!confirm("Suspend this person's access to your institution? Their course history stays intact — you can re-invite them later.")) return;
+    if (!(await confirm({ description: "Suspend this person's access to your institution? Their course history stays intact — you can re-invite them later." }))) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/professors/${membershipId}`, accessToken!);
       toast.success("Suspended");
@@ -71,7 +74,7 @@ export default function ProfessorsPage() {
   }
 
   async function hardDelete(membershipId: string) {
-    if (!confirm("Permanently delete this membership? This can't be undone. Blocked if they've authored any courses here.")) return;
+    if (!(await confirm({ description: "Permanently delete this membership? This can't be undone. Blocked if they've authored any courses here.", danger: true }))) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/professors/${membershipId}/permanent`, accessToken!);
       toast.success("Deleted");
@@ -107,7 +110,7 @@ export default function ProfessorsPage() {
     try {
       await downloadFile(
         `/institutions/${currentInstitutionId}/professors/export${search ? `?search=${encodeURIComponent(search)}` : ""}`,
-        accessToken!, `professors-${new Date().toISOString().split("T")[0]}.csv`,
+        accessToken!, `staff-${new Date().toISOString().split("T")[0]}.csv`,
       );
     } catch {
       toast.error("Export failed");
@@ -119,7 +122,7 @@ export default function ProfessorsPage() {
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-slate-500 text-sm">Professors and admins who can create courses or manage your institution</p>
+        <p className="text-slate-500 text-sm">{hasPartnership ? "Staff and admins who can create courses or manage your institution" : "Admins who can help manage your institution"}</p>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} disabled={exporting} className="btn-outline !py-2 !px-3 !text-xs flex items-center gap-1.5 disabled:opacity-60">
             {exporting ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Export CSV
@@ -141,7 +144,7 @@ export default function ProfessorsPage() {
             <input value={form.last_name} onChange={(e) => setForm((p) => ({ ...p, last_name: e.target.value }))}
               className="input-base text-sm" placeholder="Last name (if new)" />
             <select value={form.role} onChange={(e) => setForm((p) => ({ ...p, role: e.target.value as "professor" | "admin" }))} className="input-base text-sm">
-              <option value="professor">Professor</option>
+              {hasPartnership && <option value="professor">Staff</option>}
               <option value="admin">Admin</option>
             </select>
           </div>
@@ -160,7 +163,7 @@ export default function ProfessorsPage() {
         <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-slate-300" size={24} /></div>
       ) : professors.length === 0 ? (
         <div className="card p-12 text-center">
-          <p className="font-semibold text-slate-500">{search ? "No matches" : "No professors yet"}</p>
+          <p className="font-semibold text-slate-500">{search ? "No matches" : "No staff yet"}</p>
           {!search && <p className="text-slate-400 text-sm mt-1">Invite one to start creating courses for your institution.</p>}
         </div>
       ) : (
@@ -168,7 +171,7 @@ export default function ProfessorsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-100">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Professor</th>
+                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Name</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Role</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Courses</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
@@ -193,7 +196,7 @@ export default function ProfessorsPage() {
                           onChange={(e) => changeRole(p.membership_id, e.target.value as "admin" | "professor")}
                           className="input-base !py-1 !text-xs !w-auto"
                         >
-                          <option value="professor">Professor</option>
+                          {(hasPartnership || p.role === "professor") && <option value="professor">Staff</option>}
                           <option value="admin">Admin</option>
                         </select>
                       ) : (

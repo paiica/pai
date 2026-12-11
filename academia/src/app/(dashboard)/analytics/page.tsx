@@ -9,6 +9,7 @@ import {
 import { Loader2, TrendingUp, Users, BookOpen, AlertCircle, RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import RequiresPartnership from "@/components/RequiresPartnership";
 
 type Range = "7d" | "30d" | "90d";
 
@@ -33,6 +34,10 @@ function RangeButton({ label, active, onClick }: { label: string; active: boolea
 const formatUtcDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 export default function AnalyticsPage() {
+  return <RequiresPartnership feature="Analytics"><AnalyticsPageContent /></RequiresPartnership>;
+}
+
+function AnalyticsPageContent() {
   const { accessToken, currentInstitutionId } = useAuthStore();
   const [range, setRange] = useState<Range>("30d");
 

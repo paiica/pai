@@ -10,11 +10,13 @@ import { formatDateTime } from "@/lib/utils";
 
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard":  "Dashboard",
-  "/professors": "Professors",
+  "/staff":      "Staff",
   "/students":   "Students",
   "/courses":    "Courses",
   "/terms":      "Terms",
   "/cohorts":    "Cohorts",
+  "/access-pass":"Access Pass",
+  "/analytics":  "Analytics",
   "/activity":   "Activity",
   "/billing":    "Billing",
   "/settings":   "Settings",
@@ -102,15 +104,25 @@ function NotificationBell() {
 
 export default function AcademiaTopNav() {
   const pathname = usePathname();
-  const { user } = useAuthStore();
+  const { user, memberships, currentInstitutionId } = useAuthStore();
 
   const title = Object.entries(PAGE_TITLES).find(([k]) => pathname.startsWith(k))?.[1] ?? "Dashboard";
+  const current = memberships.find((m) => m.institution.id === currentInstitutionId) ?? memberships[0];
 
   return (
     <header className="h-16 bg-white border-b border-slate-100 flex items-center pl-16 lg:pl-6 pr-6 gap-4 flex-shrink-0">
-      <h1 className="text-lg font-display font-black text-navy-900 flex-1">{title}</h1>
+      <div className="flex-1 min-w-0">
+        <h1 className="text-lg font-display font-black text-navy-900 leading-tight">{title}</h1>
+        {/* Named explicitly on every page, not just Dashboard — an owner/
+            admin of more than one institution could otherwise edit the
+            wrong one's data without noticing, since the sidebar switcher
+            is the only other place this shows. */}
+        {current && (
+          <p className="text-[11px] text-slate-400 truncate leading-tight">{current.institution.name}</p>
+        )}
+      </div>
       <NotificationBell />
-      <div className="w-8 h-8 rounded-full bg-navy-700 flex items-center justify-center text-xs font-bold text-white">
+      <div className="w-8 h-8 rounded-full bg-navy-700 flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
         {user?.profile?.first_name?.[0]}{user?.profile?.last_name?.[0]}
       </div>
     </header>

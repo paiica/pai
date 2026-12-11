@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import { Users2, GraduationCap, BookOpen, Loader2, Copy, ExternalLink, Check, AlertTriangle, Clock } from "lucide-react";
+import { Users2, GraduationCap, BookOpen, Loader2, Copy, ExternalLink, Check, AlertTriangle, Clock, Ticket } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -11,14 +11,16 @@ import { formatDateTime } from "@/lib/utils";
 import { describeActivity } from "@/lib/activity";
 import type { InstitutionDashboard } from "@/types";
 
-function KPICard({ icon: Icon, label, value }: { icon: any; label: string; value: number }) {
+function KPICard({ icon: Icon, label, value, valueColor = "text-navy-900", iconColor = "text-navy-700", iconBg = "bg-navy-50" }: {
+  icon: any; label: string; value: number; valueColor?: string; iconColor?: string; iconBg?: string;
+}) {
   return (
     <div className="card p-5 flex items-center gap-4">
-      <div className="w-11 h-11 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
-        <Icon size={20} className="text-navy-700" />
+      <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 ${iconBg}`}>
+        <Icon size={20} className={iconColor} />
       </div>
       <div>
-        <p className="text-2xl font-display font-black text-navy-900">{value}</p>
+        <p className={`text-2xl font-display font-black ${valueColor}`}>{value}</p>
         <p className="text-xs text-slate-500">{label}</p>
       </div>
     </div>
@@ -34,6 +36,12 @@ export default function DashboardPage() {
     ([url, token]) => api.get<InstitutionDashboard>(url, token),
   );
 
+  const hasAccessPass = data?.institution.has_access_pass ?? false;
+  const { data: seatLicense } = useSWR(
+    accessToken && currentInstitutionId && hasAccessPass ? [`/institutions/${currentInstitutionId}/access-pass`, accessToken] : null,
+    ([url, token]) => api.get<any>(url, token),
+  );
+
   if (isLoading || !data) {
     return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-slate-300" size={28} /></div>;
   }
@@ -45,20 +53,34 @@ export default function DashboardPage() {
     setTimeout(() => setCopied(false), 1500);
   }
 
+  const hasPartnership = data.institution.has_partnership;
   const storefrontUrl = `${process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca"}/institutions/${data.institution.slug}`;
   const onboardingSteps = [
-    { done: data.onboarding.has_professors, label: "Invite your first professor or admin", href: "/professors" },
-    { done: data.onboarding.has_active_subscription, label: "Subscribe to a package", href: "/billing" },
+    { done: data.onboarding.has_professors, label: "Invite your first staff member or admin", href: "/staff" },
+    ...(hasPartnership ? [{ done: data.onboarding.has_active_subscription, label: "Subscribe to a package", href: "/billing" }] : []),
+    ...(hasAccessPass ? [{ done: (seatLicense?.seats_purchased ?? 0) > 0, label: "Buy your first Access Pass seats", href: "/access-pass" }] : []),
     { done: data.onboarding.sso_enabled, label: "Set up single sign-on (optional)", href: "/settings" },
   ];
   const incomplete = onboardingSteps.filter((s) => !s.done);
+
+  const kpis = [
+    { icon: Users2, label: "Staff & Admins", value: data.professor_count },
+    { icon: GraduationCap, label: "Students", value: data.student_count },
+    ...(hasPartnership ? [{ icon: BookOpen, label: "Courses", value: data.course_count }] : []),
+    ...(hasAccessPass && seatLicense ? [
+      { icon: Ticket, label: "Seats Used", value: seatLicense.seats_used, valueColor: "text-slate-500", iconColor: "text-slate-400", iconBg: "bg-slate-100" },
+      { icon: Ticket, label: "Seats Available", value: seatLicense.seats_available, valueColor: "text-teal-600", iconColor: "text-teal-600", iconBg: "bg-teal-50" },
+    ] : []),
+  ];
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-display font-black text-navy-900">{data.institution.name}</h2>
-          <p className="text-slate-500 text-sm mt-0.5">{data.institution.status}</p>
+          <span className={`inline-flex text-[10px] font-bold uppercase px-2 py-0.5 rounded-full mt-1 ${data.institution.status === "active" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>
+            {data.institution.status}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={copyCode} className="btn-outline !py-2 !px-3 !text-xs flex items-center gap-1.5">
@@ -104,14 +126,14 @@ export default function DashboardPage() {
           <p className="text-sm text-amber-800">
             {data.pending_invite_count} pending invite{data.pending_invite_count === 1 ? "" : "s"} awaiting acceptance.
           </p>
-          <Link href="/professors" className="text-xs font-semibold text-amber-800 underline underline-offset-2 ml-auto">View</Link>
+          <Link href="/staff" className="text-xs font-semibold text-amber-800 underline underline-offset-2 ml-auto">View</Link>
         </div>
       )}
 
-      <div className="grid sm:grid-cols-3 gap-4">
-        <KPICard icon={Users2} label="Professors & Admins" value={data.professor_count} />
-        <KPICard icon={GraduationCap} label="Students" value={data.student_count} />
-        <KPICard icon={BookOpen} label="Courses" value={data.course_count} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        {kpis.map((k, i) => (
+          <KPICard key={i} icon={k.icon} label={k.label} value={k.value} valueColor={k.valueColor} iconColor={k.iconColor} iconBg={k.iconBg} />
+        ))}
       </div>
 
       <div className="card p-5">

@@ -2,19 +2,22 @@
 
 import { useState, useEffect } from "react";
 import useSWR from "swr";
-import { UserPlus, Loader2, Ban, Search, Download, Mail, ChevronLeft, ChevronRight, CheckCircle2, GraduationCap } from "lucide-react";
+import { UserPlus, Loader2, Ban, Trash2, Search, Download, Mail, ChevronLeft, ChevronRight, CheckCircle2, GraduationCap } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import { downloadFile } from "@/lib/download";
+import { useConfirm } from "@/components/ConfirmDialog";
 import type { InstitutionPerson, Paginated } from "@/types";
 
 const LIMIT = 20;
 const EMPTY_INVITE = { email: "", first_name: "", last_name: "" };
 
 export default function StudentsPage() {
-  const { accessToken, currentInstitutionId } = useAuthStore();
+  const { accessToken, currentInstitutionId, memberships } = useAuthStore();
+  const hasPartnership = (memberships.find((m) => m.institution.id === currentInstitutionId) ?? memberships[0])?.institution.has_partnership ?? true;
+  const confirm = useConfirm();
 
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -58,13 +61,24 @@ export default function StudentsPage() {
   }
 
   async function remove(membershipId: string) {
-    if (!confirm("Suspend this student's access to your institution?")) return;
+    if (!(await confirm({ description: "Suspend this student's access to your institution? You can delete them permanently instead if they were added by mistake." }))) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/students/${membershipId}`, accessToken!);
       toast.success("Suspended");
       mutate();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to suspend");
+    }
+  }
+
+  async function deleteStudent(membershipId: string) {
+    if (!(await confirm({ description: "Permanently remove this student from your institution? This can't be undone — though their PAII account, enrollments, and certificates elsewhere are untouched.", danger: true }))) return;
+    try {
+      await api.delete(`/institutions/${currentInstitutionId}/students/${membershipId}/permanent`, accessToken!);
+      toast.success("Deleted");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to delete");
     }
   }
 
@@ -95,18 +109,24 @@ export default function StudentsPage() {
       <PendingExemptionsSection />
 
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-slate-500 text-sm">Students join automatically with a verified institution email domain — or add one directly below</p>
+        <p className="text-slate-500 text-sm">
+          {hasPartnership
+            ? "Students join automatically with a verified institution email domain — or add one directly below"
+            : <>Students join automatically with a verified institution email domain. Looking to add Access Pass students? Use <a href="/access-pass" className="text-navy-600 font-semibold hover:underline">Access Pass</a> instead.</>}
+        </p>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} disabled={exporting} className="btn-outline !py-2 !px-3 !text-xs flex items-center gap-1.5 disabled:opacity-60">
             {exporting ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Export CSV
           </button>
-          <button onClick={() => setShowInvite((v) => !v)} className="btn-primary flex items-center gap-2">
-            <UserPlus size={14} /> Add Student
-          </button>
+          {hasPartnership && (
+            <button onClick={() => setShowInvite((v) => !v)} className="btn-primary flex items-center gap-2">
+              <UserPlus size={14} /> Add Student
+            </button>
+          )}
         </div>
       </div>
 
-      {showInvite && (
+      {showInvite && hasPartnership && (
         <div className="card p-5 border-2 border-navy-200">
           <p className="font-semibold text-navy-900 text-sm mb-4">Add a Student</p>
           <div className="grid sm:grid-cols-3 gap-4 mb-4">
@@ -166,8 +186,11 @@ export default function StudentsPage() {
                           {resending === s.membership_id ? <Loader2 size={13} className="animate-spin" /> : <Mail size={13} />}
                         </button>
                       )}
-                      <button onClick={() => remove(s.membership_id)} className="text-slate-300 hover:text-red-500 transition-colors" title="Suspend">
+                      <button onClick={() => remove(s.membership_id)} className="text-slate-300 hover:text-amber-500 transition-colors" title="Suspend">
                         <Ban size={14} />
+                      </button>
+                      <button onClick={() => deleteStudent(s.membership_id)} className="text-slate-300 hover:text-red-500 transition-colors" title="Delete permanently">
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   </td>

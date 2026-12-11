@@ -7,6 +7,8 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
+import RequiresPartnership from "@/components/RequiresPartnership";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Term { id: string; name: string; }
 interface Cohort {
@@ -24,7 +26,12 @@ interface Student {
 const EMPTY = { name: "", description: "", term_id: "" };
 
 export default function CohortsPage() {
+  return <RequiresPartnership feature="Cohorts"><CohortsPageContent /></RequiresPartnership>;
+}
+
+function CohortsPageContent() {
   const { accessToken, currentInstitutionId } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data: raw, mutate } = useSWR(
     accessToken && currentInstitutionId ? [`/institutions/${currentInstitutionId}/cohorts`, accessToken] : null,
@@ -59,7 +66,7 @@ export default function CohortsPage() {
     const memberNote = cohort._count.memberships > 0
       ? ` This removes all ${cohort._count.memberships} of its members (they stay enrolled in your institution — this only removes the grouping).`
       : "";
-    if (!confirm(`Delete "${cohort.name}"?${memberNote}`)) return;
+    if (!(await confirm({ description: `Delete "${cohort.name}"?${memberNote}`, danger: true }))) return;
     try {
       await api.delete(`/institutions/${currentInstitutionId}/cohorts/${cohort.id}`, accessToken!);
       toast.success("Cohort deleted");
@@ -152,6 +159,7 @@ function CohortMembersModal({ cohort, institutionId, token, onClose, onChanged }
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [adding, setAdding] = useState(false);
+  const confirm = useConfirm();
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -176,7 +184,7 @@ function CohortMembersModal({ cohort, institutionId, token, onClose, onChanged }
   }
 
   async function removeMember(membershipId: string, name: string) {
-    if (!confirm(`Remove ${name} from "${cohort.name}"? They stay enrolled in your institution — this only removes them from this cohort.`)) return;
+    if (!(await confirm({ description: `Remove ${name} from "${cohort.name}"? They stay enrolled in your institution — this only removes them from this cohort.` }))) return;
     try {
       await api.delete(`/institutions/${institutionId}/cohorts/${cohort.id}/members/${membershipId}`, token);
       toast.success("Removed");

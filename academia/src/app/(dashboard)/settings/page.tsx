@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
-import { Loader2, Save, ShieldCheck, Check, X, ExternalLink, ImagePlus, Plus, Trash2, RefreshCw, Copy } from "lucide-react";
+import { Loader2, Save, ShieldCheck, Check, X, ExternalLink, ImagePlus, Plus, Trash2, RefreshCw, Copy, UserCircle, KeyRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { uploadFile } from "@/lib/upload";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Domain {
   id: string; domain: string; verification_method: string; verified_at: string | null; verification_token: string | null;
@@ -33,6 +34,7 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [tab, setTab] = useState<"institution" | "account">("institution");
 
   useEffect(() => {
     if (data) setForm({ name: data.name, logo_url: data.logo_url ?? "", description: data.description ?? "", website: data.website ?? "" });
@@ -77,57 +79,197 @@ export default function SettingsPage() {
 
   return (
     <div className="p-6 lg:p-8 space-y-6 max-w-2xl">
-      <div className="card p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <p className="font-semibold text-navy-900 text-sm">Institution Profile</p>
-          <a href={storefrontUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-navy-600 hover:text-navy-800 flex items-center gap-1">
-            <ExternalLink size={12} /> View public page
-          </a>
-        </div>
-
-        <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Logo</label>
-          <div className="flex items-center gap-3">
-            <div className="w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
-              {form.logo_url ? <img src={form.logo_url} alt="Institution logo" className="w-full h-full object-contain" /> : <ImagePlus size={20} className="text-slate-300" />}
-            </div>
-            <div>
-              <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoSelect} className="hidden" />
-              <button onClick={() => fileInputRef.current?.click()} disabled={uploadingLogo} className="btn-outline !py-1.5 !px-3 !text-xs disabled:opacity-60 flex items-center gap-1.5">
-                {uploadingLogo ? <Loader2 size={12} className="animate-spin" /> : null}
-                {form.logo_url ? "Replace logo" : "Upload logo"}
-              </button>
-              <p className="text-[11px] text-slate-400 mt-1">PNG or JPG, square works best</p>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name</label>
-          <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="input-base text-sm" />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Website</label>
-          <input value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} className="input-base text-sm" placeholder="https://…" />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
-          <textarea value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} className="input-base text-sm" rows={3} />
-        </div>
-        <button onClick={() => save()} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
-          {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save
-        </button>
+      {/* Institution-wide config (Profile/Domains/SSO) and personal account
+          settings were previously one long scroll under a single URL —
+          different audiences (anyone signed in, vs. the whole
+          institution) reading more cleanly as separate tabs. */}
+      <div className="flex items-center gap-1 border-b border-slate-200">
+        {(["institution", "account"] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${tab === t ? "border-navy-700 text-navy-900" : "border-transparent text-slate-400 hover:text-slate-600"}`}
+          >
+            {t === "institution" ? "Institution" : "My Account"}
+          </button>
+        ))}
       </div>
 
-      <DomainsCard domains={data.domains} onChanged={mutate} />
+      {tab === "institution" ? (
+        <div className="space-y-6">
+          <div className="card p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="font-semibold text-navy-900 text-sm">Institution Profile</p>
+              <a href={storefrontUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-navy-600 hover:text-navy-800 flex items-center gap-1">
+                <ExternalLink size={12} /> View public page
+              </a>
+            </div>
 
-      <SsoSection institutionCode={data.code} />
+            <div className="flex items-center gap-4 text-xs text-slate-500">
+              <span>Code <span className="font-mono font-semibold text-navy-700">{data.code}</span></span>
+              <span>Slug <span className="font-mono font-semibold text-navy-700">{data.slug}</span></span>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Logo</label>
+              <div className="flex items-center gap-3">
+                <div className="w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                  {form.logo_url ? <img src={form.logo_url} alt="Institution logo" className="w-full h-full object-contain" /> : <ImagePlus size={20} className="text-slate-300" />}
+                </div>
+                <div>
+                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoSelect} className="hidden" />
+                  <button onClick={() => fileInputRef.current?.click()} disabled={uploadingLogo} className="btn-outline !py-1.5 !px-3 !text-xs disabled:opacity-60 flex items-center gap-1.5">
+                    {uploadingLogo ? <Loader2 size={12} className="animate-spin" /> : null}
+                    {form.logo_url ? "Replace logo" : "Upload logo"}
+                  </button>
+                  <p className="text-[11px] text-slate-400 mt-1">PNG or JPG, square works best</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name</label>
+              <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="input-base text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Website</label>
+              <input value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} className="input-base text-sm" placeholder="https://…" />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
+              <textarea value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} className="input-base text-sm" rows={3} />
+            </div>
+            <button onClick={() => save()} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save
+            </button>
+          </div>
+
+          <DomainsCard domains={data.domains} onChanged={mutate} />
+
+          <SsoSection institutionCode={data.code} />
+        </div>
+      ) : (
+        <MyAccountSection />
+      )}
+    </div>
+  );
+}
+
+function MyAccountSection() {
+  const { accessToken, user, fetchMe } = useAuthStore();
+  const [nameForm, setNameForm] = useState({ first_name: "", last_name: "" });
+  const [savingName, setSavingName] = useState(false);
+
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [sendingEmailChange, setSendingEmailChange] = useState(false);
+
+  const [form, setForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  useEffect(() => {
+    if (user?.profile) setNameForm({ first_name: user.profile.first_name ?? "", last_name: user.profile.last_name ?? "" });
+  }, [user]);
+
+  async function saveName() {
+    if (!nameForm.first_name.trim()) { toast.error("First name is required"); return; }
+    setSavingName(true);
+    try {
+      await api.patch("/users/me/profile", { first_name: nameForm.first_name.trim(), last_name: nameForm.last_name.trim() }, accessToken!);
+      toast.success("Name updated");
+      await fetchMe();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update name");
+    } finally { setSavingName(false); }
+  }
+
+  async function requestEmailChange() {
+    if (!newEmail.trim()) { toast.error("Enter a new email address"); return; }
+    setSendingEmailChange(true);
+    try {
+      const res: any = await api.post("/users/me/email-change", { new_email: newEmail.trim(), app: "academia" }, accessToken!);
+      toast.success(res.message ?? `Verification email sent to ${newEmail.trim()}`, { duration: 6000 });
+      setEmailOpen(false);
+      setNewEmail("");
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to request email change");
+    } finally { setSendingEmailChange(false); }
+  }
+
+  async function changePassword() {
+    if (!form.current_password || !form.new_password) { toast.error("Enter your current and new password"); return; }
+    if (form.new_password.length < 8) { toast.error("New password must be at least 8 characters"); return; }
+    if (form.new_password !== form.confirm_password) { toast.error("New passwords don't match"); return; }
+    setSavingPassword(true);
+    try {
+      await api.patch("/users/me/password", { current_password: form.current_password, new_password: form.new_password }, accessToken!);
+      toast.success("Password changed");
+      setForm({ current_password: "", new_password: "", confirm_password: "" });
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to change password");
+    } finally { setSavingPassword(false); }
+  }
+
+  return (
+    <div className="card p-5 space-y-4">
+      <div className="flex items-center gap-2">
+        <UserCircle size={16} className="text-teal-600" />
+        <p className="font-semibold text-navy-900 text-sm">My Account</p>
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name</label>
+          <input value={nameForm.first_name} onChange={(e) => setNameForm((p) => ({ ...p, first_name: e.target.value }))} className="input-base text-sm" />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name</label>
+          <input value={nameForm.last_name} onChange={(e) => setNameForm((p) => ({ ...p, last_name: e.target.value }))} className="input-base text-sm" />
+        </div>
+      </div>
+      <button onClick={saveName} disabled={savingName} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
+        {savingName ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Name
+      </button>
+
+      <div className="pt-3 border-t border-slate-100">
+        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Email</label>
+        {emailOpen ? (
+          <div className="space-y-2">
+            <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="input-base text-sm" placeholder="new@email.com" />
+            <div className="flex items-center gap-2">
+              <button onClick={requestEmailChange} disabled={sendingEmailChange} className="btn-primary !py-1.5 !px-3 !text-xs disabled:opacity-60 flex items-center gap-1.5">
+                {sendingEmailChange ? <Loader2 size={12} className="animate-spin" /> : null} Send verification email
+              </button>
+              <button onClick={() => { setEmailOpen(false); setNewEmail(""); }} className="btn-outline !py-1.5 !px-3 !text-xs">Cancel</button>
+            </div>
+            <p className="text-[11px] text-slate-400">We'll email a confirmation link to the new address — your login stays {user?.email} until you click it.</p>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            <p className="text-sm text-navy-900">{user?.email}</p>
+            <button onClick={() => setEmailOpen(true)} className="text-xs font-semibold text-navy-600 hover:text-navy-800">Change</button>
+          </div>
+        )}
+      </div>
+
+      <div className="pt-3 border-t border-slate-100 space-y-3">
+        <p className="text-xs font-semibold text-slate-600 uppercase tracking-wide flex items-center gap-1.5"><KeyRound size={12} /> Change Password</p>
+        <input type="password" value={form.current_password} onChange={(e) => setForm((p) => ({ ...p, current_password: e.target.value }))} className="input-base text-sm" placeholder="Current password" autoComplete="current-password" />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <input type="password" value={form.new_password} onChange={(e) => setForm((p) => ({ ...p, new_password: e.target.value }))} className="input-base text-sm" placeholder="New password" autoComplete="new-password" />
+          <input type="password" value={form.confirm_password} onChange={(e) => setForm((p) => ({ ...p, confirm_password: e.target.value }))} className="input-base text-sm" placeholder="Confirm new password" autoComplete="new-password" />
+        </div>
+        <button onClick={changePassword} disabled={savingPassword} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
+          {savingPassword ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Update Password
+        </button>
+      </div>
     </div>
   );
 }
 
 function DomainsCard({ domains, onChanged }: { domains: Domain[]; onChanged: () => void }) {
   const { accessToken, currentInstitutionId } = useAuthStore();
+  const confirm = useConfirm();
   const [newDomain, setNewDomain] = useState("");
   const [adding, setAdding] = useState(false);
   const [verifying, setVerifying] = useState<string | null>(null);
@@ -158,7 +300,7 @@ function DomainsCard({ domains, onChanged }: { domains: Domain[]; onChanged: () 
   }
 
   async function remove(domainId: string) {
-    if (!confirm("Remove this domain? Students will no longer auto-join with it.")) return;
+    if (!(await confirm({ description: "Remove this domain? Students will no longer auto-join with it." }))) return;
     setRemoving(domainId);
     try {
       await api.delete(`/institutions/${currentInstitutionId}/domains/${domainId}`, accessToken!);

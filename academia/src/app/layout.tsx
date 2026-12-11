@@ -18,7 +18,7 @@ const fraunces = Fraunces({
 
 export const metadata: Metadata = {
   title: { default: "Academic Cloud | PAII", template: "%s | PAII Academic Cloud" },
-  description: "Manage your institution's professors, students, and courses on PAII Academic Cloud.",
+  description: "Manage your institution's staff, students, and courses on PAII Academic Cloud.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

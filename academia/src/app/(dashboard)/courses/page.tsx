@@ -8,6 +8,8 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
+import RequiresPartnership from "@/components/RequiresPartnership";
+import { useConfirm } from "@/components/ConfirmDialog";
 import type { InstitutionCourse, InstitutionPerson, Paginated } from "@/types";
 
 const APPROVAL_LABEL: Record<string, string> = {
@@ -24,7 +26,12 @@ function instructorName(i: { user: { email: string; profile: { first_name: strin
 }
 
 export default function CoursesPage() {
+  return <RequiresPartnership feature="Courses"><CoursesPageContent /></RequiresPartnership>;
+}
+
+function CoursesPageContent() {
   const { accessToken, currentInstitutionId } = useAuthStore();
+  const confirm = useConfirm();
 
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
@@ -77,7 +84,7 @@ export default function CoursesPage() {
     const enrollmentNote = course._count.enrollments > 0
       ? ` ${course._count.enrollments} student${course._count.enrollments === 1 ? " is" : "s are"} currently enrolled.`
       : "";
-    if (!confirm(`Delete "${course.title}"?${enrollmentNote} This can't be undone.`)) return;
+    if (!(await confirm({ description: `Delete "${course.title}"?${enrollmentNote} This can't be undone.`, danger: true }))) return;
     const courseId = course.id;
     setDeleting(courseId);
     try {
@@ -126,7 +133,7 @@ export default function CoursesPage() {
         <div className="card p-12 text-center">
           <BookOpen size={32} className="text-slate-200 mx-auto mb-3" />
           <p className="font-semibold text-slate-500">{search ? "No matches" : "No courses yet"}</p>
-          {!search && <p className="text-slate-400 text-sm mt-1">Create one, or your professors can create courses from the professors app.</p>}
+          {!search && <p className="text-slate-400 text-sm mt-1">Create one, or your staff can create courses from the professors app.</p>}
         </div>
       ) : (
         <div className="card overflow-hidden overflow-x-auto">
@@ -307,10 +314,10 @@ function CreateCourseModal({ institutionId, token, professors, onClose, onCreate
           <div>
             <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Instructor</label>
             {professors.length === 0 ? (
-              <p className="text-xs text-amber-600">Invite a professor first — a course needs an assigned instructor.</p>
+              <p className="text-xs text-amber-600">Invite a staff member first — a course needs an assigned instructor.</p>
             ) : (
               <select value={form.instructor_user_id} onChange={(e) => setForm((p) => ({ ...p, instructor_user_id: e.target.value }))} className="input-base text-sm">
-                <option value="">Select a professor…</option>
+                <option value="">Select a staff member…</option>
                 {professors.map((p) => <option key={p.user_id} value={p.user_id}>{p.first_name ? `${p.first_name} ${p.last_name ?? ""}` : p.email}</option>)}
               </select>
             )}
@@ -427,7 +434,7 @@ function ManageInstructorsModal({ course, institutionId, token, professors, onCl
         {available.length > 0 && (
           <div className="flex items-center gap-2">
             <select value={selected} onChange={(e) => setSelected(e.target.value)} className="input-base text-sm flex-1">
-              <option value="">Add a professor…</option>
+              <option value="">Add a staff member…</option>
               {available.map((p) => <option key={p.user_id} value={p.user_id}>{p.first_name ? `${p.first_name} ${p.last_name ?? ""}` : p.email}</option>)}
             </select>
             <button onClick={add} disabled={busy || !selected} className="btn-primary !py-2 !px-3 !text-xs disabled:opacity-50">
