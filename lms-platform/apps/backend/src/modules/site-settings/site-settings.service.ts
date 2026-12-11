@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { encryptSettingValue, decryptSettingValue } from "../../common/utils/settings-crypto";
 
 const PUBLIC_KEYS = [
   "site_title", "site_description", "favicon_url", "site_logo_url", "logo_height", "google_analytics_id", "lead_popup_pages",
@@ -59,7 +60,10 @@ export class SiteSettingsService {
   // actually send mail, charge cards, etc. — must never mask anything.
   async getAll(): Promise<Record<string, string>> {
     const settings = await this.prisma.siteSetting.findMany();
-    return Object.fromEntries(settings.map((s) => [s.key, s.value]));
+    return Object.fromEntries(settings.map((s) => [
+      s.key,
+      SENSITIVE_SETTING_KEYS.includes(s.key) ? decryptSettingValue(s.value) : s.value,
+    ]));
   }
 
   // What the admin `GET /site-settings` controller route actually returns —
@@ -76,10 +80,11 @@ export class SiteSettingsService {
   }
 
   async upsert(key: string, value: string) {
+    const stored = SENSITIVE_SETTING_KEYS.includes(key) ? encryptSettingValue(value) : value;
     return this.prisma.siteSetting.upsert({
       where: { key },
-      create: { key, value },
-      update: { value },
+      create: { key, value: stored },
+      update: { value: stored },
     });
   }
 
@@ -87,13 +92,15 @@ export class SiteSettingsService {
     // `value` is a required String column — callers occasionally send a number
     // (e.g. logo_height) or boolean, which Prisma rejects outright rather than
     // coercing, so normalize everything to a string here.
-    const ops = Object.entries(data).map(([key, value]) =>
-      this.prisma.siteSetting.upsert({
+    const ops = Object.entries(data).map(([key, value]) => {
+      const str = String(value);
+      const stored = SENSITIVE_SETTING_KEYS.includes(key) ? encryptSettingValue(str) : str;
+      return this.prisma.siteSetting.upsert({
         where: { key },
-        create: { key, value: String(value) },
-        update: { value: String(value) },
-      })
-    );
+        create: { key, value: stored },
+        update: { value: stored },
+      });
+    });
     return this.prisma.$transaction(ops);
   }
 
