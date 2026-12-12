@@ -1099,7 +1099,8 @@ export class AuthService {
     const {
       password_hash, email_verify_token, email_verify_token_expires_at,
       email_change_token_hash, email_change_expires_at, pending_email,
-      pending_referral_code, affiliate_profile, organization_admin, ...safe
+      pending_referral_code, affiliate_profile, organization_admin,
+      mfa_secret, mfa_backup_codes, ...safe
     } = user;
 
     // A user can hold both an affiliate_profile (sales rep) and an
