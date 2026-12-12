@@ -132,24 +132,6 @@ export class SiteSettingsService {
     };
   }
 
-  // One-time migration for the SENSITIVE_SETTING_KEYS rows that predate
-  // field-level encryption — re-saves each through upsert() so it picks up
-  // encryption, without ever returning the real value to the caller.
-  // Safe to call more than once: encryptSettingValue() on an already-"enc:v1:"
-  // value just re-encrypts it under a fresh IV, which decrypts the same.
-  async migrateSensitiveSettingsToEncrypted(): Promise<{ migrated: string[]; skipped: string[] }> {
-    const all = await this.getAll();
-    const migrated: string[] = [];
-    const skipped: string[] = [];
-    for (const key of SENSITIVE_SETTING_KEYS) {
-      const value = all[key];
-      if (!value) { skipped.push(key); continue; }
-      await this.upsert(key, value);
-      migrated.push(key);
-    }
-    return { migrated, skipped };
-  }
-
   async getPaymentSettings() {
     const keys = ["stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret", "stripe_mode"];
     const rows = await this.prisma.siteSetting.findMany({ where: { key: { in: keys } } });
