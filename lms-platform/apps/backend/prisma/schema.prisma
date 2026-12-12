@@ -2460,6 +2460,40 @@ model Page {
   @@schema("lms")
 }
 
+// Leadership & Governance roster (/leadership on the marketing site), admin-
+// managed instead of hardcoded so a person's title, photo, or responsibilities
+// can be updated without a code change. `section` groups rows into the
+// page's three tiers; `is_lead` marks the one standout per section (the
+// Founder is the lone "founder" row, the Chairman within "advisory_board",
+// the Managing Director within "executive") that renders in the larger
+// spotlight/distinguished card instead of the standard grid card.
+model LeadershipMember {
+  id               String   @id @default(uuid())
+  section          String   // "founder" | "advisory_board" | "executive"
+  is_lead          Boolean  @default(false)
+  name             String
+  title            String
+  description      String   @default("")
+  responsibilities String[] @default([])
+  image_url        String   @default("")
+  linkedin_url     String   @default("")
+  sort_order       Int      @default(0)
+  is_visible       Boolean  @default(true)
+
+  // Per-locale translations of title/description/responsibilities, e.g.
+  // { "fr": { "title": "...", "description": "...", "responsibilities": [...] } }.
+  // `name` is deliberately never translated — same reasoning as event
+  // speakers and program testimonials elsewhere in this schema.
+  translations Json @default("{}")
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@index([section])
+  @@map("leadership_members")
+  @@schema("lms")
+}
+
 model BlogPost {
   id              String    @id @default(uuid())
   slug            String    @unique

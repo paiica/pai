@@ -26,6 +26,7 @@ import { GlossaryModule } from "./modules/glossary/glossary.module";
 import { AiToolsModule } from "./modules/ai-tools/ai-tools.module";
 import { CommunityEventsModule } from "./modules/community-events/community-events.module";
 import { CareerProfilesModule } from "./modules/career-profiles/career-profiles.module";
+import { LeadershipModule } from "./modules/leadership/leadership.module";
 import { PagesModule } from "./modules/pages/pages.module";
 import { BlogPostsModule } from "./modules/blog-posts/blog-posts.module";
 import { PrepCoursesModule } from "./modules/prep-courses/prep-courses.module";
@@ -94,6 +95,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
     AiToolsModule,
     CommunityEventsModule,
     CareerProfilesModule,
+    LeadershipModule,
     PagesModule,
     BlogPostsModule,
     PrepCoursesModule,

@@ -5,7 +5,7 @@ import { LanguagesService } from "../languages/languages.service";
 import { getSupportedLanguage } from "../languages/supported-languages";
 import { hasContent, mergeTranslated, stripNonTranslatable } from "../../common/utils/translate-json";
 
-export type EntityType = "page" | "blog_post" | "nav_item" | "page_block" | "certification" | "course" | "program" | "event" | "faq" | "glossary_term" | "ai_tool_listing" | "community_event" | "career_profile";
+export type EntityType = "page" | "blog_post" | "nav_item" | "page_block" | "certification" | "course" | "program" | "event" | "faq" | "glossary_term" | "ai_tool_listing" | "community_event" | "career_profile" | "leadership_member";
 
 // Everything needed to translate one row of a given entity type: how to look
 // it up, which English fields to translate (with JSON fields pre-stripped of
@@ -84,6 +84,10 @@ export class TranslationsService {
         return { title: row.title, description: row.description, location: row.location };
       case "career_profile":
         return { role_title: row.role_title, summary: row.summary, responsibilities: row.responsibilities };
+      // name deliberately excluded — same reasoning as event speakers and
+      // program testimonials above: real people's names aren't translated.
+      case "leadership_member":
+        return { title: row.title, description: row.description, responsibilities: row.responsibilities };
     }
   }
 
@@ -153,6 +157,7 @@ export class TranslationsService {
       case "ai_tool_listing": return this.prisma.aiToolListing.findUnique({ where: { id: entityId } });
       case "community_event": return this.prisma.communityEvent.findUnique({ where: { id: entityId } });
       case "career_profile": return this.prisma.careerProfile.findUnique({ where: { id: entityId } });
+      case "leadership_member": return this.prisma.leadershipMember.findUnique({ where: { id: entityId } });
     }
   }
 
@@ -171,6 +176,7 @@ export class TranslationsService {
       case "ai_tool_listing": return this.prisma.aiToolListing.findMany();
       case "community_event": return this.prisma.communityEvent.findMany();
       case "career_profile": return this.prisma.careerProfile.findMany();
+      case "leadership_member": return this.prisma.leadershipMember.findMany();
     }
   }
 
@@ -198,6 +204,7 @@ export class TranslationsService {
       case "ai_tool_listing": await this.prisma.aiToolListing.update({ where: { id: row.id }, data: { translations: merged } }); return;
       case "community_event": await this.prisma.communityEvent.update({ where: { id: row.id }, data: { translations: merged } }); return;
       case "career_profile": await this.prisma.careerProfile.update({ where: { id: row.id }, data: { translations: merged } }); return;
+      case "leadership_member": await this.prisma.leadershipMember.update({ where: { id: row.id }, data: { translations: merged } }); return;
     }
   }
 
@@ -261,7 +268,7 @@ export class TranslationsService {
   // Skips rows that already have a non-empty translation for it (idempotent,
   // safe to re-run e.g. after a rate-limit interruption).
   async translateAllContentInto(locale: string): Promise<{ entityType: EntityType; translated: number; total: number }[]> {
-    const entityTypes: EntityType[] = ["page", "blog_post", "nav_item", "page_block", "certification", "course", "program", "event", "faq", "glossary_term", "ai_tool_listing", "community_event", "career_profile"];
+    const entityTypes: EntityType[] = ["page", "blog_post", "nav_item", "page_block", "certification", "course", "program", "event", "faq", "glossary_term", "ai_tool_listing", "community_event", "career_profile", "leadership_member"];
     const results: { entityType: EntityType; translated: number; total: number }[] = [];
     for (const entityType of entityTypes) {
       const rows = await this.findAllRows(entityType);
