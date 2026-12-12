@@ -417,6 +417,20 @@ model User {
   // correct-answer keys via the exam-admin app. super_admin always bypasses
   // this check regardless of its value (see ExamAnswerAccessGuard).
   can_view_exam_answers Boolean @default(false)
+
+  // MFA (TOTP) — opt-in, never flipped on by anything other than the user
+  // completing enrollment themselves (see AuthService.confirmMfaSetup).
+  // mfa_secret is encrypted at rest with the same field-level encryption
+  // as site_settings (see common/utils/settings-crypto.ts) and is written
+  // as soon as setup starts, but mfa_enabled only flips to true once the
+  // user has proven they can actually generate a valid code with it —
+  // never enabled on the strength of the secret existing alone.
+  mfa_enabled        Boolean   @default(false)
+  mfa_secret         String?
+  // bcrypt-hashed one-time backup codes, shown to the user once at
+  // enrollment and removed from this array as each is consumed.
+  mfa_backup_codes   String[]  @default([])
+
   last_login_at      DateTime?
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt

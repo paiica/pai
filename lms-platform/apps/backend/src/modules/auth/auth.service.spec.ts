@@ -69,10 +69,13 @@ describe("AuthService — refresh token uniqueness", () => {
   it("gives two same-instant logins distinct refresh tokens instead of colliding", async () => {
     const service = buildService();
 
-    const [first, second] = await Promise.all([
+    // The mocked user has no mfa_enabled flag set (falsy), so login() always
+    // takes the normal token-pair branch here, never the MFA-challenge one —
+    // asserting the type back down to that branch for the test.
+    const [first, second] = (await Promise.all([
       service.login({ email: "admin@example.com", password: "x" } as any),
       service.login({ email: "admin@example.com", password: "x" } as any),
-    ]);
+    ])) as { refresh_token: string }[];
 
     expect(first.refresh_token).not.toEqual(second.refresh_token);
   });

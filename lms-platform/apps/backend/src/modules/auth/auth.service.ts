@@ -23,6 +23,8 @@ import { InstitutionsService } from "../institutions/institutions.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
+import { encryptSettingValue, decryptSettingValue } from "../../common/utils/settings-crypto";
+import { generateTotpSecretBase32, generateTotpUri, verifyTotpCode, generateBackupCodes } from "../../common/utils/totp";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -263,6 +265,20 @@ export class AuthService {
       }
     }
 
+    // MFA-enabled accounts don't get real tokens from a password alone —
+    // they get a short-lived challenge token that only POST /auth/mfa/verify-login
+    // can redeem, and only with a valid TOTP or backup code. Everything
+    // above this (password check, invite-acceptance, deactivation checks)
+    // already happened, so the challenge step is purely the second factor.
+    if (user.mfa_enabled) {
+      const jti = uuidv4();
+      const mfa_challenge_token = this.jwtService.sign(
+        { sub: user.id, type: "mfa_challenge", jti },
+        { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: "5m" as any },
+      );
+      return { mfa_required: true, mfa_challenge_token };
+    }
+
     const tokens = await this.generateTokenPair(user.id, user.email, user.role, ipAddress, userAgent, dto.device_info);
 
     await this.prisma.user.update({
@@ -290,6 +306,110 @@ export class AuthService {
       user: this.sanitizeUser(user),
       ...tokens,
     };
+  }
+
+  // Starts MFA enrollment — generates a secret and stores it (encrypted),
+  // but deliberately does NOT set mfa_enabled yet. A user who starts setup
+  // and never completes it (closes the tab, scans the QR but never enters
+  // a code) stays logged in exactly as before; nothing about their login
+  // changes until confirmMfaSetup proves they can actually produce a valid
+  // code with it. Calling this again before confirming just regenerates
+  // the pending secret — safe, since nothing downstream trusts it yet.
+  async generateMfaSetup(userId: string): Promise<{ secret: string; qr_uri: string }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    const secret = generateTotpSecretBase32();
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { mfa_secret: encryptSettingValue(secret) },
+    });
+    return { secret, qr_uri: generateTotpUri(secret, user.email) };
+  }
+
+  // Completes MFA enrollment. Only this method is allowed to flip
+  // mfa_enabled to true, and only after the caller proves the secret they
+  // were given actually works — never on the strength of the secret
+  // existing alone.
+  async confirmMfaSetup(userId: string, code: string): Promise<{ backup_codes: string[] }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user?.mfa_secret) throw new BadRequestException("No MFA setup in progress — call /auth/mfa/setup first");
+    const secret = decryptSettingValue(user.mfa_secret);
+    if (!verifyTotpCode(secret, code)) throw new UnauthorizedException("Invalid verification code");
+
+    const backupCodes = generateBackupCodes();
+    const hashedCodes = await Promise.all(backupCodes.map((c) => bcrypt.hash(c, BCRYPT_ROUNDS)));
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { mfa_enabled: true, mfa_backup_codes: hashedCodes },
+    });
+    this.logger.log(`MFA enabled: ${user.email}`);
+    // Shown exactly once — there is no way to retrieve these again later,
+    // by design, the same as any other backup-code scheme.
+    return { backup_codes: backupCodes };
+  }
+
+  // Redeems the short-lived challenge token from login() for a real token
+  // pair, after checking a TOTP code or an unused backup code. A matched
+  // backup code is removed from the array so it can't be reused — the
+  // defining property of a *one-time* backup code.
+  async verifyMfaLogin(challengeToken: string, code: string, ipAddress?: string, userAgent?: string) {
+    let payload: any;
+    try {
+      payload = this.jwtService.verify(challengeToken, { secret: this.config.get<string>("jwt.accessSecret") });
+    } catch {
+      throw new UnauthorizedException("Invalid or expired MFA challenge — please log in again");
+    }
+    if (payload.type !== "mfa_challenge" || !payload.jti) throw new UnauthorizedException("Invalid challenge token");
+    await this.consumeTicketOnce(payload.jti, new Date((payload.exp ?? 0) * 1000));
+
+    const user = await this.prisma.user.findUnique({ where: { id: payload.sub }, include: { profile: true } });
+    if (!user || !user.is_active || !user.mfa_enabled || !user.mfa_secret) {
+      throw new UnauthorizedException("MFA is not active for this account");
+    }
+
+    const secret = decryptSettingValue(user.mfa_secret);
+    const cleanCode = code.replace(/\s/g, "");
+    let usedBackupCode = false;
+
+    if (!verifyTotpCode(secret, cleanCode)) {
+      // Not a valid TOTP code right now — check it against the remaining
+      // unused backup codes instead of failing outright.
+      let matchedIndex = -1;
+      for (let i = 0; i < user.mfa_backup_codes.length; i++) {
+        if (await bcrypt.compare(cleanCode.toUpperCase(), user.mfa_backup_codes[i])) { matchedIndex = i; break; }
+      }
+      if (matchedIndex === -1) throw new UnauthorizedException("Invalid verification code");
+      usedBackupCode = true;
+      const remaining = [...user.mfa_backup_codes];
+      remaining.splice(matchedIndex, 1);
+      await this.prisma.user.update({ where: { id: user.id }, data: { mfa_backup_codes: remaining } });
+    }
+
+    const tokens = await this.generateTokenPair(user.id, user.email, user.role, ipAddress, userAgent);
+    await this.prisma.user.update({ where: { id: user.id }, data: { last_login_at: new Date() } });
+    this.logger.log(`MFA login completed: ${user.email}${usedBackupCode ? " (via backup code)" : ""}`);
+    return {
+      user: this.sanitizeUser(user),
+      backup_code_used: usedBackupCode,
+      ...tokens,
+    };
+  }
+
+  // Requires the current password again — disabling MFA is itself a
+  // security-sensitive action and shouldn't be doable from a bare
+  // already-authenticated session alone (e.g. a stolen, still-valid
+  // access token) without re-proving the password.
+  async disableMfa(userId: string, password: string): Promise<{ disabled: true }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    const passwordValid = await bcrypt.compare(password, user.password_hash);
+    if (!passwordValid) throw new UnauthorizedException("Incorrect password");
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { mfa_enabled: false, mfa_secret: null, mfa_backup_codes: [] },
+    });
+    this.logger.log(`MFA disabled: ${user.email}`);
+    return { disabled: true };
   }
 
   async refreshTokens(refreshToken: string, ipAddress?: string, userAgent?: string) {

@@ -18,6 +18,9 @@ import { LoginDto } from "./dto/login.dto";
 import { RefreshTokenDto } from "./dto/refresh-token.dto";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { ResetPasswordDto } from "./dto/reset-password.dto";
+import { MfaVerifyLoginDto } from "./dto/mfa-verify-login.dto";
+import { MfaConfirmSetupDto } from "./dto/mfa-confirm-setup.dto";
+import { MfaDisableDto } from "./dto/mfa-disable.dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -45,6 +48,48 @@ export class AuthController {
   @ApiOperation({ summary: "Login and receive JWT token pair" })
   async login(@Body() dto: LoginDto, @Req() req: Request) {
     return this.authService.login(dto, req.ip, req.headers["user-agent"]);
+  }
+
+  // MFA is scoped to admin/super_admin per the Access Control & Cryptographic
+  // Standards Policy (document 19) — "staff/admin accounts" there means the
+  // PAII admin panel specifically, not every portal's login.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @Post("mfa/setup")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Start MFA enrollment — returns a TOTP secret + QR URI. Does not enable MFA until confirmed." })
+  async mfaSetup(@CurrentUser("id") userId: string) {
+    return this.authService.generateMfaSetup(userId);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @Post("mfa/confirm")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Confirm MFA enrollment with a code from the authenticator app — only this enables MFA, and returns one-time backup codes" })
+  async mfaConfirm(@CurrentUser("id") userId: string, @Body() dto: MfaConfirmSetupDto) {
+    return this.authService.confirmMfaSetup(userId, dto.code);
+  }
+
+  @Public()
+  @Post("mfa/verify-login")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: "Complete login for an MFA-enabled account using the challenge token from POST /auth/login plus a TOTP or backup code" })
+  async mfaVerifyLogin(@Body() dto: MfaVerifyLoginDto, @Req() req: Request) {
+    return this.authService.verifyMfaLogin(dto.challenge_token, dto.code, req.ip, req.headers["user-agent"]);
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @Post("mfa/disable")
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Disable MFA — requires re-entering the current password" })
+  async mfaDisable(@CurrentUser("id") userId: string, @Body() dto: MfaDisableDto) {
+    return this.authService.disableMfa(userId, dto.password);
   }
 
   @Public()
