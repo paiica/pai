@@ -14,11 +14,16 @@ type Member = {
   section: "founder" | "advisory_board" | "executive";
   is_lead: boolean;
   name: string;
+  hide_name_publicly: boolean;
   title: string;
   description: string;
   responsibilities: string[];
+  bio: string;
+  expertise_areas: string[];
   image_url: string;
   linkedin_url: string;
+  website_url: string;
+  email: string;
   sort_order: number;
   is_visible: boolean;
 };
@@ -28,11 +33,16 @@ type FormState = {
   section: Member["section"];
   is_lead: boolean;
   name: string;
+  hide_name_publicly: boolean;
   title: string;
   description: string;
   responsibilities: string;
+  bio: string;
+  expertise_areas: string;
   image_url: string;
   linkedin_url: string;
+  website_url: string;
+  email: string;
   is_visible: boolean;
 };
 
@@ -43,7 +53,11 @@ const SECTIONS: { key: Member["section"]; label: string; leadLabel: string; hint
 ];
 
 function emptyForm(section: Member["section"]): FormState {
-  return { id: null, section, is_lead: false, name: "", title: "", description: "", responsibilities: "", image_url: "", linkedin_url: "", is_visible: true };
+  return {
+    id: null, section, is_lead: false, name: "", hide_name_publicly: false, title: "", description: "",
+    responsibilities: "", bio: "", expertise_areas: "", image_url: "", linkedin_url: "", website_url: "", email: "",
+    is_visible: true,
+  };
 }
 
 function fetcher(url: string, token: string) {
@@ -113,11 +127,16 @@ export default function LeadershipPage() {
       section: member.section,
       is_lead: member.is_lead,
       name: member.name,
+      hide_name_publicly: member.hide_name_publicly,
       title: member.title,
       description: member.description,
       responsibilities: member.responsibilities.join("\n"),
+      bio: member.bio,
+      expertise_areas: member.expertise_areas.join("\n"),
       image_url: member.image_url,
       linkedin_url: member.linkedin_url,
+      website_url: member.website_url,
+      email: member.email,
       is_visible: member.is_visible,
     });
   }
@@ -146,11 +165,16 @@ export default function LeadershipPage() {
       section: form.section,
       is_lead: form.is_lead,
       name: form.name.trim(),
+      hide_name_publicly: form.hide_name_publicly,
       title: form.title.trim(),
       description: form.description.trim(),
       responsibilities: form.responsibilities.split("\n").map((s) => s.trim()).filter(Boolean),
+      bio: form.bio.trim(),
+      expertise_areas: form.expertise_areas.split("\n").map((s) => s.trim()).filter(Boolean),
       image_url: form.image_url.trim(),
       linkedin_url: form.linkedin_url.trim(),
+      website_url: form.website_url.trim(),
+      email: form.email.trim(),
       is_visible: form.is_visible,
     };
     try {
@@ -266,10 +290,15 @@ export default function LeadershipPage() {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-slate-800 truncate">{member.name}</span>
+                      <span className="text-sm font-semibold text-slate-800 truncate">{member.name || <span className="italic text-slate-400">(no name on file)</span>}</span>
                       {member.is_lead && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold text-gold-600 bg-gold-50 px-1.5 py-0.5 rounded flex-shrink-0">
                           <Star size={10} /> {leadLabel}
+                        </span>
+                      )}
+                      {member.hide_name_publicly && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded flex-shrink-0">
+                          <EyeOff size={10} /> Name hidden publicly
                         </span>
                       )}
                     </div>
@@ -319,6 +348,32 @@ export default function LeadershipPage() {
                 </div>
 
                 <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Biography (optional)</label>
+                  <textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                    className="input-base h-20 resize-none" placeholder="Leave blank until a verified biography is available" />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Areas of Expertise (optional)</label>
+                  <textarea value={form.expertise_areas} onChange={(e) => setForm({ ...form, expertise_areas: e.target.value })}
+                    className="input-base h-20 resize-none" placeholder={"One per line, e.g.\nMachine Learning\nCorporate Strategy"} />
+                  <p className="text-xs text-slate-400 mt-1.5">One area per line.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Personal Website (optional)</label>
+                    <input type="url" value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })}
+                      className="input-base" placeholder="https://..." />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Institutional Email (optional)</label>
+                    <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      className="input-base" placeholder="name@paii.ca" />
+                  </div>
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Photo</label>
                   <div className="flex items-center gap-2">
                     <input type="url" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })}
@@ -339,7 +394,7 @@ export default function LeadershipPage() {
                     className="input-base" placeholder="https://linkedin.com/in/..." />
                 </div>
 
-                <div className="flex items-center gap-6">
+                <div className="flex items-center gap-6 flex-wrap">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={form.is_lead} onChange={(e) => setForm({ ...form, is_lead: e.target.checked })}
                       className="w-4 h-4 rounded border-slate-300 text-navy-700 accent-navy-700 cursor-pointer" />
@@ -349,6 +404,11 @@ export default function LeadershipPage() {
                     <input type="checkbox" checked={form.is_visible} onChange={(e) => setForm({ ...form, is_visible: e.target.checked })}
                       className="w-4 h-4 rounded border-slate-300 text-navy-700 accent-navy-700 cursor-pointer" />
                     <span className="text-sm text-slate-700">Visible on the public page</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={form.hide_name_publicly} onChange={(e) => setForm({ ...form, hide_name_publicly: e.target.checked })}
+                      className="w-4 h-4 rounded border-slate-300 text-navy-700 accent-navy-700 cursor-pointer" />
+                    <span className="text-sm text-slate-700">Hide name from the public site (title still shows)</span>
                   </label>
                 </div>
 
