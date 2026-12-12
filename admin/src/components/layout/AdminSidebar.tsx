@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard, Users, Users2, BookOpen, Award, GraduationCap,
   ClipboardList, LogOut, Settings,
-  Paintbrush, LayoutTemplate, Navigation, ChevronDown, PanelBottom, FileText, Rss, Tag, Wrench, CalendarDays, Key, CreditCard, BarChart3, ReceiptText, Mail, ListChecks, UserCheck, DollarSign, TrendingUp, ChevronsLeft, ChevronsRight, Presentation, Building2, Magnet, Palette, Package, PieChart,
+  Paintbrush, LayoutTemplate, Navigation, ChevronDown, PanelBottom, FileText, Rss, Tag, Wrench, CalendarDays, Key, CreditCard, BarChart3, ReceiptText, Mail, ListChecks, UserCheck, DollarSign, TrendingUp, ChevronsLeft, ChevronsRight, Presentation, Building2, Magnet, Palette, Package, PieChart, ShieldCheck, Landmark,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
@@ -14,7 +14,7 @@ import { useAuthStore } from "@/store/auth.store";
 // ── Tab keys ──────────────────────────────────────────────────────────────────
 export const ADMIN_TAB_KEYS = [
   "dashboard", "applications", "exam_sessions",
-  "users", "students", "professors", "blog", "pages", "online_tools", "programs", "events", "leads",
+  "users", "students", "professors", "blog", "pages", "leadership", "online_tools", "programs", "events", "leads",
   "sales", "payments", "prep_courses", "certificates", "design", "settings",
 ] as const;
 
@@ -29,6 +29,7 @@ export const ADMIN_TAB_META: Record<AdminTabKey, { label: string; description: s
   professors:    { label: "Professors",       description: "Professor roster, courses, invitations & recommendations" },
   blog:          { label: "Blog",             description: "Blog posts" },
   pages:         { label: "Pages",            description: "Static pages" },
+  leadership:    { label: "Leadership",       description: "Leadership & Governance roster" },
   online_tools:  { label: "Online Tools",     description: "Online tools catalog" },
   programs:      { label: "Programs",         description: "Multi-course programs, curriculum, capstones & completion certificates" },
   events:        { label: "Events",           description: "Live training events, workshops & seminars" },
@@ -53,6 +54,7 @@ const NAV = [
   { href: "/blog",         label: "Blog",          icon: Rss,                         tab: "blog"           },
   { href: "/leads",        label: "Leads",         icon: Magnet,                      tab: "leads"          },
   { href: "/pages",        label: "Pages",         icon: FileText,                    tab: "pages"          },
+  { href: "/leadership",   label: "Leadership",    icon: Landmark,                    tab: "leadership"     },
   { href: "/online-tools", label: "Online Tools",  icon: Wrench,                      tab: "online_tools"   },
   { href: "/events",       label: "Events",        icon: Presentation,                tab: "events"         },
 ];
@@ -78,6 +80,7 @@ const SETTINGS_NAV = [
   { href: "/settings",          label: "General",  icon: Settings     },
   { href: "/settings/apis",     label: "APIs",     icon: Key          },
   { href: "/settings/currency", label: "Currency", icon: DollarSign   },
+  { href: "/settings/security", label: "Security", icon: ShieldCheck  },
 ];
 
 const COURSE_NAV = [
