@@ -9,6 +9,7 @@ interface UserProfile {
   email: string;
   role: "super_admin" | "admin";
   admin_tabs?: string[];
+  mfa_enabled?: boolean;
   profile?: {
     first_name: string;
     last_name: string;
@@ -25,7 +26,8 @@ interface AuthState {
   _hasHydrated: boolean;
 
   setHasHydrated: (v: boolean) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ mfaRequired: true; challengeToken: string } | { mfaRequired: false }>;
+  verifyMfaLogin: (challengeToken: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshTokens: () => Promise<boolean>;
   fetchMe: () => Promise<void>;
@@ -47,11 +49,49 @@ export const useAuthStore = create<AuthState>()(
         try {
           const data = await api.post<{
             data: {
+              mfa_required?: boolean;
+              mfa_challenge_token?: string;
+              user?: { id: string; email: string; role: string; profile?: UserProfile["profile"] };
+              access_token?: string;
+              refresh_token?: string;
+            };
+          }>("/auth/login", { email, password });
+
+          if (data.data.mfa_required) {
+            return { mfaRequired: true, challengeToken: data.data.mfa_challenge_token! };
+          }
+
+          const { user, access_token, refresh_token } = data.data as {
+            user: { id: string; email: string; role: string; profile?: UserProfile["profile"] };
+            access_token: string;
+            refresh_token: string;
+          };
+
+          if (user.role !== "admin" && user.role !== "super_admin") {
+            throw new Error("Access denied. This portal is for administrators only.");
+          }
+
+          set({
+            user: user as UserProfile,
+            accessToken: access_token,
+            refreshToken: refresh_token,
+          });
+          return { mfaRequired: false };
+        } finally {
+          set({ isLoading: false });
+        }
+      },
+
+      verifyMfaLogin: async (challengeToken, code) => {
+        set({ isLoading: true });
+        try {
+          const data = await api.post<{
+            data: {
               user: { id: string; email: string; role: string; profile?: UserProfile["profile"] };
               access_token: string;
               refresh_token: string;
             };
-          }>("/auth/login", { email, password });
+          }>("/auth/mfa/verify-login", { challenge_token: challengeToken, code });
 
           const { user, access_token, refresh_token } = data.data;
 
