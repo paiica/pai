@@ -7,11 +7,16 @@ type LeadershipMemberDto = {
   section?: string;
   is_lead?: boolean;
   name?: string;
+  hide_name_publicly?: boolean;
   title?: string;
   description?: string;
   responsibilities?: string[];
+  bio?: string;
+  expertise_areas?: string[];
   image_url?: string;
   linkedin_url?: string;
+  website_url?: string;
+  email?: string;
   sort_order?: number;
   is_visible?: boolean;
 };
@@ -28,7 +33,12 @@ export class LeadershipService {
       where: { is_visible: true },
       orderBy: [{ section: "asc" }, { is_lead: "desc" }, { sort_order: "asc" }],
     });
-    return localizeMany(rows, lang, ["title", "description", "responsibilities"]);
+    // hide_name_publicly keeps the real name in the database (and in every
+    // admin-only response below) while blanking it only in what the public
+    // marketing site receives — distinct from is_visible, which hides the
+    // whole row instead of just the name.
+    const publicRows = rows.map((row) => (row.hide_name_publicly ? { ...row, name: "" } : row));
+    return localizeMany(publicRows, lang, ["title", "description", "responsibilities", "bio", "expertise_areas"]);
   }
 
   getAll() {

@@ -2472,11 +2472,19 @@ model LeadershipMember {
   section          String   // "founder" | "advisory_board" | "executive"
   is_lead          Boolean  @default(false)
   name             String
+  // When true, the public API blanks `name` in its response while the real
+  // value stays intact here for admin management — distinct from
+  // `is_visible`, which hides the whole row instead of just the name.
+  hide_name_publicly Boolean @default(false)
   title            String
   description      String   @default("")
   responsibilities String[] @default([])
+  bio              String   @default("")
+  expertise_areas  String[] @default([])
   image_url        String   @default("")
   linkedin_url     String   @default("")
+  website_url      String   @default("")
+  email            String   @default("")
   sort_order       Int      @default(0)
   is_visible       Boolean  @default(true)
 

@@ -87,7 +87,7 @@ export class TranslationsService {
       // name deliberately excluded — same reasoning as event speakers and
       // program testimonials above: real people's names aren't translated.
       case "leadership_member":
-        return { title: row.title, description: row.description, responsibilities: row.responsibilities };
+        return { title: row.title, description: row.description, responsibilities: row.responsibilities, bio: row.bio, expertise_areas: row.expertise_areas };
     }
   }
 
