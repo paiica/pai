@@ -3,7 +3,6 @@ import { getLocale } from "next-intl/server";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { ArrowRight } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import LeadershipProfileCard from "@/components/sections/LeadershipProfileCard";
 import { initialsFor, type LeadershipMember } from "@/data/leadership";
@@ -51,7 +50,10 @@ function toMember(row: RosterRow): LeadershipMember {
     title: row.title,
     description: row.description,
     responsibilities: row.responsibilities,
-    initials: initialsFor(row.name),
+    // Falls back to the title's initials when a name is blank (e.g. the
+    // Founder & President, whose name is withheld from public display) —
+    // otherwise the avatar would render an empty circle.
+    initials: initialsFor(row.name) || initialsFor(row.title),
     imageUrl: row.image_url || undefined,
     linkedin: row.linkedin_url || undefined,
   };
@@ -61,10 +63,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
   return {
-    title: cms?.title ?? "Leadership & Governance | PAII",
+    title: cms?.title ?? "PAII Leadership & Governance | Professional Artificial Intelligence Institute",
     description:
       cms?.meta_description ??
-      "PAII's Founder & President, International Advisory Board, and Executive Leadership Team — and how our governance structure is built.",
+      "Meet the leadership and International Advisory Board of the Professional Artificial Intelligence Institute (PAII), advancing AI education, professional certification, research and global innovation.",
   };
 }
 
@@ -94,10 +96,8 @@ export default async function LeadershipPage() {
                 Leadership &amp; Governance
               </h1>
               <p className="text-lg text-white max-w-2xl mx-auto">
-                PAII brings together distinguished leaders, academics, researchers and industry professionals to advance
-                artificial intelligence education, professional certification, research and innovation worldwide. Our
-                governance and leadership structure combines independent strategic guidance with experienced executive
-                management to support PAII&apos;s international mission.
+                Leadership, expertise and global perspectives advancing artificial intelligence education and professional
+                excellence.
               </p>
             </div>
           </section>
@@ -124,9 +124,11 @@ export default async function LeadershipPage() {
                     <span className="badge-teal mb-4">Strategic Guidance</span>
                     <h2 className="section-title mb-5">International Advisory Board</h2>
                     <p className="section-subtitle max-w-2xl mx-auto">
-                      Our International Advisory Board brings together experienced professionals and thought leaders who
-                      provide strategic guidance, academic insight, industry expertise and international perspectives to
-                      support PAII&apos;s development and global ambitions.
+                      PAII&apos;s International Advisory Board brings together distinguished professionals, academics,
+                      researchers and international business leaders who contribute strategic insight, professional
+                      expertise and global perspectives to the Institute&apos;s development. The Board provides independent
+                      advice and recommendations across artificial intelligence research, professional certification,
+                      academic quality, industry partnerships and international expansion.
                     </p>
                   </div>
 
@@ -153,9 +155,10 @@ export default async function LeadershipPage() {
                     <span className="badge-teal mb-4">Executive Management</span>
                     <h2 className="section-title mb-5">Executive Leadership Team</h2>
                     <p className="section-subtitle max-w-2xl mx-auto">
-                      Our Executive Leadership Team is responsible for translating PAII&apos;s vision into action, overseeing
-                      institutional operations, advancing educational excellence, developing technology and driving
-                      international growth.
+                      PAII&apos;s Executive Leadership Team is responsible for translating the Institute&apos;s vision and
+                      strategic priorities into operational results — overseeing institutional management, academic and
+                      certification development, organizational operations, technology infrastructure and international
+                      regional expansion.
                     </p>
                   </div>
 
@@ -174,23 +177,56 @@ export default async function LeadershipPage() {
               </section>
             )}
 
-            {/* Governance clarification — the Advisory Board is strategic, not a corporate board */}
+            {/* Organizational structure visualization */}
             <section className="section-padding bg-sand-100">
-              <div className="container-md text-center">
-                <span className="badge-teal mb-4">Governance Structure</span>
-                <h2 className="section-title mb-5">Advice Is Separate From Authority</h2>
-                <p className="text-ink-900 max-w-2xl mx-auto mb-10 leading-relaxed">
-                  The International Advisory Board provides strategic and professional advice — it is not a corporate
-                  Board of Directors and holds no executive management authority. PAII&apos;s Founder &amp; President
-                  holds the Institute&apos;s senior-most institutional leadership position, with the Managing Director
-                  overseeing day-to-day executive management. See our{" "}
-                  <Link href="/board-of-directors" className="text-ink-900 font-semibold underline">Board of Directors</Link> and{" "}
-                  <Link href="/accreditation" className="text-ink-900 font-semibold underline">Accreditation</Link> pages for
-                  how PAII&apos;s corporate governance and exam-content independence are structured.
+              <div className="container-md">
+                <div className="text-center mb-12">
+                  <span className="badge-teal mb-4">Organizational Structure</span>
+                  <h2 className="section-title mb-5">Advice Is Separate From Authority</h2>
+                  <p className="section-subtitle max-w-2xl mx-auto">
+                    The International Advisory Board provides strategic and professional advice. It is not a statutory
+                    corporate Board of Directors and does not have executive management authority, ownership rights, or
+                    binding decision-making powers.
+                  </p>
+                </div>
+
+                <div className="flex flex-col items-center gap-3">
+                  <div className="card-base px-8 py-4 text-center border-2 border-ink-900">
+                    <div className="text-xs font-bold uppercase tracking-widest text-teal-700 mb-1">Founder &amp; President</div>
+                    <div className="text-sm text-ink-900/70">Highest institutional leadership position</div>
+                  </div>
+                  <div className="w-px h-8 bg-sand-300" />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
+                    <div className="card-base p-5 text-center">
+                      <div className="text-xs font-bold uppercase tracking-widest text-teal-700 mb-2">International Advisory Board</div>
+                      <div className="text-sm text-ink-900 font-semibold mb-1">Chairman: Elias Gbeily</div>
+                      <div className="text-xs text-ink-900/70">Strategic, academic &amp; international advice — advisory only</div>
+                    </div>
+                    <div className="card-base p-5 text-center">
+                      <div className="text-xs font-bold uppercase tracking-widest text-teal-700 mb-2">Executive Leadership Team</div>
+                      <div className="text-sm text-ink-900 font-semibold mb-1">Managing Director: Zahid Hussain</div>
+                      <div className="text-xs text-ink-900/70">Day-to-day operational &amp; organizational management</div>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-center text-ink-900/70 text-sm max-w-2xl mx-auto mt-10 leading-relaxed">
+                  The Advisory Board advises the Founder &amp; President and the Institute; it is not a subordinate
+                  operational department of the Managing Director, nor does the Managing Director direct its work. See our{" "}
+                  <Link href="/accreditation" className="font-semibold underline">Accreditation</Link> page for how PAII&apos;s
+                  exam-content independence is structured separately from both.
                 </p>
-                <Link href="/board-of-directors" className="btn-primary !py-4 !px-8 !text-base">
-                  See Our Board of Directors <ArrowRight size={16} />
-                </Link>
+              </div>
+            </section>
+
+            {/* Closing institutional statement */}
+            <section className="section-padding bg-white text-center">
+              <div className="container-md">
+                <p className="text-ink-900 max-w-2xl mx-auto leading-relaxed">
+                  PAII&apos;s leadership structure reflects an institution built for international reach: independent
+                  strategic counsel from a global Advisory Board, paired with accountable executive management — both in
+                  service of a single, clearly stated institutional vision.
+                </p>
               </div>
             </section>
           </>

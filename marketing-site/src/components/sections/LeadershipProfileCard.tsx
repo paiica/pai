@@ -43,8 +43,17 @@ export default function LeadershipProfileCard({ member, variant = "standard" }: 
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
           <Avatar member={member} size="w-24 h-24 text-2xl" tone="dark" />
           <div className="flex-1">
-            <span className="badge-dark mb-3">{member.title}</span>
-            <h3 className="font-display font-black text-white text-2xl sm:text-3xl mb-1">{member.name}</h3>
+            {member.name ? (
+              <>
+                <span className="badge-dark mb-3">{member.title}</span>
+                <h3 className="font-display font-black text-white text-2xl sm:text-3xl mb-1">{member.name}</h3>
+              </>
+            ) : (
+              // No individual name on file (or withheld from public display) —
+              // the title itself carries the heading instead of floating a
+              // small badge above an empty line.
+              <h3 className="font-display font-black text-white text-2xl sm:text-3xl mb-1">{member.title}</h3>
+            )}
             <p className="text-white/90 leading-relaxed max-w-2xl mt-4">{member.description}</p>
             {member.linkedin && (
               <a
