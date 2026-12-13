@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { ChevronDown, Menu, X, Search } from "lucide-react";
@@ -33,6 +33,12 @@ export default function NavbarClient({
   const [scrolled,   setScrolled]   = useState(false);
   const pathname   = usePathname();
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // One ref per top-level trigger, so an open grouped mega-menu can be
+  // measured against *its own* trigger's position rather than always
+  // rendered flush to the left edge — see panelLeft below.
+  const triggerRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const panelRef     = useRef<HTMLDivElement>(null);
+  const [panelLeft, setPanelLeft] = useState<number | null>(null);
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 8);
@@ -42,8 +48,69 @@ export default function NavbarClient({
 
   useEffect(() => { setMobileOpen(false); setOpenId(null); setMobileOpenId(null); }, [pathname]);
 
-  const openDropdown  = (id: string) => { if (closeTimer.current) clearTimeout(closeTimer.current); setOpenId(id); };
-  const closeDropdown = ()           => { closeTimer.current = setTimeout(() => setOpenId(null), 120); };
+  // Some panels are simply wider than the gap to the next trigger (the
+  // Certifications category grid + resource sidebar runs ~800px; Events'
+  // second column runs past its neighbor). Anchoring under the trigger
+  // (panelLeft above) isn't enough on its own in those cases — reaching the
+  // far side of a wide panel still means crossing the next trigger's own
+  // hover zone first. Rather than instantly handing control to whichever
+  // trigger the cursor is currently over, switching to a *different* item
+  // while one is already open goes through a short dwell — the same "hover
+  // intent" buffer real mega-menus use — so a pass-through on the way to the
+  // open panel's own content doesn't hijack it.
+  const openTimer     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingOpenId = useRef<string | null>(null);
+
+  const openDropdown = (id: string) => {
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    if (openId === null || openId === id) {
+      if (openTimer.current) { clearTimeout(openTimer.current); openTimer.current = null; pendingOpenId.current = null; }
+      setOpenId(id);
+      return;
+    }
+    if (pendingOpenId.current === id) return;
+    if (openTimer.current) clearTimeout(openTimer.current);
+    pendingOpenId.current = id;
+    openTimer.current = setTimeout(() => { setOpenId(id); openTimer.current = null; pendingOpenId.current = null; }, 180);
+  };
+  const closeDropdown = () => { closeTimer.current = setTimeout(() => setOpenId(null), 120); };
+  // A brief graze over a trigger that never actually got its turn shouldn't
+  // leave a time-bomb that flips the menu after the cursor has moved on.
+  const cancelPendingOpen = (id: string) => {
+    if (pendingOpenId.current === id && openTimer.current) {
+      clearTimeout(openTimer.current);
+      openTimer.current = null;
+      pendingOpenId.current = null;
+    }
+  };
+
+  // Anchors a grouped mega-menu under its own trigger instead of always
+  // pinning it to the left edge of the screen. A trigger on the right half
+  // of the bar (e.g. "About PAII") used to open a panel rendered hundreds of
+  // pixels away — crossing that gap meant crossing every sibling trigger's
+  // own hover zone first, which reassigned the open menu before the cursor
+  // ever arrived. Anchoring under the real trigger, then nudging left only
+  // as far as needed to stay on-screen, keeps the gap near zero for every
+  // item instead of only the ones that happened to sit on the left.
+  useLayoutEffect(() => {
+    if (!openId) { setPanelLeft(null); return; }
+    const recompute = () => {
+      const trigger = triggerRefs.current[openId];
+      const panel = panelRef.current;
+      if (!trigger || !panel) return;
+      const tRect = trigger.getBoundingClientRect();
+      const margin = 16;
+      const panelWidth = panel.offsetWidth || tRect.width;
+      let left = tRect.left;
+      if (left + panelWidth > window.innerWidth - margin) {
+        left = Math.max(margin, window.innerWidth - margin - panelWidth);
+      }
+      setPanelLeft(left);
+    };
+    recompute();
+    window.addEventListener("resize", recompute);
+    return () => window.removeEventListener("resize", recompute);
+  }, [openId]);
 
   return (
     <header className={cn(
@@ -60,7 +127,13 @@ export default function NavbarClient({
               const isGrouped = !isCertifications && item.children.some((c) => c.group_label);
               const hasDropdown = isCertifications ? certCategories.length > 0 : item.children.length > 0;
               return hasDropdown ? (
-                <div key={item.id} className="relative" onMouseEnter={() => openDropdown(item.id)} onMouseLeave={closeDropdown}>
+                <div
+                  key={item.id}
+                  ref={(el) => { triggerRefs.current[item.id] = el; }}
+                  className="relative"
+                  onMouseEnter={() => openDropdown(item.id)}
+                  onMouseLeave={() => { closeDropdown(); cancelPendingOpen(item.id); }}
+                >
                   <button className={cn(
                     "flex items-center gap-1 px-4 py-2 text-[13.5px] font-bold transition-colors border-b-2 h-14 hover:bg-teal-100",
                     pathname.startsWith(item.href) ? "text-ink-900 border-ink-900" : "text-ink-900 border-transparent"
@@ -69,23 +142,21 @@ export default function NavbarClient({
                     <ChevronDown size={13} className={cn("text-ink-900 transition-transform", openId === item.id && "rotate-180")} />
                   </button>
                   {openId === item.id && isGrouped && (
-                    // position: fixed, not absolute — a grouped mega-menu's width
-                    // (several hundred px) has no reliable relationship to where its
-                    // trigger link happens to sit in the bar, so anchoring to the
-                    // trigger (start-0 or end-0) runs it off one edge or the other
-                    // depending on the item's position. Positioning it relative to
-                    // the viewport instead, spanning the header's own width and
-                    // centered like the rest of the nav content, always fits.
+                    // Anchored under this item's own trigger (measured in the
+                    // useLayoutEffect above), nudged left only as far as needed
+                    // to stay on-screen — not pinned to the left edge regardless
+                    // of trigger position. Keeping the panel close to the cursor
+                    // is what keeps the hover gap small enough to cross reliably;
+                    // see the comment on panelLeft's effect for why that matters.
                     <div
-                      className="fixed start-0 end-0 mt-0 flex justify-center px-4"
-                      style={{ top: "var(--header-height, 88px)" }}
+                      ref={panelRef}
+                      className="fixed mt-0"
+                      style={{ top: "var(--header-height, 88px)", left: panelLeft ?? 0, visibility: panelLeft === null ? "hidden" : "visible" }}
                       onMouseEnter={() => openDropdown(item.id)}
                       onMouseLeave={closeDropdown}
                     >
-                      <div className="max-w-[1400px] w-full flex justify-start">
-                        <div className="bg-white rounded-xl shadow-card-hover border border-sand-300 overflow-hidden">
-                          <GroupedMegaMenu children={item.children} />
-                        </div>
+                      <div className="bg-white rounded-xl shadow-card-hover border border-sand-300 overflow-hidden">
+                        <GroupedMegaMenu children={item.children} />
                       </div>
                     </div>
                   )}
