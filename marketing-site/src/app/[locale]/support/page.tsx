@@ -6,6 +6,7 @@ import SupportForm from "./SupportForm";
 import { Mail, Clock, HelpCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -34,7 +35,9 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SupportPage() {
   const locale = await getLocale();
   const t = await getTranslations("SupportPage");
+  const tc = await getTranslations("Common");
   const cms = await getCmsPage(locale);
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: t("badge") }];
 
   return (
     <>
@@ -42,10 +45,11 @@ export default async function SupportPage() {
       <main>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5 justify-center">{t("badge")}</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
                 {t("heroHeading")}

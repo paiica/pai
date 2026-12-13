@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import LeadershipProfileCard from "@/components/sections/LeadershipProfileCard";
 import { getRoster, toMember } from "@/data/leadership";
 
@@ -36,6 +37,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function LeadershipPage() {
   const locale = await getLocale();
   const [cms, roster] = await Promise.all([getCmsPage(locale), getRoster(locale)]);
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "Leadership & Governance" }];
 
   const founder = roster.find((m) => m.section === "founder");
   const executiveTeam = roster.filter((m) => m.section === "executive");
@@ -48,10 +51,11 @@ export default async function LeadershipPage() {
       <Navbar />
       <main>
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-24 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5">Leadership &amp; Governance</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
                 Leadership &amp; Governance

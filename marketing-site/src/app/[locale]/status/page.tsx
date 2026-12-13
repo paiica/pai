@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { CheckCircle2, AlertTriangle, XCircle } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -31,6 +33,8 @@ export const metadata: Metadata = {
 };
 
 export default async function StatusPage() {
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "System Status" }];
   const { components, incidents } = await getStatus();
   const overall = components.some((c) => c.status === "outage")
     ? "outage"
@@ -45,6 +49,9 @@ export default async function StatusPage() {
       <main>
         <section className="pb-20 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <div className="container-md relative text-center">
+            <div className="flex justify-center">
+              <Breadcrumbs items={breadcrumb} />
+            </div>
             <span className="badge-dark mb-5">System Status</span>
             <div className={`flex items-center justify-center gap-2 text-2xl sm:text-3xl font-display font-black text-white mb-3`}>
               <OverallIcon size={28} className={STATUS_META[overall].className} />

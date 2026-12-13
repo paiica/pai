@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { PRESENTATIONS } from "./data";
 import { GraduationCap, Users, TrendingUp, ArrowRight, PlayCircle } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 
 const ICONS: Record<string, React.ComponentType<any>> = {
   "student-guide": GraduationCap,
@@ -40,6 +41,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PresentationsPage() {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "Presentations" }];
 
   return (
     <>
@@ -47,10 +50,11 @@ export default async function PresentationsPage() {
       <main>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5 justify-center">Presentations</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
                 PAII Presentation Library

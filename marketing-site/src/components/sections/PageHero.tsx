@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import Breadcrumbs, { type BreadcrumbItem } from "@/components/layout/Breadcrumbs";
 
 export type PageHeroProps = {
   hero_badge?: string;
@@ -12,6 +13,10 @@ export type PageHeroProps = {
   hero_overlay?: boolean;
   hero_cta_label?: string;
   hero_cta_href?: string;
+  // Not a CMS field — passed by the page itself (its own title, known
+  // server-side regardless of what the CMS row has filled in), so it
+  // still renders even when hero_headline/hero_image_url are both empty.
+  breadcrumb?: BreadcrumbItem[];
 };
 
 const ALIGN_CLASSES: Record<string, string> = {
@@ -29,15 +34,16 @@ const ALIGN_CLASSES: Record<string, string> = {
 export default function PageHero({
   hero_badge, hero_headline, hero_subheadline, hero_align = "center",
   hero_image_url, hero_image_position, hero_image_zoom, hero_overlay,
-  hero_cta_label, hero_cta_href,
+  hero_cta_label, hero_cta_href, breadcrumb,
 }: PageHeroProps) {
-  if (!hero_headline?.trim() && !hero_image_url?.trim()) return null;
+  const hasHero = !!(hero_headline?.trim() || hero_image_url?.trim());
+  if (!hasHero && !breadcrumb?.length) return null;
 
   const alignClass = ALIGN_CLASSES[hero_align] ?? ALIGN_CLASSES.center;
 
   return (
     <section
-      className={cn("pb-24 relative overflow-hidden", !hero_image_url && "bg-hero-dark")}
+      className={cn("relative overflow-hidden", hasHero ? "pb-24" : "pb-8", !hero_image_url && "bg-hero-dark")}
       style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}
     >
       {hero_image_url && (
@@ -56,20 +62,23 @@ export default function PageHero({
       )}
 
       <div className="container-lg relative">
-        <div className={cn("max-w-2xl", alignClass)}>
-          {hero_badge?.trim() && <span className="badge-dark mb-5">{hero_badge}</span>}
-          <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
-            {hero_headline}
-          </h1>
-          {hero_subheadline?.trim() && (
-            <p className="text-lg text-white">{hero_subheadline}</p>
-          )}
-          {hero_cta_label?.trim() && hero_cta_href?.trim() && (
-            <Link href={hero_cta_href} className="btn-primary mt-7">
-              {hero_cta_label}
-            </Link>
-          )}
-        </div>
+        {breadcrumb && breadcrumb.length > 0 && <Breadcrumbs items={breadcrumb} />}
+        {hasHero && (
+          <div className={cn("max-w-2xl", alignClass)}>
+            {hero_badge?.trim() && <span className="badge-dark mb-5">{hero_badge}</span>}
+            <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
+              {hero_headline}
+            </h1>
+            {hero_subheadline?.trim() && (
+              <p className="text-lg text-white">{hero_subheadline}</p>
+            )}
+            {hero_cta_label?.trim() && hero_cta_href?.trim() && (
+              <Link href={hero_cta_href} className="btn-primary mt-7">
+                {hero_cta_label}
+              </Link>
+            )}
+          </div>
+        )}
       </div>
     </section>
   );

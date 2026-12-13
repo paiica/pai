@@ -5,6 +5,7 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ShareButtons from "./ShareButtons";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { Calendar, Clock, ArrowLeft, Tag } from "lucide-react";
 import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
@@ -55,9 +56,11 @@ function formatDate(dateStr: string | null) {
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const locale = await getLocale();
   const t = await getTranslations("BlogPage");
+  const tc = await getTranslations("Common");
   const { slug } = await params;
   const post = await getPost(slug, locale);
   if (!post) notFound();
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: t("badge"), href: "/blog" }, { label: post.title }];
 
   const postUrl = `${SITE_URL}/blog/${post.slug}`;
 
@@ -82,6 +85,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         {/* Hero */}
         <div className="pb-10 bg-hero-dark" style={{ paddingTop: "calc(var(--header-height, 88px) + 32px)" }}>
           <div className="container-md text-center">
+            <div className="flex justify-center">
+              <Breadcrumbs items={breadcrumb} />
+            </div>
             {post.category && (
               <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-white/10 text-white mb-4">
                 {post.category}

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import EventRegisterForm from "./EventRegisterForm";
 import SpeakerCard from "./SpeakerCard";
 import { Calendar, Globe, MapPin } from "lucide-react";
@@ -89,6 +91,9 @@ export default async function EventDetailPage({
   const currency = await getCurrencyCookie();
   const event = await getEvent(slug, locale, currency);
   if (!event) notFound();
+  const tc = await getTranslations("Common");
+  const te = await getTranslations("EventsPage");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: te("eventsBadge"), href: "/events" }, { label: event.title }];
 
   const resolved = event.resolved_price;
   const price = resolved ? resolved.price : Number(event.price);
@@ -105,6 +110,7 @@ export default async function EventDetailPage({
         {/* Hero */}
         <div className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 32px)" }}>
           <div className="container-md relative">
+            <Breadcrumbs items={breadcrumb} />
             <div className="flex items-center gap-2 mb-4 flex-wrap">
               {event.event_nature && (
                 <span className="text-xs font-bold px-3 py-1 rounded-full bg-white/10 text-white">

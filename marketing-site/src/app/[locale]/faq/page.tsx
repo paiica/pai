@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PageBlocks from "@/components/blocks/PageBlocks";
 import CategorizedFaqAccordion from "@/components/faq/CategorizedFaqAccordion";
 
@@ -105,6 +106,8 @@ function stripLinks(text: string): string {
 export default async function FAQPage() {
   const locale = await getLocale();
   const t = await getTranslations("FaqPage");
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: t("badge") }];
   const [cms, faqGroups] = await Promise.all([getCmsPage(locale), getFaqGroups(locale)]);
 
   const faqJsonLd = faqGroups.length > 0 ? {
@@ -129,10 +132,11 @@ export default async function FAQPage() {
       <main>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-20 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5">{t("badge")}</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">{t("heroHeading")}</h1>
               <p className="text-lg text-white max-w-xl mx-auto">

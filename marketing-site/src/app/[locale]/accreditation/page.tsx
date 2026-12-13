@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ShieldCheck, ClipboardList, Gauge, RefreshCw, ArrowRight, CheckCircle2 } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -46,16 +47,19 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AccreditationPage() {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "Accreditation" }];
 
   return (
     <>
       <Navbar />
       <main>
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-24 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5">Accreditation</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
                 Standards-Aligned, Not Self-Proclaimed

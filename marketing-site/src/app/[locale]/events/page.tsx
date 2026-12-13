@@ -4,6 +4,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import EventsGrid from "./EventsGrid";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 
 type EventListItem = {
@@ -56,6 +57,8 @@ async function getEvents(locale: string, currency?: string): Promise<EventListIt
 export default async function EventsPage() {
   const locale = await getLocale();
   const t = await getTranslations("EventsPage");
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: t("eventsBadge") }];
   const currency = await getCurrencyCookie();
   const events = await getEvents(locale, currency);
   const cms = await getCmsPage(locale);
@@ -66,10 +69,11 @@ export default async function EventsPage() {
       <main>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5">{t("eventsBadge")}</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">{t("heroHeading")}</h1>
               <p className="text-lg text-white max-w-xl mx-auto">

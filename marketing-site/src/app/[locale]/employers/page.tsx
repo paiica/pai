@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -8,6 +8,7 @@ import {
   Building2, Users2, ArrowRight, CheckCircle2, ClipboardList, Award,
 } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import InquiryForm from "@/components/InquiryForm";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -58,6 +59,8 @@ const JOURNEY = [
 export default async function EmployersPage() {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "Employers & Job Seekers" }];
 
   return (
     <>
@@ -65,10 +68,11 @@ export default async function EmployersPage() {
       <main>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
-          <PageHero {...cms} />
+          <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (
           <section className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
+              <Breadcrumbs items={breadcrumb} />
               <span className="badge-dark mb-5 justify-center">Employers & Job Seekers</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5 leading-[1.1]">
                 The Credential That Connects<br />Talent and Employers

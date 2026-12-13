@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PageBlocks from "@/components/blocks/PageBlocks";
 
 type CMSPage = PageHeroProps & {
@@ -48,14 +49,17 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
   const { slug } = await params;
   const page = await getPage(slug, locale);
   if (!page) notFound();
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: page.title }];
 
   return (
     <>
       <Navbar />
       {page.hero_enabled ? (
-        <PageHero {...page} />
+        <PageHero {...page} breadcrumb={breadcrumb} />
       ) : (
         <div className="container-md" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
+          <Breadcrumbs items={breadcrumb} variant="light" />
           <h1 className="text-4xl font-display font-black text-ink-900 mb-10">{page.title}</h1>
         </div>
       )}

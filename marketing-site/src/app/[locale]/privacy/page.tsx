@@ -1,9 +1,10 @@
 ﻿import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
+import Breadcrumbs from "@/components/layout/Breadcrumbs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -41,13 +42,16 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function PrivacyPage() {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
+  const tc = await getTranslations("Common");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "Privacy Policy" }];
 
   return (
     <>
       <Navbar />
-      {cms?.hero_enabled && <PageHero {...cms} />}
+      {cms?.hero_enabled && <PageHero {...cms} breadcrumb={breadcrumb} />}
       <main className="pb-20 bg-white" style={cms?.hero_enabled ? undefined : { paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
         <div className="container-md">
+          {!cms?.hero_enabled && <Breadcrumbs items={breadcrumb} variant="light" />}
           {cms?.content ? (
             <div
               className="prose prose-slate max-w-none text-sm leading-relaxed"
