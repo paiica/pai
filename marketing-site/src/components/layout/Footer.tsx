@@ -54,6 +54,8 @@ function getDefaultColumns(t: TFunc): FooterColumn[] {
         { label: t("linkVolumePricing"), href: "/corporate#pricing" },
         { label: t("linkEducatorProgram"), href: "/educator" },
         { label: t("linkBecomeAffiliate"), href: "https://sales.paii.ca" },
+        { label: "For Institutions", href: "/institutions" },
+        { label: "For Employers", href: "/employers" },
       ],
     },
   ];
