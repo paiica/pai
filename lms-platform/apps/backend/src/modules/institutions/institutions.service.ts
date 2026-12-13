@@ -940,13 +940,21 @@ export class InstitutionsService {
     return this.prisma.seatPriceTier.update({ where: { id }, data: dto });
   }
 
-  // Lowest-matching tier by seat count — throws if the count falls below
-  // every configured tier's minimum (e.g. buying fewer than the smallest
-  // tier's floor), since there's no price to charge in that case.
-  async resolveSeatPrice(seatCount: number): Promise<number> {
+  // Tier is resolved against the CUMULATIVE total (existingSeats + this
+  // purchase), not just the size of today's order — an institution topping
+  // up from 80 to 110 seats should get the 101+ volume rate on those new
+  // seats, the same rate they'd get buying 110 outright, rather than being
+  // stuck at the 10-100 rate just because this particular top-up is small.
+  // This only prices the NEW seats; it never retroactively reprices seats
+  // already bought at a previous (possibly higher) rate. Throws if the
+  // cumulative total falls below every configured tier's minimum (e.g. a
+  // first purchase smaller than the smallest tier's floor), since there's
+  // no price to charge in that case.
+  async resolveSeatPrice(seatCount: number, existingSeats = 0): Promise<number> {
     const tiers = await this.prisma.seatPriceTier.findMany({ orderBy: { min_seats: "asc" } });
-    const match = tiers.find((t) => seatCount >= t.min_seats && (t.max_seats == null || seatCount <= t.max_seats));
-    if (!match) throw new BadRequestException(`No pricing tier covers ${seatCount} seats — the minimum purchase is ${tiers[0]?.min_seats ?? "N/A"} seats.`);
+    const cumulative = existingSeats + seatCount;
+    const match = tiers.find((t) => cumulative >= t.min_seats && (t.max_seats == null || cumulative <= t.max_seats));
+    if (!match) throw new BadRequestException(`No pricing tier covers ${cumulative} seats — the minimum purchase is ${tiers[0]?.min_seats ?? "N/A"} seats.`);
     return Number(match.price_per_seat);
   }
 

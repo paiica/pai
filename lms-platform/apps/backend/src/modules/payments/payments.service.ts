@@ -704,7 +704,10 @@ export class PaymentsService {
     if (!institution) throw new NotFoundException("Institution not found");
     if (!institution.has_access_pass) throw new BadRequestException("Access Pass isn't enabled for this institution");
 
-    const pricePerSeat = await this.institutions.resolveSeatPrice(seatCount);
+    // Priced against the cumulative total (existing + this purchase), not
+    // just seatCount alone — see resolveSeatPrice for why.
+    const existingLicense = await this.prisma.institutionSeatLicense.findUnique({ where: { institution_id: institutionId }, select: { seats_purchased: true } });
+    const pricePerSeat = await this.institutions.resolveSeatPrice(seatCount, existingLicense?.seats_purchased ?? 0);
 
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException("User not found");

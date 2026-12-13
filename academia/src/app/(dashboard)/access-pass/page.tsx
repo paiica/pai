@@ -35,7 +35,12 @@ export default function AccessPassPage() {
   );
 
   const seatCountNum = Number(seatCount) || 0;
-  const matchedTier = license?.tiers.find((t) => seatCountNum >= t.min_seats && (t.max_seats == null || seatCountNum <= t.max_seats));
+  // Matched against the cumulative total (seats already purchased + this
+  // order), not seatCountNum alone — a small top-up that pushes an
+  // institution into a higher volume bracket gets that bracket's rate on
+  // the new seats, same as the backend resolves it.
+  const cumulativeSeats = (license?.seats_purchased ?? 0) + seatCountNum;
+  const matchedTier = license?.tiers.find((t) => cumulativeSeats >= t.min_seats && (t.max_seats == null || cumulativeSeats <= t.max_seats));
   const minSeats = license?.tiers[0]?.min_seats ?? 1;
   const belowMinimum = seatCountNum > 0 && !matchedTier;
 
