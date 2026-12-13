@@ -67,7 +67,7 @@ const SALES_NAV = [
   { href: "/organizations", label: "Organizations",icon: Building2  },
   { href: "/institutions",  label: "Institutions", icon: GraduationCap },
   { href: "/institution-applications", label: "Institution Applications", icon: ClipboardList },
-  { href: "/packages",      label: "Packages",     icon: Package        },
+  { href: "/seat-pricing",  label: "Seat Pricing", icon: Package        },
   { href: "/revenue",       label: "Revenue Share",icon: PieChart       },
   { href: "/audit-log",     label: "Audit Log",    icon: ListChecks     },
 ];
@@ -145,7 +145,7 @@ export default function AdminSidebar() {
   const [settingsOpen, setSettingsOpen] = useState(pathname.startsWith("/settings"));
   const [complianceOpen, setComplianceOpen] = useState(pathname.startsWith("/compliance"));
   const [paymentsOpen, setPaymentsOpen] = useState(pathname.startsWith("/payments"));
-  const [salesOpen,    setSalesOpen]    = useState(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/packages") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"));
+  const [salesOpen,    setSalesOpen]    = useState(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/seat-pricing") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"));
 
   function toggleCollapsed() {
     const next = !collapsed;
@@ -240,7 +240,7 @@ export default function AdminSidebar() {
             <button
               onClick={collapsed ? toggleCollapsed : () => setSalesOpen(!salesOpen)}
               title={collapsed ? "Sales" : undefined}
-              className={groupBtnCls(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/packages") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"))}
+              className={groupBtnCls(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/seat-pricing") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"))}
             >
               <TrendingUp size={17} className="flex-shrink-0" />
               {!collapsed && <><span className="flex-1 text-left">Sales</span><ChevronDown size={14} className={cn("transition-transform", salesOpen && "rotate-180")} /></>}

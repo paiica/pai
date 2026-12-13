@@ -15,8 +15,7 @@ const LIMIT = 20;
 const EMPTY_INVITE = { email: "", first_name: "", last_name: "" };
 
 export default function StudentsPage() {
-  const { accessToken, currentInstitutionId, memberships } = useAuthStore();
-  const hasPartnership = (memberships.find((m) => m.institution.id === currentInstitutionId) ?? memberships[0])?.institution.has_partnership ?? true;
+  const { accessToken, currentInstitutionId } = useAuthStore();
   const confirm = useConfirm();
 
   const [q, setQ] = useState("");
@@ -110,23 +109,19 @@ export default function StudentsPage() {
 
       <div className="flex items-center justify-between flex-wrap gap-3">
         <p className="text-slate-500 text-sm">
-          {hasPartnership
-            ? "Students join automatically with a verified institution email domain — or add one directly below"
-            : <>Students join automatically with a verified institution email domain. Looking to add Access Pass students? Use <a href="/access-pass" className="text-navy-600 font-semibold hover:underline">Access Pass</a> instead.</>}
+          Students join automatically with a verified institution email domain — or add one directly below
         </p>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} disabled={exporting} className="btn-outline !py-2 !px-3 !text-xs flex items-center gap-1.5 disabled:opacity-60">
             {exporting ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Export CSV
           </button>
-          {hasPartnership && (
-            <button onClick={() => setShowInvite((v) => !v)} className="btn-primary flex items-center gap-2">
-              <UserPlus size={14} /> Add Student
-            </button>
-          )}
+          <button onClick={() => setShowInvite((v) => !v)} className="btn-primary flex items-center gap-2">
+            <UserPlus size={14} /> Add Student
+          </button>
         </div>
       </div>
 
-      {showInvite && hasPartnership && (
+      {showInvite && (
         <div className="card p-5 border-2 border-navy-200">
           <p className="font-semibold text-navy-900 text-sm mb-4">Add a Student</p>
           <div className="grid sm:grid-cols-3 gap-4 mb-4">

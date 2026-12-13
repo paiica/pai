@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import useSWR from "swr";
-import { UserPlus, Loader2, Trash2, Ban, BookOpen, Search, Download, Mail, ChevronLeft, ChevronRight } from "lucide-react";
+import { UserPlus, Loader2, Trash2, Ban, Search, Download, Mail, ChevronLeft, ChevronRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -16,8 +16,7 @@ const LIMIT = 20;
 const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Admin", professor: "Staff" };
 
 export default function StaffPage() {
-  const { accessToken, currentInstitutionId, user, memberships } = useAuthStore();
-  const hasPartnership = (memberships.find((m) => m.institution.id === currentInstitutionId) ?? memberships[0])?.institution.has_partnership ?? true;
+  const { accessToken, currentInstitutionId, user } = useAuthStore();
   const confirm = useConfirm();
 
   const [q, setQ] = useState("");
@@ -38,7 +37,7 @@ export default function StaffPage() {
   const professors = data?.data ?? [];
 
   const [showInvite, setShowInvite] = useState(false);
-  const [form, setForm] = useState(() => ({ ...EMPTY_INVITE, role: hasPartnership ? "professor" as const : "admin" as const }));
+  const [form, setForm] = useState(() => ({ ...EMPTY_INVITE, role: "admin" as const }));
   const [inviting, setInviting] = useState(false);
   const [changingRole, setChangingRole] = useState<string | null>(null);
   const [resending, setResending] = useState<string | null>(null);
@@ -55,7 +54,7 @@ export default function StaffPage() {
         role: form.role,
       }, accessToken!);
       toast.success(res.message ?? "Invited");
-      setShowInvite(false); setForm({ ...EMPTY_INVITE, role: hasPartnership ? "professor" : "admin" });
+      setShowInvite(false); setForm({ ...EMPTY_INVITE, role: "admin" });
       mutate();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to send invite");
@@ -122,7 +121,7 @@ export default function StaffPage() {
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <p className="text-slate-500 text-sm">{hasPartnership ? "Staff and admins who can create courses or manage your institution" : "Admins who can help manage your institution"}</p>
+        <p className="text-slate-500 text-sm">Admins who can help manage your institution</p>
         <div className="flex items-center gap-2">
           <button onClick={handleExport} disabled={exporting} className="btn-outline !py-2 !px-3 !text-xs flex items-center gap-1.5 disabled:opacity-60">
             {exporting ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Export CSV
@@ -135,18 +134,14 @@ export default function StaffPage() {
 
       {showInvite && (
         <div className="card p-5 border-2 border-navy-200">
-          <p className="font-semibold text-navy-900 text-sm mb-4">Invite a Team Member</p>
-          <div className="grid sm:grid-cols-4 gap-4 mb-4">
+          <p className="font-semibold text-navy-900 text-sm mb-4">Invite an Admin</p>
+          <div className="grid sm:grid-cols-3 gap-4 mb-4">
             <input value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))}
               className="input-base text-sm" placeholder="name@youruniversity.edu" />
             <input value={form.first_name} onChange={(e) => setForm((p) => ({ ...p, first_name: e.target.value }))}
               className="input-base text-sm" placeholder="First name (if new)" />
             <input value={form.last_name} onChange={(e) => setForm((p) => ({ ...p, last_name: e.target.value }))}
               className="input-base text-sm" placeholder="Last name (if new)" />
-            <select value={form.role} onChange={(e) => setForm((p) => ({ ...p, role: e.target.value as "professor" | "admin" }))} className="input-base text-sm">
-              {hasPartnership && <option value="professor">Staff</option>}
-              <option value="admin">Admin</option>
-            </select>
           </div>
           <button onClick={invite} disabled={inviting} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
             {inviting && <Loader2 size={12} className="animate-spin" />} Send Invite
@@ -164,7 +159,7 @@ export default function StaffPage() {
       ) : professors.length === 0 ? (
         <div className="card p-12 text-center">
           <p className="font-semibold text-slate-500">{search ? "No matches" : "No staff yet"}</p>
-          {!search && <p className="text-slate-400 text-sm mt-1">Invite one to start creating courses for your institution.</p>}
+          {!search && <p className="text-slate-400 text-sm mt-1">Invite an admin to help manage your institution.</p>}
         </div>
       ) : (
         <div className="card overflow-hidden overflow-x-auto">
@@ -173,7 +168,6 @@ export default function StaffPage() {
               <tr className="bg-slate-50 border-b border-slate-100">
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Name</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Role</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Courses</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
                 <th className="px-4 py-3" />
               </tr>
@@ -196,15 +190,12 @@ export default function StaffPage() {
                           onChange={(e) => changeRole(p.membership_id, e.target.value as "admin" | "professor")}
                           className="input-base !py-1 !text-xs !w-auto"
                         >
-                          {(hasPartnership || p.role === "professor") && <option value="professor">Staff</option>}
+                          {p.role === "professor" && <option value="professor">Staff</option>}
                           <option value="admin">Admin</option>
                         </select>
                       ) : (
                         ROLE_LABEL[p.role ?? ""] ?? p.role
                       )}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      <span className="inline-flex items-center gap-1.5"><BookOpen size={13} className="text-slate-400" /> {p.course_count ?? 0}</span>
                     </td>
                     <td className="px-4 py-3">
                       <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${p.status === "active" ? "bg-emerald-50 text-emerald-700" : p.status === "invited" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500"}`}>

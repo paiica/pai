@@ -4,28 +4,17 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Users2, UserPlus, GraduationCap, BookOpen, Settings, LogOut, ChevronLeft, ChevronRight, Menu, X, CreditCard, CalendarRange, UsersRound, History, ChevronsUpDown, BarChart3, Ticket,
+  LayoutDashboard, Users2, UserPlus, GraduationCap, Settings, LogOut, ChevronLeft, ChevronRight, Menu, X, History, ChevronsUpDown, Ticket,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 
-// `paths` scopes a nav item to one partnership path — omitted means it's
-// relevant regardless of which path(s) an institution has enabled. An
-// Access-Pass-only institution never authored anything of its own, so
-// Staff/Courses/Terms/Cohorts/Analytics (all about running your own
-// program) don't apply; a Partnership-only one never bought seats, so
-// Access Pass doesn't apply either.
-const NAV: { href: string; label: string; icon: any; paths?: ("partnership" | "access_pass")[] }[] = [
+const NAV: { href: string; label: string; icon: any }[] = [
   { href: "/dashboard",    label: "Dashboard",    icon: LayoutDashboard },
   { href: "/staff",        label: "Staff",        icon: Users2          },
   { href: "/students",     label: "Students",     icon: GraduationCap  },
-  { href: "/courses",      label: "Courses",      icon: BookOpen,       paths: ["partnership"] },
-  { href: "/terms",        label: "Terms",        icon: CalendarRange,  paths: ["partnership"] },
-  { href: "/cohorts",      label: "Cohorts",      icon: UsersRound,     paths: ["partnership"] },
-  { href: "/access-pass",  label: "Access Pass",  icon: Ticket,         paths: ["access_pass"] },
-  { href: "/analytics",    label: "Analytics",    icon: BarChart3,      paths: ["partnership"] },
+  { href: "/access-pass",  label: "Access Pass",  icon: Ticket          },
   { href: "/activity",     label: "Activity",     icon: History         },
-  { href: "/billing",      label: "Billing",      icon: CreditCard,     paths: ["partnership"] },
   { href: "/settings",     label: "Settings",     icon: Settings         },
 ];
 
@@ -38,9 +27,6 @@ export default function AcademiaSidebar() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
   const current = memberships.find((m) => m.institution.id === currentInstitutionId) ?? memberships[0];
-  const hasPartnership = current?.institution.has_partnership ?? true;
-  const hasAccessPass = current?.institution.has_access_pass ?? false;
-  const visibleNav = NAV.filter(({ paths }) => !paths || (paths.includes("partnership") && hasPartnership) || (paths.includes("access_pass") && hasAccessPass));
 
   function switchInstitution(institutionId: string) {
     setCurrentInstitution(institutionId);
@@ -103,7 +89,7 @@ export default function AcademiaSidebar() {
         </div>
 
         <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-          {visibleNav.map(({ href, label, icon: Icon }) => (
+          {NAV.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
               href={href}
@@ -148,13 +134,6 @@ export default function AcademiaSidebar() {
                       )}
                     >
                       <div className={cn("text-xs truncate", m.institution.id === currentInstitutionId && "font-semibold")}>{m.institution.name}</div>
-                      {/* Switching institutions can silently reshuffle the whole
-                          nav (Courses/Billing vs. Access Pass) — naming each
-                          one's path(s) here means that's never a surprise. */}
-                      <div className="flex items-center gap-1 mt-1">
-                        {m.institution.has_partnership && <span className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-navy-600 text-navy-200">Partnership</span>}
-                        {m.institution.has_access_pass && <span className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-teal-900/50 text-teal-300">Access Pass</span>}
-                      </div>
                     </button>
                   ))}
                 </div>

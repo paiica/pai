@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import {
-  GraduationCap, Plus, Loader2, Check, X, UserPlus, Users2, BookOpen, Trash2, AlertTriangle, Download,
+  GraduationCap, Plus, Loader2, Check, X, UserPlus, Users2, Trash2, AlertTriangle, Download,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -23,11 +23,10 @@ interface Institution {
   website: string | null;
   created_at: string;
   domains: { id: string; domain: string }[];
-  _count: { memberships: number; courses: number; revenue_transactions: number };
-  subscription: { id: string; status: string; stripe_subscription_id: string | null } | null;
+  _count: { memberships: number };
 }
 
-const EMPTY_INSTITUTION = { name: "", code: "", contact_email: "", website: "", has_partnership: true, has_access_pass: false };
+const EMPTY_INSTITUTION = { name: "", code: "", contact_email: "", website: "" };
 const EMPTY_OWNER = { email: "", first_name: "", last_name: "" };
 
 export default function InstitutionsPage() {
@@ -56,8 +55,6 @@ export default function InstitutionsPage() {
   const [deleteModalInst, setDeleteModalInst] = useState<Institution | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [exportingMembers, setExportingMembers] = useState(false);
-  const [exportingCourses, setExportingCourses] = useState(false);
-  const [cancelingSub, setCancelingSub] = useState(false);
 
   useEffect(() => {
     if (!ownerModalInst) return;
@@ -88,7 +85,6 @@ export default function InstitutionsPage() {
 
   async function createInstitution() {
     if (!form.name.trim() || !form.code.trim()) { toast.error("Name and code are required"); return; }
-    if (!form.has_partnership && !form.has_access_pass) { toast.error("Select at least one of Partnership or Access Pass"); return; }
     setSaving(true);
     try {
       const res = await api.post<{ data: Institution }>("/admin/institutions", {
@@ -96,15 +92,13 @@ export default function InstitutionsPage() {
         code: form.code.trim(),
         contact_email: form.contact_email.trim() || undefined,
         website: form.website.trim() || undefined,
-        has_partnership: form.has_partnership,
-        has_access_pass: form.has_access_pass,
       }, accessToken!);
       toast.success("Institution created — now add its owner");
       mutate(); setShowForm(false); setForm(EMPTY_INSTITUTION);
       // Chain straight into step 2 of onboarding (add owner) instead of leaving
       // the admin to hunt for the new row in the list to continue.
       const created = res.data;
-      setOwnerModalInst({ ...created, domains: created.domains ?? [], _count: created._count ?? { memberships: 0, courses: 0, revenue_transactions: 0 }, subscription: created.subscription ?? null });
+      setOwnerModalInst({ ...created, domains: created.domains ?? [], _count: created._count ?? { memberships: 0 } });
       setOwnerForm(EMPTY_OWNER);
     } catch (e: any) {
       toast.error(e.message ?? "Failed to create institution");
@@ -175,31 +169,6 @@ export default function InstitutionsPage() {
       toast.error("Failed to export members");
     } finally {
       setExportingMembers(false);
-    }
-  }
-
-  async function exportCourses(inst: Institution) {
-    setExportingCourses(true);
-    try {
-      await downloadExport(`/admin/institutions/${inst.id}/courses/export`, `${inst.code}-courses-${new Date().toISOString().split("T")[0]}.csv`);
-    } catch {
-      toast.error("Failed to export courses");
-    } finally {
-      setExportingCourses(false);
-    }
-  }
-
-  async function cancelSubscriptionNow(inst: Institution) {
-    if (!(await confirm({ description: `Immediately cancel ${inst.name}'s subscription? This stops real billing right now, not at the end of the current period.`, danger: true }))) return;
-    setCancelingSub(true);
-    try {
-      await api.post(`/payments/admin/institutions/${inst.id}/subscription/cancel`, {}, accessToken!);
-      toast.success("Subscription canceled");
-      mutate();
-    } catch (e: any) {
-      toast.error(e.message ?? "Failed to cancel subscription");
-    } finally {
-      setCancelingSub(false);
     }
   }
 
@@ -276,16 +245,6 @@ export default function InstitutionsPage() {
                 className="input-base text-sm" placeholder="https://unfc.ca" />
             </div>
           </div>
-          <div className="flex items-center gap-4 mb-4">
-            <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
-              <input type="checkbox" checked={form.has_partnership} onChange={(e) => setForm((p) => ({ ...p, has_partnership: e.target.checked }))} />
-              Partnership
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
-              <input type="checkbox" checked={form.has_access_pass} onChange={(e) => setForm((p) => ({ ...p, has_access_pass: e.target.checked }))} />
-              Access Pass
-            </label>
-          </div>
           <button onClick={createInstitution} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
             Create
@@ -308,7 +267,6 @@ export default function InstitutionsPage() {
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Domains</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Members</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Courses</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -350,12 +308,6 @@ export default function InstitutionsPage() {
                     <span className="inline-flex items-center gap-1.5">
                       <Users2 size={13} className="text-slate-400" />
                       {inst._count.memberships}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <BookOpen size={13} className="text-slate-400" />
-                      {inst._count.courses}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -446,9 +398,6 @@ export default function InstitutionsPage() {
       {/* ── Delete institution modal ──────────────────────────────────────────── */}
       {deleteModalInst && (() => {
         const inst = institutions.find((i) => i.id === deleteModalInst.id) ?? deleteModalInst;
-        const hasSubscription = !!inst.subscription && inst.subscription.status !== "canceled";
-        const hasRevenue = inst._count.revenue_transactions > 0;
-        const blocked = hasSubscription || hasRevenue;
         return (
           <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
             <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
@@ -464,47 +413,24 @@ export default function InstitutionsPage() {
 
               <ul className="text-sm text-slate-600 space-y-1.5 mb-4 list-disc pl-4">
                 <li><span className="font-semibold text-navy-900">{inst._count.memberships}</span> member{inst._count.memberships === 1 ? "" : "s"} will lose access to this institution (their PAII accounts are untouched)</li>
-                <li><span className="font-semibold text-navy-900">{inst._count.courses}</span> course{inst._count.courses === 1 ? "" : "s"} will stay on PAII but become unaffiliated with this institution</li>
-                <li>Domains, academic terms, cohorts, and certification deals are permanently deleted</li>
+                <li>Domains, Access Pass seats, and certification deals are permanently deleted</li>
               </ul>
 
               <div className="flex gap-2 mb-4">
                 <button onClick={() => exportMembers(inst)} disabled={exportingMembers} className="btn-outline !py-2 !px-3 !text-xs flex-1 justify-center flex items-center gap-1.5 disabled:opacity-60">
                   {exportingMembers ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Export Members
                 </button>
-                <button onClick={() => exportCourses(inst)} disabled={exportingCourses} className="btn-outline !py-2 !px-3 !text-xs flex-1 justify-center flex items-center gap-1.5 disabled:opacity-60">
-                  {exportingCourses ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Export Courses
-                </button>
               </div>
 
-              {blocked ? (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 mb-5">
-                  <p className="text-sm text-amber-800 font-semibold">Can't delete yet</p>
-                  <p className="text-xs text-amber-700 mt-1">
-                    {hasSubscription && "This institution has an active billing subscription — cancel it first. "}
-                    {hasRevenue && "It has revenue/payout history that would be lost — settle those payouts first."}
-                  </p>
-                  {hasSubscription && (
-                    <button
-                      onClick={() => cancelSubscriptionNow(inst)}
-                      disabled={cancelingSub}
-                      className="btn-outline !py-1.5 !px-3 !text-xs mt-2.5 disabled:opacity-60 flex items-center gap-1.5"
-                    >
-                      {cancelingSub && <Loader2 size={12} className="animate-spin" />} Cancel Subscription Now
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-5">
-                  This can't be undone. Export anything you need above first.
-                </p>
-              )}
+              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3 mb-5">
+                This can't be undone. Export anything you need above first.
+              </p>
 
               <div className="flex gap-3">
                 <button onClick={() => setDeleteModalInst(null)} className="btn-outline flex-1 justify-center">Cancel</button>
                 <button
                   onClick={confirmDelete}
-                  disabled={blocked || deleting}
+                  disabled={deleting}
                   className="btn-primary !bg-red-600 hover:!bg-red-700 flex-1 justify-center disabled:opacity-50"
                 >
                   {deleting && <Loader2 size={15} className="animate-spin" />} Delete Institution

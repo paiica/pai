@@ -6,7 +6,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import {
   BookOpen, LayoutDashboard, FileText, Award, Users2, Compass, Bell,
-  ChevronLeft, ChevronRight, LogOut, Shield, User, GraduationCap,
+  ChevronLeft, ChevronRight, LogOut, Shield, User, GraduationCap, DollarSign,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/browse", icon: Compass, label: "Online Tools" },
   { href: "/certifications", icon: Award, label: "Certifications" },
   { href: "/grades", icon: FileText, label: "Submissions" },
+  { href: "/earnings", icon: DollarSign, label: "Earnings" },
   { href: "/notifications", icon: Bell, label: "Notifications" },
   { href: "/profile", icon: User, label: "My Profile" },
 ];

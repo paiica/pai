@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import useSWR from "swr";
 import toast from "react-hot-toast";
-import { X, Loader2, Plus, GraduationCap } from "lucide-react";
+import { X, Loader2, Plus } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 
@@ -14,14 +13,6 @@ const LEVELS = [
   { value: "advanced", label: "Advanced" },
 ];
 
-interface MyInstitution {
-  institution: { id: string; name: string; code: string };
-  role: string;
-}
-interface Term {
-  id: string; name: string; status: "upcoming" | "active" | "completed";
-}
-
 export function CreateCourseModal({ onClose }: { onClose: () => void }) {
   const token = useAuthStore((s) => s.accessToken)!;
   const router = useRouter();
@@ -30,9 +21,6 @@ export function CreateCourseModal({ onClose }: { onClose: () => void }) {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("0");
   const [level, setLevel] = useState("beginner");
-  const [institutionId, setInstitutionId] = useState("");
-  const [visibility, setVisibility] = useState<"private" | "public">("private");
-  const [termId, setTermId] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -42,18 +30,6 @@ export function CreateCourseModal({ onClose }: { onClose: () => void }) {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
-
-  // Only fetched/shown for professors who actually belong to an institution
-  // — an independent professor sees exactly the same modal as before.
-  const { data: myInstitutions } = useSWR(
-    token ? ["/me/institutions", token] : null,
-    ([url, t]) => api.get<any>(url, t).then((r): MyInstitution[] => r.data ?? r),
-  );
-
-  const { data: terms } = useSWR(
-    token && institutionId ? [`/institutions/${institutionId}/terms`, token] : null,
-    ([url, t]) => api.get<any>(url, t).then((r): Term[] => r.data ?? r),
-  );
 
   async function handleCreate() {
     if (!title.trim()) {
@@ -70,9 +46,6 @@ export function CreateCourseModal({ onClose }: { onClose: () => void }) {
           description: description.trim() || undefined,
           price: price ? Number(price) : 0,
           level,
-          institution_id: institutionId || undefined,
-          visibility: institutionId ? visibility : undefined,
-          term_id: institutionId && termId ? termId : undefined,
         },
         token
       );
@@ -152,47 +125,6 @@ export function CreateCourseModal({ onClose }: { onClose: () => void }) {
               </select>
             </div>
           </div>
-
-          {myInstitutions && myInstitutions.length > 0 && (
-            <div className="pt-2 border-t border-slate-100">
-              <label className="text-xs font-semibold text-slate-500 mb-1 block flex items-center gap-1.5">
-                <GraduationCap size={13} /> Institution (optional)
-              </label>
-              <select
-                value={institutionId}
-                onChange={(e) => setInstitutionId(e.target.value)}
-                className="input-base text-sm"
-              >
-                <option value="">None — independent course</option>
-                {myInstitutions.map((m) => (
-                  <option key={m.institution.id} value={m.institution.id}>{m.institution.name}</option>
-                ))}
-              </select>
-              {institutionId && (
-                <div className="flex items-center gap-4 mt-2 text-sm">
-                  <label className="flex items-center gap-1.5">
-                    <input type="radio" checked={visibility === "private"} onChange={() => setVisibility("private")} />
-                    Private — this institution's students only
-                  </label>
-                  <label className="flex items-center gap-1.5">
-                    <input type="radio" checked={visibility === "public"} onChange={() => setVisibility("public")} />
-                    Public — submit to PAII marketplace
-                  </label>
-                </div>
-              )}
-              {institutionId && terms && terms.length > 0 && (
-                <div className="mt-3">
-                  <label className="text-xs font-semibold text-slate-500 mb-1 block">Academic Term (optional)</label>
-                  <select value={termId} onChange={(e) => setTermId(e.target.value)} className="input-base text-sm">
-                    <option value="">No specific term</option>
-                    {terms.map((t) => (
-                      <option key={t.id} value={t.id}>{t.name} {t.status === "active" ? "(active)" : t.status === "upcoming" ? "(upcoming)" : "(completed)"}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
         <button

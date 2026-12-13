@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import useSWR from "swr";
-import { Users2, GraduationCap, BookOpen, Loader2, Copy, ExternalLink, Check, AlertTriangle, Clock, Ticket } from "lucide-react";
+import { Users2, GraduationCap, Loader2, Copy, ExternalLink, Check, Clock, Ticket } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
@@ -53,20 +53,17 @@ export default function DashboardPage() {
     setTimeout(() => setCopied(false), 1500);
   }
 
-  const hasPartnership = data.institution.has_partnership;
   const storefrontUrl = `${process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca"}/institutions/${data.institution.slug}`;
   const onboardingSteps = [
-    { done: data.onboarding.has_professors, label: "Invite your first staff member or admin", href: "/staff" },
-    ...(hasPartnership ? [{ done: data.onboarding.has_active_subscription, label: "Subscribe to a package", href: "/billing" }] : []),
+    { done: data.onboarding.has_staff, label: "Invite your first staff member or admin", href: "/staff" },
     ...(hasAccessPass ? [{ done: (seatLicense?.seats_purchased ?? 0) > 0, label: "Buy your first Access Pass seats", href: "/access-pass" }] : []),
     { done: data.onboarding.sso_enabled, label: "Set up single sign-on (optional)", href: "/settings" },
   ];
   const incomplete = onboardingSteps.filter((s) => !s.done);
 
   const kpis = [
-    { icon: Users2, label: "Staff & Admins", value: data.professor_count },
+    { icon: Users2, label: "Staff & Admins", value: data.staff_count },
     { icon: GraduationCap, label: "Students", value: data.student_count },
-    ...(hasPartnership ? [{ icon: BookOpen, label: "Courses", value: data.course_count }] : []),
     ...(hasAccessPass && seatLicense ? [
       { icon: Ticket, label: "Seats Used", value: seatLicense.seats_used, valueColor: "text-slate-500", iconColor: "text-slate-400", iconBg: "bg-slate-100" },
       { icon: Ticket, label: "Seats Available", value: seatLicense.seats_available, valueColor: "text-teal-600", iconColor: "text-teal-600", iconBg: "bg-teal-50" },
@@ -92,17 +89,6 @@ export default function DashboardPage() {
           </a>
         </div>
       </div>
-
-      {data.subscription_status === "past_due" && (
-        <div className="card p-4 bg-red-50 border-red-200 flex items-center gap-3">
-          <AlertTriangle size={18} className="text-red-600 shrink-0" />
-          <div className="flex-1">
-            <p className="text-sm text-red-800 font-semibold">Your last payment failed</p>
-            <p className="text-xs text-red-700">Update your payment method to keep your subscription active.</p>
-          </div>
-          <Link href="/billing" className="btn-primary !bg-red-600 hover:!bg-red-700 !py-1.5 !px-3 !text-xs">Go to Billing</Link>
-        </div>
-      )}
 
       {incomplete.length > 0 && (
         <div className="card p-5">

@@ -16,7 +16,6 @@ export interface Institution {
   code: string;
   slug: string;
   logo_url: string | null;
-  has_partnership: boolean;
   has_access_pass: boolean;
 }
 
@@ -38,12 +37,10 @@ export interface AuditLogEntry {
 
 export interface InstitutionDashboard {
   institution: Institution & { description: string | null; website: string | null; contact_email: string | null; status: string };
-  professor_count: number;
+  staff_count: number;
   student_count: number;
-  course_count: number;
   pending_invite_count: number;
-  onboarding: { has_professors: boolean; sso_enabled: boolean; has_active_subscription: boolean };
-  subscription_status: "active" | "past_due" | "canceled" | null;
+  onboarding: { has_staff: boolean; sso_enabled: boolean };
   recent_activity: AuditLogEntry[];
 }
 
@@ -59,24 +56,6 @@ export interface InstitutionPerson {
   status: "invited" | "active" | "suspended";
   course_count?: number;
   joined_at: string;
-}
-
-// ── Courses ───────────────────────────────────────────────────────────────────
-
-export interface InstitutionCourse {
-  id: string;
-  title: string;
-  slug: string;
-  visibility: "private" | "public";
-  approval_status: "none" | "pending" | "approved" | "rejected";
-  status: string;
-  is_listed: boolean;
-  price: string | number;
-  created_at: string;
-  creator: { email: string; profile: { first_name: string | null; last_name: string | null } | null } | null;
-  term: { id: string; name: string } | null;
-  instructors: { user_id: string; is_lead: boolean; user: { email: string; profile: { first_name: string | null; last_name: string | null } | null } }[];
-  _count: { enrollments: number };
 }
 
 // ── API Response ──────────────────────────────────────────────────────────────

@@ -12,13 +12,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/dashboard":  "Dashboard",
   "/staff":      "Staff",
   "/students":   "Students",
-  "/courses":    "Courses",
-  "/terms":      "Terms",
-  "/cohorts":    "Cohorts",
   "/access-pass":"Access Pass",
-  "/analytics":  "Analytics",
   "/activity":   "Activity",
-  "/billing":    "Billing",
   "/settings":   "Settings",
 };
 

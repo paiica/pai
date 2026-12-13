@@ -22,15 +22,15 @@ async function getInstitutions(): Promise<PublicInstitution[]> {
 }
 
 export const metadata: Metadata = {
-  title: "Partner Institutions | Professional Artificial Intelligence Institute",
-  description: "Universities and colleges partnering with PAII to offer AI courses under their own brand.",
+  title: "Academic Cloud for Institutions | Professional Artificial Intelligence Institute",
+  description: "Give your students free access to PAII's AI courses and certifications through Access Pass — buy a block of seats, your students redeem them under your institution's own brand.",
 };
 
 const BENEFITS = [
   {
     icon: Building2,
     title: "Your brand, not ours",
-    description: "Your own portal, your own name on it. Students never see \"PAII\" unless you want them to — they see your institution.",
+    description: "Your own portal, your own name on it. Students sign in through your institution's Academic Cloud, not a generic PAII page.",
   },
   {
     icon: Users2,
@@ -39,8 +39,8 @@ const BENEFITS = [
   },
   {
     icon: BookOpen,
-    title: "Your faculty build the courses",
-    description: "The same course builder PAII's own team uses. Keep courses private to your students, or list them publicly in PAII's marketplace and earn a revenue share on sales.",
+    title: "Access Pass for your students",
+    description: "Buy a block of seats, priced by volume. Your students redeem PAII's existing courses and certifications for free — you pay, they don't.",
   },
   {
     icon: Award,
@@ -51,8 +51,8 @@ const BENEFITS = [
 
 const STEPS = [
   { n: "01", title: "Apply", description: "Tell us about your institution — a few minutes, no commitment." },
-  { n: "02", title: "We set up your portal", description: "Your domain, your plan, your first admin account — PAII staff handles onboarding." },
-  { n: "03", title: "Invite your team", description: "Add faculty, verify your student domain, and start building courses." },
+  { n: "02", title: "We set up your portal", description: "Your domain, your seat pool, your first admin account — PAII staff handles onboarding." },
+  { n: "03", title: "Verify your domain", description: "Students with a @youruniversity.edu email join automatically and redeem a seat." },
   { n: "04", title: "Launch", description: "Students join automatically. Your branded Academic Cloud is live." },
 ];
 
@@ -77,14 +77,14 @@ export default async function InstitutionsListPage() {
             <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
               <Link href="/" className="hover:text-white transition-colors">{tc("home")}</Link>
               <ChevronRight size={12} />
-              <span className="text-white">Partner Institutions</span>
+              <span className="text-white">Academic Cloud</span>
             </div>
             <span className="badge-dark mb-5">Academic Cloud</span>
             <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5 leading-tight">
               Universities & Colleges<br /><span className="text-gradient">on PAII</span>
             </h1>
             <p className="text-lg text-white/80 max-w-2xl">
-              Institutions offering courses under their own brand, powered by PAII's platform.
+              Give your students free access to PAII's AI courses and certifications, under your own brand.
             </p>
           </div>
         </section>
@@ -136,12 +136,12 @@ export default async function InstitutionsListPage() {
             {institutions.length === 0 ? (
               <div className="py-16 text-center">
                 <GraduationCap size={40} className="mx-auto mb-4 text-slate-300" />
-                <p className="font-semibold text-slate-500">No partner institutions yet — be the first.</p>
+                <p className="font-semibold text-slate-500">No institutions yet — be the first.</p>
               </div>
             ) : (
               <>
                 <div className="text-center mb-10 max-w-2xl mx-auto">
-                  <span className="badge mb-4">Already Partnered</span>
+                  <span className="badge mb-4">On PAII</span>
                   <h2 className="section-title">Universities & colleges on PAII</h2>
                 </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -162,10 +162,7 @@ export default async function InstitutionsListPage() {
                     {inst.description && (
                       <p className="text-sm text-ink-900/70 leading-relaxed mb-5 flex-1 line-clamp-3">{inst.description}</p>
                     )}
-                    <div className="mt-auto pt-4 border-t border-sand-200 flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs text-sand-500">
-                        <BookOpen size={12} /> {inst.public_course_count} course{inst.public_course_count === 1 ? "" : "s"}
-                      </span>
+                    <div className="mt-auto pt-4 border-t border-sand-200 flex items-center justify-end">
                       <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900">
                         View <ArrowRight size={14} />
                       </span>
@@ -185,10 +182,10 @@ export default async function InstitutionsListPage() {
               Bring your institution to PAII
             </h2>
             <p className="text-ink-900/70 mb-8">
-              Offer AI courses and certifications under your own brand, powered by PAII's platform — your staff, your students, your pricing.
+              Give your students free access to PAII's AI courses and certifications, under your own brand — you pay for seats, they don't.
             </p>
             <Link href="/institutions/apply" className="btn-primary inline-flex items-center gap-2">
-              Apply to Partner <ArrowRight size={16} />
+              Apply Now <ArrowRight size={16} />
             </Link>
           </div>
         </section>

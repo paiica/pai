@@ -25,14 +25,11 @@ interface Application {
   country: string | null;
   student_count: number | null;
   programs_offered: string | null;
-  wants_partnership: boolean;
-  wants_access_pass: boolean;
   message: string | null;
   status: "pending" | "approved" | "rejected";
   rejection_reason: string | null;
   resulting_institution_id: string | null;
   created_at: string;
-  package: { id: string; name: string; tier: string } | null;
 }
 
 const STATUS_TABS = ["pending", "approved", "rejected"] as const;
@@ -105,7 +102,7 @@ export default function InstitutionApplicationsPage() {
     <div className="p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="text-2xl font-display font-black text-navy-900">Institution Applications</h1>
-        <p className="text-slate-500 text-sm mt-0.5">Public "Apply to Partner" submissions from the marketing site — nothing goes live until approved here</p>
+        <p className="text-slate-500 text-sm mt-0.5">Public "Apply for Academic Cloud" submissions from the marketing site — nothing goes live until approved here</p>
       </div>
 
       <div className="flex items-center gap-1 border-b border-slate-200">
@@ -132,7 +129,6 @@ export default function InstitutionApplicationsPage() {
               <tr className="bg-slate-50 border-b border-slate-100">
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Institution</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Contact</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Plan</th>
                 <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Submitted</th>
                 <th className="px-4 py-3" />
               </tr>
@@ -149,10 +145,6 @@ export default function InstitutionApplicationsPage() {
                           {expanded ? <ChevronUp size={13} className="text-slate-400" /> : <ChevronDown size={13} className="text-slate-400" />}
                           {a.institution_name}
                         </p>
-                        <div className="flex items-center gap-1 mt-1 ml-5">
-                          {a.wants_partnership && <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-navy-50 text-navy-700">Partnership</span>}
-                          {a.wants_access_pass && <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700">Access Pass</span>}
-                        </div>
                         {a.website && (
                           <a href={a.website} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-xs text-slate-400 hover:text-navy-600 inline-flex items-center gap-1 mt-0.5 ml-5">
                             <Globe size={10} /> {a.website.replace(/^https?:\/\//, "")} <ExternalLink size={9} />
@@ -172,7 +164,6 @@ export default function InstitutionApplicationsPage() {
                         <p className="text-navy-900">{a.contact_name}</p>
                         <p className="text-xs text-slate-400 flex items-center gap-1"><Mail size={10} /> {a.contact_email}</p>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{a.package ? a.package.name : <span className="text-slate-400">Not specified</span>}</td>
                       <td className="px-4 py-3 text-slate-600">{fmtDate(a.created_at)}</td>
                       <td className="px-4 py-3">
                         {a.status === "pending" && (
@@ -185,7 +176,7 @@ export default function InstitutionApplicationsPage() {
                     </tr>
                     {expanded && (
                       <tr key={`${a.id}-detail`} className="bg-slate-50/60">
-                        <td colSpan={5} className="px-4 py-4">
+                        <td colSpan={4} className="px-4 py-4">
                           <div className="grid sm:grid-cols-3 gap-5 text-sm">
                             <div>
                               <p className="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Institution</p>

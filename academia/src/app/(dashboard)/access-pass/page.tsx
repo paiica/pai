@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import useSWR from "swr";
-import { Loader2, Users2, Copy, RefreshCw, UserPlus, Upload, Link2, GraduationCap, Check, X, Download, Mail, Globe } from "lucide-react";
+import { Loader2, Users2, Copy, RefreshCw, UserPlus, Upload, Link2, GraduationCap, Check, X, Download, Mail, Globe, Receipt } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -13,6 +13,11 @@ interface SeatTier { id: string; min_seats: number; max_seats: number | null; pr
 interface SeatLicense {
   seats_purchased: number; seats_used: number; seats_available: number;
   expires_at: string | null; is_expired: boolean; tiers: SeatTier[];
+}
+interface Invoice {
+  id: string; amount: string; currency: string; description: string | null;
+  status: "pending" | "succeeded" | "failed" | "refunded" | "partially_refunded";
+  stripe_receipt_url: string | null; succeeded_at: string | null; created_at: string;
 }
 
 const METHOD_LABEL: Record<string, string> = { domain: "Email domain", manual: "Added manually", csv: "CSV import", invite_link: "Self-service link" };
@@ -112,6 +117,7 @@ export default function AccessPassPage() {
 
       <AddStudentsSection institutionId={currentInstitutionId!} onChanged={mutate} />
       <RosterSection institutionId={currentInstitutionId!} />
+      <InvoicesSection institutionId={currentInstitutionId!} />
 
       {confirming && matchedTier && (
         <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
@@ -173,6 +179,47 @@ function RosterSection({ institutionId }: { institutionId: string }) {
             <div className="text-right shrink-0">
               <p className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 inline-block">{METHOD_LABEL[r.added_via] ?? r.added_via}</p>
               <p className="text-[11px] text-slate-400 mt-0.5">{formatDateTime(r.redeemed_at)}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function InvoicesSection({ institutionId }: { institutionId: string }) {
+  const { accessToken } = useAuthStore();
+  const { data: invoices } = useSWR(
+    accessToken ? [`/institutions/${institutionId}/invoices`, accessToken] : null,
+    ([url, token]) => api.get<Invoice[]>(url, token),
+  );
+
+  if (!invoices || invoices.length === 0) return null;
+
+  return (
+    <div className="card p-6">
+      <div className="flex items-center gap-2 mb-1">
+        <Receipt size={17} className="text-navy-700" />
+        <p className="font-display font-black text-navy-900 text-lg">Billing History</p>
+      </div>
+      <p className="text-xs text-slate-400 mb-5">Receipts for your Access Pass seat purchases</p>
+      <div className="divide-y divide-slate-100">
+        {invoices.map((inv) => (
+          <div key={inv.id} className="py-3 flex items-center justify-between text-sm gap-3">
+            <div className="min-w-0">
+              <p className="font-medium text-navy-900 truncate">{inv.description ?? "Access Pass seats"}</p>
+              <p className="text-xs text-slate-400 mt-0.5">{formatDate(inv.succeeded_at ?? inv.created_at)}</p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="font-display font-bold text-navy-900">${Number(inv.amount).toFixed(2)}</span>
+              <span className={`badge ${inv.status === "succeeded" ? "bg-emerald-50 text-emerald-700" : inv.status === "failed" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500"}`}>
+                {inv.status}
+              </span>
+              {inv.stripe_receipt_url && (
+                <a href={inv.stripe_receipt_url} target="_blank" rel="noopener noreferrer" className="btn-ghost !px-2 !py-1 !text-xs">
+                  View
+                </a>
+              )}
             </div>
           </div>
         ))}
