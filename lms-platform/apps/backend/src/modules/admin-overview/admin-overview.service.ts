@@ -21,7 +21,6 @@ export class AdminOverviewService {
       coursesPendingCount,
       affiliatesPendingCount,
       pduPendingCount,
-      institutionsPastDueCount,
       newStudents,
       newStudentsCount,
       recentApplications,
@@ -32,7 +31,6 @@ export class AdminOverviewService {
       this.prisma.course.count({ where: { approval_status: "pending" } }),
       this.prisma.affiliateProfile.count({ where: { status: "pending" } }),
       this.prisma.externalPduSubmission.count({ where: { status: "pending" } }),
-      this.prisma.institutionSubscription.count({ where: { status: "past_due" } }),
       this.prisma.user.findMany({
         where: { role: "student", created_at: { gte: since } },
         select: { id: true, email: true, created_at: true, profile: { select: { first_name: true, last_name: true } } },
@@ -87,13 +85,6 @@ export class AdminOverviewService {
         description: "Continuing-education claims waiting on review",
         count: pduPendingCount,
         href: "/certificates/external-pdus",
-      },
-      {
-        key: "institutions_past_due",
-        label: "Institutions with failed billing",
-        description: "Institution subscriptions past due on payment",
-        count: institutionsPastDueCount,
-        href: "/institutions",
       },
     ];
 

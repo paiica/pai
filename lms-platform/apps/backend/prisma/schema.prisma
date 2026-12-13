@@ -495,7 +495,7 @@ model User {
   lab_sandbox_access       LabSandboxAccess?
   institution_memberships  InstitutionMembership[]
   revenue_transactions_as_professor RevenueTransaction[] @relation("RevenueTransactionProfessor")
-  cohort_memberships CohortMembership[]
+  revenue_share_rule_as_professor   RevenueShareRule?    @relation("RevenueShareRuleProfessor")
   seat_redemptions   SeatRedemption[]
 
   @@index([email])
@@ -1212,21 +1212,13 @@ model Course {
   reviewed_by      String?
   reviewer         User?    @relation("CourseReviewedBy", fields: [reviewed_by], references: [id])
 
-  // Institution attribution — null for every course today (PAII-authored or
-  // an independent professor's course). When set, `visibility: private`
-  // restricts discovery to that institution's active members (see
-  // prep-courses.service.ts's canViewPrivateCourse), on top of the existing
-  // approval_status/is_listed gates which still separately govern public
-  // marketplace listing once a course is `public`.
+  // Historical institution attribution only — institutions can no longer
+  // create courses (Partnership was removed; institutions are Access-Pass
+  // only), so this is always null on every course going forward. Kept
+  // nullable rather than dropped since old rows may still reference it.
   institution_id String?
   institution     Institution?     @relation(fields: [institution_id], references: [id], onDelete: SetNull)
   visibility      CourseVisibility @default(public)
-  // Optional — scopes a specific offering of this course to one of the
-  // institution's terms (e.g. re-running "Data Analytics" every Fall).
-  // Null for independent-professor/PAII courses and for institution
-  // courses not tied to a specific term.
-  term_id String?
-  term    AcademicTerm? @relation(fields: [term_id], references: [id], onDelete: SetNull)
 
   modules          Module[]
   instructors      CourseTeacher[]
@@ -2820,24 +2812,16 @@ model Institution {
   domains              InstitutionDomain[]
   memberships          InstitutionMembership[]
   courses              Course[]
-  subscription         InstitutionSubscription?
-  revenue_share_rule   RevenueShareRule?
-  revenue_transactions RevenueTransaction[]
-  academic_terms       AcademicTerm[]
-  cohorts              Cohort[]
   sso_config           InstitutionSsoConfig?
   certification_deals  InstitutionCertificationDeal[]
   application          InstitutionApplication?
   seat_payments        Payment[]
 
-  // The two independently-selectable partnership paths: run a branded
-  // portal with your own courses (the original model — Package
-  // subscription + revenue share), and/or buy bulk seats so your students
-  // get PAII's existing catalog for free (Access Pass). Not mutually
-  // exclusive — an institution can have one, the other, or both, and
-  // which nav/pages it sees in academia is driven by these two flags.
-  has_partnership Boolean @default(true)
-  has_access_pass Boolean @default(false)
+  // Institutions are Access Pass only — bulk-purchased seats so their
+  // students get PAII's existing catalog for free. (Partnership, the old
+  // course-creation + revenue-share model, moved entirely to independent
+  // Professors — see RevenueShareRule/RevenueTransaction.)
+  has_access_pass Boolean @default(true)
   seat_license    InstitutionSeatLicense?
 
   @@map("institutions")
@@ -2845,7 +2829,7 @@ model Institution {
 }
 
 // Admin-configurable volume-discount bands for Access Pass seat pricing
-// (spec precedent: Package also keeps prices in the DB, not hard-coded) —
+// (spec: "do not hard-code prices — use database configuration") —
 // e.g. seeded at 10-100 seats/$600, 101-600/$400, 601+/$250. max_seats
 // null means unbounded (the top tier).
 model SeatPriceTier {
@@ -2878,7 +2862,7 @@ model InstitutionSeatLicense {
   seats_purchased       Int       @default(0)
   renewal_period_months Int       @default(12)
   // Null = no expiration enforced (same convention as
-  // InstitutionSubscription.current_period_end / Organization.subscription_expires_at).
+  // Organization.subscription_expires_at).
   // Only gates new redemptions once past, never revokes an already-redeemed student.
   expires_at DateTime?
 
@@ -2957,17 +2941,9 @@ model InstitutionApplication {
   country          String?
   student_count    Int?
   programs_offered String?
-  // Which of the two partnership paths they want — carried through
-  // verbatim onto the resulting Institution's own has_partnership/
-  // has_access_pass flags on approval.
-  wants_partnership Boolean @default(true)
-  wants_access_pass Boolean @default(false)
-  // What they asked for, not what they're granted — approval never
-  // auto-creates a subscription (that would skip real Stripe payment for
-  // self-service tiers). It's shown to the reviewer as a hint for which
-  // plan to expect them to subscribe to, or to grant manually for Enterprise.
-  package_id String?
-  package    Package? @relation(fields: [package_id], references: [id], onDelete: SetNull)
+  // Every application is Access Pass — carried through onto the resulting
+  // Institution's has_access_pass flag on approval.
+  wants_access_pass Boolean @default(true)
   message    String?
 
   status                   InstitutionApplicationStatus @default(pending)
@@ -2983,81 +2959,6 @@ model InstitutionApplication {
   @@schema("lms")
 }
 
-enum PackageTier {
-  starter
-  professional
-  enterprise
-
-  @@schema("lms")
-}
-
-enum InstitutionSubscriptionStatus {
-  active
-  past_due
-  canceled
-
-  @@schema("lms")
-}
-
-// Admin-configurable pricing tiers (spec: "Do not hard-code prices — use
-// database configuration"). Seeded with example Starter/Professional/
-// Enterprise rows on first use; PAII staff edits name/price/limits/features
-// via the admin app, no code deploy required.
-model Package {
-  id                String      @id @default(uuid())
-  name              String
-  tier              PackageTier
-  // Null = "Contact us" / custom pricing (matches Enterprise; also matches
-  // Organization.price_per_seat's "null disables self-service" precedent).
-  monthly_price     Decimal?    @db.Decimal(10, 2)
-  // Null = unlimited.
-  student_limit     Int?
-  professor_limit   Int?
-  course_limit      Int?
-  features          String[]    @default([])
-  is_active         Boolean     @default(true)
-  sort_order        Int         @default(0)
-
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
-
-  subscriptions InstitutionSubscription[]
-  applications  InstitutionApplication[]
-
-  @@map("packages")
-  @@schema("lms")
-}
-
-// One row per institution (an institution has at most one active plan at a
-// time). A real Stripe Subscription when self-service billed (mirrors the
-// LabSandboxAccess pattern: mode "subscription", access driven by
-// invoice.payment_succeeded, cancel_at_period_end for graceful cancellation)
-// — or stripe_subscription_id left null for a PAII-staff-managed comped/
-// enterprise contract (spec: "design for manual enterprise billing as well
-// as Stripe billing").
-model InstitutionSubscription {
-  id             String      @id @default(uuid())
-  institution_id String      @unique
-  institution    Institution @relation(fields: [institution_id], references: [id], onDelete: Cascade)
-  package_id     String
-  package        Package     @relation(fields: [package_id], references: [id])
-
-  status               InstitutionSubscriptionStatus @default(active)
-  cancel_at_period_end Boolean                       @default(false)
-  // Null = no expiration enforced (manual/comped subscriptions, same
-  // convention as Organization.subscription_expires_at).
-  current_period_end   DateTime?
-
-  stripe_customer_id     String?
-  stripe_subscription_id String? @unique
-
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
-
-  @@map("institution_subscriptions")
-  @@schema("lms")
-}
-
 enum RevenueShareStatus {
   pending
   paid
@@ -3069,19 +2970,20 @@ enum RevenueShareStatus {
 // Override rows only — the global default split lives in SiteSettings
 // (revenue_share_default_*_pct keys), avoiding the need to enforce a
 // singleton "global" row here. Resolution order at sale time: course
-// override > institution override > global default > 100% PAII if nothing
+// override > professor override > global default > 100% PAII if nothing
 // is configured at all (spec: "validate the total is 100%", enforced in
-// InstitutionsService/RevenueService, not by a DB constraint).
+// RevenueService, not by a DB constraint). A professor override is an
+// admin-set default split for everything that professor sells, without
+// having to set a rule on every one of their courses individually.
 model RevenueShareRule {
-  id             String       @id @default(uuid())
-  institution_id String?      @unique
-  institution    Institution? @relation(fields: [institution_id], references: [id], onDelete: Cascade)
-  course_id      String?      @unique
-  course         Course?      @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  id                String  @id @default(uuid())
+  professor_user_id String? @unique
+  professor         User?   @relation("RevenueShareRuleProfessor", fields: [professor_user_id], references: [id], onDelete: Cascade)
+  course_id         String? @unique
+  course            Course? @relation(fields: [course_id], references: [id], onDelete: Cascade)
 
-  institution_percentage Decimal @db.Decimal(5, 2)
-  professor_percentage   Decimal @db.Decimal(5, 2)
-  paii_percentage        Decimal @db.Decimal(5, 2)
+  professor_percentage Decimal @db.Decimal(5, 2)
+  paii_percentage      Decimal @db.Decimal(5, 2)
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -3090,37 +2992,31 @@ model RevenueShareRule {
   @@schema("lms")
 }
 
-// One row per paid-course sale where the course is institution-attributed —
-// a snapshot of the split actually applied (not recomputed later even if
-// the rule changes), same "amount is frozen at sale time" principle as
-// AffiliateCommission. institution_status/professor_status are tracked
-// separately since PAII pays each party independently and manually (same
-// admin-payout precedent as AffiliateCommission — no automated transfer).
+// One row per paid-course sale by an independent professor — a snapshot of
+// the split actually applied (not recomputed later even if the rule
+// changes), same "amount is frozen at sale time" principle as
+// AffiliateCommission. professor_status is tracked for PAII's manual payout
+// workflow (same admin-payout precedent as AffiliateCommission — no
+// automated transfer).
 model RevenueTransaction {
   id                    String  @id @default(uuid())
   course_id             String
   course                Course  @relation(fields: [course_id], references: [id], onDelete: Cascade)
-  institution_id        String
-  institution           Institution @relation(fields: [institution_id], references: [id], onDelete: Cascade)
   professor_user_id     String?
   professor             User?   @relation("RevenueTransactionProfessor", fields: [professor_user_id], references: [id], onDelete: SetNull)
 
   stripe_payment_intent_id String?
 
-  sale_amount            Decimal @db.Decimal(10, 2)
-  institution_amount     Decimal @db.Decimal(10, 2)
-  professor_amount       Decimal @db.Decimal(10, 2)
-  paii_amount            Decimal @db.Decimal(10, 2)
-  institution_percentage Decimal @db.Decimal(5, 2)
-  professor_percentage   Decimal @db.Decimal(5, 2)
-  paii_percentage        Decimal @db.Decimal(5, 2)
+  sale_amount          Decimal @db.Decimal(10, 2)
+  professor_amount     Decimal @db.Decimal(10, 2)
+  paii_amount          Decimal @db.Decimal(10, 2)
+  professor_percentage Decimal @db.Decimal(5, 2)
+  paii_percentage      Decimal @db.Decimal(5, 2)
 
-  institution_status RevenueShareStatus @default(pending)
-  professor_status   RevenueShareStatus @default(pending)
+  professor_status RevenueShareStatus @default(pending)
 
   created_at DateTime @default(now())
 
-  @@index([institution_id])
   @@index([course_id])
   @@map("revenue_transactions")
   @@schema("lms")
@@ -3194,74 +3090,6 @@ model InstitutionSsoConfig {
   updated_at DateTime @updatedAt
 
   @@map("institution_sso_configs")
-  @@schema("lms")
-}
-
-enum AcademicTermStatus {
-  upcoming
-  active
-  completed
-
-  @@schema("lms")
-}
-
-// An institution's own semester/term calendar (e.g. "Fall 2026") — purely
-// organizational (start/end dates + status), used to scope Cohorts and
-// optionally a Course offering to a specific term.
-model AcademicTerm {
-  id             String             @id @default(uuid())
-  institution_id String
-  institution    Institution        @relation(fields: [institution_id], references: [id], onDelete: Cascade)
-  name           String
-  start_date     DateTime
-  end_date       DateTime
-  status         AcademicTermStatus @default(upcoming)
-
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
-
-  cohorts Cohort[]
-  courses Course[]
-
-  @@index([institution_id])
-  @@map("academic_terms")
-  @@schema("lms")
-}
-
-// A group of students moving through an institution together (e.g. "Fall
-// 2026 — Computer Science Intake"). Optionally tied to the term they
-// started in — kept separate from AcademicTerm since a cohort typically
-// spans multiple terms as students progress, while a term is just one
-// semester's calendar window.
-model Cohort {
-  id             String        @id @default(uuid())
-  institution_id String
-  institution    Institution   @relation(fields: [institution_id], references: [id], onDelete: Cascade)
-  term_id        String?
-  term           AcademicTerm? @relation(fields: [term_id], references: [id], onDelete: SetNull)
-  name           String
-  description    String?
-
-  created_at DateTime @default(now())
-  updated_at DateTime @updatedAt
-
-  memberships CohortMembership[]
-
-  @@index([institution_id])
-  @@map("cohorts")
-  @@schema("lms")
-}
-
-model CohortMembership {
-  id        String   @id @default(uuid())
-  cohort_id String
-  cohort    Cohort   @relation(fields: [cohort_id], references: [id], onDelete: Cascade)
-  user_id   String
-  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  joined_at DateTime @default(now())
-
-  @@unique([cohort_id, user_id])
-  @@map("cohort_memberships")
   @@schema("lms")
 }
 

@@ -155,22 +155,10 @@ export class AuthService {
         include: { institution: { select: { status: true, has_access_pass: true } } },
       });
       if (matchedDomain) {
-        // Soft checks only — a suspended or full institution never blocks
-        // the registration itself (the student still gets a normal PAII
+        // Soft check only — a suspended institution never blocks the
+        // registration itself (the student still gets a normal PAII
         // account), it just doesn't get auto-linked to the institution.
-        // No subscription at all = no configured limit = unlimited.
-        const subscription = await this.prisma.institutionSubscription.findUnique({
-          where: { institution_id: matchedDomain.institution_id },
-          include: { package: true },
-        });
-        let underLimit = true;
-        if (subscription?.package.student_limit != null) {
-          const currentCount = await this.prisma.institutionMembership.count({
-            where: { institution_id: matchedDomain.institution_id, role: "student", status: "active" },
-          });
-          underLimit = currentCount < subscription.package.student_limit;
-        }
-        if (underLimit && matchedDomain.institution.status === "active") {
+        if (matchedDomain.institution.status === "active") {
           await this.prisma.institutionMembership.upsert({
             where: { user_id_institution_id: { user_id: user.id, institution_id: matchedDomain.institution_id } },
             create: { user_id: user.id, institution_id: matchedDomain.institution_id, role: "student", status: "active" },
@@ -184,8 +172,7 @@ export class AuthService {
             await this.institutions.consumeSeatIfAvailable(matchedDomain.institution_id, user.id, "domain");
           }
         } else {
-          const reason = matchedDomain.institution.status !== "active" ? "is suspended" : "is at student capacity";
-          this.logger.warn(`Institution ${matchedDomain.institution_id} ${reason} — ${user.email} registered without institution membership`);
+          this.logger.warn(`Institution ${matchedDomain.institution_id} is suspended — ${user.email} registered without institution membership`);
         }
       }
     }

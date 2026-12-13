@@ -29,50 +29,6 @@ export class InstitutionsService {
     this.academiaUrl = this.config.get<string>("ACADEMIA_URL", "https://academia.paii.ca");
   }
 
-  // ── PAII staff (admin app) — package management ────────────────────────────
-  // Admin-configurable pricing tiers (spec: never hard-code prices).
-
-  async adminListPackages() {
-    return this.prisma.package.findMany({ orderBy: { sort_order: "asc" } });
-  }
-
-  async adminCreatePackage(dto: { name: string; tier: "starter" | "professional" | "enterprise"; monthly_price?: number | null; student_limit?: number | null; professor_limit?: number | null; course_limit?: number | null; features?: string[] }, actorUserId?: string) {
-    const pkg = await this.prisma.package.create({
-      data: {
-        name: dto.name.trim(),
-        tier: dto.tier,
-        monthly_price: dto.monthly_price ?? null,
-        student_limit: dto.student_limit ?? null,
-        professor_limit: dto.professor_limit ?? null,
-        course_limit: dto.course_limit ?? null,
-        features: dto.features ?? [],
-      },
-    });
-    await this.auditLog.log({ userId: actorUserId, action: "package.created", entityType: "Package", entityId: pkg.id, newValue: dto });
-    return pkg;
-  }
-
-  async adminUpdatePackage(id: string, dto: Partial<{ name: string; monthly_price: number | null; student_limit: number | null; professor_limit: number | null; course_limit: number | null; features: string[]; is_active: boolean; sort_order: number }>, actorUserId?: string) {
-    const before = await this.prisma.package.findUniqueOrThrow({ where: { id } }).catch(() => { throw new NotFoundException("Package not found"); });
-    const updated = await this.prisma.package.update({ where: { id }, data: dto });
-    await this.auditLog.log({
-      userId: actorUserId,
-      action: "package.updated",
-      entityType: "Package",
-      entityId: id,
-      oldValue: { name: before.name, monthly_price: before.monthly_price?.toString() ?? null, is_active: before.is_active },
-      newValue: dto,
-    });
-    return updated;
-  }
-
-  async adminDeletePackage(id: string) {
-    const inUse = await this.prisma.institutionSubscription.findFirst({ where: { package_id: id } });
-    if (inUse) throw new BadRequestException("Can't delete a package with active/past subscriptions — deactivate it instead.");
-    await this.prisma.package.delete({ where: { id } });
-    return { deleted: true };
-  }
-
   // ── Institution billing (academia app) ─────────────────────────────────────
 
   async getUsageCounts(institutionId: string) {
@@ -88,19 +44,9 @@ export class InstitutionsService {
     return { student_count: studentCount, staff_count: staffCount, course_count: courseCount };
   }
 
-  async getBilling(institutionId: string) {
-    const subscription = await this.prisma.institutionSubscription.findUnique({
-      where: { institution_id: institutionId },
-      include: { package: true },
-    });
-    const usage = await this.getUsageCounts(institutionId);
-    return { subscription, usage };
-  }
-
-  // Payment rows for an institution's subscription are attributed to whoever
-  // was the institution's owner at the time each invoice was paid (see
-  // PaymentsService.handleInstitutionSubscriptionInvoicePaid) — there's no
-  // institution_id column on Payment, same "attribute to the billing
+  // Payment rows for an institution's seat purchases, attributed to whoever
+  // was the institution's owner at the time each invoice was paid — there's
+  // no institution_id column on Payment, same "attribute to the billing
   // contact" convention Organization seat purchases already use. Looking up
   // by the CURRENT owner misses history from a prior owner, but ownership
   // changing hands is rare enough that this matches the existing tradeoff
@@ -113,7 +59,7 @@ export class InstitutionsService {
     if (!ownerMembership) return [];
 
     return this.prisma.payment.findMany({
-      where: { user_id: ownerMembership.user_id, type: PaymentType.institution_subscription },
+      where: { user_id: ownerMembership.user_id, type: PaymentType.institution_seats },
       orderBy: { created_at: "desc" },
       select: {
         id: true, amount: true, currency: true, description: true, status: true,
@@ -122,31 +68,13 @@ export class InstitutionsService {
     });
   }
 
-  async getAvailablePackages() {
-    return this.prisma.package.findMany({ where: { is_active: true }, orderBy: { sort_order: "asc" } });
-  }
-
-  // Throws if the institution has no active (non-expired) subscription — the
-  // gate for anything that costs PAII real resources: inviting more staff,
-  // creating institution-attributed courses. Never blocks a student's own
-  // registration (see AuthService.register's soft capacity check instead).
-  async assertActiveSubscription(institutionId: string) {
-    const subscription = await this.prisma.institutionSubscription.findUnique({ where: { institution_id: institutionId } });
-    const expired = subscription?.current_period_end != null && subscription.current_period_end < new Date();
-    if (!subscription || subscription.status !== "active" || expired) {
-      throw new BadRequestException("This institution doesn't have an active subscription. Subscribe to a package first.");
-    }
-    return subscription;
-  }
-
   // ── PAII staff (admin app) — provisioning ──────────────────────────────────
 
   async adminList() {
     return this.prisma.institution.findMany({
       include: {
         domains: true,
-        _count: { select: { memberships: true, courses: true, revenue_transactions: true } },
-        subscription: { select: { id: true, status: true, stripe_subscription_id: true } },
+        _count: { select: { memberships: true, courses: true } },
       },
       orderBy: { created_at: "desc" },
     });
@@ -166,7 +94,7 @@ export class InstitutionsService {
     return slug;
   }
 
-  async adminCreate(dto: { name: string; code: string; contact_email?: string; website?: string; description?: string; has_partnership?: boolean; has_access_pass?: boolean }, actorUserId?: string) {
+  async adminCreate(dto: { name: string; code: string; contact_email?: string; website?: string; description?: string; has_access_pass?: boolean }, actorUserId?: string) {
     const code = dto.code.trim().toUpperCase();
     const existing = await this.prisma.institution.findUnique({ where: { code } });
     if (existing) throw new ConflictException("An institution with this code already exists");
@@ -180,13 +108,10 @@ export class InstitutionsService {
         contact_email: dto.contact_email?.trim() || null,
         website: dto.website?.trim() || null,
         description: dto.description?.trim() || null,
-        has_partnership: dto.has_partnership ?? true,
-        has_access_pass: dto.has_access_pass ?? false,
+        has_access_pass: dto.has_access_pass ?? true,
       },
     });
-    if (dto.has_access_pass) {
-      await this.prisma.institutionSeatLicense.upsert({ where: { institution_id: institution.id }, create: { institution_id: institution.id }, update: {} });
-    }
+    await this.prisma.institutionSeatLicense.upsert({ where: { institution_id: institution.id }, create: { institution_id: institution.id }, update: {} });
     await this.auditLog.log({ userId: actorUserId, action: "institution.created", entityType: "Institution", entityId: institution.id, newValue: { name: institution.name, code: institution.code } });
     return institution;
   }
@@ -197,14 +122,6 @@ export class InstitutionsService {
       include: {
         domains: true,
         memberships: { include: { user: { select: { id: true, email: true } } }, orderBy: { created_at: "desc" } },
-        courses: { select: { id: true, title: true, visibility: true, approval_status: true, status: true } },
-        subscription: {
-          select: {
-            id: true, status: true, stripe_subscription_id: true, current_period_end: true, cancel_at_period_end: true,
-            package: { select: { id: true, name: true, tier: true, monthly_price: true } },
-          },
-        },
-        _count: { select: { revenue_transactions: true } },
       },
     });
     if (!institution) throw new NotFoundException("Institution not found");
@@ -216,35 +133,20 @@ export class InstitutionsService {
     return this.prisma.institution.update({ where: { id }, data: dto });
   }
 
-  // Deleting cascades to memberships, domains, SSO config, academic terms,
-  // cohorts, and certification deals — losing those is fine for an
-  // institution being decommissioned, and courses aren't lost either
-  // (Course.institution_id is onDelete: SetNull, so they just become
-  // unaffiliated PAII courses instead of being deleted). The one thing
-  // still hard-blocked is real money: an un-canceled Stripe subscription
-  // would otherwise keep billing with no institution record left to manage
-  // it (see adminCancelInstitutionSubscription in PaymentsService — a
-  // canceled subscription's row is kept, not deleted, so this checks
-  // status rather than mere existence), and revenue_transactions is the
-  // payout ledger for institutions/professors — settle payouts first,
-  // everything else can go.
+  // Deleting cascades to memberships, domains, SSO config, and
+  // certification deals — losing those is fine for an institution being
+  // decommissioned.
   async adminDeleteInstitution(id: string, actorUserId?: string) {
     const institution = await this.prisma.institution.findUnique({
       where: { id },
-      include: { _count: { select: { memberships: true, courses: true, revenue_transactions: true } }, subscription: true },
+      include: { _count: { select: { memberships: true } } },
     });
     if (!institution) throw new NotFoundException("Institution not found");
-
-    if ((institution.subscription && institution.subscription.status !== "canceled") || institution._count.revenue_transactions > 0) {
-      throw new BadRequestException(
-        "This institution has an active billing subscription or revenue/payout history — cancel the subscription and settle any payouts first. Members and courses alone don't block deletion.",
-      );
-    }
 
     await this.prisma.institution.delete({ where: { id } });
     await this.auditLog.log({
       userId: actorUserId, action: "institution.deleted", entityType: "Institution", entityId: id,
-      oldValue: { name: institution.name, code: institution.code, members: institution._count.memberships, courses: institution._count.courses },
+      oldValue: { name: institution.name, code: institution.code, members: institution._count.memberships },
     });
     return { deleted: true };
   }
@@ -501,29 +403,17 @@ export class InstitutionsService {
   // ── Public application (marketing site) ─────────────────────────────────────
   // Front door into the exact same adminCreate/adminProvisionOwner flow PAII
   // staff already use — nothing goes live (no tenant, no owner account, no
-  // invite email) until a reviewer approves it below. package_id is a hint
-  // for the reviewer, not something approval acts on: creating a real
-  // subscription here would skip actual Stripe payment for self-service
-  // tiers, so the owner still subscribes themselves (or PAII grants an
-  // Enterprise one manually) after being invited.
+  // invite email) until a reviewer approves it below.
   async submitApplication(dto: {
     institution_name: string; institution_type?: string;
     contact_name: string; contact_title?: string; contact_email: string; contact_phone?: string;
     website?: string; domain?: string;
     address_line1?: string; city?: string; state_province?: string; postal_code?: string; country?: string;
     student_count?: number; programs_offered?: string;
-    wants_partnership?: boolean; wants_access_pass?: boolean;
-    package_id?: string; message?: string;
+    message?: string;
   }) {
     if (!dto.institution_name?.trim() || !dto.contact_name?.trim() || !dto.contact_email?.trim()) {
       throw new BadRequestException("Institution name, contact name, and contact email are required");
-    }
-    if (dto.wants_partnership === false && dto.wants_access_pass === false) {
-      throw new BadRequestException("Select at least one of Partnership or Access Pass");
-    }
-    if (dto.package_id) {
-      const pkg = await this.prisma.package.findUnique({ where: { id: dto.package_id } });
-      if (!pkg) throw new BadRequestException("Invalid package");
     }
     const application = await this.prisma.institutionApplication.create({
       data: {
@@ -542,9 +432,6 @@ export class InstitutionsService {
         country: dto.country?.trim() || null,
         student_count: dto.student_count != null && !isNaN(dto.student_count) ? Math.max(0, Math.trunc(dto.student_count)) : null,
         programs_offered: dto.programs_offered?.trim() || null,
-        wants_partnership: dto.wants_partnership ?? true,
-        wants_access_pass: dto.wants_access_pass ?? false,
-        package_id: dto.package_id || null,
         message: dto.message?.trim() || null,
       },
     });
@@ -556,7 +443,6 @@ export class InstitutionsService {
   async adminListApplications(status?: "pending" | "approved" | "rejected") {
     return this.prisma.institutionApplication.findMany({
       where: status ? { status } : undefined,
-      include: { package: { select: { id: true, name: true, tier: true } } },
       orderBy: { created_at: "desc" },
     });
   }
@@ -567,10 +453,9 @@ export class InstitutionsService {
     if (application.status !== "pending") throw new BadRequestException("This application has already been reviewed");
 
     const institution = await this.adminCreate(
-      { name: application.institution_name, code: dto.code, contact_email: application.contact_email, website: application.website ?? undefined },
+      { name: application.institution_name, code: dto.code, contact_email: application.contact_email, website: application.website ?? undefined, has_access_pass: application.wants_access_pass },
       actorUserId,
     );
-    await this.adminSetInstitutionPaths(institution.id, { has_partnership: application.wants_partnership, has_access_pass: application.wants_access_pass });
 
     if (application.domain) {
       // Best-effort — a domain collision shouldn't block approval, the
@@ -612,13 +497,11 @@ export class InstitutionsService {
   // ── Institution admin (academia app) ───────────────────────────────────────
 
   async getDashboard(institutionId: string) {
-    const [professorCount, studentCount, courseCount, pendingInviteCount, ssoConfig, subscription, recentActivity] = await Promise.all([
+    const [staffCount, studentCount, pendingInviteCount, ssoConfig, recentActivity] = await Promise.all([
       this.prisma.institutionMembership.count({ where: { institution_id: institutionId, role: { in: [InstitutionRole.professor, InstitutionRole.owner, InstitutionRole.admin] }, status: "active" } }),
       this.prisma.institutionMembership.count({ where: { institution_id: institutionId, role: InstitutionRole.student, status: "active" } }),
-      this.prisma.course.count({ where: { institution_id: institutionId } }),
       this.prisma.institutionMembership.count({ where: { institution_id: institutionId, status: "invited" } }),
       this.prisma.institutionSsoConfig.findUnique({ where: { institution_id: institutionId } }),
-      this.prisma.institutionSubscription.findUnique({ where: { institution_id: institutionId } }),
       this.prisma.auditLog.findMany({
         where: { entity_type: "Institution", entity_id: institutionId },
         include: { user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } } },
@@ -629,16 +512,13 @@ export class InstitutionsService {
     const institution = await this.prisma.institution.findUniqueOrThrow({ where: { id: institutionId } });
     return {
       institution,
-      professor_count: professorCount,
+      staff_count: staffCount,
       student_count: studentCount,
-      course_count: courseCount,
       pending_invite_count: pendingInviteCount,
       onboarding: {
-        has_professors: professorCount > 1, // >1 because the owner itself counts
+        has_staff: staffCount > 1, // >1 because the owner itself counts
         sso_enabled: !!ssoConfig?.is_enabled,
-        has_active_subscription: subscription?.status === "active",
       },
-      subscription_status: subscription?.status ?? null,
       recent_activity: recentActivity,
     };
   }
@@ -666,78 +546,6 @@ export class InstitutionsService {
       this.prisma.auditLog.count({ where }),
     ]);
     return { items, total, page, limit };
-  }
-
-  // Real engagement, not roster size — getDashboard's counts already show
-  // how many people are enrolled; this answers whether they're actually
-  // doing anything. "Active" is measured off LessonProgress.updated_at (a
-  // row only changes when someone actually watches/completes a lesson or
-  // submits a quiz), not last_login_at, so a student who logs in but never
-  // opens a lesson doesn't count as active.
-  async getAnalytics(institutionId: string, range: "7d" | "30d" | "90d" = "30d") {
-    const days = range === "7d" ? 7 : range === "90d" ? 90 : 30;
-    const since = new Date();
-    since.setUTCHours(0, 0, 0, 0);
-    since.setUTCDate(since.getUTCDate() - (days - 1));
-
-    const dayKey = (d: Date) => d.toISOString().split("T")[0];
-    const emptyDays = () => {
-      const out: { date: string; value: number }[] = [];
-      for (let i = 0; i < days; i++) {
-        const d = new Date(since);
-        d.setUTCDate(d.getUTCDate() + i);
-        out.push({ date: dayKey(d), value: 0 });
-      }
-      return out;
-    };
-
-    const courses = await this.prisma.course.findMany({ where: { institution_id: institutionId }, select: { id: true, title: true } });
-    const courseIds = courses.map((c) => c.id);
-
-    if (!courseIds.length) {
-      return { enrollments_over_time: emptyDays(), active_students_over_time: emptyDays(), active_students_total: 0, top_courses: [] };
-    }
-
-    const [enrollments, progressRows, totalCounts, completedCounts] = await Promise.all([
-      this.prisma.courseEnrollment.findMany({ where: { course_id: { in: courseIds }, enrolled_at: { gte: since } }, select: { enrolled_at: true } }),
-      this.prisma.lessonProgress.findMany({ where: { course_enrollment: { course_id: { in: courseIds } }, updated_at: { gte: since } }, select: { user_id: true, updated_at: true } }),
-      this.prisma.courseEnrollment.groupBy({ by: ["course_id"], where: { course_id: { in: courseIds } }, _count: { _all: true } }),
-      this.prisma.courseEnrollment.groupBy({ by: ["course_id"], where: { course_id: { in: courseIds }, completed_at: { not: null } }, _count: { _all: true } }),
-    ]);
-
-    const enrollmentsByDay = emptyDays();
-    const enrollmentIndex = new Map(enrollmentsByDay.map((d, i) => [d.date, i]));
-    for (const e of enrollments) {
-      const idx = enrollmentIndex.get(dayKey(e.enrolled_at));
-      if (idx !== undefined) enrollmentsByDay[idx].value++;
-    }
-
-    const activeByDay = new Map<string, Set<string>>();
-    for (const p of progressRows) {
-      const key = dayKey(p.updated_at);
-      if (!activeByDay.has(key)) activeByDay.set(key, new Set());
-      activeByDay.get(key)!.add(p.user_id);
-    }
-    const activeStudentsOverTime = emptyDays().map((d) => ({ date: d.date, value: activeByDay.get(d.date)?.size ?? 0 }));
-
-    const totalMap = new Map(totalCounts.map((c) => [c.course_id, c._count._all]));
-    const completedMap = new Map(completedCounts.map((c) => [c.course_id, c._count._all]));
-    const topCourses = courses
-      .map((c) => {
-        const enrollment_count = totalMap.get(c.id) ?? 0;
-        const completed_count = completedMap.get(c.id) ?? 0;
-        return { id: c.id, title: c.title, enrollment_count, completed_count, completion_rate: enrollment_count > 0 ? completed_count / enrollment_count : 0 };
-      })
-      .filter((c) => c.enrollment_count > 0)
-      .sort((a, b) => b.enrollment_count - a.enrollment_count)
-      .slice(0, 8);
-
-    return {
-      enrollments_over_time: enrollmentsByDay,
-      active_students_over_time: activeStudentsOverTime,
-      active_students_total: new Set(progressRows.map((p) => p.user_id)).size,
-      top_courses: topCourses,
-    };
   }
 
   async getSettings(institutionId: string) {
@@ -829,25 +637,6 @@ export class InstitutionsService {
     const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
     if (!institution) throw new NotFoundException("Institution not found");
 
-    // Admins are institutional overhead (account management), not a
-    // teaching seat — they never count against the plan's professor_limit,
-    // AND unlike professors, inviting one doesn't require a Partnership
-    // subscription to exist at all. An Access-Pass-only institution has no
-    // InstitutionSubscription row and no reason to need one just to bring
-    // on a second admin to help manage seats/billing. Professors are the
-    // one role still gated: they need real course-authoring capacity,
-    // which only a Partnership plan grants.
-    if (role === InstitutionRole.professor) {
-      const subscription = await this.assertActiveSubscription(institutionId);
-      const pkg = await this.prisma.package.findUnique({ where: { id: subscription.package_id } });
-      if (pkg?.professor_limit != null) {
-        const { staff_count } = await this.getUsageCounts(institutionId);
-        if (staff_count >= pkg.professor_limit) {
-          throw new BadRequestException(`Your ${pkg.name} plan allows up to ${pkg.professor_limit} professors. Upgrade your package to invite more.`);
-        }
-      }
-    }
-
     const existing = await this.prisma.user.findUnique({ where: { email: normalized }, include: { profile: true } });
     if (existing) {
       const existingMembership = await this.prisma.institutionMembership.findUnique({
@@ -907,21 +696,11 @@ export class InstitutionsService {
   // domain (auto-join, see AuthService.register) — there was no way for an
   // institution to directly add a specific student, unlike professors.
   // Mirrors inviteProfessor's existing/new-user branching exactly, just
-  // always role: student, checked against the plan's student_limit instead
-  // of professor_limit.
+  // always role: student.
   async inviteStudent(institutionId: string, invitedByUserId: string, dto: { email: string; first_name?: string; last_name?: string }) {
     const normalized = dto.email.toLowerCase().trim();
     const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
     if (!institution) throw new NotFoundException("Institution not found");
-
-    const subscription = await this.assertActiveSubscription(institutionId);
-    const pkg = await this.prisma.package.findUnique({ where: { id: subscription.package_id } });
-    if (pkg?.student_limit != null) {
-      const { student_count } = await this.getUsageCounts(institutionId);
-      if (student_count >= pkg.student_limit) {
-        throw new BadRequestException(`Your ${pkg.name} plan allows up to ${pkg.student_limit} students. Upgrade your package to add more.`);
-      }
-    }
 
     const existing = await this.prisma.user.findUnique({ where: { email: normalized } });
     if (existing) {
@@ -1145,54 +924,12 @@ export class InstitutionsService {
     return this.certificates.issue(enrollmentId, null);
   }
 
-  private coursesWhere(institutionId: string, search?: string) {
-    return {
-      institution_id: institutionId,
-      ...(search ? { title: { contains: search, mode: "insensitive" as const } } : {}),
-    };
-  }
-
-  private coursesSelect = {
-    id: true, title: true, slug: true, visibility: true, approval_status: true, status: true, is_listed: true, price: true,
-    created_at: true,
-    creator: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } },
-    term: { select: { id: true, name: true } },
-    instructors: { select: { user_id: true, is_lead: true, user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } } } },
-    _count: { select: { enrollments: true } },
-  } as const;
-
-  async getCourses(institutionId: string, query: { page?: string; limit?: string; search?: string } = {}) {
-    const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(100, Number(query.limit) || 20);
-    const where = this.coursesWhere(institutionId, query.search);
-    const [data, total] = await Promise.all([
-      this.prisma.course.findMany({ where, select: this.coursesSelect, orderBy: { created_at: "desc" }, skip: (page - 1) * limit, take: limit }),
-      this.prisma.course.count({ where }),
-    ]);
-    return { data, total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) };
-  }
-
-  async exportCoursesCsv(institutionId: string, search?: string) {
-    const courses = await this.prisma.course.findMany({ where: this.coursesWhere(institutionId, search), select: this.coursesSelect, orderBy: { created_at: "desc" } });
-    const headers = ["Title", "Instructor", "Visibility", "Term", "Status", "Enrollments", "Created"];
-    const csvRows = courses.map((c) => [
-      c.title,
-      c.creator?.profile?.first_name ? `${c.creator.profile.first_name} ${c.creator.profile.last_name ?? ""}` : c.creator?.email ?? "",
-      c.visibility, c.term?.name ?? "", c.visibility === "public" ? c.approval_status : "active",
-      String(c._count.enrollments), new Date(c.created_at).toISOString().split("T")[0],
-    ]);
-    return toCsv(headers, csvRows);
-  }
-
   // ── Access Pass (seat licensing) ────────────────────────────────────────────
-  // The second, independent partnership path: instead of running a branded
-  // portal with its own courses (Partnership — everything above), an
-  // institution buys a block of seats so its students get PAII's existing
-  // catalog for free. Mirrors OrganizationsService's seats_purchased/
-  // price_per_seat/invite_token shape closely, but price is resolved from
-  // SeatPriceTier by volume, and a seat is only consumed via an explicit
-  // SeatRedemption row (never just institution membership — a Partnership
-  // student joining for the institution's own courses costs nothing here).
+  // An institution buys a block of seats so its students get PAII's
+  // existing catalog for free. Mirrors OrganizationsService's
+  // seats_purchased/price_per_seat/invite_token shape closely, but price is
+  // resolved from SeatPriceTier by volume, and a seat is only consumed via
+  // an explicit SeatRedemption row.
 
   async adminListSeatPriceTiers() {
     return this.prisma.seatPriceTier.findMany({ orderBy: { sort_order: "asc" } });
@@ -1213,7 +950,7 @@ export class InstitutionsService {
     return Number(match.price_per_seat);
   }
 
-  async adminSetInstitutionPaths(institutionId: string, dto: Partial<{ has_partnership: boolean; has_access_pass: boolean }>) {
+  async adminSetInstitutionPaths(institutionId: string, dto: Partial<{ has_access_pass: boolean }>) {
     await this.prisma.institution.findUniqueOrThrow({ where: { id: institutionId } }).catch(() => { throw new NotFoundException("Institution not found"); });
     const updated = await this.prisma.institution.update({ where: { id: institutionId }, data: dto });
     if (dto.has_access_pass) {
@@ -1226,11 +963,9 @@ export class InstitutionsService {
     return updated;
   }
 
-  // PAII-staff manual seat grant — the Access Pass equivalent of
-  // adminGrantInstitutionSubscription above, for a negotiated/invoiced
-  // deal with no real Stripe charge behind it. Adds to whatever's already
-  // there rather than replacing it, same "top-up" semantics as the Stripe
-  // webhook branch.
+  // PAII-staff manual seat grant — for a negotiated/invoiced deal with no
+  // real Stripe charge behind it. Adds to whatever's already there rather
+  // than replacing it, same "top-up" semantics as the Stripe webhook branch.
   async adminGrantSeats(institutionId: string, dto: { seat_count: number; expires_at?: string | null }, actorUserId?: string) {
     const institution = await this.prisma.institution.findUnique({ where: { id: institutionId } });
     if (!institution) throw new NotFoundException("Institution not found");
@@ -1359,10 +1094,8 @@ export class InstitutionsService {
 
   // Creates the account (or reuses an existing one) + institution student
   // membership + seat redemption. Deliberately separate from inviteStudent
-  // above rather than a shared helper with a branch — that method's
-  // capacity check is assertActiveSubscription/package.student_limit
-  // (Partnership-only), which doesn't apply here; an Access-Pass-only
-  // institution has no Package subscription at all.
+  // above rather than a shared helper with a branch — seat capacity (not
+  // inviteStudent's membership-only flow) is what gates access here.
   private async addAccessPassStudent(institutionId: string, dto: { email: string; first_name?: string; last_name?: string }, method: "manual" | "csv", actorUserId?: string) {
     const normalized = dto.email.toLowerCase().trim();
     let userId: string;
@@ -1467,130 +1200,6 @@ export class InstitutionsService {
     return { id: user.id, email: user.email };
   }
 
-  // ── Academic terms & cohorts (academia app, institution self-service) ──────
-  // Purely organizational — unlike domains, this carries no trust/security
-  // implications, so (unlike adminAddDomain) institution owners/admins
-  // manage this themselves rather than needing PAII staff.
-
-  async getTerms(institutionId: string) {
-    return this.prisma.academicTerm.findMany({
-      where: { institution_id: institutionId },
-      include: { _count: { select: { cohorts: true, courses: true } } },
-      orderBy: { start_date: "desc" },
-    });
-  }
-
-  async createTerm(institutionId: string, dto: { name: string; start_date: string; end_date: string; status?: "upcoming" | "active" | "completed" }, actorUserId?: string) {
-    if (!dto.name?.trim()) throw new BadRequestException("Term name is required");
-    const start = new Date(dto.start_date);
-    const end = new Date(dto.end_date);
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
-      throw new BadRequestException("End date must be after start date");
-    }
-    const term = await this.prisma.academicTerm.create({
-      data: { institution_id: institutionId, name: dto.name.trim(), start_date: start, end_date: end, status: dto.status ?? "upcoming" },
-    });
-    await this.auditLog.log({ userId: actorUserId, action: "institution.term_created", entityType: "Institution", entityId: institutionId, newValue: { name: term.name } });
-    return term;
-  }
-
-  async updateTerm(institutionId: string, termId: string, dto: Partial<{ name: string; start_date: string; end_date: string; status: "upcoming" | "active" | "completed" }>) {
-    const term = await this.prisma.academicTerm.findFirst({ where: { id: termId, institution_id: institutionId } });
-    if (!term) throw new NotFoundException("Term not found");
-    return this.prisma.academicTerm.update({
-      where: { id: termId },
-      data: {
-        ...(dto.name ? { name: dto.name.trim() } : {}),
-        ...(dto.start_date ? { start_date: new Date(dto.start_date) } : {}),
-        ...(dto.end_date ? { end_date: new Date(dto.end_date) } : {}),
-        ...(dto.status ? { status: dto.status } : {}),
-      },
-    });
-  }
-
-  async deleteTerm(institutionId: string, termId: string) {
-    const term = await this.prisma.academicTerm.findFirst({ where: { id: termId, institution_id: institutionId } });
-    if (!term) throw new NotFoundException("Term not found");
-    // Cohorts/courses referencing this term have onDelete: SetNull — deleting
-    // a term un-scopes them rather than cascading, so this is always safe.
-    await this.prisma.academicTerm.delete({ where: { id: termId } });
-    return { deleted: true };
-  }
-
-  async getCohorts(institutionId: string) {
-    const cohorts = await this.prisma.cohort.findMany({
-      where: { institution_id: institutionId },
-      include: { term: { select: { id: true, name: true } }, _count: { select: { memberships: true } } },
-      orderBy: { created_at: "desc" },
-    });
-    return cohorts;
-  }
-
-  async createCohort(institutionId: string, dto: { name: string; description?: string; term_id?: string | null }) {
-    if (!dto.name?.trim()) throw new BadRequestException("Cohort name is required");
-    if (dto.term_id) {
-      const term = await this.prisma.academicTerm.findFirst({ where: { id: dto.term_id, institution_id: institutionId } });
-      if (!term) throw new NotFoundException("Term not found for this institution");
-    }
-    return this.prisma.cohort.create({
-      data: { institution_id: institutionId, name: dto.name.trim(), description: dto.description?.trim() || null, term_id: dto.term_id || null },
-    });
-  }
-
-  async updateCohort(institutionId: string, cohortId: string, dto: Partial<{ name: string; description: string | null; term_id: string | null }>) {
-    const cohort = await this.prisma.cohort.findFirst({ where: { id: cohortId, institution_id: institutionId } });
-    if (!cohort) throw new NotFoundException("Cohort not found");
-    return this.prisma.cohort.update({ where: { id: cohortId }, data: dto });
-  }
-
-  async deleteCohort(institutionId: string, cohortId: string) {
-    const cohort = await this.prisma.cohort.findFirst({ where: { id: cohortId, institution_id: institutionId } });
-    if (!cohort) throw new NotFoundException("Cohort not found");
-    await this.prisma.cohort.delete({ where: { id: cohortId } });
-    return { deleted: true };
-  }
-
-  async getCohortMembers(institutionId: string, cohortId: string) {
-    const cohort = await this.prisma.cohort.findFirst({ where: { id: cohortId, institution_id: institutionId } });
-    if (!cohort) throw new NotFoundException("Cohort not found");
-    return this.prisma.cohortMembership.findMany({
-      where: { cohort_id: cohortId },
-      include: { user: { select: { id: true, email: true, profile: { select: { first_name: true, last_name: true } } } } },
-      orderBy: { joined_at: "desc" },
-    });
-  }
-
-  // Bulk-add — only accepts students who are already active members of
-  // THIS institution (never an arbitrary userId from the client), same
-  // tenant-isolation principle as everywhere else in this module.
-  async addCohortMembers(institutionId: string, cohortId: string, userIds: string[]) {
-    const cohort = await this.prisma.cohort.findFirst({ where: { id: cohortId, institution_id: institutionId } });
-    if (!cohort) throw new NotFoundException("Cohort not found");
-
-    const validStudents = await this.prisma.institutionMembership.findMany({
-      where: { institution_id: institutionId, user_id: { in: userIds }, role: InstitutionRole.student, status: "active" },
-      select: { user_id: true },
-    });
-    const validIds = new Set(validStudents.map((s) => s.user_id));
-    const skipped = userIds.filter((id) => !validIds.has(id));
-
-    for (const userId of validIds) {
-      await this.prisma.cohortMembership.upsert({
-        where: { cohort_id_user_id: { cohort_id: cohortId, user_id: userId } },
-        create: { cohort_id: cohortId, user_id: userId },
-        update: {},
-      });
-    }
-    return { added: validIds.size, skipped: skipped.length };
-  }
-
-  async removeCohortMember(institutionId: string, cohortId: string, membershipId: string) {
-    const membership = await this.prisma.cohortMembership.findFirst({ where: { id: membershipId, cohort_id: cohortId }, include: { cohort: true } });
-    if (!membership || membership.cohort.institution_id !== institutionId) throw new NotFoundException("Membership not found");
-    await this.prisma.cohortMembership.delete({ where: { id: membershipId } });
-    return { removed: true };
-  }
-
   // ── Public storefront (marketing-site) ──────────────────────────────────────
   // Anonymous, unauthenticated access — only ever exposes public-facing
   // profile fields (never domains, memberships, or private course data).
@@ -1616,27 +1225,13 @@ export class InstitutionsService {
     return institution;
   }
 
-  // ── Professor's own view (professors app) ──────────────────────────────────
-
-  // Institutions this professor can attribute a new private course to —
-  // used by the course-creation form to decide whether to offer an
-  // institution/private option at all.
-  async getMyInstitutions(userId: string) {
-    const memberships = await this.prisma.institutionMembership.findMany({
-      where: { user_id: userId, status: "active", role: { in: [InstitutionRole.professor, InstitutionRole.admin, InstitutionRole.owner] } },
-      include: { institution: { select: { id: true, name: true, code: true, logo_url: true } } },
-    });
-    return memberships.map((m) => ({ institution: m.institution, role: m.role }));
-  }
-
   // Every active membership regardless of role — powers the student
-  // portal's "My University" link (a student needs this just as much as a
-  // professor/admin does, just for a different purpose: browsing that
-  // institution's catalog rather than creating courses in it).
+  // portal's "My University" link (lets a student browse that
+  // institution's catalog).
   async getMyMemberships(userId: string) {
     const memberships = await this.prisma.institutionMembership.findMany({
       where: { user_id: userId, status: "active" },
-      include: { institution: { select: { id: true, name: true, code: true, logo_url: true, has_partnership: true, has_access_pass: true } } },
+      include: { institution: { select: { id: true, name: true, code: true, logo_url: true, has_access_pass: true } } },
     });
     return memberships.map((m) => ({ institution: m.institution, role: m.role }));
   }

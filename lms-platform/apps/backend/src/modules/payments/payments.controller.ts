@@ -156,60 +156,7 @@ export class PaymentsController {
     return this.paymentsService.resumeLabSandboxSubscription(userId);
   }
 
-  // ── Institution subscription billing (academia app) ────────────────────────
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @Post("institutions/:institutionId/subscribe")
-  @ApiOperation({ summary: "Institution admin: subscribe to a package ($/month, auto-renews)" })
-  subscribeInstitution(
-    @Param("institutionId") institutionId: string,
-    @CurrentUser("email") userEmail: string,
-    @Body() dto: { package_id: string },
-  ) {
-    return this.paymentsService.createInstitutionSubscriptionCheckoutSession(institutionId, dto.package_id, userEmail);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @Post("institutions/:institutionId/subscription/cancel")
-  @ApiOperation({ summary: "Institution admin: stop auto-renewal (access continues until period end)" })
-  cancelInstitutionSubscription(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string) {
-    return this.paymentsService.cancelInstitutionSubscription(institutionId, userId);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @Post("institutions/:institutionId/subscription/resume")
-  @ApiOperation({ summary: "Institution admin: undo a scheduled cancellation" })
-  resumeInstitutionSubscription(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string) {
-    return this.paymentsService.resumeInstitutionSubscription(institutionId, userId);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @Post("admin/institutions/:institutionId/subscription/cancel")
-  @ApiOperation({ summary: "Admin: cancel an institution's subscription immediately (not at period end) — e.g. to unblock deleting the institution" })
-  adminCancelInstitutionSubscription(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string) {
-    return this.paymentsService.adminCancelInstitutionSubscription(institutionId, userId);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @Post("admin/institutions/:institutionId/subscription/grant")
-  @ApiOperation({ summary: "Admin: manually grant/change an institution's subscription without Stripe — for invoiced/contract (Enterprise) billing" })
-  adminGrantInstitutionSubscription(
-    @CurrentUser("id") userId: string,
-    @Param("institutionId") institutionId: string,
-    @Body() dto: { package_id: string; current_period_end?: string | null },
-  ) {
-    return this.paymentsService.adminGrantInstitutionSubscription(institutionId, dto, userId);
-  }
+  // ── Institution Access Pass billing (academia app) ──────────────────────────
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
@@ -222,40 +169,6 @@ export class PaymentsController {
     @Body() dto: { seat_count: number },
   ) {
     return this.paymentsService.createInstitutionSeatsCheckoutSession(userId, institutionId, dto.seat_count);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @Get("institutions/:institutionId/subscription/preview")
-  @ApiOperation({ summary: "Institution admin: preview the prorated charge/credit for switching plans (read-only, no charge)" })
-  previewInstitutionSubscriptionChange(
-    @Param("institutionId") institutionId: string,
-    @Query("package_id") packageId: string,
-  ) {
-    return this.paymentsService.previewInstitutionSubscriptionChange(institutionId, packageId);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @Post("institutions/:institutionId/subscription/change")
-  @ApiOperation({ summary: "Institution admin: switch to a different package (prorated immediately, no new checkout needed)" })
-  changeInstitutionSubscription(
-    @CurrentUser("id") userId: string,
-    @Param("institutionId") institutionId: string,
-    @Body() dto: { package_id: string },
-  ) {
-    return this.paymentsService.changeInstitutionSubscription(institutionId, dto.package_id, userId);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @Post("institutions/:institutionId/billing-portal")
-  @ApiOperation({ summary: "Institution admin: Stripe billing portal session (update card, view Stripe invoices)" })
-  createInstitutionBillingPortal(@Param("institutionId") institutionId: string) {
-    return this.paymentsService.createInstitutionBillingPortalSession(institutionId);
   }
 
   @Public()

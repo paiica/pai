@@ -44,7 +44,7 @@ export class ProfPrepCoursesController {
   @Post()
   @ApiOperation({ summary: "Create a new course — private until submitted and approved" })
   createCourse(
-    @Body() dto: { title: string; subtitle?: string; description?: string; price?: number; level?: string; institution_id?: string; visibility?: "private" | "public" },
+    @Body() dto: { title: string; subtitle?: string; description?: string; price?: number; level?: string },
     @CurrentUser("id") userId: string,
   ) {
     return this.service.profCreateCourse(userId, dto);

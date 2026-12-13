@@ -1,14 +1,13 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards } from "@nestjs/common";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
-import { Role, InstitutionRole } from "@prisma/client";
+import { Role } from "@prisma/client";
 import { RevenueService } from "./revenue.service";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
-import { InstitutionRoleGuard } from "../../common/guards/institution-role.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
-import { InstitutionRoles } from "../../common/decorators/institution-roles.decorator";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
 
-type SplitDto = { institution_percentage: number; professor_percentage: number; paii_percentage: number };
+type SplitDto = { professor_percentage: number; paii_percentage: number };
 
 @ApiTags("Revenue Sharing")
 @ApiBearerAuth()
@@ -22,7 +21,7 @@ export class RevenueController {
   @Get("admin/revenue/default-split")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: the global default institution/professor/PAII split" })
+  @ApiOperation({ summary: "Admin: the global default professor/PAII split" })
   getDefaultSplit() {
     return this.service.adminGetDefaultSplit();
   }
@@ -38,17 +37,17 @@ export class RevenueController {
   @Get("admin/revenue/rules")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: list institution/course-specific split overrides" })
+  @ApiOperation({ summary: "Admin: list professor/course-specific split overrides" })
   listRules() {
     return this.service.adminListRules();
   }
 
-  @Put("admin/revenue/rules/institution/:institutionId")
+  @Put("admin/revenue/rules/professor/:professorUserId")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: set an institution-specific split override" })
-  setInstitutionRule(@Param("institutionId") institutionId: string, @Body() dto: SplitDto) {
-    return this.service.adminSetInstitutionRule(institutionId, dto);
+  @ApiOperation({ summary: "Admin: set a professor-specific default split override" })
+  setProfessorRule(@Param("professorUserId") professorUserId: string, @Body() dto: SplitDto) {
+    return this.service.adminSetProfessorRule(professorUserId, dto);
   }
 
   @Put("admin/revenue/rules/course/:courseId")
@@ -70,26 +69,26 @@ export class RevenueController {
   @Get("admin/revenue/transactions")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: revenue-share ledger for institution course sales" })
-  listTransactions(@Query("institutionId") institutionId?: string, @Query("status") status?: string) {
-    return this.service.adminListTransactions({ institutionId, status });
+  @ApiOperation({ summary: "Admin: revenue-share ledger for independent professor course sales" })
+  listTransactions(@Query("professorUserId") professorUserId?: string, @Query("status") status?: string) {
+    return this.service.adminListTransactions({ professorUserId, status });
   }
 
   @Post("admin/revenue/transactions/:id/mark-paid")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: mark an institution's or professor's share of a sale as paid out" })
-  markPaid(@Param("id") id: string, @Body() dto: { party: "institution" | "professor" }) {
-    return this.service.adminMarkPaid(id, dto.party);
+  @ApiOperation({ summary: "Admin: mark a professor's share of a sale as paid out" })
+  markPaid(@Param("id") id: string) {
+    return this.service.adminMarkPaid(id);
   }
 
-  // ── Institution admin (academia app) ────────────────────────────────────────
+  // ── Professor (professors app) ──────────────────────────────────────────────
 
-  @Get("institutions/:institutionId/revenue")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: earnings from public paid course sales" })
-  getInstitutionEarnings(@Param("institutionId") institutionId: string) {
-    return this.service.getInstitutionEarnings(institutionId);
+  @Get("prof/revenue")
+  @UseGuards(RolesGuard)
+  @Roles(Role.professor, Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Professor: my earnings from my own course sales" })
+  getMyEarnings(@CurrentUser("id") userId: string) {
+    return this.service.getProfessorEarnings(userId);
   }
 }

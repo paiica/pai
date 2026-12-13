@@ -59,37 +59,7 @@ export class PrepCoursesService {
       `SELECT id FROM lms.course_teachers WHERE course_id = $1 AND user_id = $2`,
       courseId, userId,
     );
-    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { institution_id: true } });
-
-    if (rows.length) {
-      // A CourseTeacher row is the historical record of "this person once
-      // taught this course" — it's never deleted on suspension (attribution
-      // should survive), so it alone isn't proof of CURRENT access. For an
-      // institution-attributed course, suspending someone's institution
-      // membership (institutions.service.ts's removeProfessor) is meant to
-      // cut off course access too — re-check their membership is still
-      // active, the same live re-check every other institution-scoped
-      // permission in this codebase already does, rather than trusting a
-      // row that was true whenever they were first assigned.
-      if (!course?.institution_id) return; // independent course — CourseTeacher is the only access model that applies
-      const membership = await this.prisma.institutionMembership.findUnique({
-        where: { user_id_institution_id: { user_id: userId, institution_id: course.institution_id } },
-      });
-      if (membership?.status === "active") return;
-      throw new ForbiddenException("Your access to this institution has been suspended");
-    }
-
-    // Not a listed co-instructor — but an institution owner/admin also gets
-    // full administrative reach into every course belonging to their own
-    // institution (not just courses they personally teach). This is what
-    // lets the academia app reuse every module/lesson/quiz/publish method in
-    // this service unchanged, via its own institution-scoped routes.
-    if (course?.institution_id) {
-      const membership = await this.prisma.institutionMembership.findUnique({
-        where: { user_id_institution_id: { user_id: userId, institution_id: course.institution_id } },
-      });
-      if (membership?.status === "active" && ["owner", "admin"].includes(membership.role)) return;
-    }
+    if (rows.length) return;
 
     throw new ForbiddenException("You are not assigned to this course");
   }
@@ -1566,7 +1536,7 @@ export class PrepCoursesService {
       'title', 'subtitle', 'description', 'price', 'compare_at_price', 'status', 'thumbnail_url',
       'preview_video_url', 'level', 'duration_hours', 'pdu_value', 'certification_id',
       'sort_order', 'slug', 'total_lessons', 'is_featured', 'is_listed', 'ai_professor_enabled', 'content',
-      'passing_score', 'term_id', 'regional_prices',
+      'passing_score', 'regional_prices',
     ];
     const sets: string[] = [];
     const vals: unknown[] = [];
@@ -2355,17 +2325,6 @@ export class PrepCoursesService {
     const safeDto = { ...dto };
     for (const field of PrepCoursesService.ADMIN_ONLY_COURSE_FIELDS) delete safeDto[field];
 
-    // Reassigning a term is only meaningful for an institution course, and
-    // — same rule as at creation time (profCreateCourse) — the term must
-    // actually belong to that same institution, or an empty string/null to
-    // clear it back to unscoped.
-    if ("term_id" in safeDto && safeDto.term_id) {
-      const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { institution_id: true } });
-      if (!course?.institution_id) throw new BadRequestException("Only institution-attributed courses can be assigned a term");
-      const term = await this.prisma.academicTerm.findFirst({ where: { id: safeDto.term_id, institution_id: course.institution_id } });
-      if (!term) throw new BadRequestException("This term doesn't belong to this course's institution");
-    }
-
     return this.adminUpdate(courseId, safeDto);
   }
 
@@ -2407,49 +2366,8 @@ export class PrepCoursesService {
   // "private" gate, kept separate so approval only controls public catalog
   // visibility, never enrollment eligibility (see schema.prisma comment on
   // Course.is_listed for why these can't share one field).
-  async profCreateCourse(userId: string, dto: { title: string; subtitle?: string; description?: string; price?: number; level?: string; institution_id?: string; visibility?: "private" | "public"; term_id?: string }) {
+  async profCreateCourse(userId: string, dto: { title: string; subtitle?: string; description?: string; price?: number; level?: string }) {
     if (!dto.title?.trim()) throw new BadRequestException("Title is required");
-
-    // Institution attribution requires an active membership there — never
-    // trust institution_id from the client without this check (spec:
-    // "A professor not associated with UNFC cannot create a UNFC private
-    // course," enforced server-side, not just hidden in the UI).
-    if (dto.institution_id) {
-      const membership = await this.prisma.institutionMembership.findUnique({
-        where: { user_id_institution_id: { user_id: userId, institution_id: dto.institution_id } },
-      });
-      const allowedRoles = ["professor", "admin", "owner"];
-      if (!membership || membership.status !== "active" || !allowedRoles.includes(membership.role)) {
-        throw new ForbiddenException("You don't have an active professor membership at this institution");
-      }
-
-      // A term (if given) must actually belong to this same institution —
-      // never trust term_id from the client to scope a course into an
-      // unrelated institution's term.
-      if (dto.term_id) {
-        const term = await this.prisma.academicTerm.findFirst({ where: { id: dto.term_id, institution_id: dto.institution_id } });
-        if (!term) throw new BadRequestException("This term doesn't belong to your institution");
-      }
-
-      // Course creation costs PAII real resources — require an active,
-      // non-expired subscription (see InstitutionsService.assertActiveSubscription,
-      // duplicated inline here rather than injecting InstitutionsService to
-      // avoid a new cross-module dependency for one small check).
-      const subscription = await this.prisma.institutionSubscription.findUnique({ where: { institution_id: dto.institution_id } });
-      const expired = subscription?.current_period_end != null && subscription.current_period_end < new Date();
-      if (!subscription || subscription.status !== "active" || expired) {
-        throw new BadRequestException("This institution doesn't have an active subscription. Ask your institution admin to subscribe to a package first.");
-      }
-      if (subscription.package_id) {
-        const pkg = await this.prisma.package.findUnique({ where: { id: subscription.package_id } });
-        if (pkg?.course_limit != null) {
-          const courseCount = await this.prisma.course.count({ where: { institution_id: dto.institution_id } });
-          if (courseCount >= pkg.course_limit) {
-            throw new BadRequestException(`Your institution's ${pkg.name} plan allows up to ${pkg.course_limit} courses. Upgrade your package to create more.`);
-          }
-        }
-      }
-    }
 
     const base = dto.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     let slug = base || "course";
@@ -2458,13 +2376,6 @@ export class PrepCoursesService {
       const existing = await this.prisma.course.findUnique({ where: { slug: candidate }, select: { id: true } });
       if (!existing) { slug = candidate; break; }
     }
-
-    // Institution courses default to private (spec section 12: no approval
-    // needed, immediately usable by the institution's own students) unless
-    // the professor explicitly chose public (spec section 14/15: still
-    // institution-attributed, but goes through the normal public-listing
-    // approval flow like any other public course).
-    const visibility = dto.institution_id ? (dto.visibility ?? "private") : "public";
 
     const course = await this.prisma.course.create({
       data: {
@@ -2479,115 +2390,11 @@ export class PrepCoursesService {
         approval_status: "none",
         created_by: userId,
         created_by_role: Role.professor,
-        institution_id: dto.institution_id ?? null,
-        term_id: dto.institution_id ? (dto.term_id ?? null) : null,
-        visibility: visibility as any,
+        visibility: "public",
         instructors: { create: { user_id: userId, is_lead: true } },
       },
     });
-    if (dto.institution_id) {
-      await this.auditLog.log({ userId, action: "course.created", entityType: "Course", entityId: course.id, newValue: { title: course.title, institution_id: dto.institution_id, visibility } });
-    }
     return course;
-  }
-
-  // ─── Institution admin course management (academia app) ───────────────
-  // These wrap profCreateCourse and the CourseTeacher relation rather than
-  // duplicating their logic — an institution admin acts ON BEHALF OF a real
-  // professor at their institution, never as the course's own creator/lead
-  // instructor (their global Role is typically "student", so attributing
-  // the course to them would leave it with no real teacher who could ever
-  // see it in the professors app).
-
-  private async assertInstitutionAdmin(institutionId: string, userId: string) {
-    const membership = await this.prisma.institutionMembership.findUnique({
-      where: { user_id_institution_id: { user_id: userId, institution_id: institutionId } },
-    });
-    if (!membership || membership.status !== "active" || !["owner", "admin"].includes(membership.role)) {
-      throw new ForbiddenException("You don't have an active admin membership at this institution");
-    }
-  }
-
-  private async assertActiveProfessorAt(institutionId: string, userId: string) {
-    const membership = await this.prisma.institutionMembership.findUnique({
-      where: { user_id_institution_id: { user_id: userId, institution_id: institutionId } },
-    });
-    if (!membership || membership.status !== "active" || membership.role !== "professor") {
-      throw new BadRequestException("This person isn't an active professor at this institution");
-    }
-  }
-
-  async institutionCreateCourse(callerUserId: string, dto: { title: string; subtitle?: string; description?: string; price?: number; level?: string; institution_id: string; visibility?: "private" | "public"; term_id?: string; instructor_user_id: string }) {
-    if (!dto.instructor_user_id) throw new BadRequestException("An instructor must be selected");
-    await this.assertInstitutionAdmin(dto.institution_id, callerUserId);
-    await this.assertActiveProfessorAt(dto.institution_id, dto.instructor_user_id);
-    return this.profCreateCourse(dto.instructor_user_id, dto);
-  }
-
-  async institutionAddCourseInstructor(courseId: string, instructorUserId: string, callerUserId: string, role: Role) {
-    if (!instructorUserId) throw new BadRequestException("An instructor must be selected");
-    await this.assertTeacherAccess(courseId, callerUserId, role);
-    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { institution_id: true } });
-    if (!course?.institution_id) throw new BadRequestException("This course isn't attributed to an institution");
-    await this.assertActiveProfessorAt(course.institution_id, instructorUserId);
-
-    await this.prisma.courseTeacher.upsert({
-      where: { course_id_user_id: { course_id: courseId, user_id: instructorUserId } },
-      create: { course_id: courseId, user_id: instructorUserId, is_lead: false },
-      update: {},
-    });
-    await this.auditLog.log({ userId: callerUserId, action: "course.instructor_added", entityType: "Course", entityId: courseId, newValue: { user_id: instructorUserId } });
-    return { added: true };
-  }
-
-  async institutionRemoveCourseInstructor(courseId: string, instructorUserId: string, callerUserId: string, role: Role) {
-    await this.assertTeacherAccess(courseId, callerUserId, role);
-    const teacherCount = await this.prisma.courseTeacher.count({ where: { course_id: courseId } });
-    if (teacherCount <= 1) throw new BadRequestException("A course must have at least one instructor");
-    await this.prisma.courseTeacher.deleteMany({ where: { course_id: courseId, user_id: instructorUserId } });
-    await this.auditLog.log({ userId: callerUserId, action: "course.instructor_removed", entityType: "Course", entityId: courseId, oldValue: { user_id: instructorUserId } });
-    return { removed: true };
-  }
-
-  // Bulk-enrolls every active member of a cohort into a course in one
-  // action, auto-accepted (no per-student invite/consent step) — cohort
-  // membership already implies institutional enrollment consent, the same
-  // way a real registrar adds a whole class roster to a course. Only
-  // allowed for free courses: a priced course still has to go through the
-  // existing per-student invite+Stripe-checkout path so payment isn't
-  // silently bypassed by an administrative bulk action.
-  async institutionEnrollCohort(courseId: string, cohortId: string, callerUserId: string, role: Role) {
-    if (!cohortId) throw new BadRequestException("A cohort must be selected");
-    await this.assertTeacherAccess(courseId, callerUserId, role);
-
-    const course = await this.prisma.course.findUnique({ where: { id: courseId } });
-    if (!course?.institution_id) throw new BadRequestException("This course isn't attributed to an institution");
-    if (Number(course.price) > 0) throw new BadRequestException("This course has a price — enroll students individually through the paid invite flow instead.");
-
-    const cohort = await this.prisma.cohort.findUnique({ where: { id: cohortId } });
-    if (!cohort || cohort.institution_id !== course.institution_id) throw new BadRequestException("This cohort doesn't belong to the same institution as the course");
-
-    const leadTeacher = await this.prisma.courseTeacher.findFirst({ where: { course_id: courseId, is_lead: true } });
-    const professorId = leadTeacher?.user_id ?? callerUserId;
-
-    const members = await this.prisma.cohortMembership.findMany({ where: { cohort_id: cohortId }, select: { user_id: true } });
-    const existingEnrollments = await this.prisma.courseEnrollment.findMany({ where: { course_id: courseId, user_id: { in: members.map((m) => m.user_id) } }, select: { user_id: true } });
-    const alreadyEnrolled = new Set(existingEnrollments.map((e) => e.user_id));
-    const toEnroll = members.filter((m) => !alreadyEnrolled.has(m.user_id));
-
-    let enrolledCount = 0;
-    for (const member of toEnroll) {
-      const enrollment = await this.prisma.courseEnrollment.create({ data: { user_id: member.user_id, course_id: courseId } });
-      await this.prisma.courseInvitation.create({
-        data: {
-          professor_id: professorId, student_id: member.user_id, course_id: courseId,
-          status: "accepted", responded_at: new Date(), enrollment_id: enrollment.id,
-        },
-      });
-      enrolledCount++;
-    }
-    await this.auditLog.log({ userId: callerUserId, action: "course.cohort_enrolled", entityType: "Course", entityId: courseId, newValue: { cohort_id: cohortId, enrolled_count: enrolledCount } });
-    return { enrolled_count: enrolledCount, skipped_already_enrolled: members.length - toEnroll.length };
   }
 
   async profSubmitForApproval(courseId: string, userId: string, role: Role) {

@@ -18,40 +18,6 @@ import { Public } from "../../common/decorators/public.decorator";
 export class InstitutionsController {
   constructor(private service: InstitutionsService) {}
 
-  // ── PAII staff (admin app) — packages ───────────────────────────────────────
-
-  @Get("admin/packages")
-  @UseGuards(RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: list all packages" })
-  adminListPackages() {
-    return this.service.adminListPackages();
-  }
-
-  @Post("admin/packages")
-  @UseGuards(RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: create a package" })
-  adminCreatePackage(@CurrentUser("id") userId: string, @Body() dto: { name: string; tier: "starter" | "professional" | "enterprise"; monthly_price?: number | null; student_limit?: number | null; professor_limit?: number | null; course_limit?: number | null; features?: string[] }) {
-    return this.service.adminCreatePackage(dto, userId);
-  }
-
-  @Patch("admin/packages/:id")
-  @UseGuards(RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: update a package's pricing/limits/features" })
-  adminUpdatePackage(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: Partial<{ name: string; monthly_price: number | null; student_limit: number | null; professor_limit: number | null; course_limit: number | null; features: string[]; is_active: boolean; sort_order: number }>) {
-    return this.service.adminUpdatePackage(id, dto, userId);
-  }
-
-  @Delete("admin/packages/:id")
-  @UseGuards(RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: delete a package (only if never subscribed to)" })
-  adminDeletePackage(@Param("id") id: string) {
-    return this.service.adminDeletePackage(id);
-  }
-
   // ── PAII staff (admin app) — Access Pass seat pricing ───────────────────────
 
   @Get("admin/seat-price-tiers")
@@ -73,8 +39,8 @@ export class InstitutionsController {
   @Patch("admin/institutions/:id/paths")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: enable/disable an institution's Partnership and/or Access Pass path" })
-  adminSetInstitutionPaths(@Param("id") id: string, @Body() dto: Partial<{ has_partnership: boolean; has_access_pass: boolean }>) {
+  @ApiOperation({ summary: "Admin: enable/disable an institution's Access Pass" })
+  adminSetInstitutionPaths(@Param("id") id: string, @Body() dto: Partial<{ has_access_pass: boolean }>) {
     return this.service.adminSetInstitutionPaths(id, dto);
   }
 
@@ -108,14 +74,14 @@ export class InstitutionsController {
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Admin: create an institution" })
-  adminCreate(@CurrentUser("id") userId: string, @Body() dto: { name: string; code: string; contact_email?: string; website?: string; description?: string; has_partnership?: boolean; has_access_pass?: boolean }) {
+  adminCreate(@CurrentUser("id") userId: string, @Body() dto: { name: string; code: string; contact_email?: string; website?: string; description?: string; has_access_pass?: boolean }) {
     return this.service.adminCreate(dto, userId);
   }
 
   @Get("admin/institutions/:id")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: institution detail — domains, memberships, courses" })
+  @ApiOperation({ summary: "Admin: institution detail — domains, memberships" })
   adminGetDetail(@Param("id") id: string) {
     return this.service.adminGetDetail(id);
   }
@@ -139,21 +105,10 @@ export class InstitutionsController {
     res.send(csv);
   }
 
-  @Get("admin/institutions/:id/courses/export")
-  @UseGuards(RolesGuard)
-  @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: export this institution's courses as CSV" })
-  async adminExportCourses(@Param("id") id: string, @Res() res: Response) {
-    const csv = await this.service.exportCoursesCsv(id);
-    res.setHeader("Content-Type", "text/csv");
-    res.setHeader("Content-Disposition", `attachment; filename="courses-${new Date().toISOString().split("T")[0]}.csv"`);
-    res.send(csv);
-  }
-
   @Delete("admin/institutions/:id")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
-  @ApiOperation({ summary: "Admin: delete an institution — blocked only if it has a billing subscription or revenue/payout history" })
+  @ApiOperation({ summary: "Admin: delete an institution" })
   adminDeleteInstitution(@CurrentUser("id") userId: string, @Param("id") id: string) {
     return this.service.adminDeleteInstitution(id, userId);
   }
@@ -279,36 +234,12 @@ export class InstitutionsController {
     return this.service.getActivity(institutionId, query);
   }
 
-  @Get("institutions/:institutionId/billing")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: current subscription + usage vs. package limits" })
-  getBilling(@Param("institutionId") institutionId: string) {
-    return this.service.getBilling(institutionId);
-  }
-
   @Get("institutions/:institutionId/invoices")
   @UseGuards(InstitutionRoleGuard)
   @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: subscription invoice/receipt history" })
+  @ApiOperation({ summary: "Institution admin: Access Pass seat purchase invoice/receipt history" })
   getInvoices(@Param("institutionId") institutionId: string) {
     return this.service.getInvoices(institutionId);
-  }
-
-  @Get("institutions/:institutionId/available-packages")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: packages available to subscribe to" })
-  getAvailablePackages() {
-    return this.service.getAvailablePackages();
-  }
-
-  @Get("institutions/:institutionId/analytics")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: enrollment/engagement analytics" })
-  getAnalytics(@Param("institutionId") institutionId: string, @Query("range") range?: "7d" | "30d" | "90d") {
-    return this.service.getAnalytics(institutionId, range);
   }
 
   @Get("institutions/:institutionId/settings")
@@ -553,115 +484,6 @@ export class InstitutionsController {
     return this.service.addAccessPassStudentsBulk(institutionId, dto.rows, userId);
   }
 
-  @Get("institutions/:institutionId/courses")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: this institution's courses (paginated, searchable)" })
-  getCourses(@Param("institutionId") institutionId: string, @Query() query: { page?: string; limit?: string; search?: string }) {
-    return this.service.getCourses(institutionId, query);
-  }
-
-  @Get("institutions/:institutionId/courses/export")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: export this institution's courses as CSV" })
-  async exportCourses(@Param("institutionId") institutionId: string, @Query("search") search: string | undefined, @Res() res: Response) {
-    const csv = await this.service.exportCoursesCsv(institutionId, search);
-    res.setHeader("Content-Type", "text/csv");
-    res.setHeader("Content-Disposition", `attachment; filename="courses-${new Date().toISOString().split("T")[0]}.csv"`);
-    res.send(csv);
-  }
-
-  // ── Academic terms & cohorts (academia app) ─────────────────────────────────
-
-  @Get("institutions/:institutionId/terms")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin, InstitutionRole.professor)
-  @ApiOperation({ summary: "List academic terms — professors can view (to scope a course), only owner/admin can manage" })
-  getTerms(@Param("institutionId") institutionId: string) {
-    return this.service.getTerms(institutionId);
-  }
-
-  @Post("institutions/:institutionId/terms")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: create an academic term" })
-  createTerm(@CurrentUser("id") userId: string, @Param("institutionId") institutionId: string, @Body() dto: { name: string; start_date: string; end_date: string; status?: "upcoming" | "active" | "completed" }) {
-    return this.service.createTerm(institutionId, dto, userId);
-  }
-
-  @Patch("institutions/:institutionId/terms/:termId")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: update an academic term" })
-  updateTerm(@Param("institutionId") institutionId: string, @Param("termId") termId: string, @Body() dto: Partial<{ name: string; start_date: string; end_date: string; status: "upcoming" | "active" | "completed" }>) {
-    return this.service.updateTerm(institutionId, termId, dto);
-  }
-
-  @Delete("institutions/:institutionId/terms/:termId")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: delete an academic term" })
-  deleteTerm(@Param("institutionId") institutionId: string, @Param("termId") termId: string) {
-    return this.service.deleteTerm(institutionId, termId);
-  }
-
-  @Get("institutions/:institutionId/cohorts")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: list cohorts" })
-  getCohorts(@Param("institutionId") institutionId: string) {
-    return this.service.getCohorts(institutionId);
-  }
-
-  @Post("institutions/:institutionId/cohorts")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: create a cohort" })
-  createCohort(@Param("institutionId") institutionId: string, @Body() dto: { name: string; description?: string; term_id?: string | null }) {
-    return this.service.createCohort(institutionId, dto);
-  }
-
-  @Patch("institutions/:institutionId/cohorts/:cohortId")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: update a cohort" })
-  updateCohort(@Param("institutionId") institutionId: string, @Param("cohortId") cohortId: string, @Body() dto: Partial<{ name: string; description: string | null; term_id: string | null }>) {
-    return this.service.updateCohort(institutionId, cohortId, dto);
-  }
-
-  @Delete("institutions/:institutionId/cohorts/:cohortId")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: delete a cohort" })
-  deleteCohort(@Param("institutionId") institutionId: string, @Param("cohortId") cohortId: string) {
-    return this.service.deleteCohort(institutionId, cohortId);
-  }
-
-  @Get("institutions/:institutionId/cohorts/:cohortId/members")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: list a cohort's students" })
-  getCohortMembers(@Param("institutionId") institutionId: string, @Param("cohortId") cohortId: string) {
-    return this.service.getCohortMembers(institutionId, cohortId);
-  }
-
-  @Post("institutions/:institutionId/cohorts/:cohortId/members")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: add students (already institution members) to a cohort" })
-  addCohortMembers(@Param("institutionId") institutionId: string, @Param("cohortId") cohortId: string, @Body() dto: { user_ids: string[] }) {
-    return this.service.addCohortMembers(institutionId, cohortId, dto.user_ids);
-  }
-
-  @Delete("institutions/:institutionId/cohorts/:cohortId/members/:membershipId")
-  @UseGuards(InstitutionRoleGuard)
-  @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: remove a student from a cohort" })
-  removeCohortMember(@Param("institutionId") institutionId: string, @Param("cohortId") cohortId: string, @Param("membershipId") membershipId: string) {
-    return this.service.removeCohortMember(institutionId, cohortId, membershipId);
-  }
-
   // ── Public storefront (marketing-site) ──────────────────────────────────────
 
   @Public()
@@ -673,17 +495,9 @@ export class InstitutionsController {
     website?: string; domain?: string;
     address_line1?: string; city?: string; state_province?: string; postal_code?: string; country?: string;
     student_count?: number; programs_offered?: string;
-    wants_partnership?: boolean; wants_access_pass?: boolean;
-    package_id?: string; message?: string;
+    message?: string;
   }) {
     return this.service.submitApplication(dto);
-  }
-
-  @Public()
-  @Get("institutions/apply/packages")
-  @ApiOperation({ summary: "Public: list active packages, for the apply-for-Academic-Cloud form's plan picker" })
-  getApplyPackages() {
-    return this.service.getAvailablePackages();
   }
 
   @Public()
@@ -722,12 +536,6 @@ export class InstitutionsController {
   }
 
   // ── Professor's own view (professors app) ──────────────────────────────────
-
-  @Get("me/institutions")
-  @ApiOperation({ summary: "My active professor/admin/owner institution memberships (for course-creation institution picker)" })
-  getMyInstitutions(@CurrentUser("id") userId: string) {
-    return this.service.getMyInstitutions(userId);
-  }
 
   @Get("me/institution-memberships")
   @ApiOperation({ summary: "All of my active institution memberships, any role (for the student portal's My University link)" })
