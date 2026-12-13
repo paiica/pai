@@ -193,26 +193,39 @@ export class PaymentsService {
     let price = basePrice;
     let promoId: string | undefined;
     let promoDiscount = 0;
+    let memberDiscountInfo: { percentage: number; certification: unknown } = { percentage: 0, certification: null };
 
-    if (promoCode && price > 0) {
-      const result = await this.promoCodes.validate(promoCode, price, { courseId, userId });
-      if (!result.valid) throw new BadRequestException(result.message);
-      promoDiscount = result.discount_amount;
-      promoId = result.promo_id;
-    }
+    // Access Pass: a seat-redeeming student gets PAII's own catalog
+    // (created_by IS NULL) for free. Deliberately excluded for
+    // independent-professor courses — those have a revenue-share
+    // obligation that can't be paid out on a $0 enrollment, since it
+    // bypasses Stripe entirely and recordSaleIfApplicable only ever fires
+    // from the checkout-completed webhook.
+    const hasAccessPass = !course.created_by && basePrice > 0 && await this.institutions.hasActiveAccessPassSeat(userId);
 
-    // Member discount (from holding a certification) vs. the promo code —
-    // whichever gives the bigger discount wins; they never stack. If the
-    // promo code loses out, it's simply not applied (not consumed/counted).
-    const memberDiscountInfo = basePrice > 0 ? await this.prepCourses.getMemberDiscount(userId) : { percentage: 0, certification: null };
-    const memberDiscount = basePrice * memberDiscountInfo.percentage / 100;
-
-    if (memberDiscount > promoDiscount) {
-      price = Math.max(0, basePrice - memberDiscount);
-      promoId = undefined;
-      promoDiscount = 0;
+    if (hasAccessPass) {
+      price = 0;
     } else {
-      price = Math.max(0, basePrice - promoDiscount);
+      if (promoCode && price > 0) {
+        const result = await this.promoCodes.validate(promoCode, price, { courseId, userId });
+        if (!result.valid) throw new BadRequestException(result.message);
+        promoDiscount = result.discount_amount;
+        promoId = result.promo_id;
+      }
+
+      // Member discount (from holding a certification) vs. the promo code —
+      // whichever gives the bigger discount wins; they never stack. If the
+      // promo code loses out, it's simply not applied (not consumed/counted).
+      memberDiscountInfo = basePrice > 0 ? await this.prepCourses.getMemberDiscount(userId) : { percentage: 0, certification: null };
+      const memberDiscount = basePrice * memberDiscountInfo.percentage / 100;
+
+      if (memberDiscount > promoDiscount) {
+        price = Math.max(0, basePrice - memberDiscount);
+        promoId = undefined;
+        promoDiscount = 0;
+      } else {
+        price = Math.max(0, basePrice - promoDiscount);
+      }
     }
 
     const frontendUrl = this.config.get("frontendUrl");

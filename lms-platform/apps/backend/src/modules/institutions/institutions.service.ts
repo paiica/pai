@@ -1100,6 +1100,21 @@ export class InstitutionsService {
     return true;
   }
 
+  // Grants free access to PAII's own course catalog (payments.service.ts
+  // createCourseCheckoutSession) — scoped to PAII-authored courses only
+  // (never independent-professor courses, whose revenue share can't be
+  // paid out on a $0 enrollment that bypasses Stripe entirely). Once a
+  // seat is redeemed this stays true even if the license later expires or
+  // runs out of seats, matching consumeSeatIfAvailable's "never revoke an
+  // already-redeemed student" rule — a student shouldn't lose access to a
+  // course they already started because their institution didn't renew.
+  async hasActiveAccessPassSeat(userId: string): Promise<boolean> {
+    const redemption = await this.prisma.seatRedemption.findFirst({
+      where: { user_id: userId, seat_license: { institution: { has_access_pass: true } } },
+    });
+    return !!redemption;
+  }
+
   // Pre-flight only — throws instead of silently no-op'ing like
   // consumeSeatIfAvailable, and runs before any account/membership is
   // touched. Checking capacity only *after* creating the membership (the
