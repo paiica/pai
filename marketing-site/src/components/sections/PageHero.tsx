@@ -17,6 +17,9 @@ export type PageHeroProps = {
   // server-side regardless of what the CMS row has filled in), so it
   // still renders even when hero_headline/hero_image_url are both empty.
   breadcrumb?: BreadcrumbItem[];
+  // Also not a CMS field — a hardcoded page passing a real photo (rather
+  // than a CMS-uploaded one) needs somewhere to put its license attribution.
+  hero_image_credit?: { author: string; sourceUrl: string };
 };
 
 const ALIGN_CLASSES: Record<string, string> = {
@@ -34,7 +37,7 @@ const ALIGN_CLASSES: Record<string, string> = {
 export default function PageHero({
   hero_badge, hero_headline, hero_subheadline, hero_align = "center",
   hero_image_url, hero_image_position, hero_image_zoom, hero_overlay,
-  hero_cta_label, hero_cta_href, breadcrumb,
+  hero_cta_label, hero_cta_href, breadcrumb, hero_image_credit,
 }: PageHeroProps) {
   const hasHero = !!(hero_headline?.trim() || hero_image_url?.trim());
   if (!hasHero && !breadcrumb?.length) return null;
@@ -58,6 +61,16 @@ export default function PageHero({
             }}
           />
           {hero_overlay !== false && <div className="absolute inset-0 bg-black/60" />}
+          {hero_image_credit && (
+            <a
+              href={hero_image_credit.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="absolute bottom-2 right-3 text-[10px] tracking-wide text-white/50 hover:text-white/80 transition-colors"
+            >
+              Photo: {hero_image_credit.author} / Wikimedia Commons
+            </a>
+          )}
         </>
       )}
 
