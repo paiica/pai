@@ -216,6 +216,8 @@ export default function ApiSettingsPage() {
   const [stripeWebhook,    setStripeWebhook]     = useState("");
   const [showStripeSecret, setShowStripeSecret]  = useState(false);
   const [showStripeWebhook,setShowStripeWebhook] = useState(false);
+  const [taxAutomaticEnabled, setTaxAutomaticEnabled] = useState(true);
+  const [taxBehavior,      setTaxBehavior]       = useState<"exclusive" | "inclusive">("exclusive");
   const [savingStripe,     setSavingStripe]      = useState(false);
 
   // Storage
@@ -270,6 +272,8 @@ export default function ApiSettingsPage() {
     if (payData) {
       setStripeMode((payData.stripe_mode as "test" | "live") ?? "test");
       setStripePubKey(payData.stripe_publishable_key ?? "");
+      setTaxAutomaticEnabled(payData.tax_automatic_enabled ?? true);
+      setTaxBehavior((payData.tax_behavior as "exclusive" | "inclusive") ?? "exclusive");
     }
   }, [payData]);
 
@@ -390,6 +394,8 @@ export default function ApiSettingsPage() {
       const body: Record<string, string> = {
         stripe_mode:            stripeMode,
         stripe_publishable_key: stripePubKey.trim(),
+        tax_automatic_enabled:  String(taxAutomaticEnabled),
+        tax_behavior:           taxBehavior,
       };
       if (stripeSecretKey.trim()) body.stripe_secret_key     = stripeSecretKey.trim();
       if (stripeWebhook.trim())   body.stripe_webhook_secret = stripeWebhook.trim();
@@ -848,6 +854,39 @@ export default function ApiSettingsPage() {
             </div>
           </div>
         </div>
+
+        <div className="card p-6">
+          <h3 className="text-sm font-semibold text-slate-900 mb-1">Tax</h3>
+          <p className="text-xs text-slate-500 mb-4">
+            Applies to every checkout flow (certifications, courses, programs, renewals, retakes, org/institution seats, events, Lab Sandbox). Requires Stripe Tax to be enabled and configured (origin address, registrations) in your{" "}
+            <a href="https://dashboard.stripe.com/settings/tax" target="_blank" rel="noopener noreferrer" className="text-navy-600 hover:text-navy-800 underline">
+              Stripe Dashboard
+            </a>.
+          </p>
+          <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer mb-4">
+            <div>
+              <p className="text-sm font-semibold text-navy-900">Calculate tax automatically</p>
+              <p className="text-xs text-slate-400">Off skips tax entirely — every charge is exactly the listed price.</p>
+            </div>
+            <input type="checkbox" checked={taxAutomaticEnabled} onChange={(e) => setTaxAutomaticEnabled(e.target.checked)} className="w-4 h-4 flex-shrink-0" />
+          </label>
+          <div className={taxAutomaticEnabled ? "" : "opacity-50 pointer-events-none"}>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price display</label>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setTaxBehavior("exclusive")}
+                className={`text-left p-3 rounded-xl border-2 transition-all ${taxBehavior === "exclusive" ? "border-navy-700 bg-navy-50" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                <p className="text-sm font-semibold text-navy-900">Exclusive</p>
+                <p className="text-xs text-slate-500 mt-0.5">Tax added on top at checkout (e.g. $100 + tax)</p>
+              </button>
+              <button type="button" onClick={() => setTaxBehavior("inclusive")}
+                className={`text-left p-3 rounded-xl border-2 transition-all ${taxBehavior === "inclusive" ? "border-navy-700 bg-navy-50" : "border-slate-200 bg-white hover:border-slate-300"}`}>
+                <p className="text-sm font-semibold text-navy-900">Inclusive</p>
+                <p className="text-xs text-slate-500 mt-0.5">Tax is part of the listed price (e.g. $100 total)</p>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <button type="submit" disabled={savingStripe} className="btn-primary w-full justify-center disabled:opacity-60">
           {savingStripe ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
           Save Stripe Settings

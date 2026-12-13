@@ -133,7 +133,7 @@ export class SiteSettingsService {
   }
 
   async getPaymentSettings() {
-    const keys = ["stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret", "stripe_mode"];
+    const keys = ["stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret", "stripe_mode", "tax_automatic_enabled", "tax_behavior"];
     const rows = await this.prisma.siteSetting.findMany({ where: { key: { in: keys } } });
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
     return {
@@ -141,6 +141,11 @@ export class SiteSettingsService {
       stripe_secret_key_set:     !!map.stripe_secret_key,
       stripe_webhook_secret_set: !!map.stripe_webhook_secret,
       stripe_mode:               map.stripe_mode              ?? "test",
+      // Defaults match what PaymentsService.startCheckout itself falls back
+      // to when these rows don't exist yet — on/exclusive, since Stripe Tax
+      // is already enabled account-wide as of when this was added.
+      tax_automatic_enabled:     map.tax_automatic_enabled    !== "false",
+      tax_behavior:              map.tax_behavior             ?? "exclusive",
     };
   }
 }
