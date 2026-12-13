@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard, Users, Users2, BookOpen, Award, GraduationCap,
   ClipboardList, LogOut, Settings,
-  Paintbrush, LayoutTemplate, Navigation, ChevronDown, PanelBottom, FileText, Rss, Tag, Wrench, CalendarDays, Key, CreditCard, BarChart3, ReceiptText, Mail, ListChecks, UserCheck, DollarSign, TrendingUp, ChevronsLeft, ChevronsRight, Presentation, Building2, Magnet, Palette, Package, PieChart, ShieldCheck, Landmark,
+  Paintbrush, LayoutTemplate, Navigation, ChevronDown, PanelBottom, FileText, Rss, Tag, Wrench, CalendarDays, Key, CreditCard, BarChart3, ReceiptText, Mail, ListChecks, UserCheck, DollarSign, TrendingUp, ChevronsLeft, ChevronsRight, Presentation, Building2, Magnet, Palette, Package, PieChart, ShieldCheck, Landmark, ClipboardCheck, FileSearch, Activity,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
@@ -15,7 +15,7 @@ import { useAuthStore } from "@/store/auth.store";
 export const ADMIN_TAB_KEYS = [
   "dashboard", "applications", "exam_sessions",
   "users", "students", "professors", "blog", "pages", "leadership", "online_tools", "programs", "events", "leads",
-  "sales", "payments", "prep_courses", "certificates", "design", "settings",
+  "sales", "payments", "prep_courses", "certificates", "design", "compliance", "settings",
 ] as const;
 
 export type AdminTabKey = typeof ADMIN_TAB_KEYS[number];
@@ -39,6 +39,7 @@ export const ADMIN_TAB_META: Record<AdminTabKey, { label: string; description: s
   prep_courses:  { label: "Prep Courses",     description: "Course management" },
   certificates:  { label: "Certificates",     description: "Certifications & issued certificates" },
   design:        { label: "Design",           description: "Site design & templates" },
+  compliance:    { label: "Compliance",       description: "Access reviews, data subject requests, status & incidents" },
   settings:      { label: "Site Settings",    description: "Site settings & API keys" },
 };
 
@@ -74,6 +75,12 @@ const SALES_NAV = [
 const PAYMENTS_NAV = [
   { href: "/payments",         label: "Transactions", icon: ReceiptText },
   { href: "/payments/reports", label: "Reports",      icon: BarChart3   },
+];
+
+const COMPLIANCE_NAV = [
+  { href: "/compliance/access-review", label: "Access Review", icon: ClipboardCheck },
+  { href: "/compliance/data-requests",  label: "Data Requests", icon: FileSearch     },
+  { href: "/compliance/status",         label: "Status & Incidents", icon: Activity },
 ];
 
 const SETTINGS_NAV = [
@@ -136,6 +143,7 @@ export default function AdminSidebar() {
   const [certOpen,     setCertOpen]     = useState(pathname.startsWith("/certificates") || pathname.startsWith("/certifications"));
   const [programsOpen, setProgramsOpen] = useState(pathname.startsWith("/programs"));
   const [settingsOpen, setSettingsOpen] = useState(pathname.startsWith("/settings"));
+  const [complianceOpen, setComplianceOpen] = useState(pathname.startsWith("/compliance"));
   const [paymentsOpen, setPaymentsOpen] = useState(pathname.startsWith("/payments"));
   const [salesOpen,    setSalesOpen]    = useState(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/packages") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"));
 
@@ -263,6 +271,29 @@ export default function AdminSidebar() {
             {!collapsed && paymentsOpen && (
               <div className="ml-3 mt-1 space-y-0.5 pl-3 border-l border-navy-700/50">
                 {PAYMENTS_NAV.map(({ href, label, icon: Icon }) => (
+                  <Link key={href} href={href} className={subLinkCls(pathname === href)}>
+                    <Icon size={14} />{label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Compliance */}
+        {canAccess("compliance") && (
+          <div>
+            <button
+              onClick={collapsed ? toggleCollapsed : () => setComplianceOpen(!complianceOpen)}
+              title={collapsed ? "Compliance" : undefined}
+              className={groupBtnCls(pathname.startsWith("/compliance"))}
+            >
+              <ClipboardCheck size={17} className="flex-shrink-0" />
+              {!collapsed && <><span className="flex-1 text-left">Compliance</span><ChevronDown size={14} className={cn("transition-transform", complianceOpen && "rotate-180")} /></>}
+            </button>
+            {!collapsed && complianceOpen && (
+              <div className="ml-3 mt-1 space-y-0.5 pl-3 border-l border-navy-700/50">
+                {COMPLIANCE_NAV.map(({ href, label, icon: Icon }) => (
                   <Link key={href} href={href} className={subLinkCls(pathname === href)}>
                     <Icon size={14} />{label}
                   </Link>

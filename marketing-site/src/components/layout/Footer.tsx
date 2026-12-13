@@ -44,6 +44,7 @@ function getDefaultColumns(t: TFunc): FooterColumn[] {
         { label: t("linkVerifyCertificate"), href: "/verify" },
         { label: t("linkFaqs"), href: "/faq" },
         { label: t("linkSupport"), href: "/support" },
+        { label: "Status", href: "/status" },
       ],
     },
     {

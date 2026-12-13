@@ -2502,6 +2502,80 @@ model LeadershipMember {
   @@schema("lms")
 }
 
+// One row per completed quarterly access review (Access Control Policy §3a) —
+// the record itself is the evidence a review actually happened, not just
+// that a policy describing one exists.
+model AccessReviewLog {
+  id               String   @id @default(uuid())
+  reviewed_by_user_id String
+  notes            String   @default("")
+  created_at       DateTime @default(now())
+
+  @@map("access_review_logs")
+  @@schema("lms")
+}
+
+// Data subject rights request intake/tracking (Data Classification & Privacy
+// Rights Policy §5) — replaces an email-only, unlogged process with a
+// tracked record per request, so none can silently fall through a deadline.
+model DataSubjectRequest {
+  id               String    @id @default(uuid())
+  requester_email  String
+  requester_name   String    @default("")
+  request_type     String    // "access" | "correction" | "deletion" | "portability" | "opt_out_marketing"
+  details          String    @default("")
+  status           String    @default("new") // "new" | "in_progress" | "completed" | "rejected"
+  internal_notes   String    @default("")
+  resolved_by_user_id String?
+  resolved_at      DateTime?
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  @@index([status])
+  @@map("data_subject_requests")
+  @@schema("lms")
+}
+
+// PAII's incident log (Business Continuity & Incident Response Plan §5) —
+// covers both real incidents and documented tabletop exercises
+// (is_tabletop_exercise distinguishes a drill from a real event, both of
+// which belong in the same log). is_public/public_summary drive the
+// public status page; internal_* fields never appear there.
+model IncidentLogEntry {
+  id                  String    @id @default(uuid())
+  title               String
+  severity            String    // "critical" | "high" | "medium" | "low"
+  is_tabletop_exercise Boolean  @default(false)
+  is_public           Boolean   @default(false)
+  public_summary      String    @default("")
+  internal_description String  @default("")
+  internal_root_cause String   @default("")
+  internal_remediation String  @default("")
+  detected_at         DateTime
+  resolved_at         DateTime?
+  created_by_user_id  String
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
+
+  @@index([is_public])
+  @@map("incident_log_entries")
+  @@schema("lms")
+}
+
+// Named system components shown on the public status page (Business
+// Continuity Plan §8) — admin-managed so status can be updated during a
+// real incident without a code change.
+model SystemComponent {
+  id         String   @id @default(uuid())
+  name       String
+  status     String   @default("operational") // "operational" | "degraded" | "outage"
+  sort_order Int      @default(0)
+  updated_at DateTime @updatedAt
+
+  @@map("system_components")
+  @@schema("lms")
+}
+
 model BlogPost {
   id              String    @id @default(uuid())
   slug            String    @unique

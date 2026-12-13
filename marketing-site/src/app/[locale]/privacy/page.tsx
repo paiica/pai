@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
+import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
@@ -23,7 +24,7 @@ const SECTIONS = [
   { title: "Information We Collect", content: "We collect information you provide directly to us, including your name, email address, professional background, and payment information when you apply for a certification program. We also collect usage data about how you interact with our platform." },
   { title: "How We Use Your Information", content: "We use the information we collect to process your application, deliver our certification programs, communicate with you about your enrollment, issue your credential, and improve our services. We do not sell your personal information to third parties." },
   { title: "Data Storage & Security", content: "Your data is stored on encrypted servers in Canada and the United States, protected by TLS encryption in transit and encryption at rest. Access to student records is restricted to PAII staff who need it to do their job — such as reviewing an application or issuing a certificate — through role-based permissions, not open to the whole organization. Documents you upload (such as identification for exam proctoring) are kept in access-controlled cloud storage, separate from the rest of our systems. Payment data is handled entirely by Stripe, a PCI-compliant payment processor, and never touches or is stored on our own servers. We follow industry-standard security practices and review our access controls on an ongoing basis as the platform grows." },
-  { title: "Your Rights (PIPEDA / GDPR)", content: "You have the right to access, correct, or delete your personal information. You may also request a copy of your data in a portable format. To exercise these rights, contact privacy@paii.ca." },
+  { title: "Your Rights (PIPEDA / GDPR)", content: "You have the right to access, correct, or delete your personal information. You may also request a copy of your data in a portable format. Submit a request using our privacy request form, or contact privacy@paii.ca directly." },
   { title: "Cookies", content: "We use essential cookies for authentication and performance cookies (via analytics tools) to understand how our site is used. You can control non-essential cookies via your browser settings." },
   { title: "Contact", content: "For privacy-related questions, contact our Privacy Officer at privacy@paii.ca or write to: Professional Artificial Intelligence Institute, Toronto, ON, Canada." },
 ];
@@ -61,6 +62,11 @@ export default async function PrivacyPage() {
                   <div key={title}>
                     <h2 className="text-xl font-display font-bold text-ink-900 mb-3">{title}</h2>
                     <p className="text-ink-900 leading-relaxed text-sm">{content}</p>
+                    {title.startsWith("Your Rights") && (
+                      <Link href="/privacy-request" className="inline-block mt-3 text-sm font-semibold text-teal-700 underline">
+                        Submit a privacy request &rarr;
+                      </Link>
+                    )}
                   </div>
                 ))}
               </div>
