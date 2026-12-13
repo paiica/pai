@@ -84,10 +84,19 @@ export class PaymentsService {
   // installed stripe SDK's types predate this param, hence the cast — once
   // it ships real types, this whole wrapper can go away and callers can go
   // back to calling `stripe.checkout.sessions.create` directly.
+  //
+  // automatic_tax is on account-wide here too, now that Stripe Tax is
+  // enabled on the account — Checkout itself collects whatever billing
+  // location it needs to calculate tax (no billing_address_collection param
+  // required on our end). Every line_items[].price_data below sets
+  // tax_behavior: "exclusive" to match (required by Stripe once
+  // automatic_tax is on for a dynamically-priced, non-Price-object item —
+  // omitting it throws at checkout creation, not silently no-taxing).
   private startCheckout(stripe: Stripe, params: Stripe.Checkout.SessionCreateParams) {
     return stripe.checkout.sessions.create({
       ...params,
       managed_payments: { enabled: false },
+      automatic_tax: { enabled: true },
     } as unknown as Stripe.Checkout.SessionCreateParams);
   }
 
@@ -124,6 +133,7 @@ export class PaymentsService {
           price_data: {
             currency: resolved.currency_code.toLowerCase(),
             unit_amount: Math.round(resolved.amount * 100),
+            tax_behavior: "exclusive",
             // Omit entirely rather than pass "" — Stripe rejects an
             // explicit empty string for product_data.description.
             product_data: { name: `${cert.title} (${cert.acronym}) — PAII Certification`, ...(cert.description ? { description: cert.description } : {}) },
@@ -255,6 +265,7 @@ export class PaymentsService {
           price_data: {
             currency: resolvedBase.currency_code.toLowerCase(),
             unit_amount: Math.round(finalAmount * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: course.title,
               // Omit entirely rather than pass "" — Stripe rejects an
@@ -366,6 +377,7 @@ export class PaymentsService {
           price_data: {
             currency: resolvedBase.currency_code.toLowerCase(),
             unit_amount: Math.round(finalAmount * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: program.title,
               // Omit entirely rather than pass "" — Stripe rejects an
@@ -547,6 +559,7 @@ export class PaymentsService {
           price_data: {
             currency: resolvedCertBase.currency_code.toLowerCase(),
             unit_amount: Math.round(certFinalAmount * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${cert.title} (${cert.acronym}) — PAII Certification`,
               // Omit entirely rather than pass "" — Stripe rejects an
@@ -605,6 +618,7 @@ export class PaymentsService {
           price_data: {
             currency: "usd",
             unit_amount: Math.round(price * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${cert.certification_acronym} — Certificate Renewal`,
               description: `Renews ${cert.certification_title} (${cert.certificate_number})`,
@@ -656,6 +670,7 @@ export class PaymentsService {
           price_data: {
             currency: "usd",
             unit_amount: Math.round(Number(org.price_per_seat) * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${org.name} — Additional Seats`,
               description: `${seatCount} seat(s) at $${Number(org.price_per_seat).toFixed(2)}/seat`,
@@ -709,6 +724,7 @@ export class PaymentsService {
           price_data: {
             currency: "usd",
             unit_amount: Math.round(pricePerSeat * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${institution.name} — Access Pass Seats`,
               description: `${seatCount} seat(s) at $${pricePerSeat.toFixed(2)}/seat`,
@@ -753,6 +769,7 @@ export class PaymentsService {
           price_data: {
             currency: "usd",
             unit_amount: Math.round(price * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${org.name} — Subscription Renewal`,
               description: `Renews ${org.seats_purchased} seat(s) for ${org.renewal_period_months} months`,
@@ -814,6 +831,7 @@ export class PaymentsService {
           price_data: {
             currency: resolvedRetake.currency_code.toLowerCase(),
             unit_amount: Math.round(resolvedRetake.amount * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${enrollment.certification.acronym} — Exam Retake`,
               description: `Retake fee for ${enrollment.certification.title}`,
@@ -863,6 +881,7 @@ export class PaymentsService {
           price_data: {
             currency: "usd",
             unit_amount: Math.round(price * 100),
+            tax_behavior: "exclusive",
             product_data: {
               name: `${enrollment.certification.acronym} — Reactivate Access`,
               description: `Resume ${enrollment.certification.title} on your own, independent of any organization`,
@@ -927,6 +946,7 @@ export class PaymentsService {
             currency: "usd",
             unit_amount: PaymentsService.LAB_SANDBOX_MONTHLY_PRICE_USD * 100,
             recurring: { interval: "month" },
+            tax_behavior: "exclusive",
             product_data: {
               name: "Cloud Sandbox — Playground",
               description: "Run heavier frameworks (PyTorch, TensorFlow, OpenCV) and long-running code in a full cloud sandbox. Billed monthly, cancel anytime.",
@@ -1168,6 +1188,7 @@ export class PaymentsService {
           price_data: {
             currency: resolvedBase.currency_code.toLowerCase(),
             unit_amount: Math.round(finalAmount * 100),
+            tax_behavior: "exclusive",
             // Omit entirely rather than pass "" — Stripe rejects an
             // explicit empty string for product_data.description.
             product_data: { name: event.title, ...((event.summary || event.subtitle) ? { description: (event.summary || event.subtitle) as string } : {}) },
