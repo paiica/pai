@@ -222,12 +222,15 @@ function PendingExemptionsSection() {
   );
   const pending = data ?? [];
 
-  async function handleConfirm(enrollmentId: string, studentName: string) {
-    if (!window.confirm(`Confirm that ${studentName} finished your program for this certification? This issues their PAII certificate immediately — it can't be undone from here.`)) return;
+  async function handleConfirm(enrollmentId: string, studentName: string, isResubmit: boolean) {
+    const prompt = isResubmit
+      ? `Resubmit ${studentName}'s completion to PAII for review?`
+      : `Confirm that ${studentName} finished your program for this certification? This sends it to PAII for review before their certificate is issued.`;
+    if (!window.confirm(prompt)) return;
     setConfirmingId(enrollmentId);
     try {
       await api.post(`/institutions/${currentInstitutionId}/pending-exemptions/${enrollmentId}/confirm`, {}, accessToken!);
-      toast.success("Certificate issued");
+      toast.success("Submitted for PAII review");
       mutate();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to confirm completion");
@@ -245,24 +248,30 @@ function PendingExemptionsSection() {
         <p className="font-semibold text-navy-900 text-sm">Awaiting program completion ({pending.length})</p>
       </div>
       <p className="text-xs text-slate-500 mb-4">
-        These students bought a certification covered by an exam-exempt deal. Confirm each one once they've actually finished your own program — this issues their PAII certificate without an exam.
+        These students bought a certification covered by an exam-exempt deal. Confirm each one once they've actually finished your own program — PAII reviews the confirmation, then issues their certificate without an exam.
       </p>
       <div className="divide-y divide-slate-100">
         {pending.map((e: any) => {
           const name = e.user?.profile?.first_name ? `${e.user.profile.first_name} ${e.user.profile.last_name ?? ""}` : e.user?.email;
+          const rejected = e.institution_completion?.status === "rejected";
           return (
             <div key={e.id} className="py-2.5 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-navy-900 truncate">{name}</p>
                 <p className="text-xs text-slate-400">{e.certification?.acronym} — {e.certification?.title}</p>
+                {rejected && (
+                  <p className="text-xs text-amber-700 mt-1">
+                    PAII sent this back{e.institution_completion?.rejection_reason ? `: ${e.institution_completion.rejection_reason}` : "."}
+                  </p>
+                )}
               </div>
               <button
-                onClick={() => handleConfirm(e.id, name)}
+                onClick={() => handleConfirm(e.id, name, rejected)}
                 disabled={confirmingId === e.id}
-                className="btn-primary !py-1.5 !px-3 !text-xs flex-shrink-0 flex items-center gap-1.5 disabled:opacity-60"
+                className={`!py-1.5 !px-3 !text-xs flex-shrink-0 flex items-center gap-1.5 disabled:opacity-60 ${rejected ? "btn-outline" : "btn-primary"}`}
               >
                 {confirmingId === e.id ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
-                Confirm Completion
+                {rejected ? "Resubmit" : "Confirm Completion"}
               </button>
             </div>
           );

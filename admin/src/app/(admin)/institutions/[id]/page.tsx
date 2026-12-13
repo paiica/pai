@@ -150,6 +150,141 @@ export default function InstitutionDetailPage() {
       {data.has_access_pass && <AccessPassSection institutionId={id} />}
 
       <CertificationDealsSection institutionId={id} autoOpenAdd={setupDeal} />
+
+      <PendingCompletionsSection institutionId={id} />
+    </div>
+  );
+}
+
+// ── Exam-exemption review queue ─────────────────────────────────────────────
+// The institution already confirmed a student finished ITS program (that's
+// the CertificationDealsSection exam_exempt deal paying off) — this is PAII's
+// own check before vouching too: see what the student actually did on PAII's
+// platform, then approve (issues the certificate) or reject (sends it back
+// to the institution with a reason, to revise and resubmit).
+function PendingCompletionsSection({ institutionId }: { institutionId: string }) {
+  const { accessToken } = useAuthStore();
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
+
+  const { data: pendingRaw, mutate } = useSWR(
+    accessToken ? [`/admin/institutions/${institutionId}/pending-completions`, accessToken] : null,
+    ([url, token]) => api.get<any>(url, token).then((r) => r.data ?? r),
+  );
+  const pending: any[] = Array.isArray(pendingRaw) ? pendingRaw : [];
+
+  const { data: historyRaw, isLoading: historyLoading } = useSWR(
+    accessToken && expandedUserId ? [`/admin/students/${expandedUserId}/course-history`, accessToken] : null,
+    ([url, token]) => api.get<any>(url, token).then((r) => r.data ?? r),
+  );
+  const history: any[] = Array.isArray(historyRaw) ? historyRaw : [];
+
+  async function approve(completionId: string, studentName: string) {
+    if (!window.confirm(`Approve ${studentName}'s completion? This issues their PAII certificate immediately.`)) return;
+    setActingId(completionId);
+    try {
+      await api.post(`/admin/pending-completions/${completionId}/approve`, {}, accessToken!);
+      toast.success("Certificate issued");
+      mutate();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to approve");
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  async function reject(completionId: string, studentName: string) {
+    const reason = window.prompt(`Reason for sending ${studentName}'s completion back to the institution?`);
+    if (!reason || !reason.trim()) return;
+    setActingId(completionId);
+    try {
+      await api.post(`/admin/pending-completions/${completionId}/reject`, { reason: reason.trim() }, accessToken!);
+      toast.success("Sent back to the institution");
+      mutate();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to reject");
+    } finally {
+      setActingId(null);
+    }
+  }
+
+  if (pending.length === 0) return null;
+
+  return (
+    <div className="card p-5 border-2 border-amber-100 bg-amber-50/30">
+      <div className="flex items-center gap-2 mb-3">
+        <GraduationCap size={16} className="text-amber-600" />
+        <p className="font-semibold text-navy-900 text-sm">Awaiting PAII Review ({pending.length})</p>
+      </div>
+      <p className="text-xs text-slate-500 mb-4">
+        The institution confirmed these students finished its own program. Check each student's PAII course history below before approving — approving issues the certificate right away.
+      </p>
+      <div className="divide-y divide-slate-100">
+        {pending.map((c: any) => {
+          const e = c.enrollment;
+          const name = e.user?.profile?.first_name ? `${e.user.profile.first_name} ${e.user.profile.last_name ?? ""}` : e.user?.email;
+          const confirmedByName = c.confirmed_by_user?.profile?.first_name
+            ? `${c.confirmed_by_user.profile.first_name} ${c.confirmed_by_user.profile.last_name ?? ""}`
+            : c.confirmed_by_user?.email;
+          const isExpanded = expandedUserId === e.user?.id;
+          return (
+            <div key={c.id} className="py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-navy-900 truncate">{name}</p>
+                  <p className="text-xs text-slate-400">{e.certification?.acronym} — {e.certification?.title}</p>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Confirmed by {confirmedByName} on {fmtDate(c.confirmed_at)}{c.reason ? ` — "${c.reason}"` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    onClick={() => setExpandedUserId(isExpanded ? null : e.user?.id)}
+                    className="btn-outline !py-1.5 !px-3 !text-xs"
+                  >
+                    {isExpanded ? "Hide History" : "View Course History"}
+                  </button>
+                  <button
+                    onClick={() => reject(c.id, name)}
+                    disabled={actingId === c.id}
+                    className="btn-outline !py-1.5 !px-3 !text-xs disabled:opacity-60"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    onClick={() => approve(c.id, name)}
+                    disabled={actingId === c.id}
+                    className="btn-primary !py-1.5 !px-3 !text-xs flex items-center gap-1.5 disabled:opacity-60"
+                  >
+                    {actingId === c.id ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                    Approve
+                  </button>
+                </div>
+              </div>
+              {isExpanded && (
+                <div className="mt-3 p-3 rounded-xl border border-slate-200 bg-white">
+                  {historyLoading ? (
+                    <p className="text-xs text-slate-400">Loading course history…</p>
+                  ) : history.length === 0 ? (
+                    <p className="text-xs text-slate-400">This student has no PAII course enrollments.</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {history.map((h: any) => (
+                        <div key={h.id} className="flex items-center justify-between gap-3 text-xs">
+                          <span className="text-navy-900 truncate">{h.title}</span>
+                          <span className={h.completed_at ? "text-emerald-600 font-semibold" : "text-slate-400"}>
+                            {h.completed_at ? `Completed ${fmtDate(h.completed_at)}` : `${h.progress_percentage ?? 0}% complete`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

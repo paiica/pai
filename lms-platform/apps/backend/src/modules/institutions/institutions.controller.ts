@@ -416,7 +416,7 @@ export class InstitutionsController {
   @Post("institutions/:institutionId/pending-exemptions/:enrollmentId/confirm")
   @UseGuards(InstitutionRoleGuard)
   @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
-  @ApiOperation({ summary: "Institution admin: confirm a student finished the program — issues their PAII certificate without an exam" })
+  @ApiOperation({ summary: "Institution admin: confirm a student finished the program — queues their PAII certificate for PAII staff review, no exam needed" })
   confirmCompletion(
     @CurrentUser("id") userId: string,
     @Param("institutionId") institutionId: string,
@@ -424,6 +424,52 @@ export class InstitutionsController {
     @Body() dto: { reason?: string },
   ) {
     return this.service.confirmCompletion(institutionId, enrollmentId, userId, dto?.reason);
+  }
+
+  // ── PAII staff (admin app) — exam-exemption review queue ───────────────────
+
+  @Get("admin/institutions/:id/pending-completions")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: this institution's exam-exempt completions awaiting PAII review" })
+  adminListPendingCompletions(@Param("id") id: string) {
+    return this.service.adminListPendingCompletions(id);
+  }
+
+  @Get("admin/pending-completions")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: exam-exempt completions awaiting PAII review, across every institution" })
+  adminListAllPendingCompletions() {
+    return this.service.adminListPendingCompletions();
+  }
+
+  @Get("admin/students/:userId/course-history")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: a student's own PAII course enrollment/completion history" })
+  adminGetStudentCourseHistory(@Param("userId") userId: string) {
+    return this.service.adminGetStudentCourseHistory(userId);
+  }
+
+  @Post("admin/pending-completions/:completionId/approve")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: approve an institution's completion confirmation — issues the certificate" })
+  adminApproveCompletion(@CurrentUser("id") userId: string, @Param("completionId") completionId: string) {
+    return this.service.adminApproveCompletion(completionId, userId);
+  }
+
+  @Post("admin/pending-completions/:completionId/reject")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: reject an institution's completion confirmation — the institution can revise and resubmit" })
+  adminRejectCompletion(
+    @CurrentUser("id") userId: string,
+    @Param("completionId") completionId: string,
+    @Body() dto: { reason: string },
+  ) {
+    return this.service.adminRejectCompletion(completionId, userId, dto.reason);
   }
 
   // ── Access Pass (academia app, institution self-service) ───────────────────

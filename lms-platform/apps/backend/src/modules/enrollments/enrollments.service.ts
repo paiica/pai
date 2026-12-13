@@ -15,7 +15,7 @@ export class EnrollmentsService {
         // confirmation" instead of an exam-booking prompt for an
         // exam-exempt enrollment that hasn't been confirmed/issued yet.
         institution_deal: { select: { exam_exempt: true, institution: { select: { name: true } } } },
-        institution_completion: { select: { confirmed_at: true } },
+        institution_completion: { select: { status: true, confirmed_at: true, rejection_reason: true } },
       },
       orderBy: { enrolled_at: "desc" },
     });

@@ -1631,10 +1631,22 @@ export default function CertDetailPage() {
   const allPrep: any[]       = Array.isArray(prepData?.data) ? prepData.data : Array.isArray(prepData) ? prepData : [];
 
   const enrollment  = enrollments.find((e) => e.certification?.id === certId || e.certification_id === certId);
-  // True only while waiting — once the institution confirms completion,
-  // the certificate is issued and enrollment.status flips to "completed",
-  // so this naturally stops applying without any extra check.
-  const isInstitutionExempt = !!enrollment?.institution_deal?.exam_exempt && !enrollment?.institution_completion;
+  // Three waiting states for an exam-exempt enrollment: the institution
+  // hasn't confirmed yet, it confirmed and PAII is reviewing, or PAII sent
+  // it back for the institution to revise. Once PAII approves, the
+  // certificate is issued and enrollment.status flips to "completed", so
+  // this naturally stops applying without any extra check.
+  const institutionCompletionStatus: "awaiting" | "pending_paii_review" | "rejected" | null =
+    !enrollment?.institution_deal?.exam_exempt
+      ? null
+      : !enrollment?.institution_completion
+        ? "awaiting"
+        : enrollment.institution_completion.status === "rejected"
+          ? "rejected"
+          : enrollment.institution_completion.status === "pending_paii_review"
+            ? "pending_paii_review"
+            : null;
+  const isInstitutionExempt = institutionCompletionStatus !== null;
   const institutionName = enrollment?.institution_deal?.institution?.name;
   const application = applications.find((a) => a.certification_id === certId);
   const cert        = enrollment?.certification ?? application?.certification ?? null;
@@ -1931,31 +1943,39 @@ export default function CertDetailPage() {
         </div>
       )}
 
-      {/* ── Institution exam exemption — awaiting confirmation ─────────────── */}
-      {enrollment && enrollment.status === "active" && isInstitutionExempt && (
-        <div id="schedule" className="max-w-5xl mx-auto px-6 lg:px-8 py-8">
-          <div className="rounded-2xl border border-blue-200 bg-blue-50 p-6 flex items-start gap-4">
-            <GraduationCap size={22} className="text-blue-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-blue-900 text-sm">{t("awaitingInstitutionConfirmationTitle")}</p>
-              <p className="text-blue-800 text-sm mt-1 leading-relaxed">
-                {t("awaitingInstitutionConfirmationBody", { institution: institutionName || t("yourUniversity") })}
-              </p>
-              {enrollment.enrolled_at && (
-                <p className="text-blue-700/70 text-xs mt-2">
-                  {t("awaitingInstitutionConfirmationSince", { date: formatDate(enrollment.enrolled_at) })}
+      {/* ── Institution exam exemption — awaiting confirmation/review ──────── */}
+      {enrollment && enrollment.status === "active" && isInstitutionExempt && (() => {
+        const rejected = institutionCompletionStatus === "rejected";
+        const pendingReview = institutionCompletionStatus === "pending_paii_review";
+        const titleKey = rejected ? "rejectedTitle" : pendingReview ? "pendingPaiiReviewTitle" : "awaitingInstitutionConfirmationTitle";
+        const bodyKey = rejected ? "rejectedBody" : pendingReview ? "pendingPaiiReviewBody" : "awaitingInstitutionConfirmationBody";
+        const sinceDate = pendingReview ? enrollment.institution_completion?.confirmed_at : enrollment.enrolled_at;
+        const sinceKey = pendingReview ? "pendingPaiiReviewSince" : "awaitingInstitutionConfirmationSince";
+        return (
+          <div id="schedule" className="max-w-5xl mx-auto px-6 lg:px-8 py-8">
+            <div className={`rounded-2xl border p-6 flex items-start gap-4 ${rejected ? "border-amber-200 bg-amber-50" : "border-blue-200 bg-blue-50"}`}>
+              <GraduationCap size={22} className={`flex-shrink-0 mt-0.5 ${rejected ? "text-amber-600" : "text-blue-600"}`} />
+              <div>
+                <p className={`font-semibold text-sm ${rejected ? "text-amber-900" : "text-blue-900"}`}>{t(titleKey)}</p>
+                <p className={`text-sm mt-1 leading-relaxed ${rejected ? "text-amber-800" : "text-blue-800"}`}>
+                  {t(bodyKey, { institution: institutionName || t("yourUniversity") })}
                 </p>
-              )}
-              <p className="text-blue-800 text-sm mt-3">
-                {t("awaitingInstitutionConfirmationHelp")}{" "}
-                <a href="mailto:support@paii.ca" className="font-semibold underline hover:text-blue-900">
-                  support@paii.ca
-                </a>
-              </p>
+                {sinceDate && (
+                  <p className={`text-xs mt-2 ${rejected ? "text-amber-700/70" : "text-blue-700/70"}`}>
+                    {t(sinceKey, { date: formatDate(sinceDate) })}
+                  </p>
+                )}
+                <p className={`text-sm mt-3 ${rejected ? "text-amber-800" : "text-blue-800"}`}>
+                  {t("awaitingInstitutionConfirmationHelp")}{" "}
+                  <a href="mailto:support@paii.ca" className={`font-semibold underline ${rejected ? "hover:text-amber-900" : "hover:text-blue-900"}`}>
+                    support@paii.ca
+                  </a>
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── Exam Scheduling ──────────────────────────────────────────────── */}
       {enrollment && enrollment.status === "active" && !isInstitutionExempt && (hasBooking || !hasRequiredCourses || requiredCoursesDone) && (

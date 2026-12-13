@@ -889,19 +889,22 @@ export class InstitutionsService {
   // ── Institution admin (academia app) — exam-exemption confirmation ─────────
   // PAII staff decide *that* a deal exists (above); only the institution's
   // own admin can confirm *which* specific students actually finished its
-  // program — PAII has no visibility into that, same division of knowledge
-  // this feature was designed around from the start.
+  // program. That confirmation is an attestation, not a grant, though — see
+  // the PAII staff review queue further down, which is the other half of
+  // this division of knowledge: PAII still checks the student's own PAII
+  // course history before the certificate actually issues.
 
   async getPendingExemptions(institutionId: string) {
     return this.prisma.enrollment.findMany({
       where: {
         institution_deal: { institution_id: institutionId, exam_exempt: true },
         certificate: null,
-        institution_completion: null,
+        OR: [{ institution_completion: null }, { institution_completion: { status: "rejected" } }],
       },
       include: {
         user: { select: { id: true, email: true, profile: { select: { first_name: true, last_name: true } } } },
         certification: { select: { id: true, title: true, acronym: true } },
+        institution_completion: { select: { status: true, rejection_reason: true, reviewed_at: true } },
       },
       orderBy: { enrolled_at: "desc" },
     });
@@ -914,14 +917,87 @@ export class InstitutionsService {
     });
     if (!enrollment) throw new NotFoundException("Exempt enrollment not found for this institution");
     if (enrollment.certificate) throw new BadRequestException("A certificate has already been issued for this enrollment");
-    if (enrollment.institution_completion) throw new BadRequestException("Completion has already been confirmed for this enrollment");
+    // A rejected prior confirmation can be revised and resubmitted; anything
+    // else (pending PAII review, or already approved) can't be re-confirmed.
+    if (enrollment.institution_completion && enrollment.institution_completion.status !== "rejected") {
+      throw new BadRequestException("Completion has already been confirmed for this enrollment");
+    }
 
-    await this.prisma.enrollmentInstitutionCompletion.create({
-      data: { enrollment_id: enrollmentId, confirmed_by: actorUserId, reason: reason || null },
+    await this.prisma.enrollmentInstitutionCompletion.upsert({
+      where: { enrollment_id: enrollmentId },
+      create: { enrollment_id: enrollmentId, confirmed_by: actorUserId, reason: reason || null },
+      update: {
+        confirmed_by: actorUserId, reason: reason || null, confirmed_at: new Date(),
+        status: "pending_paii_review", reviewed_by: null, reviewed_at: null, rejection_reason: null,
+      },
     });
     await this.auditLog.log({ userId: actorUserId, action: "institution.completion_confirmed", entityType: "Enrollment", entityId: enrollmentId, newValue: { reason } });
 
-    return this.certificates.issue(enrollmentId, null);
+    return { status: "pending_paii_review" as const };
+  }
+
+  // ── PAII staff (admin app) — exam-exemption review queue ───────────────────
+  // The institution confirmed the student finished ITS program; PAII staff
+  // separately check what the student actually did on PAII's own platform
+  // (adminGetStudentCourseHistory below) before vouching for them too. Only
+  // once approved here does certificates.issue() actually run.
+
+  async adminListPendingCompletions(institutionId?: string) {
+    return this.prisma.enrollmentInstitutionCompletion.findMany({
+      where: {
+        status: "pending_paii_review",
+        ...(institutionId ? { enrollment: { institution_deal: { institution_id: institutionId } } } : {}),
+      },
+      include: {
+        enrollment: {
+          include: {
+            user: { select: { id: true, email: true, profile: { select: { first_name: true, last_name: true } } } },
+            certification: { select: { id: true, title: true, acronym: true } },
+            institution_deal: { select: { institution: { select: { id: true, name: true } } } },
+          },
+        },
+        confirmed_by_user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } },
+      },
+      orderBy: { confirmed_at: "asc" },
+    });
+  }
+
+  async adminGetStudentCourseHistory(userId: string) {
+    return this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT ce.id, ce.enrolled_at, ce.completed_at, ce.progress_percentage, c.title, c.slug
+       FROM lms.course_enrollments ce
+       JOIN lms.courses c ON c.id = ce.course_id
+       WHERE ce.user_id = $1
+       ORDER BY ce.enrolled_at DESC`, userId,
+    );
+  }
+
+  async adminApproveCompletion(completionId: string, actorUserId: string) {
+    const completion = await this.prisma.enrollmentInstitutionCompletion.findUnique({ where: { id: completionId } });
+    if (!completion) throw new NotFoundException("Completion record not found");
+    if (completion.status !== "pending_paii_review") throw new BadRequestException("This completion has already been reviewed");
+
+    await this.prisma.enrollmentInstitutionCompletion.update({
+      where: { id: completionId },
+      data: { status: "approved", reviewed_by: actorUserId, reviewed_at: new Date() },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.completion_approved", entityType: "Enrollment", entityId: completion.enrollment_id });
+
+    return this.certificates.issue(completion.enrollment_id, null);
+  }
+
+  async adminRejectCompletion(completionId: string, actorUserId: string, reason: string) {
+    const completion = await this.prisma.enrollmentInstitutionCompletion.findUnique({ where: { id: completionId } });
+    if (!completion) throw new NotFoundException("Completion record not found");
+    if (completion.status !== "pending_paii_review") throw new BadRequestException("This completion has already been reviewed");
+
+    await this.prisma.enrollmentInstitutionCompletion.update({
+      where: { id: completionId },
+      data: { status: "rejected", reviewed_by: actorUserId, reviewed_at: new Date(), rejection_reason: reason },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.completion_rejected", entityType: "Enrollment", entityId: completion.enrollment_id, newValue: { reason } });
+
+    return { status: "rejected" as const };
   }
 
   // ── Access Pass (seat licensing) ────────────────────────────────────────────
