@@ -1092,6 +1092,32 @@ export class InstitutionsService {
     return true;
   }
 
+  // Pre-flight only — throws instead of silently no-op'ing like
+  // consumeSeatIfAvailable, and runs before any account/membership is
+  // touched. Checking capacity only *after* creating the membership (the
+  // old order) meant a rejected add still left a real InstitutionMembership
+  // behind, with no seat and no free catalog access to show for it — this
+  // is what addAccessPassStudent below calls first to avoid that.
+  private async assertSeatAvailable(institutionId: string, userId?: string) {
+    const institution = await this.prisma.institution.findUnique({ where: { id: institutionId }, select: { has_access_pass: true } });
+    if (!institution?.has_access_pass) throw new BadRequestException("Access Pass isn't enabled for this institution");
+
+    const license = await this.prisma.institutionSeatLicense.upsert({
+      where: { institution_id: institutionId }, create: { institution_id: institutionId }, update: {},
+    });
+    if (license.expires_at && license.expires_at < new Date()) throw new BadRequestException("This institution's Access Pass has expired");
+
+    if (userId) {
+      const existing = await this.prisma.seatRedemption.findUnique({
+        where: { seat_license_id_user_id: { seat_license_id: license.id, user_id: userId } },
+      });
+      if (existing) return; // already redeemed under this license — not a new seat
+    }
+
+    const seatsUsed = await this.prisma.seatRedemption.count({ where: { seat_license_id: license.id } });
+    if (seatsUsed >= license.seats_purchased) throw new BadRequestException("No Access Pass seats available");
+  }
+
   // Creates the account (or reuses an existing one) + institution student
   // membership + seat redemption. Deliberately separate from inviteStudent
   // above rather than a shared helper with a branch — seat capacity (not
@@ -1102,6 +1128,8 @@ export class InstitutionsService {
     let created = false;
 
     const existingUser = await this.prisma.user.findUnique({ where: { email: normalized } });
+    await this.assertSeatAvailable(institutionId, existingUser?.id);
+
     if (existingUser) {
       userId = existingUser.id;
       await this.prisma.institutionMembership.upsert({
