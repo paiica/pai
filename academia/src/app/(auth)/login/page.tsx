@@ -36,7 +36,7 @@ function LoginContent() {
     <>
       <div className="mb-8">
         <h1 className="text-2xl font-extrabold text-ink-900 tracking-tight mb-1">Welcome back</h1>
-        <p className="text-sm text-sand-500">Sign in to your institution's Academic Cloud portal</p>
+        <p className="text-sm text-sand-500">Sign in to manage your institution's PAII Academic Cloud access</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-5">
