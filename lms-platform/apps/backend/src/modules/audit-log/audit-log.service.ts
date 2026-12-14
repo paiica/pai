@@ -32,10 +32,17 @@ export class AuditLogService {
     }).catch(() => { /* never let logging break the calling action */ });
   }
 
-  async adminList(query: { entityType?: string; entityId?: string; action?: string; page?: string; limit?: string }) {
+  // userId here means "actions concerning this user as their subject" —
+  // every student-affecting admin action (disable/enable, role change,
+  // delete, password-reset-required, refund, certificate revoke) is logged
+  // with entity_type: "User", entity_id: <student's id> by convention,
+  // regardless of which underlying row (Payment, Certificate, User itself)
+  // actually changed, specifically so this one filter finds all of them.
+  async adminList(query: { entityType?: string; entityId?: string; action?: string; userId?: string; page?: string; limit?: string }) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Number(query.limit) || 30);
     const where = {
+      ...(query.userId ? { entity_type: "User", entity_id: query.userId } : {}),
       ...(query.entityType ? { entity_type: query.entityType } : {}),
       ...(query.entityId ? { entity_id: query.entityId } : {}),
       ...(query.action ? { action: { contains: query.action } } : {}),

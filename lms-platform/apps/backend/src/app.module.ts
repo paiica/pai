@@ -8,6 +8,7 @@ import configuration from "./config/configuration";
 import { PrismaModule } from "./modules/prisma/prisma.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { UsersModule } from "./modules/users/users.module";
+import { UserReportsModule } from "./modules/user-reports/user-reports.module";
 import { CoursesModule } from "./modules/courses/courses.module";
 import { EnrollmentsModule } from "./modules/enrollments/enrollments.module";
 import { ApplicationsModule } from "./modules/applications/applications.module";
@@ -80,6 +81,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
     PrismaModule,
     AuthModule,
     UsersModule,
+    UserReportsModule,
     CoursesModule,
     EnrollmentsModule,
     ApplicationsModule,

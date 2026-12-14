@@ -155,8 +155,8 @@ export class CertificatesController {
   @Roles(Role.admin, Role.super_admin)
   @Patch("revoke/:certificateId")
   @ApiOperation({ summary: "Revoke an issued certificate (admin)" })
-  revoke(@Param("certificateId", ParseUUIDPipe) certificateId: string) {
-    return this.certificatesService.revoke(certificateId);
+  revoke(@CurrentUser("id") actorUserId: string, @Param("certificateId", ParseUUIDPipe) certificateId: string) {
+    return this.certificatesService.revoke(certificateId, actorUserId);
   }
 
   @ApiBearerAuth()

@@ -3,12 +3,13 @@ import { Cron, CronExpression } from "@nestjs/schedule";
 import { ApplicationStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
 
 @Injectable()
 export class CertificatesService {
   private readonly logger = new Logger(CertificatesService.name);
 
-  constructor(private prisma: PrismaService, private mail: MailService) {}
+  constructor(private prisma: PrismaService, private mail: MailService, private auditLog: AuditLogService) {}
 
   // Runs daily — a certificate's `expires_at` alone doesn't make `verify()` report it
   // as invalid; `status` has to actually flip to `expired` for that to happen.
@@ -413,7 +414,7 @@ export class CertificatesService {
     });
   }
 
-  async revoke(certificateId: string) {
+  async revoke(certificateId: string, actorUserId?: string) {
     const cert = await this.prisma.certificate.findUnique({
       where: { id: certificateId },
       include: { user: { select: { email: true, profile: { select: { first_name: true } } } } },
@@ -433,6 +434,11 @@ export class CertificatesService {
       certAcronym: cert.certification_acronym,
       certNumber: cert.certificate_number,
     }).catch(() => {});
+
+    await this.auditLog.log({
+      userId: actorUserId, action: "certificate.revoked", entityType: "User", entityId: cert.user_id,
+      oldValue: { certificate_id: cert.id, certificate_number: cert.certificate_number, status: cert.status },
+    });
 
     return updated;
   }

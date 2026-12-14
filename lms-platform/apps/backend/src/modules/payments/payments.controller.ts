@@ -213,8 +213,8 @@ export class PaymentsController {
   @Post("admin/:id/refund")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Issue full refund for a payment (admin)" })
-  adminRefund(@Param("id") id: string, @Body() dto: RefundDto) {
-    return this.paymentsService.adminRefund(id, dto.reason);
+  adminRefund(@CurrentUser("id") actorUserId: string, @Param("id") id: string, @Body() dto: RefundDto) {
+    return this.paymentsService.adminRefund(id, dto.reason, actorUserId);
   }
 
   // ── Webhook ────────────────────────────────────────────────────────────────

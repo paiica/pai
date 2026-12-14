@@ -472,6 +472,8 @@ model User {
   granted_course_waivers   EnrollmentCourseWaiver[] @relation("CourseWaiverGrantedBy")
   institution_completions_confirmed EnrollmentInstitutionCompletion[] @relation("InstitutionCompletionConfirmedBy")
   institution_completions_reviewed  EnrollmentInstitutionCompletion[] @relation("InstitutionCompletionReviewedBy")
+  report_exports_about_me           UserReportExport[] @relation("UserReportSubject")
+  report_exports_generated          UserReportExport[] @relation("UserReportGeneratedBy")
   external_pdu_submissions ExternalPduSubmission[] @relation("ExternalPduSubmissions")
   reviewed_external_pdus   ExternalPduSubmission[] @relation("ExternalPduReviews")
   professor_students       ProfessorStudent[] @relation("ProfessorStudents")
@@ -2350,6 +2352,29 @@ model AuditLog {
   @@index([user_id])
   @@index([entity_type, entity_id])
   @@map("audit_logs")
+  @@schema("lms")
+}
+
+// One row per generated admin "Complete User Report" PDF — exists purely
+// to answer "who ran this report, on whom, and when" (the user's own
+// explicit audit requirement for the export feature), not as a cache of
+// the PDF itself; file_url is just where UploadsService put the bytes.
+model UserReportExport {
+  id                String   @id @default(uuid())
+  subject_user_id   String
+  subject_user      User     @relation("UserReportSubject", fields: [subject_user_id], references: [id], onDelete: Cascade)
+  generated_by      String
+  generated_by_user User     @relation("UserReportGeneratedBy", fields: [generated_by], references: [id], onDelete: Cascade)
+  sections          Json     @default("[]")
+  // Nullable — storage (S3/local-disk) is a best-effort copy for
+  // re-download later; the PDF is always streamed directly to the admin
+  // who requested it regardless of whether this upload succeeds, so a
+  // storage hiccup must not block the core feature or this record.
+  file_url          String?
+  generated_at      DateTime @default(now())
+
+  @@index([subject_user_id])
+  @@map("user_report_exports")
   @@schema("lms")
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -8,6 +9,8 @@ import {
   ArrowLeft, GraduationCap, Award, BookOpen, CreditCard, Mail, Phone, MapPin,
   Briefcase, Calendar, Loader2, AlertCircle, RefreshCw, CheckCircle2, XCircle,
   Clock, RefreshCw as RenewIcon, ExternalLink, FileText, ShieldAlert, Building2,
+  LayoutDashboard, User as UserIcon, ClipboardList, Activity, MessageSquare,
+  History, Download, Bell, Info, Paperclip,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -16,6 +19,8 @@ import { EnrollmentActions } from "@/components/EnrollmentActions";
 import { DeleteCourseEnrollmentButton } from "@/components/CourseEnrollmentActions";
 import { RequiredCourseWaivers } from "@/components/RequiredCourseWaivers";
 import { useConfirm } from "@/components/ConfirmDialog";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -36,6 +41,18 @@ function fmtMoney(v: number | string | null | undefined, currency = "USD") {
 function fullName(profile: any, email: string) {
   const n = `${profile?.first_name ?? ""} ${profile?.last_name ?? ""}`.trim();
   return n || email;
+}
+function nd(v: any) {
+  return v === null || v === undefined || v === "" ? <span className="text-slate-400 italic">Not provided</span> : v;
+}
+
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">{label}</p>
+      <p className="text-sm text-slate-700">{nd(value)}</p>
+    </div>
+  );
 }
 
 const ENROLLMENT_STATUS_COLOR: Record<string, string> = {
@@ -75,6 +92,50 @@ const PAYMENT_TYPE_LABEL: Record<string, string> = {
   corporate_bundle: "Corporate Bundle",
   event_registration: "Event Registration",
 };
+
+const APPLICATION_STATUS_COLOR: Record<string, string> = {
+  approved: "bg-emerald-50 text-emerald-700 border border-emerald-100",
+  rejected: "bg-red-50 text-red-700 border border-red-100",
+  pending_payment: "bg-amber-50 text-amber-700 border border-amber-100",
+  pending_review: "bg-blue-50 text-blue-700 border border-blue-100",
+};
+
+const ENGAGEMENT_COLOR: Record<string, string> = {
+  "Highly Active": "bg-emerald-50 text-emerald-700 border border-emerald-100",
+  "Active": "bg-blue-50 text-blue-700 border border-blue-100",
+  "At Risk of Disengagement": "bg-amber-50 text-amber-700 border border-amber-100",
+  "Inactive": "bg-slate-100 text-slate-500 border border-slate-200",
+};
+
+const TIMELINE_ICON: Record<string, any> = {
+  enrollment_created: BookOpen,
+  enrollment_completed: CheckCircle2,
+  certificate_issued: Award,
+  certificate_revoked: ShieldAlert,
+  exam_attempt: ClipboardList,
+  assignment_submitted: FileText,
+  course_enrollment_created: BookOpen,
+  course_completed: CheckCircle2,
+  payment: CreditCard,
+  payment_refunded: RefreshCw,
+  notification: Bell,
+};
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+
+const TABS = [
+  { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "personal", label: "Personal Information", icon: UserIcon },
+  { key: "applications", label: "Applications", icon: ClipboardList },
+  { key: "courses", label: "Courses & Learning", icon: BookOpen },
+  { key: "behaviour", label: "Behaviour & Activity", icon: Activity },
+  { key: "certificates", label: "Certificates", icon: Award },
+  { key: "payments", label: "Payments", icon: CreditCard },
+  { key: "membership", label: "Membership", icon: Building2 },
+  { key: "communications", label: "Communications", icon: MessageSquare },
+  { key: "admin_history", label: "Admin History", icon: History },
+] as const;
+type TabKey = typeof TABS[number]["key"];
 
 // ── Section: Certification + Certificate card ────────────────────────────────
 
@@ -134,83 +195,6 @@ function CertificationCard({ enrollment, token, studentName, onRefresh }: {
               </div>
             )}
           </div>
-        )}
-
-        {/* Certificate + renewal */}
-        {cert ? (
-          <div className="rounded-xl border border-slate-200 p-4 bg-white">
-            <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
-              <div className="flex items-center gap-2">
-                <Award size={15} className="text-amber-500" />
-                <span className="text-sm font-mono text-slate-700">{cert.certificate_number}</span>
-                <span className={cn("badge", CERT_STATUS_COLOR[cert.status] ?? "bg-slate-100 text-slate-500")}>
-                  {cert.status}
-                </span>
-              </div>
-              <a href={cert.verification_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-navy-600 hover:text-navy-800 flex items-center gap-1">
-                Verify <ExternalLink size={11} />
-              </a>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-3">
-              <div>
-                <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Issued</p>
-                <p className="text-slate-700">{fmtDate(cert.issued_at)}</p>
-              </div>
-              <div>
-                <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Expires</p>
-                <p className={cn("font-semibold", cert.status === "expired" || cert.status === "lapsed" ? "text-red-600" : "text-slate-700")}>
-                  {fmtDate(cert.expires_at)}
-                </p>
-              </div>
-              <div>
-                <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Exam Score</p>
-                <p className="text-slate-700">{cert.exam_score != null ? `${cert.exam_score}%` : "—"}</p>
-              </div>
-              <div>
-                <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Renewed</p>
-                <p className="text-slate-700">
-                  {cert.renewal_count > 0 ? `${cert.renewal_count}× — last ${fmtDate(cert.renewed_at)}` : "Never"}
-                </p>
-              </div>
-            </div>
-
-            {cert.status === "revoked" && cert.revocation_reason && (
-              <div className="flex items-start gap-2 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-3">
-                <ShieldAlert size={13} className="flex-shrink-0 mt-0.5" />
-                {cert.revocation_reason}
-              </div>
-            )}
-
-            {/* PDU renewal progress — only relevant certs configured with a PDU requirement */}
-            {certification?.renewal_pdu_required > 0 && cert.status !== "revoked" && (
-              <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
-                <div className="flex items-center justify-between mb-1.5">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                    <RenewIcon size={11} /> Renewal Progress
-                  </p>
-                  <span className="text-xs font-semibold text-slate-600">
-                    {cert.pdu_earned} / {cert.pdu_required} PDUs
-                  </span>
-                </div>
-                <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden mb-2">
-                  <div
-                    className={cn("h-full rounded-full", cert.renewal_eligible ? "bg-emerald-500" : "bg-teal-400")}
-                    style={{ width: `${Math.min(100, Math.round((cert.pdu_earned / Math.max(cert.pdu_required, 1)) * 100))}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Window opens {fmtDate(cert.renewal_window_opens_at)}</span>
-                  <span>Hard deadline {fmtDate(cert.renewal_hard_deadline)}</span>
-                  <span className={cn("font-semibold", cert.renewal_eligible ? "text-emerald-600" : "text-slate-400")}>
-                    {cert.status === "lapsed" ? "Window closed" : cert.renewal_eligible ? "Eligible now" : "Not yet eligible"}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="text-xs text-slate-400 italic">No certificate issued for this enrollment yet.</div>
         )}
 
         {/* Exam attempts */}
@@ -338,12 +322,169 @@ function CourseCard({ enrollment, token, studentName, onRefresh }: {
   );
 }
 
+// ── Section: Certificate-focused mini card (Certificates tab) ────────────────
+
+function CertificateMiniCard({ enrollment }: { enrollment: any }) {
+  const cert = enrollment.certificate;
+  const certification = enrollment.certification;
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 bg-white">
+      <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Award size={15} className="text-amber-500" />
+          <span className="font-display font-bold text-navy-900 text-sm">{certification?.acronym} — {certification?.title}</span>
+          <span className="text-sm font-mono text-slate-700">{cert.certificate_number}</span>
+          <span className={cn("badge", CERT_STATUS_COLOR[cert.status] ?? "bg-slate-100 text-slate-500")}>{cert.status}</span>
+        </div>
+        <a href={cert.verification_url} target="_blank" rel="noreferrer" className="text-xs font-semibold text-navy-600 hover:text-navy-800 flex items-center gap-1">
+          Verify <ExternalLink size={11} />
+        </a>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-3">
+        <div>
+          <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Issued</p>
+          <p className="text-slate-700">{fmtDate(cert.issued_at)}</p>
+        </div>
+        <div>
+          <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Expires</p>
+          <p className={cn("font-semibold", cert.status === "expired" || cert.status === "lapsed" ? "text-red-600" : "text-slate-700")}>
+            {fmtDate(cert.expires_at)}
+          </p>
+        </div>
+        <div>
+          <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Exam Score</p>
+          <p className="text-slate-700">{cert.exam_score != null ? `${cert.exam_score}%` : "—"}</p>
+        </div>
+        <div>
+          <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Renewed</p>
+          <p className="text-slate-700">{cert.renewal_count > 0 ? `${cert.renewal_count}× — last ${fmtDate(cert.renewed_at)}` : "Never"}</p>
+        </div>
+      </div>
+
+      {cert.status === "revoked" && cert.revocation_reason && (
+        <div className="flex items-start gap-2 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-3">
+          <ShieldAlert size={13} className="flex-shrink-0 mt-0.5" />
+          {cert.revocation_reason}
+        </div>
+      )}
+
+      {certification?.renewal_pdu_required > 0 && cert.status !== "revoked" && (
+        <div className="rounded-lg bg-slate-50 border border-slate-100 p-3">
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+              <RenewIcon size={11} /> Renewal Progress
+            </p>
+            <span className="text-xs font-semibold text-slate-600">{cert.pdu_earned} / {cert.pdu_required} PDUs</span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden mb-2">
+            <div
+              className={cn("h-full rounded-full", cert.renewal_eligible ? "bg-emerald-500" : "bg-teal-400")}
+              style={{ width: `${Math.min(100, Math.round((cert.pdu_earned / Math.max(cert.pdu_required, 1)) * 100))}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-slate-500">
+            <span>Window opens {fmtDate(cert.renewal_window_opens_at)}</span>
+            <span>Hard deadline {fmtDate(cert.renewal_hard_deadline)}</span>
+            <span className={cn("font-semibold", cert.renewal_eligible ? "text-emerald-600" : "text-slate-400")}>
+              {cert.status === "lapsed" ? "Window closed" : cert.renewal_eligible ? "Eligible now" : "Not yet eligible"}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Section: Application card (Applications tab) ─────────────────────────────
+
+function ApplicationCard({ application }: { application: any }) {
+  return (
+    <div className="border border-slate-200 rounded-2xl p-5">
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-3">
+        <div className="min-w-0">
+          <p className="font-display font-bold text-navy-900 text-sm">
+            {application.certification?.acronym} — {application.certification?.title}
+          </p>
+          <p className="text-xs text-slate-400 mt-0.5">Submitted {fmtDate(application.created_at)}</p>
+        </div>
+        <span className={cn("badge", APPLICATION_STATUS_COLOR[application.status] ?? "bg-slate-100 text-slate-500")}>
+          {application.status?.replace(/_/g, " ")}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs mb-3">
+        <Field label="Payment Status" value={application.payment_status?.replace(/_/g, " ")} />
+        <Field label="Amount Paid" value={application.amount_paid != null ? fmtMoney(application.amount_paid) : null} />
+        <Field label="Reviewed" value={application.reviewed_at ? fmtDate(application.reviewed_at) : null} />
+        <Field label="Eligibility" value={application.eligibility_flagged ? <span className="text-amber-600">Flagged — {application.eligibility_flag_reason ?? "see reviewer notes"}</span> : "OK"} />
+      </div>
+
+      {application.rejection_reason && (
+        <div className="flex items-start gap-2 text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2 mb-3">
+          <ShieldAlert size={13} className="flex-shrink-0 mt-0.5" /> {application.rejection_reason}
+        </div>
+      )}
+
+      {application.documents?.length > 0 && (
+        <div>
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Documents</p>
+          <div className="space-y-1">
+            {application.documents.map((doc: any) => (
+              <a key={doc.id} href={doc.file_url} target="_blank" rel="noreferrer"
+                className="flex items-center gap-2 text-xs text-navy-600 hover:text-navy-800 py-1">
+                <Paperclip size={12} /> {doc.file_name}
+                <span className="text-slate-400">· {fmtDate(doc.uploaded_at)}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Section: Admin History tab (own lazy fetch) ──────────────────────────────
+
+function AdminHistoryTab({ userId, token }: { userId: string; token: string }) {
+  const { data, isLoading } = useSWR(
+    [`/admin/audit-log?userId=${userId}&limit=100`, token],
+    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+  );
+  const items: any[] = data?.items ?? [];
+
+  if (isLoading) {
+    return <div className="py-10 text-center"><Loader2 size={20} className="animate-spin text-slate-300 mx-auto" /></div>;
+  }
+  if (items.length === 0) {
+    return <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">No administrative actions recorded for this user yet.</div>;
+  }
+  return (
+    <div className="card overflow-hidden p-0">
+      {items.map((it: any) => (
+        <div key={it.id} className="flex items-start gap-4 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
+          <History size={14} className="text-slate-400 mt-0.5 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-slate-700 font-semibold">{it.action?.replace(/_/g, " ")}</p>
+            <p className="text-slate-400 mt-0.5">
+              by {it.user?.profile ? fullName(it.user.profile, it.user.email) : (it.user?.email ?? "System")}
+            </p>
+          </div>
+          <div className="text-slate-400 flex-shrink-0">{fmtDateTime(it.created_at)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function StudentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { accessToken } = useAuthStore();
   const confirm = useConfirm();
+  const [activeTab, setActiveTab] = useState<TabKey>("overview");
+  const [downloadingReport, setDownloadingReport] = useState(false);
 
   const { data, isLoading, error, mutate } = useSWR(
     accessToken ? [`/users/${id}/full`, accessToken] : null,
@@ -363,6 +504,33 @@ export default function StudentDetailPage() {
       mutate();
     } catch (e: any) {
       toast.error(e.message ?? "Failed");
+    }
+  }
+
+  async function downloadReport() {
+    setDownloadingReport(true);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${id}/report`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error("Report generation failed");
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="?([^"]+)"?/);
+      const filename = match?.[1] || `paii-user-report-${id}.pdf`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Report downloaded");
+    } catch {
+      toast.error("Report generation failed");
+    } finally {
+      setDownloadingReport(false);
     }
   }
 
@@ -390,6 +558,12 @@ export default function StudentDetailPage() {
   const enrollments: any[] = student.enrollments ?? [];
   const courseEnrollments: any[] = student.course_enrollments ?? [];
   const payments: any[] = student.payments ?? [];
+  const applications: any[] = student.applications ?? [];
+  const notifications: any[] = student.notifications ?? [];
+  const timeline: any[] = student.activity_timeline ?? [];
+  const engagement = student.engagement ?? { label: "Unknown", rule: "" };
+  const trackingGaps: string[] = student.activity_tracking_gaps ?? [];
+  const certifiedEnrollments = enrollments.filter((e) => e.certificate);
 
   const certsIssued = enrollments.filter((e) => e.certificate).length;
   const certsActive = enrollments.filter((e) => e.certificate?.status === "active").length;
@@ -406,11 +580,25 @@ export default function StudentDetailPage() {
   // student has no live org-linked enrollment at all.
   const previouslyOrg = !primaryOrg ? (student.last_organization ?? null) : null;
 
+  const summarySentence = `${fullName(profile, student.email)} joined on ${fmtDate(student.created_at)}. `
+    + `They have ${enrollments.length} certification enrollment${enrollments.length === 1 ? "" : "s"} `
+    + `(${certsActive} active certificate${certsActive === 1 ? "" : "s"}), `
+    + `${courseEnrollments.length} prep course enrollment${courseEnrollments.length === 1 ? "" : "s"}, `
+    + `and ${applications.length} application${applications.length === 1 ? "" : "s"} on file. `
+    + `Lifetime payments total ${fmtMoney(lifetimeSpend)}. `
+    + `Last login: ${fmtDate(student.last_login_at)}.`;
+
   return (
     <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      <Link href="/students" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-700 transition-colors">
-        <ArrowLeft size={13} /> Back to Students
-      </Link>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <Link href="/students" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-700 transition-colors">
+          <ArrowLeft size={13} /> Back to Students
+        </Link>
+        <button onClick={downloadReport} disabled={downloadingReport} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
+          {downloadingReport ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+          {downloadingReport ? "Generating report…" : "Download Complete User Report"}
+        </button>
+      </div>
 
       {/* Header card */}
       <div className="card p-6">
@@ -469,83 +657,275 @@ export default function StudentDetailPage() {
               <Calendar size={11} /> Joined {fmtDate(student.created_at)} · Last login {fmtDate(student.last_login_at)}
             </p>
           </div>
+        </div>
+      </div>
 
-          {/* Quick stats */}
-          <div className="grid grid-cols-2 gap-3 flex-shrink-0">
-            <div className="text-center px-4 py-2 rounded-xl bg-slate-50 border border-slate-100">
+      {/* Tab bar */}
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-px">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setActiveTab(t.key)}
+              className={cn(
+                "flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold whitespace-nowrap border-b-2 transition-colors",
+                active ? "border-teal-600 text-teal-700" : "border-transparent text-slate-500 hover:text-slate-700",
+              )}
+            >
+              <Icon size={13} /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Overview */}
+      {activeTab === "overview" && (
+        <div className="space-y-5">
+          <div className="card p-5">
+            <p className="text-sm text-slate-700 leading-relaxed">{summarySentence}</p>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="text-center px-4 py-3 rounded-xl bg-slate-50 border border-slate-100">
               <p className="text-lg font-black text-navy-900">{enrollments.length}</p>
               <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Certifications</p>
             </div>
-            <div className="text-center px-4 py-2 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="text-center px-4 py-3 rounded-xl bg-slate-50 border border-slate-100">
               <p className="text-lg font-black text-navy-900">{certsActive}/{certsIssued}</p>
               <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Active Certs</p>
             </div>
-            <div className="text-center px-4 py-2 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="text-center px-4 py-3 rounded-xl bg-slate-50 border border-slate-100">
               <p className="text-lg font-black text-navy-900">{courseEnrollments.length}</p>
               <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Prep Courses</p>
             </div>
-            <div className="text-center px-4 py-2 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="text-center px-4 py-3 rounded-xl bg-slate-50 border border-slate-100">
+              <p className="text-lg font-black text-navy-900">{applications.length}</p>
+              <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Applications</p>
+            </div>
+            <div className="text-center px-4 py-3 rounded-xl bg-slate-50 border border-slate-100">
               <p className="text-lg font-black text-navy-900">{fmtMoney(lifetimeSpend)}</p>
               <p className="text-[10px] text-slate-400 uppercase tracking-widest font-bold">Lifetime Spend</p>
             </div>
           </div>
-        </div>
-      </div>
 
-      {/* Certifications & Certificates */}
-      <div>
-        <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
-          <Award size={16} className="text-amber-500" /> Certifications & Certificates
-        </h2>
-        {enrollments.length === 0 ? (
+          <div className="card p-5">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Engagement</p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className={cn("badge", ENGAGEMENT_COLOR[engagement.label] ?? "bg-slate-100 text-slate-500")}>{engagement.label}</span>
+            </div>
+            <p className="text-xs text-slate-500">{engagement.rule}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Personal Information */}
+      {activeTab === "personal" && (
+        <div className="card p-6 space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
+            <Field label="First Name" value={profile?.first_name} />
+            <Field label="Last Name" value={profile?.last_name} />
+            <Field label="Display Name" value={profile?.display_name} />
+            <Field label="Email" value={student.email} />
+            <Field label="Phone" value={profile?.phone} />
+            <Field label="Date of Birth" value={profile?.date_of_birth ? fmtDate(profile.date_of_birth) : null} />
+            <Field label="Gender" value={profile?.gender} />
+            <Field label="Nationality" value={profile?.nationality} />
+            <Field label="Country" value={profile?.country} />
+            <Field label="Timezone" value={profile?.timezone} />
+            <Field label="Language" value={profile?.language} />
+            <Field label="PAI ID" value={profile?.pai_id} />
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Professional</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
+              <Field label="Career Status" value={profile?.career_status?.replace(/_/g, " ")} />
+              <Field label="Job Title" value={profile?.job_title} />
+              <Field label="Company" value={profile?.company} />
+              <Field label="Industry" value={profile?.industry} />
+              <Field label="Years of Experience" value={profile?.years_experience} />
+              <Field label="LinkedIn" value={profile?.linkedin_url ? <a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="text-navy-600 hover:underline">{profile.linkedin_url}</a> : null} />
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Education</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 mb-3">
+              <Field label="University" value={profile?.university} />
+              <Field label="Degree Program" value={profile?.degree_program} />
+              <Field label="Graduation Year" value={profile?.graduation_year} />
+            </div>
+            {Array.isArray(profile?.education_entries) && profile.education_entries.length > 0 && (
+              <ul className="space-y-1.5">
+                {profile.education_entries.map((ed: any, i: number) => (
+                  <li key={i} className="text-sm text-slate-700">
+                    <span className="font-semibold">{ed.degree || "—"}</span>{ed.field && ` in ${ed.field}`}{ed.institution && ` · ${ed.institution}`}
+                    {(ed.start_year || ed.end_year) && <span className="text-slate-400"> ({ed.start_year ?? "?"}–{ed.end_year ?? "present"})</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Work History</p>
+            {Array.isArray(profile?.experience_entries) && profile.experience_entries.length > 0 ? (
+              <ul className="space-y-1.5">
+                {profile.experience_entries.map((exp: any, i: number) => (
+                  <li key={i} className="text-sm text-slate-700">
+                    <span className="font-semibold">{exp.title || "—"}</span>{exp.company && ` · ${exp.company}`}
+                    {exp.location && ` · ${exp.location}`}
+                  </li>
+                ))}
+              </ul>
+            ) : nd(null)}
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Addresses</p>
+            {Array.isArray(profile?.addresses) && profile.addresses.length > 0 ? (
+              <ul className="space-y-1.5">
+                {profile.addresses.map((a: any, i: number) => (
+                  <li key={i} className="text-sm text-slate-700">
+                    {a.label && <span className="font-semibold">{a.label}: </span>}
+                    {[a.line1, a.line2, a.city, a.state, a.zip, a.country].filter(Boolean).join(", ")}
+                  </li>
+                ))}
+              </ul>
+            ) : nd(null)}
+          </div>
+        </div>
+      )}
+
+      {/* Applications */}
+      {activeTab === "applications" && (
+        applications.length === 0 ? (
           <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
-            No certification enrollments yet.
+            No applications on file.
           </div>
         ) : (
           <div className="space-y-4">
-            {enrollments.map((e) => (
-              <CertificationCard
-                key={e.id}
-                enrollment={e}
-                token={accessToken!}
-                studentName={fullName(profile, student.email)}
-                onRefresh={() => mutate()}
-              />
-            ))}
+            {applications.map((a) => <ApplicationCard key={a.id} application={a} />)}
           </div>
-        )}
-      </div>
+        )
+      )}
 
-      {/* Prep Courses */}
-      <div>
-        <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
-          <BookOpen size={16} className="text-teal-500" /> Prep Courses
-        </h2>
-        {courseEnrollments.length === 0 ? (
+      {/* Courses & Learning */}
+      {activeTab === "courses" && (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
+              <GraduationCap size={16} className="text-amber-500" /> Certification Programs
+            </h2>
+            {enrollments.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No certification enrollments yet.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {enrollments.map((e) => (
+                  <CertificationCard
+                    key={e.id}
+                    enrollment={e}
+                    token={accessToken!}
+                    studentName={fullName(profile, student.email)}
+                    onRefresh={() => mutate()}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
+              <BookOpen size={16} className="text-teal-500" /> Prep Courses
+            </h2>
+            {courseEnrollments.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No prep course enrollments yet.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {courseEnrollments.map((ce) => (
+                  <CourseCard
+                    key={ce.id}
+                    enrollment={ce}
+                    token={accessToken!}
+                    studentName={fullName(profile, student.email)}
+                    onRefresh={() => mutate()}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Behaviour & Activity */}
+      {activeTab === "behaviour" && (
+        <div className="space-y-5">
+          <div className="card p-5">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Engagement</p>
+            <div className="flex items-center gap-2 mb-2">
+              <span className={cn("badge", ENGAGEMENT_COLOR[engagement.label] ?? "bg-slate-100 text-slate-500")}>{engagement.label}</span>
+            </div>
+            <p className="text-xs text-slate-500">{engagement.rule}</p>
+          </div>
+
+          <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+            <Info size={14} className="flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold mb-1">Not currently tracked</p>
+              <ul className="list-disc list-inside space-y-0.5">
+                {trackingGaps.map((g, i) => <li key={i}>{g}</li>)}
+              </ul>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
+              <Activity size={16} className="text-teal-500" /> Activity Timeline
+            </h2>
+            {timeline.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No recorded activity yet.
+              </div>
+            ) : (
+              <div className="card overflow-hidden p-0">
+                {timeline.map((ev: any, i: number) => {
+                  const Icon = TIMELINE_ICON[ev.type] ?? Clock;
+                  return (
+                    <div key={i} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
+                      <Icon size={14} className="text-slate-400 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1 min-w-0 text-slate-700">{ev.description}</div>
+                      <div className="text-slate-400 flex-shrink-0">{fmtDateTime(ev.at)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Certificates */}
+      {activeTab === "certificates" && (
+        certifiedEnrollments.length === 0 ? (
           <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
-            No prep course enrollments yet.
+            No certificates issued yet.
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {courseEnrollments.map((ce) => (
-              <CourseCard
-                key={ce.id}
-                enrollment={ce}
-                token={accessToken!}
-                studentName={fullName(profile, student.email)}
-                onRefresh={() => mutate()}
-              />
-            ))}
+          <div className="space-y-4">
+            {certifiedEnrollments.map((e) => <CertificateMiniCard key={e.id} enrollment={e} />)}
           </div>
-        )}
-      </div>
+        )
+      )}
 
-      {/* Payment History */}
-      <div>
-        <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
-          <CreditCard size={16} className="text-navy-500" /> Payment History
-        </h2>
-        {payments.length === 0 ? (
+      {/* Payments */}
+      {activeTab === "payments" && (
+        payments.length === 0 ? (
           <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
             No payments on record.
           </div>
@@ -557,6 +937,7 @@ export default function StudentDetailPage() {
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest w-20 text-right">Amount</div>
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest w-24 text-right">Status</div>
               <div className="hidden md:block text-[10px] font-bold text-slate-400 uppercase tracking-widest w-24 text-right">Date</div>
+              <div className="w-8" />
             </div>
             {payments.map((p) => (
               <div key={p.id} className="flex items-center gap-4 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
@@ -573,11 +954,81 @@ export default function StudentDetailPage() {
                   <span className={cn("badge", PAYMENT_STATUS_COLOR[p.status] ?? "bg-slate-100 text-slate-500")}>{p.status?.replace(/_/g, " ")}</span>
                 </div>
                 <div className="hidden md:block text-slate-400 w-24 text-right flex-shrink-0">{fmtDate(p.created_at)}</div>
+                <div className="w-8 text-right flex-shrink-0">
+                  {p.stripe_payment_intent_id && (
+                    <a href={`https://dashboard.stripe.com/payments/${p.stripe_payment_intent_id}`} target="_blank" rel="noreferrer" title="View in Stripe" className="text-slate-300 hover:text-navy-600">
+                      <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
               </div>
             ))}
           </div>
-        )}
-      </div>
+        )
+      )}
+
+      {/* Membership */}
+      {activeTab === "membership" && (
+        <div className="space-y-4">
+          {student.lab_sandbox_access && (
+            <div className="card p-5">
+              <p className="text-sm font-display font-bold text-navy-900 mb-3">Lab Sandbox Access</p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                <Field label="Status" value={<span className="capitalize">{student.lab_sandbox_access.status}</span>} />
+                <Field label="Expires" value={fmtDate(student.lab_sandbox_access.expires_at)} />
+                <Field label="Renews Automatically" value={student.lab_sandbox_access.cancel_at_period_end ? "No — will not renew" : "Yes"} />
+              </div>
+            </div>
+          )}
+          {(student.affiliation?.organization_name || student.affiliation?.institution_name) && (
+            <div className="card p-5">
+              <p className="text-sm font-display font-bold text-navy-900 mb-3">Organization / Institution</p>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Organization" value={student.affiliation?.organization_name} />
+                <Field label="Institution" value={student.affiliation?.institution_name} />
+              </div>
+            </div>
+          )}
+          {!student.lab_sandbox_access && !student.affiliation?.organization_name && !student.affiliation?.institution_name && (
+            <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+              No membership — independent student.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Communications */}
+      {activeTab === "communications" && (
+        <div className="space-y-4">
+          <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+            <Info size={14} className="flex-shrink-0 mt-0.5" />
+            Email-send history and support tickets are not currently tracked. Only the in-app notifications below are recorded.
+          </div>
+          {notifications.length === 0 ? (
+            <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+              No in-app notifications on record.
+            </div>
+          ) : (
+            <div className="card overflow-hidden p-0">
+              {notifications.map((n: any) => (
+                <div key={n.id} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
+                  <Bell size={14} className={cn("mt-0.5 flex-shrink-0", n.read ? "text-slate-300" : "text-teal-500")} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-slate-700 font-semibold">{n.title}</p>
+                    <p className="text-slate-500 mt-0.5">{n.body}</p>
+                  </div>
+                  <div className="text-slate-400 flex-shrink-0">{fmtDateTime(n.created_at)}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Admin History */}
+      {activeTab === "admin_history" && (
+        <AdminHistoryTab userId={id as string} token={accessToken!} />
+      )}
     </div>
   );
 }

@@ -2260,7 +2260,7 @@ export class PaymentsService {
     };
   }
 
-  async adminRefund(paymentId: string, reason?: string) {
+  async adminRefund(paymentId: string, reason?: string, actorUserId?: string) {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment) throw new NotFoundException("Payment not found");
     if (payment.status !== PaymentStatus.succeeded)
@@ -2273,6 +2273,14 @@ export class PaymentsService {
     const refund = await stripeClient.stripe.refunds.create({
       payment_intent: payment.stripe_payment_intent_id,
       reason: (reason as any) ?? "requested_by_customer",
+    });
+
+    // entity_id deliberately points at the PAYER's user id (not the Payment
+    // row's own id) so the admin "User 360° Profile" Admin History tab can
+    // find every student-affecting action with one entity_type:"User" query.
+    await this.auditLog.log({
+      userId: actorUserId, action: "payment.refunded", entityType: "User", entityId: payment.user_id,
+      oldValue: { payment_id: payment.id, amount: payment.amount.toString() }, newValue: { reason },
     });
 
     return this.processRefund(payment, {

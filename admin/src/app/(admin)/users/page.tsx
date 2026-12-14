@@ -8,6 +8,7 @@ import {
   Users, Search, Download, MoreHorizontal, Shield, Ban, KeyRound,
   Trash2, Check, ChevronLeft, ChevronRight, Loader2, UserCheck, X,
   ShieldCheck, UserPlus, Lock, ChevronDown, MapPin, Briefcase, GraduationCap,
+  Eye, FileText,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -213,6 +214,7 @@ export default function UsersPage() {
   const [deleteModal, setDeleteModal]   = useState<User | null>(null);
   const [acting, setActing]             = useState(false);
   const [exporting, setExporting]     = useState(false);
+  const [reportDownloadingId, setReportDownloadingId] = useState<string | null>(null);
 
   // Bulk selection
   const [selectedIds, setSelectedIds]     = useState<Set<string>>(new Set());
@@ -340,6 +342,33 @@ export default function UsersPage() {
       toast.error("Export failed");
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function downloadReport(u: User) {
+    setReportDownloadingId(u.id);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${u.id}/report`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error("Report generation failed");
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="?([^"]+)"?/);
+      const filename = match?.[1] || `paii-user-report-${u.id}.pdf`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Report generation failed");
+    } finally {
+      setReportDownloadingId(null);
+      setOpenMenu(null);
     }
   }
 
@@ -677,6 +706,18 @@ export default function UsersPage() {
                       </button>
                       {openMenu === u.id && (
                         <div data-menu className="absolute right-4 top-full mt-1 w-56 bg-white rounded-xl shadow-lg border border-slate-200 z-20 py-1.5 text-sm">
+                          <Link href={`/students/${u.id}`} onClick={() => setOpenMenu(null)}
+                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700">
+                            <Eye size={14} className="text-slate-500 shrink-0" /> View Complete Profile
+                          </Link>
+                          <button onClick={() => downloadReport(u)} disabled={reportDownloadingId === u.id}
+                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 disabled:opacity-60">
+                            {reportDownloadingId === u.id
+                              ? <Loader2 size={14} className="text-teal-600 shrink-0 animate-spin" />
+                              : <FileText size={14} className="text-teal-600 shrink-0" />}
+                            {reportDownloadingId === u.id ? "Generating report…" : "Download Complete User Report"}
+                          </button>
+                          <div className="mx-3 my-1 border-t border-slate-100" />
                           {isSuperAdmin && (
                             <button onClick={() => {
                               const primaryRole = u.role === "sales_rep" && !u.has_affiliate ? "sales_rep" : u.role;

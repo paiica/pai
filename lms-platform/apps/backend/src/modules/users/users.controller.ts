@@ -169,36 +169,36 @@ export class UsersController {
   @Patch(":id/role")
   @Roles(Role.super_admin)
   @ApiOperation({ summary: "Change user role (super_admin)" })
-  changeRole(@Param("id", ParseUUIDPipe) id: string, @Body() body: { role: Role; affiliate_access?: boolean; can_view_exam_answers?: boolean; organization_id?: string }) {
-    return this.usersService.changeRole(id, body.role, body.affiliate_access, body.can_view_exam_answers, body.organization_id);
+  changeRole(@CurrentUser("id") actorUserId: string, @Param("id", ParseUUIDPipe) id: string, @Body() body: { role: Role; affiliate_access?: boolean; can_view_exam_answers?: boolean; organization_id?: string }) {
+    return this.usersService.changeRole(id, body.role, body.affiliate_access, body.can_view_exam_answers, body.organization_id, actorUserId);
   }
 
   @Patch(":id/deactivate")
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Deactivate a user account (admin)" })
-  deactivate(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.setActive(id, false);
+  deactivate(@CurrentUser("id") actorUserId: string, @Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.setActive(id, false, actorUserId);
   }
 
   @Patch(":id/activate")
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Activate a user account (admin)" })
-  activate(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.setActive(id, true);
+  activate(@CurrentUser("id") actorUserId: string, @Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.setActive(id, true, actorUserId);
   }
 
   @Post(":id/require-password-reset")
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Send password reset email to user (admin)" })
-  requirePasswordReset(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.requirePasswordReset(id);
+  requirePasswordReset(@CurrentUser("id") actorUserId: string, @Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.requirePasswordReset(id, undefined, actorUserId);
   }
 
   @Delete(":id")
   @Roles(Role.super_admin)
   @ApiOperation({ summary: "Hard delete a user (super_admin only)" })
-  deleteUser(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.deleteUser(id);
+  deleteUser(@CurrentUser("id") actorUserId: string, @Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.deleteUser(id, actorUserId);
   }
 
   // ── Admin Permissions ────────────────────────────────────────────────────────
