@@ -90,6 +90,17 @@ function initial(u: User) {
   return (u.first_name || u.email).charAt(0).toUpperCase();
 }
 
+// Routes to whichever existing admin detail page is actually shaped for this
+// role, rather than dumping every row into the student-specific page.
+// admin/super_admin have no profile view — these are internal staff accounts.
+function profileHref(u: User): string | null {
+  if (u.role === "student") return `/students/${u.id}`;
+  if (u.role === "professor") return `/professors/${u.id}`;
+  if (u.role === "sales_rep" || u.has_affiliate) return `/affiliates/${u.id}`;
+  if (u.role === "org_admin" && u.organization_admin_org_id) return `/organizations/${u.organization_admin_org_id}`;
+  return null;
+}
+
 function primaryAddress(u: User): AddressEntry | null {
   return Array.isArray(u.addresses) && u.addresses.length > 0 ? u.addresses[0] : null;
 }
@@ -706,18 +717,22 @@ export default function UsersPage() {
                       </button>
                       {openMenu === u.id && (
                         <div data-menu className="absolute right-4 top-full mt-1 w-56 bg-white rounded-xl shadow-lg border border-slate-200 z-20 py-1.5 text-sm">
-                          <Link href={`/students/${u.id}`} onClick={() => setOpenMenu(null)}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700">
-                            <Eye size={14} className="text-slate-500 shrink-0" /> View Complete Profile
-                          </Link>
-                          <button onClick={() => downloadReport(u)} disabled={reportDownloadingId === u.id}
-                            className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 disabled:opacity-60">
-                            {reportDownloadingId === u.id
-                              ? <Loader2 size={14} className="text-teal-600 shrink-0 animate-spin" />
-                              : <FileText size={14} className="text-teal-600 shrink-0" />}
-                            {reportDownloadingId === u.id ? "Generating report…" : "Download Complete User Report"}
-                          </button>
-                          <div className="mx-3 my-1 border-t border-slate-100" />
+                          {profileHref(u) && (
+                            <Link href={profileHref(u)!} onClick={() => setOpenMenu(null)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700">
+                              <Eye size={14} className="text-slate-500 shrink-0" /> View Complete Profile
+                            </Link>
+                          )}
+                          {u.role === "student" && (
+                            <button onClick={() => downloadReport(u)} disabled={reportDownloadingId === u.id}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 disabled:opacity-60">
+                              {reportDownloadingId === u.id
+                                ? <Loader2 size={14} className="text-teal-600 shrink-0 animate-spin" />
+                                : <FileText size={14} className="text-teal-600 shrink-0" />}
+                              {reportDownloadingId === u.id ? "Generating report…" : "Download Complete User Report"}
+                            </button>
+                          )}
+                          {(profileHref(u) || u.role === "student") && <div className="mx-3 my-1 border-t border-slate-100" />}
                           {isSuperAdmin && (
                             <button onClick={() => {
                               const primaryRole = u.role === "sales_rep" && !u.has_affiliate ? "sales_rep" : u.role;
