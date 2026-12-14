@@ -213,7 +213,10 @@ export class ExamsService {
     }
 
     if (passed) {
-      await this.certificates.issue(attempt.enrollment_id, scorePercentage).catch(() => {
+      // tryAutoIssue (not issue) — a passing exam is necessary but no longer
+      // sufficient under Pricing Model B (free course, paid certification):
+      // it only issues once the certification fee is also paid or waived.
+      await this.certificates.tryAutoIssue(attempt.enrollment_id, scorePercentage).catch(() => {
         // Already issued (e.g. duplicate submit race) — safe to ignore, the certificate exists.
       });
     }
@@ -486,9 +489,10 @@ export class ExamsService {
     });
 
     // An override to "passed" must still result in a certificate — same
-    // contract as a normal passing submission in submitExam().
+    // contract as a normal passing submission in submitExam(), subject to
+    // the same certification-fee eligibility gate via tryAutoIssue.
     if (dto.passed) {
-      await this.certificates.issue(attempt.enrollment_id, dto.score_percentage).catch(() => {
+      await this.certificates.tryAutoIssue(attempt.enrollment_id, dto.score_percentage).catch(() => {
         // Already issued — safe to ignore.
       });
     }

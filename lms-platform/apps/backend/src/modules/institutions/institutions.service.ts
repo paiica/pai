@@ -1060,7 +1060,29 @@ export class InstitutionsService {
     });
     await this.auditLog.log({ userId: actorUserId, action: "institution.completion_approved", entityType: "Enrollment", entityId: completion.enrollment_id });
 
-    return this.certificates.issue(completion.enrollment_id, null);
+    // This approval IS an exam exemption for eligibility-engine purposes —
+    // EnrollmentInstitutionCompletion remains the system of record for the
+    // institution-specific two-stage review itself, but Enrollment.exam_exempt
+    // also needs to be set so getEligibility recognizes it (otherwise the
+    // new engine would wrongly see "no exam passed, not exempt" and refuse
+    // to issue). The certification fee still has to be independently
+    // satisfied — tryAutoIssue (not issue) still gates on that.
+    await this.prisma.enrollment.update({
+      where: { id: completion.enrollment_id },
+      data: {
+        exam_exempt: true,
+        exam_exempt_reason: "Institution-confirmed program completion, approved by PAII staff",
+        exam_exempt_by: actorUserId,
+        exam_exempt_at: new Date(),
+      },
+    });
+
+    const certificate = await this.certificates.tryAutoIssue(completion.enrollment_id, null);
+    if (!certificate) {
+      const eligibility = await this.certificates.getEligibility(completion.enrollment_id);
+      throw new BadRequestException(eligibility.blocking_reasons[0] ?? "This enrollment is not yet eligible for a certificate");
+    }
+    return certificate;
   }
 
   async adminRejectCompletion(completionId: string, actorUserId: string, reason: string) {

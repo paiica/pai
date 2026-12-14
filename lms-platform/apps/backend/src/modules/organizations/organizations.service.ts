@@ -170,7 +170,9 @@ export class OrganizationsService {
 
     for (const certId of certificationIds) {
       await this.prisma.enrollment.create({
-        data: { user_id: user.id, certification_id: certId, organization_id: org.id, status: "active" },
+        // The organization already paid for this seat — the individual
+        // student owes nothing separately for the certification fee.
+        data: { user_id: user.id, certification_id: certId, organization_id: org.id, status: "active", certification_payment_status: "succeeded", certification_paid_at: new Date() },
       });
     }
 
@@ -312,7 +314,9 @@ export class OrganizationsService {
             });
           } else {
             await tx.enrollment.create({
-              data: { user_id: user.id, certification_id: certId, organization_id: organizationId, status: "active" },
+              // The organization already paid for this seat — the individual
+              // student owes nothing separately for the certification fee.
+              data: { user_id: user.id, certification_id: certId, organization_id: organizationId, status: "active", certification_payment_status: "succeeded", certification_paid_at: new Date() },
             });
           }
         }

@@ -1536,7 +1536,7 @@ export class PrepCoursesService {
       'title', 'subtitle', 'description', 'price', 'compare_at_price', 'status', 'thumbnail_url',
       'preview_video_url', 'level', 'duration_hours', 'pdu_value', 'certification_id',
       'sort_order', 'slug', 'total_lessons', 'is_featured', 'is_listed', 'ai_professor_enabled', 'content',
-      'passing_score', 'regional_prices',
+      'passing_score', 'regional_prices', 'certification_fee_included',
     ];
     const sets: string[] = [];
     const vals: unknown[] = [];
@@ -1552,7 +1552,7 @@ export class PrepCoursesService {
         sets.push(`"${key}" = $${p}::numeric`);
       } else if (['sort_order', 'total_lessons', 'passing_score'].includes(key)) {
         sets.push(`"${key}" = $${p}::int`);
-      } else if (key === 'is_featured' || key === 'is_listed' || key === 'ai_professor_enabled') {
+      } else if (key === 'is_featured' || key === 'is_listed' || key === 'ai_professor_enabled' || key === 'certification_fee_included') {
         sets.push(`"${key}" = $${p}::boolean`);
       } else if (key === 'content' || key === 'regional_prices') {
         sets.push(`"${key}" = $${p}::jsonb`);

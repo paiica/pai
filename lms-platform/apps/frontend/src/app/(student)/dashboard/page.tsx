@@ -115,6 +115,16 @@ function CertCard({ enrollment, certificate }: { enrollment: any; certificate: a
               {hasCert || isCompleted ? <CheckCircle2 size={10} /> : <Clock size={10} />}
               {statusLabel}
             </span>
+            {!hasCert && enrollment.exam_exempt && (
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300">
+                Exam Exempt
+              </span>
+            )}
+            {!hasCert && enrollment.certification_fee_waived && (
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300">
+                Fee Waived
+              </span>
+            )}
           </div>
           <p className="text-white/50 text-xs truncate">{body}</p>
           {/* Progress bar */}

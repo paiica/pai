@@ -199,6 +199,54 @@ function TabPermissionPicker({ value, onChange }: {
   );
 }
 
+// Action-level permissions (e.g. "can grant exam exemptions") are stored in
+// the same AdminPermission.tabs[] array as the page-level entries above, but
+// rendered as a visually separate group — these don't correspond to a
+// sidebar section, so they don't belong in ADMIN_TAB_KEYS/TabPermissionPicker.
+const GRANULAR_PERMISSIONS = [
+  { key: "certification_exemptions", label: "Certification Exemptions", description: "Grant/revoke exam exemptions, waive certification fees, mark payments paid" },
+] as const;
+
+function GranularPermissionPicker({ value, onChange }: {
+  value: string[];
+  onChange: (tabs: string[]) => void;
+}) {
+  function toggle(key: string) {
+    onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key]);
+  }
+
+  return (
+    <div className="mt-4 pt-4 border-t border-slate-100">
+      <p className="text-xs text-slate-500 mb-3">Additional permissions</p>
+      <div className="space-y-2">
+        {GRANULAR_PERMISSIONS.map((perm) => {
+          const selected = value.includes(perm.key);
+          return (
+            <button
+              key={perm.key}
+              type="button"
+              onClick={() => toggle(perm.key)}
+              className={`flex items-start gap-2.5 p-2.5 rounded-xl border-2 text-left transition-all w-full ${
+                selected ? "border-navy-700 bg-navy-50" : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <div className={`w-4 h-4 rounded shrink-0 mt-0.5 flex items-center justify-center border-2 ${
+                selected ? "border-navy-700 bg-navy-700" : "border-slate-300"
+              }`}>
+                {selected && <Check size={10} className="text-white" />}
+              </div>
+              <div className="min-w-0">
+                <div className={`text-xs font-semibold ${selected ? "text-navy-900" : "text-slate-700"}`}>{perm.label}</div>
+                <div className="text-[10px] text-slate-400">{perm.description}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function UsersPage() {
@@ -1046,7 +1094,10 @@ export default function UsersPage() {
                 <Loader2 size={24} className="animate-spin text-navy-400" />
               </div>
             ) : (
-              <TabPermissionPicker value={permTabs} onChange={setPermTabs} />
+              <>
+                <TabPermissionPicker value={permTabs} onChange={setPermTabs} />
+                <GranularPermissionPicker value={permTabs} onChange={setPermTabs} />
+              </>
             )}
 
             <div className="flex gap-3 mt-6">
@@ -1118,6 +1169,7 @@ export default function UsersPage() {
               <div className="border-t border-slate-100 pt-4">
                 <p className="text-xs font-semibold text-slate-700 mb-3">Tab Permissions</p>
                 <TabPermissionPicker value={inviteTabs} onChange={setInviteTabs} />
+                <GranularPermissionPicker value={inviteTabs} onChange={setInviteTabs} />
               </div>
 
               {inviteTabs.length === 0 && (

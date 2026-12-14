@@ -288,6 +288,12 @@ export class ApplicationsService {
           // so this enrollment's exam-exemption status can't change just
           // because the underlying deal was edited afterward.
           institution_deal_id: app.institution_deal_id,
+          // Carried over from the application's own payment state — this is
+          // the field the new eligibility engine reads (Application.payment_status
+          // isn't checked directly, since some enrollments have no Application
+          // row at all).
+          certification_payment_status: app.payment_status === "succeeded" ? "succeeded" : "pending",
+          certification_paid_at: app.payment_status === "succeeded" ? (app.paid_at ?? new Date()) : null,
         },
         update: { status: "active" },
       });

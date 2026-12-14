@@ -1943,6 +1943,51 @@ export default function CertDetailPage() {
         </div>
       )}
 
+      {/* ── Direct exam exemption — admin-granted, immediately effective ──── */}
+      {enrollment && enrollment.status === "active" && !isInstitutionExempt && enrollment.exam_exempt && (
+        <div className="max-w-5xl mx-auto px-6 lg:px-8 py-8">
+          <div className="rounded-2xl border border-violet-200 bg-violet-50 p-6 flex items-start gap-4">
+            <GraduationCap size={22} className="text-violet-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-violet-900 text-sm">You've been exempted from this exam</p>
+              <p className="text-violet-800 text-sm mt-1 leading-relaxed">
+                PAII has granted you a direct exemption from the final examination for this certification.
+                {enrollment.exam_exempt_reason && <> Reason: "{enrollment.exam_exempt_reason}"</>}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Certification fee — shown whenever it's owed and not yet settled ── */}
+      {enrollment && enrollment.status === "active" && !enrollment.certification_fee_waived
+        && enrollment.certification_payment_status !== "succeeded" && Number(cert?.price) > 0 && (
+        <div className="max-w-5xl mx-auto px-6 lg:px-8 py-8">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 flex items-start justify-between gap-4 flex-wrap">
+            <div className="flex items-start gap-4">
+              <CheckCircle2 size={22} className="text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-amber-900 text-sm">Certification fee required</p>
+                <p className="text-amber-800 text-sm mt-1 leading-relaxed">
+                  {enrollment.certification_payment_status === "failed"
+                    ? "Your last payment attempt for this certification's fee didn't go through."
+                    : "Your course access is separate from your certification fee — this covers the exam, certificate, and official credential."}
+                  {" "}The certification fee is <span className="font-semibold">${Number(cert?.price).toFixed(2)}</span>.
+                </p>
+              </div>
+            </div>
+            {cert?.slug && (
+              <Link
+                href={`/apply/${cert.slug}`}
+                className="flex-shrink-0 px-5 py-2.5 bg-teal-500 hover:bg-teal-400 text-white font-semibold text-sm rounded-xl transition-colors"
+              >
+                Pay for Certification
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── Institution exam exemption — awaiting confirmation/review ──────── */}
       {enrollment && enrollment.status === "active" && isInstitutionExempt && (() => {
         const rejected = institutionCompletionStatus === "rejected";

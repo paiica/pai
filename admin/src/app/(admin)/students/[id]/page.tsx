@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 import { EnrollmentActions } from "@/components/EnrollmentActions";
 import { DeleteCourseEnrollmentButton } from "@/components/CourseEnrollmentActions";
 import { RequiredCourseWaivers } from "@/components/RequiredCourseWaivers";
+import { CertificationEligibility } from "@/components/CertificationEligibility";
+import { ExamExemptionControl } from "@/components/ExamExemptionControl";
 import { useConfirm } from "@/components/ConfirmDialog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -139,8 +141,9 @@ type TabKey = typeof TABS[number]["key"];
 
 // ── Section: Certification + Certificate card ────────────────────────────────
 
-function CertificationCard({ enrollment, token, studentName, onRefresh }: {
+function CertificationCard({ enrollment, token, studentName, onRefresh, canManageExemptions, isSuperAdmin }: {
   enrollment: any; token: string; studentName: string; onRefresh: () => void;
+  canManageExemptions: boolean; isSuperAdmin: boolean;
 }) {
   const cert = enrollment.certificate;
   const certification = enrollment.certification;
@@ -234,9 +237,16 @@ function CertificationCard({ enrollment, token, studentName, onRefresh }: {
           <AssignmentList submissions={enrollment.assignment_submissions} />
         )}
 
+        <CertificationEligibility enrollmentId={enrollment.id} token={token} />
+
         <RequiredCourseWaivers enrollmentId={enrollment.id} token={token} />
 
-        <EnrollmentActions row={enrollment} token={token} studentName={studentName} onRefresh={onRefresh} />
+        <ExamExemptionControl enrollmentId={enrollment.id} token={token} canManage={canManageExemptions} />
+
+        <EnrollmentActions
+          row={enrollment} token={token} studentName={studentName} onRefresh={onRefresh}
+          canManageExemptions={canManageExemptions} isSuperAdmin={isSuperAdmin}
+        />
       </div>
     </div>
   );
@@ -481,10 +491,13 @@ function AdminHistoryTab({ userId, token }: { userId: string; token: string }) {
 
 export default function StudentDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { accessToken } = useAuthStore();
+  const { accessToken, user: currentUser } = useAuthStore();
   const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [downloadingReport, setDownloadingReport] = useState(false);
+
+  const isSuperAdmin = currentUser?.role === "super_admin";
+  const canManageExemptions = isSuperAdmin || (currentUser?.admin_tabs ?? []).includes("certification_exemptions");
 
   const { data, isLoading, error, mutate } = useSWR(
     accessToken ? [`/users/${id}/full`, accessToken] : null,
@@ -832,6 +845,8 @@ export default function StudentDetailPage() {
                     token={accessToken!}
                     studentName={fullName(profile, student.email)}
                     onRefresh={() => mutate()}
+                    canManageExemptions={canManageExemptions}
+                    isSuperAdmin={isSuperAdmin}
                   />
                 ))}
               </div>

@@ -37,7 +37,7 @@ describe("ExamsService — server-side exam integrity", () => {
       },
     } as any;
 
-    const certificates = { issue: jest.fn().mockResolvedValue({}) } as any;
+    const certificates = { tryAutoIssue: jest.fn().mockResolvedValue({}) } as any;
     const mail = {} as any;
     const prepCourses = {} as any;
 
@@ -56,7 +56,7 @@ describe("ExamsService — server-side exam integrity", () => {
       expect.objectContaining({ data: expect.objectContaining({ passed: false, status: ExamAttemptStatus.failed }) }),
     );
     // A failed/timed-out attempt must never trigger certificate issuance.
-    expect(certificates.issue).not.toHaveBeenCalled();
+    expect(certificates.tryAutoIssue).not.toHaveBeenCalled();
   });
 
   it("rejects a duplicate concurrent submit instead of re-grading or re-issuing a certificate", async () => {
@@ -70,10 +70,10 @@ describe("ExamsService — server-side exam integrity", () => {
     await expect(service.submitExam("user-1", "attempt-1", { q1: 0 })).rejects.toThrow(
       "This exam attempt was already submitted",
     );
-    expect(certificates.issue).not.toHaveBeenCalled();
+    expect(certificates.tryAutoIssue).not.toHaveBeenCalled();
   });
 
-  it("passes and issues a certificate when submitted within the time limit with a passing score", async () => {
+  it("passes and calls tryAutoIssue (not issue directly) when submitted within the time limit with a passing score", async () => {
     const { service, certificates } = buildService({
       started_at: new Date(Date.now() - 60 * 1000), // 1 minute ago, well inside the limit
     });
@@ -82,6 +82,18 @@ describe("ExamsService — server-side exam integrity", () => {
 
     expect(result.passed).toBe(true);
     expect(result.timed_out).toBe(false);
-    expect(certificates.issue).toHaveBeenCalledWith("enrollment-1", 100);
+    expect(certificates.tryAutoIssue).toHaveBeenCalledWith("enrollment-1", 100);
+  });
+
+  it("still returns a passing result even when tryAutoIssue declines to issue (e.g. certification fee still unpaid)", async () => {
+    const { service, certificates } = buildService({
+      started_at: new Date(Date.now() - 60 * 1000),
+    });
+    certificates.tryAutoIssue.mockResolvedValue(null);
+
+    const result = await service.submitExam("user-1", "attempt-1", { q1: 0 });
+
+    expect(result.passed).toBe(true);
+    expect(certificates.tryAutoIssue).toHaveBeenCalledWith("enrollment-1", 100);
   });
 });
