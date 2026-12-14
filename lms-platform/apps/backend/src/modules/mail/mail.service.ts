@@ -564,13 +564,13 @@ export class MailService {
   // owner-invite/password-setup email, which is the actual next action
   // for an approved applicant — a second "congrats" email with no
   // immediate next step would be redundant.
-  async sendInstitutionApplicationReceived(opts: { to: string; firstName: string; institutionName: string }) {
+  async sendInstitutionApplicationReceived(opts: { to: string; firstName: string; institutionName: string; referenceNumber: string }) {
     const { subject, enabled, html: customHtml } = await this.tpl("institution_application_received");
     if (!enabled) return { sent: false, reason: "This template is disabled" };
     const html = customHtml
-      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName })
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName, referenceNumber: opts.referenceNumber })
       : await this.wrapper(this.institutionApplicationReceivedBody(opts));
-    return this.send({ to: opts.to, subject: subject ?? "We received your Academic Cloud application", html });
+    return this.send({ to: opts.to, subject: subject ?? "We received your Academic Partnerships application", html });
   }
 
   async sendInstitutionApplicationRejected(opts: { to: string; firstName: string; institutionName: string; reason: string | null }) {
@@ -579,7 +579,44 @@ export class MailService {
     const html = customHtml
       ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName, reason: opts.reason ?? "No reason provided." })
       : await this.wrapper(this.institutionApplicationRejectedBody(opts));
-    return this.send({ to: opts.to, subject: subject ?? "Update on your Academic Cloud application", html });
+    return this.send({ to: opts.to, subject: subject ?? "Update on your Academic Partnerships application", html });
+  }
+
+  async sendInstitutionApplicationApproved(opts: { to: string; firstName: string; institutionName: string; referenceNumber: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_application_approved");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName, referenceNumber: opts.referenceNumber })
+      : await this.wrapper(this.institutionApplicationApprovedBody(opts));
+    return this.send({ to: opts.to, subject: subject ?? "Your Academic Partnerships application was approved", html });
+  }
+
+  async sendInstitutionApplicationInfoRequested(opts: { to: string; firstName: string; institutionName: string; referenceNumber: string; message: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_application_info_requested");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName, referenceNumber: opts.referenceNumber, message: opts.message })
+      : await this.wrapper(this.institutionApplicationInfoRequestedBody(opts));
+    return this.send({ to: opts.to, subject: subject ?? "A quick question about your Academic Partnerships application", html });
+  }
+
+  // Internal ops notification, not applicant-facing — no site-settings
+  // template override (that system is for customizing what external
+  // recipients see), just a plain fixed-format email to whichever inbox
+  // institution_applications_notification_email points at.
+  async sendInstitutionApplicationAdminNotification(opts: {
+    to: string; institutionName: string; contactName: string; contactEmail: string; referenceNumber: string; partnershipCategory: string | null;
+  }) {
+    const html = await this.wrapper(`
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">New Academic Partnerships Application</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#64748b;line-height:1.6"><strong>${opts.institutionName}</strong> just applied — reference <strong>${opts.referenceNumber}</strong>.</p>
+      <table style="width:100%;font-size:13px;color:#334155;border-collapse:collapse">
+        <tr><td style="padding:4px 0;color:#94a3b8">Contact</td><td style="padding:4px 0">${opts.contactName} — ${opts.contactEmail}</td></tr>
+        <tr><td style="padding:4px 0;color:#94a3b8">Partnership category</td><td style="padding:4px 0">${opts.partnershipCategory ?? "Not specified"}</td></tr>
+      </table>
+      <p style="margin:24px 0 0;font-size:13px;color:#64748b;line-height:1.6">Review it in the admin dashboard under Institution Applications.</p>
+    `);
+    return this.send({ to: opts.to, subject: `New application: ${opts.institutionName} (${opts.referenceNumber})`, html });
   }
 
   async sendEventRegistrationConfirmed(opts: {
@@ -664,9 +701,13 @@ export class MailService {
       case "application_rejected":
         return this.sendApplicationRejected({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "Sample reason for testing." });
       case "institution_application_received":
-        return this.sendInstitutionApplicationReceived({ to, firstName: "John", institutionName: "University of Niagara Falls Canada" });
+        return this.sendInstitutionApplicationReceived({ to, firstName: "John", institutionName: "University of Niagara Falls Canada", referenceNumber: "PAII-APP-2026-ABC123" });
       case "institution_application_rejected":
         return this.sendInstitutionApplicationRejected({ to, firstName: "John", institutionName: "University of Niagara Falls Canada", reason: "Sample reason for testing." });
+      case "institution_application_approved":
+        return this.sendInstitutionApplicationApproved({ to, firstName: "John", institutionName: "University of Niagara Falls Canada", referenceNumber: "PAII-APP-2026-ABC123" });
+      case "institution_application_info_requested":
+        return this.sendInstitutionApplicationInfoRequested({ to, firstName: "John", institutionName: "University of Niagara Falls Canada", referenceNumber: "PAII-APP-2026-ABC123", message: "Could you confirm roughly how many students would use Access Pass seats in year one?" });
       case "affiliate_invite":
         return this.sendAffiliateInvite({ to, recipientName: "John", senderName: "Jane Rep", inviteLink: `${this.frontendUrl}/register?ref=SAMPLE` });
       case "affiliate_approved":
@@ -803,15 +844,27 @@ export class MailService {
       },
       {
         key: "institution_application_received", name: "Institution Application Received",
-        defaultSubject: "We received your Academic Cloud application",
-        variables: ["{{firstName}}", "{{institutionName}}"],
-        defaultBody: this.institutionApplicationReceivedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada" }),
+        defaultSubject: "We received your Academic Partnerships application",
+        variables: ["{{firstName}}", "{{institutionName}}", "{{referenceNumber}}"],
+        defaultBody: this.institutionApplicationReceivedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada", referenceNumber: "PAII-APP-2026-ABC123" }),
       },
       {
         key: "institution_application_rejected", name: "Institution Application Rejected",
-        defaultSubject: "Update on your Academic Cloud application",
+        defaultSubject: "Update on your Academic Partnerships application",
         variables: ["{{firstName}}", "{{institutionName}}", "{{reason}}"],
         defaultBody: this.institutionApplicationRejectedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada", reason: "We're not currently onboarding institutions in your region." }),
+      },
+      {
+        key: "institution_application_approved", name: "Institution Application Approved",
+        defaultSubject: "Your Academic Partnerships application was approved",
+        variables: ["{{firstName}}", "{{institutionName}}", "{{referenceNumber}}"],
+        defaultBody: this.institutionApplicationApprovedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada", referenceNumber: "PAII-APP-2026-ABC123" }),
+      },
+      {
+        key: "institution_application_info_requested", name: "Institution Application — Info Requested",
+        defaultSubject: "A quick question about your Academic Partnerships application",
+        variables: ["{{firstName}}", "{{institutionName}}", "{{referenceNumber}}", "{{message}}"],
+        defaultBody: this.institutionApplicationInfoRequestedBody({ firstName: "John", institutionName: "University of Niagara Falls Canada", referenceNumber: "PAII-APP-2026-ABC123", message: "Could you confirm roughly how many students would use Access Pass seats in year one?" }),
       },
       {
         key: "event_registered", name: "Event Registration Confirmed",
@@ -1267,11 +1320,12 @@ export class MailService {
     `;
   }
 
-  private institutionApplicationReceivedBody(opts: { firstName: string; institutionName: string }): string {
+  private institutionApplicationReceivedBody(opts: { firstName: string; institutionName: string; referenceNumber: string }): string {
     return `
       <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Thanks, ${opts.firstName}!</p>
-      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">We received <strong>${opts.institutionName}</strong>'s application to join PAII's Academic Cloud. Our team reviews every application personally — we'll follow up at this email once we've taken a look.</p>
-      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Questions in the meantime? Reach us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a>.</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#64748b;line-height:1.6">We received <strong>${opts.institutionName}</strong>'s Academic Partnerships application. Our team reviews every application personally — we'll follow up at this email once we've taken a look.</p>
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:14px 20px;margin:0 0 24px"><p style="margin:0 0 4px;font-size:11px;font-weight:700;color:#0d9488;text-transform:uppercase;letter-spacing:0.5px">Reference Number</p><p style="margin:0;font-size:15px;color:#134e4a;font-weight:700">${opts.referenceNumber}</p></div>
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Questions in the meantime? Reach us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a> and mention your reference number.</p>
     `;
   }
 
@@ -1281,9 +1335,26 @@ export class MailService {
       : "";
     return `
       <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Application Update — ${opts.firstName}</p>
-      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">After review, we're unable to approve <strong>${opts.institutionName}</strong>'s Academic Cloud application at this time.</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">After review, we're unable to approve <strong>${opts.institutionName}</strong>'s Academic Partnerships application at this time.</p>
       ${reasonSection}
       <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Questions about this decision? Reach us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a> — you're welcome to reapply once any noted concerns are addressed.</p>
+    `;
+  }
+
+  private institutionApplicationApprovedBody(opts: { firstName: string; institutionName: string; referenceNumber: string }): string {
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Welcome aboard, ${opts.firstName}!</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#64748b;line-height:1.6"><strong>${opts.institutionName}</strong>'s Academic Partnerships application (${opts.referenceNumber}) has been approved. A separate email is on its way with your academia.paii.ca sign-in details — that's where you'll manage your institution's PAII access.</p>
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Questions? Reach us at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a>.</p>
+    `;
+  }
+
+  private institutionApplicationInfoRequestedBody(opts: { firstName: string; institutionName: string; referenceNumber: string; message: string }): string {
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">One more thing, ${opts.firstName}</p>
+      <p style="margin:0 0 16px;font-size:15px;color:#64748b;line-height:1.6">Before we can finish reviewing <strong>${opts.institutionName}</strong>'s application (${opts.referenceNumber}), we need a bit more information:</p>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px 20px;margin:0 0 24px"><p style="margin:0;font-size:14px;color:#78350f;line-height:1.6">${opts.message}</p></div>
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">Just reply to this email at <a href="mailto:support@paii.ca" style="color:#3b82f6">support@paii.ca</a> with the details and we'll continue the review.</p>
     `;
   }
 

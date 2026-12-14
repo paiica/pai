@@ -71,7 +71,12 @@ export default function NavbarClient({
     if (pendingOpenId.current === id) return;
     if (openTimer.current) clearTimeout(openTimer.current);
     pendingOpenId.current = id;
-    openTimer.current = setTimeout(() => { setOpenId(id); openTimer.current = null; pendingOpenId.current = null; }, 180);
+    // Short enough that deliberately landing on a different tab still feels
+    // instant, long enough to swallow a single stray mouse-move event from a
+    // fast pass-through on the way to an already-open wide panel's content.
+    // This was 180ms, which is long enough for ordinary tab-to-tab hovering
+    // to read as "the dropdown just isn't showing up."
+    openTimer.current = setTimeout(() => { setOpenId(id); openTimer.current = null; pendingOpenId.current = null; }, 60);
   };
   const closeDropdown = () => { closeTimer.current = setTimeout(() => setOpenId(null), 120); };
   // A brief graze over a trigger that never actually got its turn shouldn't
@@ -151,7 +156,7 @@ export default function NavbarClient({
                     <div
                       ref={panelRef}
                       className="fixed mt-0"
-                      style={{ top: "var(--header-height, 88px)", left: panelLeft ?? 0, visibility: panelLeft === null ? "hidden" : "visible" }}
+                      style={{ top: "var(--header-height, 88px)", left: panelLeft ?? 0 }}
                       onMouseEnter={() => openDropdown(item.id)}
                       onMouseLeave={closeDropdown}
                     >

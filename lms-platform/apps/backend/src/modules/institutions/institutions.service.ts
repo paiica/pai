@@ -9,6 +9,8 @@ import { MailService } from "../mail/mail.service";
 import { UsersService } from "../users/users.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CertificatesService } from "../certificates/certificates.service";
+import { SiteSettingsService } from "../site-settings/site-settings.service";
+import { UploadsService } from "../uploads/uploads.service";
 import { toCsv } from "../../common/utils/csv";
 
 @Injectable()
@@ -25,6 +27,8 @@ export class InstitutionsService {
     private auditLog: AuditLogService,
     private certificates: CertificatesService,
     private config: ConfigService,
+    private settings: SiteSettingsService,
+    private uploads: UploadsService,
   ) {
     this.academiaUrl = this.config.get<string>("ACADEMIA_URL", "https://academia.paii.ca");
   }
@@ -411,10 +415,15 @@ export class InstitutionsService {
     address_line1?: string; city?: string; state_province?: string; postal_code?: string; country?: string;
     student_count?: number; programs_offered?: string;
     message?: string;
+    partnership_category?: string; existing_ai_programs?: string; areas_of_interest?: string[];
+    collaboration_description?: string; expected_timeline?: string; document_url?: string;
   }) {
     if (!dto.institution_name?.trim() || !dto.contact_name?.trim() || !dto.contact_email?.trim()) {
       throw new BadRequestException("Institution name, contact name, and contact email are required");
     }
+    // Same shape as certificate numbers (certificates.service.ts) — a
+    // human-readable tracking number distinct from the row's internal uuid.
+    const referenceNumber = `PAII-APP-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
     const application = await this.prisma.institutionApplication.create({
       data: {
         institution_name: dto.institution_name.trim(),
@@ -433,24 +442,84 @@ export class InstitutionsService {
         student_count: dto.student_count != null && !isNaN(dto.student_count) ? Math.max(0, Math.trunc(dto.student_count)) : null,
         programs_offered: dto.programs_offered?.trim() || null,
         message: dto.message?.trim() || null,
+        partnership_category: dto.partnership_category?.trim() || null,
+        existing_ai_programs: dto.existing_ai_programs?.trim() || null,
+        areas_of_interest: dto.areas_of_interest?.filter((a) => a?.trim()) ?? [],
+        collaboration_description: dto.collaboration_description?.trim() || null,
+        expected_timeline: dto.expected_timeline?.trim() || null,
+        document_url: dto.document_url?.trim() || null,
+        reference_number: referenceNumber,
       },
     });
     const firstName = application.contact_name.trim().split(/\s+/)[0];
-    await this.mail.sendInstitutionApplicationReceived({ to: application.contact_email, firstName, institutionName: application.institution_name });
-    return { submitted: true, id: application.id };
+    // Best-effort — the application is already saved above; an email
+    // provider hiccup (or, as with any getAll() call, an unrelated
+    // site_setting decryption issue) shouldn't turn a successful submission
+    // into a 500 for the applicant.
+    await this.mail.sendInstitutionApplicationReceived({
+      to: application.contact_email, firstName, institutionName: application.institution_name, referenceNumber,
+    }).catch(() => {});
+
+    // Internal — let staff know a new application is waiting without
+    // relying on someone proactively checking the admin dashboard.
+    const notifyEmail = (await this.settings.getAll().catch(() => ({} as Record<string, string>))).institution_applications_notification_email || "info@paii.ca";
+    await this.mail.sendInstitutionApplicationAdminNotification({
+      to: notifyEmail, institutionName: application.institution_name, contactName: application.contact_name,
+      contactEmail: application.contact_email, referenceNumber, partnershipCategory: application.partnership_category,
+    }).catch(() => {}); // best-effort — a notification failure shouldn't fail the applicant's submission
+
+    return { submitted: true, id: application.id, reference_number: referenceNumber };
   }
 
-  async adminListApplications(status?: "pending" | "approved" | "rejected") {
+  // Public, unauthenticated upload for the institution-application form — the
+  // generic /uploads/* controller requires a logged-in user, which an
+  // anonymous applicant doesn't have. Mirrors uploads.controller.ts's
+  // uploadDocument mime/size handling but scoped narrowly to this one form.
+  async uploadApplicationDocument(buffer: Buffer, filename: string, mimetype: string): Promise<string> {
+    const allowed = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "image/jpeg", "image/png",
+    ];
+    if (!allowed.includes(mimetype)) throw new BadRequestException(`Unsupported file type: ${mimetype}`);
+    if (buffer.length > 15 * 1024 * 1024) throw new BadRequestException("File too large (max 15MB)");
+    return this.uploads.uploadBufferServerSide(buffer, filename, mimetype, "institution-application-documents");
+  }
+
+  async adminListApplications(status?: "pending" | "info_requested" | "approved" | "rejected") {
     return this.prisma.institutionApplication.findMany({
       where: status ? { status } : undefined,
       orderBy: { created_at: "desc" },
     });
   }
 
-  async adminApproveApplication(id: string, dto: { code: string }, actorUserId?: string) {
+  async adminRequestMoreInfo(id: string, dto: { message: string }, actorUserId?: string) {
+    if (!dto.message?.trim()) throw new BadRequestException("A message is required");
     const application = await this.prisma.institutionApplication.findUnique({ where: { id } });
     if (!application) throw new NotFoundException("Application not found");
     if (application.status !== "pending") throw new BadRequestException("This application has already been reviewed");
+
+    await this.prisma.institutionApplication.update({
+      where: { id },
+      data: { status: "info_requested", info_request_message: dto.message.trim() },
+    });
+    await this.auditLog.log({ userId: actorUserId, action: "institution.application_info_requested", entityType: "Institution", entityId: id, newValue: { message: dto.message.trim() } });
+
+    const firstName = application.contact_name.trim().split(/\s+/)[0];
+    await this.mail.sendInstitutionApplicationInfoRequested({
+      to: application.contact_email, firstName, institutionName: application.institution_name,
+      referenceNumber: application.reference_number ?? application.id, message: dto.message.trim(),
+    });
+    return { info_requested: true };
+  }
+
+  async adminApproveApplication(id: string, dto: { code: string }, actorUserId?: string) {
+    const application = await this.prisma.institutionApplication.findUnique({ where: { id } });
+    if (!application) throw new NotFoundException("Application not found");
+    if (application.status !== "pending" && application.status !== "info_requested") {
+      throw new BadRequestException("This application has already been reviewed");
+    }
 
     const institution = await this.adminCreate(
       { name: application.institution_name, code: dto.code, contact_email: application.contact_email, website: application.website ?? undefined, has_access_pass: application.wants_access_pass },
@@ -476,13 +545,21 @@ export class InstitutionsService {
     });
     await this.auditLog.log({ userId: actorUserId, action: "institution.application_approved", entityType: "Institution", entityId: institution.id, newValue: { application_id: id } });
 
+    const firstName = application.contact_name.trim().split(/\s+/)[0];
+    await this.mail.sendInstitutionApplicationApproved({
+      to: application.contact_email, firstName, institutionName: application.institution_name,
+      referenceNumber: application.reference_number ?? application.id,
+    }).catch(() => {}); // best-effort — the owner-invite email above is the one that actually matters for onboarding
+
     return { institution, owner: ownerResult };
   }
 
   async adminRejectApplication(id: string, dto: { reason?: string }, actorUserId?: string) {
     const application = await this.prisma.institutionApplication.findUnique({ where: { id } });
     if (!application) throw new NotFoundException("Application not found");
-    if (application.status !== "pending") throw new BadRequestException("This application has already been reviewed");
+    if (application.status !== "pending" && application.status !== "info_requested") {
+      throw new BadRequestException("This application has already been reviewed");
+    }
 
     await this.prisma.institutionApplication.update({
       where: { id },

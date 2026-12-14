@@ -18,7 +18,7 @@ function getFallbackNav(t: (key: string) => string): NavItem[] {
     { id: "3", label: t("navLearning"),          href: "/blog",      open_new_tab: false, children: [] },
     { id: "4", label: t("navResources"),         href: "/faq",       open_new_tab: false, children: [] },
     { id: "5", label: t("navForOrganizations"), href: "/corporate", open_new_tab: false, children: [] },
-    { id: "6", label: "For Institutions",       href: "/institutions", open_new_tab: false, children: [] },
+    { id: "6", label: "Academic Partnerships",  href: "/institutions", open_new_tab: false, children: [] },
     { id: "7", label: "For Employers",          href: "/employers", open_new_tab: false, children: [] },
     { id: "8", label: t("navAboutPaii"),        href: "/about",     open_new_tab: false, children: [] },
   ];

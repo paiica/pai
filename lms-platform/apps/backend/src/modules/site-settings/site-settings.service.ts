@@ -111,6 +111,7 @@ export class SiteSettingsService {
       "supabase_project_url", "supabase_anon_key",
       "google_analytics_id",
       "e2b_api_key", "e2b_template",
+      "institution_applications_notification_email",
     ];
     const rows = await this.prisma.siteSetting.findMany({ where: { key: { in: keys } } });
     const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
@@ -129,6 +130,10 @@ export class SiteSettingsService {
       google_analytics_id:      map.google_analytics_id      ?? "",
       e2b_key_set:              !!map.e2b_api_key,
       e2b_template:             map.e2b_template             ?? "",
+      // Where the new institution-application-submitted notification goes —
+      // falls back to a sane default so the feature works out of the box
+      // even before an admin sets a real staff inbox.
+      institution_applications_notification_email: map.institution_applications_notification_email ?? "info@paii.ca",
     };
   }
 

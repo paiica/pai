@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseGuards } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Res, UseGuards, UseInterceptors, UploadedFile, BadRequestException } from "@nestjs/common";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { Response } from "express";
 import { Role, InstitutionRole } from "@prisma/client";
 import { InstitutionsService } from "./institutions.service";
@@ -196,7 +197,7 @@ export class InstitutionsController {
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Admin: review queue of public institution applications" })
-  adminListApplications(@Query("status") status?: "pending" | "approved" | "rejected") {
+  adminListApplications(@Query("status") status?: "pending" | "info_requested" | "approved" | "rejected") {
     return this.service.adminListApplications(status);
   }
 
@@ -214,6 +215,14 @@ export class InstitutionsController {
   @ApiOperation({ summary: "Admin: reject an application" })
   adminRejectApplication(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { reason?: string }) {
     return this.service.adminRejectApplication(id, dto, userId);
+  }
+
+  @Post("admin/institution-applications/:id/request-info")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: ask the applicant for more information before deciding" })
+  adminRequestMoreInfo(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { message: string }) {
+    return this.service.adminRequestMoreInfo(id, dto, userId);
   }
 
   // ── Institution admin (academia app) ───────────────────────────────────────
@@ -534,7 +543,7 @@ export class InstitutionsController {
 
   @Public()
   @Post("institutions/apply")
-  @ApiOperation({ summary: "Public: submit an application for an institution Academic Cloud account — reviewed by PAII staff before anything goes live" })
+  @ApiOperation({ summary: "Public: submit an Academic Partnerships application — reviewed by PAII staff before anything goes live" })
   submitApplication(@Body() dto: {
     institution_name: string; institution_type?: string;
     contact_name: string; contact_title?: string; contact_email: string; contact_phone?: string;
@@ -542,8 +551,31 @@ export class InstitutionsController {
     address_line1?: string; city?: string; state_province?: string; postal_code?: string; country?: string;
     student_count?: number; programs_offered?: string;
     message?: string;
+    partnership_category?: string; existing_ai_programs?: string; areas_of_interest?: string[];
+    collaboration_description?: string; expected_timeline?: string; document_url?: string;
   }) {
     return this.service.submitApplication(dto);
+  }
+
+  @Public()
+  @Post("institutions/apply/upload-document")
+  @ApiOperation({ summary: "Public: upload a supporting document for an Academic Partnerships application, ahead of submitting it" })
+  @UseInterceptors(FileInterceptor("file", {
+    storage: {
+      _handleFile(_req: any, file: any, cb: any) {
+        const chunks: Buffer[] = [];
+        file.stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+        file.stream.on("end", () => cb(null, { buffer: Buffer.concat(chunks) }));
+        file.stream.on("error", (err: Error) => cb(err));
+      },
+      _removeFile(_req: any, _file: any, cb: any) { cb(null); },
+    } as any,
+    limits: { fileSize: 15 * 1024 * 1024 },
+  }))
+  async uploadApplicationDocument(@UploadedFile() file: Express.Multer.File) {
+    if (!file) throw new BadRequestException("No file received");
+    const url = await this.service.uploadApplicationDocument(file.buffer, file.originalname, file.mimetype);
+    return { url };
   }
 
   @Public()

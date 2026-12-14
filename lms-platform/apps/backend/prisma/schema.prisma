@@ -2631,6 +2631,7 @@ model Lead {
   page_url     String   @default("")
   organization String   @default("") // set by an inquiry form (Partners/Employers/Corporate); blank for simple lead-magnet captures
   message      String   @default("") // set by an inquiry form (Partners/Employers/Corporate); blank for simple lead-magnet captures
+  is_read      Boolean  @default(false)
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
@@ -2932,6 +2933,10 @@ model SeatRedemption {
 
 enum InstitutionApplicationStatus {
   pending
+  // Admin asked the applicant for more detail (off-platform, by email) before
+  // deciding — not a resubmission flow, just a parking state between pending
+  // and the eventual approve/reject call.
+  info_requested
   approved
   rejected
 
@@ -2966,8 +2971,28 @@ model InstitutionApplication {
   wants_access_pass Boolean @default(true)
   message    String?
 
+  // ── Academic Partnerships intake (broader than Access Pass alone) ──────
+  // These describe what kind of conversation the institution wants to have —
+  // curriculum integration, faculty development, research collaboration, and
+  // executive education are all case-by-case/negotiated offerings with no
+  // platform automation behind them, same as a Certification Deal. Nothing
+  // here unlocks anything automatically; a PAII reviewer reads it and decides.
+  partnership_category       String?
+  existing_ai_programs       String?
+  areas_of_interest          String[] @default([])
+  collaboration_description  String?  @db.Text
+  expected_timeline          String?
+  document_url               String?
+
+  // Human-readable tracking number shown to the applicant and used in
+  // emails — distinct from `id`, which is an internal UUID. Same
+  // PAII-ACRONYM-YEAR-RANDOM shape as certificate numbers (see
+  // certificates.service.ts), generated once at submission.
+  reference_number String? @unique
+
   status                   InstitutionApplicationStatus @default(pending)
   rejection_reason         String?
+  info_request_message     String?   @db.Text
   reviewed_at              DateTime?
   resulting_institution_id String?      @unique
   resulting_institution    Institution? @relation(fields: [resulting_institution_id], references: [id], onDelete: SetNull)

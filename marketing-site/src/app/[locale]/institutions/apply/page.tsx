@@ -7,8 +7,8 @@ import { ChevronRight } from "lucide-react";
 import ApplyForm from "./ApplyForm";
 
 export const metadata: Metadata = {
-  title: "Apply for Academic Cloud | Professional Artificial Intelligence Institute",
-  description: "Apply to bring your university or college to PAII's Academic Cloud — give your students free access to PAII's courses and certifications under your own brand.",
+  title: "Apply for Academic Partnerships | Professional Artificial Intelligence Institute",
+  description: "Apply for a PAII Academic Partnership — bring AI curriculum integration, professional certifications, faculty development, and research collaboration to your institution.",
 };
 
 export default async function InstitutionApplyPage() {
@@ -30,13 +30,13 @@ export default async function InstitutionApplyPage() {
             <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
               <Link href="/" className="hover:text-white transition-colors">{tc("home")}</Link>
               <ChevronRight size={12} />
-              <Link href="/institutions" className="hover:text-white transition-colors">Academic Cloud</Link>
+              <Link href="/institutions" className="hover:text-white transition-colors">Academic Partnerships</Link>
               <ChevronRight size={12} />
               <span className="text-white">Apply</span>
             </div>
-            <span className="badge-dark mb-5">Academic Cloud</span>
+            <span className="badge-dark mb-5">Academic Partnerships</span>
             <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5 leading-tight">
-              Apply for Academic Cloud<br /><span className="text-gradient">with PAII</span>
+              Become a PAII<br /><span className="text-gradient">Academic Partner</span>
             </h1>
             <p className="text-lg text-white/80 max-w-xl">
               Tell us about your institution. Our team reviews every application and follows up by email — nothing goes live until then.
