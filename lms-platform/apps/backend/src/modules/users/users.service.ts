@@ -226,7 +226,14 @@ export class UsersService {
                 WHERE e2.user_id = u.id AND e2.organization_id IS NOT NULL
                 ORDER BY e2.enrolled_at DESC LIMIT 1) AS enrolled_via_organization,
                lo.id AS previously_organization_id,
-               lo.name AS previously_organization_name
+               lo.name AS previously_organization_name,
+               -- A student's own membership (not staff roles) at an institution —
+               -- same "most recent, name only" shape as enrolled_via_organization
+               -- above, so the two can render identically in the admin UI.
+               (SELECT i.name FROM lms.institution_memberships im
+                JOIN lms.institutions i ON i.id = im.institution_id
+                WHERE im.user_id = u.id AND im.role = 'student' AND im.status = 'active'
+                ORDER BY im.created_at DESC LIMIT 1) AS enrolled_via_institution
         FROM lms.users u
         LEFT JOIN lms.profiles p ON p.user_id = u.id
         LEFT JOIN lms.organization_admins oa ON oa.user_id = u.id
