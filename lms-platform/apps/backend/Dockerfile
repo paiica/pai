@@ -19,6 +19,7 @@ ENV NODE_ENV=production
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/scripts ./scripts
 COPY package.json ./
 
 RUN addgroup -g 1001 -S nodejs && \
@@ -31,4 +32,6 @@ EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:4000/api/v1/health/ping || exit 1
 
-CMD ["node", "dist/main"]
+# start.sh optionally runs `prisma migrate deploy` first (RUN_MIGRATIONS_ON_START=true),
+# then starts the API. See prisma/MIGRATIONS.md.
+CMD ["sh", "scripts/start.sh"]

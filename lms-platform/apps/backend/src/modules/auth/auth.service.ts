@@ -18,7 +18,9 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { NotificationsService } from "../notifications/notifications.service";
-import { UploadsService, PURPOSE_FOLDERS } from "../uploads/uploads.service";
+import {
+  UploadsService, PURPOSE_FOLDERS, isLocalDiskAllowed, storageNotConfiguredError,
+} from "../uploads/uploads.service";
 import { InstitutionsService } from "../institutions/institutions.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
@@ -982,6 +984,16 @@ export class AuthService {
       return { saved: true, filename, path: url };
     }
 
+    // Production never writes proctoring photos to the container's disk: Render
+    // wipes it on every deploy, so the photo would be lost before anyone could
+    // review it. The exam app treats a failed save as non-blocking, so the
+    // student can still sit the exam; the error is logged for admins.
+    if (!isLocalDiskAllowed()) {
+      this.logger.error(`Student photo not saved for session ${sessionId}: file storage is not configured.`);
+      throw storageNotConfiguredError();
+    }
+
+    // Development only.
     const photosDir = path.join(process.cwd(), "students-photos");
     if (!fs.existsSync(photosDir)) {
       fs.mkdirSync(photosDir, { recursive: true });

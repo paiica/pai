@@ -1,13 +1,15 @@
 import {
   Controller, Post, Get, Delete, Body, Param, UseGuards, ParseUUIDPipe, HttpCode, HttpStatus,
-  UseInterceptors, UploadedFile, Query, BadRequestException, Logger,
+  UseInterceptors, UploadedFile, Query, BadRequestException, HttpException, Logger,
 } from "@nestjs/common";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { extname, join } from "path";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { Role } from "@prisma/client";
-import { UploadsService, PURPOSE_FOLDERS, DEFAULT_FOLDER } from "./uploads.service";
+import {
+  UploadsService, PURPOSE_FOLDERS, DEFAULT_FOLDER, isLocalDiskAllowed, storageNotConfiguredError,
+} from "./uploads.service";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -49,16 +51,14 @@ const RAM_STORAGE: any = {
   _removeFile(_req: any, _file: any, cb: any) { cb(null); },
 };
 
-// Disk fallback used only when S3 credentials aren't configured (see uploads.service.ts
-// createPresignedUrl). Writes to the server's local filesystem, which does NOT persist
-// across restarts/redeploys and does NOT work across multiple instances — it exists so
-// upload flows don't hard-crash in dev, not as a production storage strategy.
+// Disk fallback used only in development when S3 credentials aren't configured
+// (see uploads.service.ts createPresignedUrl). Local disk does NOT persist across
+// restarts/redeploys and does NOT work across multiple instances, so production
+// refuses it outright instead of accepting a file that will later vanish.
 function saveLocally(file: Express.Multer.File): { filename: string; fileUrl: string } {
-  if (process.env.NODE_ENV === "production") {
-    localUploadLogger.warn(
-      "Saving an upload to local disk in production — configure S3_ACCESS_KEY_ID/S3_SECRET_ACCESS_KEY " +
-      "or this file will be lost on the next restart/redeploy.",
-    );
+  if (!isLocalDiskAllowed()) {
+    localUploadLogger.error("Upload rejected: file storage is not configured in production.");
+    throw storageNotConfiguredError();
   }
   const dir = join(process.cwd(), "uploads", "local");
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
@@ -66,9 +66,6 @@ function saveLocally(file: Express.Multer.File): { filename: string; fileUrl: st
   const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extname(file.originalname)}`;
   writeFileSync(join(dir, filename), file.buffer);
 
-  if (process.env.NODE_ENV === "production" && !process.env.API_URL) {
-    localUploadLogger.error("API_URL is not set in production — generated upload URLs will point at localhost.");
-  }
   const baseUrl = process.env.API_URL || "http://localhost:4000";
   return { filename, fileUrl: `${baseUrl}/uploads/local/${filename}` };
 }
@@ -157,6 +154,9 @@ export class UploadsController {
   }))
   async uploadContentImage(@UploadedFile() file: Express.Multer.File, @Query("purpose") purpose = "lesson_content") {
     if (!file) throw new BadRequestException("No file received");
+    if (!isLocalDiskAllowed() && !(await this.uploadsService.isS3Configured())) {
+      throw storageNotConfiguredError();
+    }
     const folder = PURPOSE_FOLDERS[purpose] ?? DEFAULT_FOLDER;
     const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, file.mimetype, folder);
     return { url };
@@ -194,6 +194,7 @@ export class UploadsController {
         file_size: file.size,
       };
     } catch (e: any) {
+      if (e instanceof HttpException) throw e;
       throw new BadRequestException(`Upload save failed: ${e?.message ?? String(e)}`);
     }
   }

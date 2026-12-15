@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, Logger } from "@nestjs/common";
+import { Injectable, BadRequestException, Logger, OnApplicationBootstrap, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../prisma/prisma.service";
 import { SiteSettingsService } from "../site-settings/site-settings.service";
@@ -37,6 +37,7 @@ export const PURPOSE_FOLDERS: Record<string, string> = {
   lesson_attachment: "lesson-attachments",
   assignment_submission: "assignment-submissions",
   proctoring_snapshot: "proctoring-snapshots",
+  exam_image: "exam-images",
   document: "documents",
 };
 export const DEFAULT_FOLDER = "misc";
@@ -52,8 +53,23 @@ const MAX_SIZE_BY_TYPE: Record<string, number> = {
   default: 25 * 1024 * 1024,
 };
 
+// Local disk is a development convenience only. In production the API runs in
+// a Render container whose disk is wiped on every deploy and restart, so a file
+// written there is silently lost a few hours or days later. Production must use
+// object storage (S3 / Cloudflare R2), and refuses to fall back to local disk.
+export function isLocalDiskAllowed(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
+export function storageNotConfiguredError(): ServiceUnavailableException {
+  return new ServiceUnavailableException(
+    "File storage is not configured. An admin needs to add the storage keys in " +
+      "Settings → APIs → Storage (or the S3_* environment variables) before files can be uploaded.",
+  );
+}
+
 @Injectable()
-export class UploadsService {
+export class UploadsService implements OnApplicationBootstrap {
   private readonly logger = new Logger(UploadsService.name);
 
   constructor(
@@ -61,6 +77,23 @@ export class UploadsService {
     private config: ConfigService,
     private siteSettings: SiteSettingsService,
   ) {}
+
+  // Makes a missing storage setup visible in the logs at start-up, instead of
+  // only when someone's upload fails.
+  async onApplicationBootstrap() {
+    if (isLocalDiskAllowed()) return;
+    try {
+      if (!(await this.isS3Configured())) {
+        this.logger.error(
+          "File storage (S3/R2) is not configured in production. Uploads, exam images and " +
+            "proctoring photos will be rejected until storage keys are set in Settings → APIs → Storage " +
+            "or via S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY.",
+        );
+      }
+    } catch (err) {
+      this.logger.warn(`Could not check file storage configuration at start-up: ${String(err)}`);
+    }
+  }
 
   // S3-compatible services (Cloudflare R2, Backblaze B2, MinIO, ...) work
   // with the same @aws-sdk/client-s3 calls used for real AWS — they just need
