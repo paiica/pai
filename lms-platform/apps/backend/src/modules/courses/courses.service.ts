@@ -1018,7 +1018,11 @@ export class CoursesService {
           JSON.stringify({ link_grace_minutes: Number(link_grace_minutes) }), certId,
         );
       }
-      this.translationsService.translateToAllEnabledLocales("certification", updated);
+      // Featured / status / settings-only saves leave the English text
+      // unchanged, so skip re-translating.
+      if (this.translationsService.changesTranslatableFields("certification", rest)) {
+        this.translationsService.translateToAllEnabledLocales("certification", updated);
+      }
       return updated;
     } catch (e: any) {
       throw new InternalServerErrorException(e?.message ?? "Unknown error updating certification");

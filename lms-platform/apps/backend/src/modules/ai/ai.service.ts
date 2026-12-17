@@ -21,8 +21,63 @@ const PROVIDER_DEFAULTS: Record<string, { baseURL?: string; model: string }> = {
 // configured model's quota runs out mid-task (confirmed live during a bulk
 // translation run), automatically retry with the next model here instead of
 // failing outright — ordered roughly by general-purpose capability, most
-// capable first, ending with a small Arabic-tuned model as a last resort.
-const GROQ_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.6-27b", "allam-2-7b"];
+// capable first.
+//
+// Only models on Groq's current models page (console.groq.com/docs/models,
+// checked Dec 17 2026). qwen/qwen3.6-27b was shut down (Groq's deprecations
+// page names qwen/qwen3.8-27b as its direct successor) and allam-2-7b is no
+// longer listed: from Dec 15 every translation that fell back that far died
+// on a 404. qwen3.8 is a preview model, so it can disappear again; the loop
+// below therefore skips any model Groq says doesn't exist instead of failing.
+const GROQ_FALLBACK_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"];
+
+// Groq's free/on-demand tier allows 8,000 tokens per minute per model, and a
+// single request is charged prompt + max_tokens up front — a request over
+// that is refused outright with a 413 (confirmed live Dec 16-17: large
+// certifications asked for 8,052-8,366 tokens with max_tokens 6000 and could
+// never be translated). translateFields therefore splits big records into
+// chunks whose estimated prompt fits TRANSLATE_INPUT_TOKEN_BUDGET, and asks
+// for TRANSLATE_MAX_OUTPUT_TOKENS, so prompt + output stays under 8,000.
+// Output gets the larger share because French and especially Arabic take
+// more tokens than the English source.
+const TRANSLATE_INPUT_TOKEN_BUDGET = 1500;
+const TRANSLATE_MAX_OUTPUT_TOKENS = 5500;
+
+// Rough token estimate for budgeting only. ~3 characters per token is a
+// deliberately pessimistic ratio for English JSON (keys, quotes, HTML tags),
+// so chunks err on the small side.
+function estimateTokens(value: unknown): number {
+  return Math.ceil(JSON.stringify(value ?? "").length / 3);
+}
+
+// Errors where a *different* Groq model can still succeed:
+//   429 — this model's rate limit / daily quota is used up
+//   413 — request bigger than this model's per-minute token allowance
+//   404 — model shut down or not offered on this account (preview models)
+//   400 json_validate_failed — this model produced invalid JSON in JSON mode
+function isRetryableOnAnotherModel(err: any): boolean {
+  const status = err?.status ?? err?.response?.status;
+  if (status === 429 || status === 413 || status === 404) return true;
+  const code = err?.code ?? err?.error?.code;
+  return status === 400 && code === "json_validate_failed";
+}
+
+// Seconds to wait from a 429's retry-after header, in ms (null if absent).
+function retryAfterMs(err: any): number | null {
+  const headers = err?.headers ?? err?.response?.headers;
+  const raw = typeof headers?.get === "function" ? headers.get("retry-after") : headers?.["retry-after"];
+  const secs = Number(raw);
+  return Number.isFinite(secs) && secs >= 0 ? secs * 1000 : null;
+}
+
+// Reasoning models spend completion tokens on hidden reasoning before the
+// answer; for straight translation that only eats into max_tokens (and can
+// truncate the JSON). Keep it minimal for the models that support the knob.
+function groqReasoningParams(model: string): Record<string, any> {
+  if (model.startsWith("openai/gpt-oss")) return { reasoning_effort: "low" };
+  if (model.startsWith("qwen/qwen3")) return { reasoning_effort: "none" };
+  return {};
+}
 
 // Certification badge icons are Lucide icon keys, not emoji — keeps every
 // cert badge on the same stroke-icon visual language as the rest of the UI.
@@ -62,11 +117,11 @@ export class AiService {
   }
 
   // Wraps client.chat.completions.create with automatic model fallback —
-  // only for Groq, and only on a 429 (rate limit / daily quota exceeded),
-  // since that's the one failure mode where a *different* model can actually
-  // succeed where the first one didn't. Any other error (bad request,
-  // malformed prompt) fails identically on every model, so it's raised
-  // immediately rather than retried 4x for no benefit.
+  // only for Groq, and only on errors where a *different* model can actually
+  // succeed (see isRetryableOnAnotherModel: rate limit, too large for this
+  // model's per-minute allowance, model gone, invalid JSON from this model).
+  // Anything else (bad key, malformed prompt) fails identically on every
+  // model, so it's raised immediately.
   private async createChatCompletion(
     client: OpenAI, provider: string, primaryModel: string, params: Record<string, any>,
   ): Promise<{ res: any; modelUsed: string }> {
@@ -75,16 +130,29 @@ export class AiService {
       : [primaryModel];
 
     let lastErr: any;
-    for (const model of candidates) {
-      try {
-        const res = await client.chat.completions.create({ ...params, model } as any);
-        return { res, modelUsed: model };
-      } catch (err: any) {
-        lastErr = err;
-        const status = err?.status ?? err?.response?.status;
-        if (status !== 429) throw err;
-        this.logger.warn(`Model ${model} rate-limited/quota exceeded, trying next fallback…`);
+    // When every model is only rate-limited for the current minute, wait for
+    // the shortest retry-after Groq gives (capped) and go round once or twice
+    // more, rather than dropping the request. Daily-quota 429s carry long
+    // waits and are not retried.
+    for (let round = 0; round < 3; round++) {
+      let shortestWaitMs: number | null = null;
+      for (const model of candidates) {
+        try {
+          const extra = provider === "groq" ? groqReasoningParams(model) : {};
+          const res = await client.chat.completions.create({ ...params, ...extra, model } as any);
+          return { res, modelUsed: model };
+        } catch (err: any) {
+          lastErr = err;
+          if (provider !== "groq" || !isRetryableOnAnotherModel(err)) throw err;
+          const status = err?.status ?? err?.response?.status;
+          this.logger.warn(`Model ${model} failed with ${status} (${err?.message ?? "error"}), trying next fallback…`);
+          const waitMs = status === 429 ? retryAfterMs(err) : null;
+          if (waitMs !== null && waitMs <= 60_000) shortestWaitMs = Math.min(shortestWaitMs ?? waitMs, waitMs);
+        }
       }
+      if (shortestWaitMs === null) break;
+      this.logger.warn(`All models rate-limited; retrying in ${Math.ceil(shortestWaitMs / 1000)}s`);
+      await new Promise((r) => setTimeout(r, shortestWaitMs! + 500));
     }
     throw lastErr;
   }
@@ -149,6 +217,86 @@ export class AiService {
     const payload = Object.fromEntries(entries);
 
     const { client, model, provider } = await this.getClientAndModel();
+
+    // Small records go in one request, as before. Big ones are split so each
+    // request fits the provider's per-minute token allowance; the pieces are
+    // translated one after another and put back together in the same shape.
+    if (estimateTokens(payload) <= TRANSLATE_INPUT_TOKEN_BUDGET) {
+      return this.translateChunk(client, model, provider, payload, targetLocale, languageName);
+    }
+    return this.translateLarge(client, model, provider, payload, targetLocale, languageName);
+  }
+
+  // Splits an object into groups of keys that each fit the budget. A single
+  // key whose value is too big on its own is split further: arrays into
+  // slices, objects into their keys (recursively). A lone oversized string is
+  // sent by itself — nothing smaller to split it into without breaking HTML.
+  private async translateLarge(
+    client: OpenAI, model: string, provider: string,
+    obj: Record<string, any>, targetLocale: string, languageName: string,
+  ): Promise<Record<string, any>> {
+    const out: Record<string, any> = {};
+    let batch: Record<string, any> = {};
+    const flush = async () => {
+      if (!Object.keys(batch).length) return;
+      Object.assign(out, await this.translateChunk(client, model, provider, batch, targetLocale, languageName));
+      batch = {};
+    };
+
+    for (const [key, value] of Object.entries(obj)) {
+      if (!this.hasTranslatableContent(value)) continue;
+      const size = estimateTokens({ [key]: value });
+      if (size > TRANSLATE_INPUT_TOKEN_BUDGET && (Array.isArray(value) || (value && typeof value === "object"))) {
+        await flush();
+        out[key] = await this.translateLargeValue(client, model, provider, value, targetLocale, languageName);
+        continue;
+      }
+      if (estimateTokens({ ...batch, [key]: value }) > TRANSLATE_INPUT_TOKEN_BUDGET) await flush();
+      batch[key] = value;
+    }
+    await flush();
+    return out;
+  }
+
+  private async translateLargeValue(
+    client: OpenAI, model: string, provider: string,
+    value: any, targetLocale: string, languageName: string,
+  ): Promise<any> {
+    if (!Array.isArray(value)) {
+      return this.translateLarge(client, model, provider, value, targetLocale, languageName);
+    }
+    // Arrays: translate consecutive slices that fit the budget, wrapped in an
+    // object so JSON mode (which requires an object) still applies, then
+    // concatenate. Items that are too big alone are recursed into.
+    const result: any[] = [];
+    let slice: any[] = [];
+    const flush = async () => {
+      if (!slice.length) return;
+      const translated = await this.translateChunk(client, model, provider, { items: slice }, targetLocale, languageName);
+      if (Array.isArray(translated?.items) && translated.items.length === slice.length) {
+        result.push(...translated.items);
+      } else {
+        throw new BadRequestException(`Translation to ${targetLocale} failed: the AI changed the number of list items`);
+      }
+      slice = [];
+    };
+    for (const item of value) {
+      if (estimateTokens(item) > TRANSLATE_INPUT_TOKEN_BUDGET && item && typeof item === "object") {
+        await flush();
+        result.push(await this.translateLargeValue(client, model, provider, item, targetLocale, languageName));
+        continue;
+      }
+      if (estimateTokens({ items: [...slice, item] }) > TRANSLATE_INPUT_TOKEN_BUDGET) await flush();
+      slice.push(item);
+    }
+    await flush();
+    return result;
+  }
+
+  private async translateChunk(
+    client: OpenAI, model: string, provider: string,
+    payload: Record<string, any>, targetLocale: string, languageName: string,
+  ): Promise<Record<string, any>> {
     const useJsonMode = provider === "openai" || provider === "groq";
 
     const createParams: any = {
@@ -162,16 +310,10 @@ export class AiService {
       temperature: 0.3,
       // Without an explicit ceiling, some models' JSON mode truncates mid-object
       // on longer content and returns invalid/incomplete JSON rather than an
-      // error — confirmed live. Groq's free/on-demand tier also enforces a
-      // hard tokens-per-minute budget per model (as low as 8000 TPM on the
-      // smallest fallback models, counting prompt + max_tokens together), so
-      // this can't be unbounded either — 4000 was too low for pages with
-      // large `blocks` arrays (confirmed live: truncated/invalid JSON), but
-      // 8000 overshot the smallest fallback model's entire TPM budget outright
-      // (confirmed live: immediate 413 even on a small 6-item FAQ payload).
-      // 6000 splits the difference — clears most large pages while leaving
-      // headroom under the tightest model's ceiling.
-      max_tokens: 6000,
+      // error — confirmed live. On Groq the ceiling also counts against the
+      // per-minute token allowance together with the prompt, which is why
+      // translateFields keeps each prompt under TRANSLATE_INPUT_TOKEN_BUDGET.
+      max_tokens: TRANSLATE_MAX_OUTPUT_TOKENS,
     };
     if (useJsonMode) createParams.response_format = { type: "json_object" };
 
@@ -179,7 +321,7 @@ export class AiService {
     try {
       const { res, modelUsed } = await this.createChatCompletion(client, provider, model, createParams);
       raw = res.choices[0]?.message?.content ?? "";
-      if (modelUsed !== model) this.logger.log(`Translation to ${targetLocale} used fallback model ${modelUsed} (${model} was rate-limited)`);
+      if (modelUsed !== model) this.logger.log(`Translation to ${targetLocale} used fallback model ${modelUsed} (${model} failed)`);
     } catch (err: any) {
       throw new BadRequestException(`Translation to ${targetLocale} failed: ${err?.message ?? "AI request failed"}`);
     }

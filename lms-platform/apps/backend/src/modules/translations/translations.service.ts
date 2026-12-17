@@ -7,6 +7,17 @@ import { hasContent, mergeTranslated, stripNonTranslatable } from "../../common/
 
 export type EntityType = "page" | "blog_post" | "nav_item" | "page_block" | "certification" | "course" | "program" | "event" | "faq" | "glossary_term" | "ai_tool_listing" | "community_event" | "career_profile" | "leadership_member";
 
+// English source columns that feed buildEnglishFields, for the entity types
+// whose admin update endpoints also handle non-text changes (status,
+// featured, sort order). Keep in sync with buildEnglishFields below.
+const TRANSLATABLE_SOURCE_FIELDS: Partial<Record<EntityType, string[]>> = {
+  course: ["title", "subtitle", "description", "content"],
+  certification: [
+    "title", "description", "long_description", "learning_outcomes", "target_audience", "skills",
+    "curriculum_overview", "faqs_json", "marketing_meta", "industry_focus", "required_education", "required_documents",
+  ],
+};
+
 // Everything needed to translate one row of a given entity type: how to look
 // it up, which English fields to translate (with JSON fields pre-stripped of
 // non-text keys like hrefs/colors/icons), and how to write the result back
@@ -14,6 +25,9 @@ export type EntityType = "page" | "blog_post" | "nav_item" | "page_block" | "cer
 @Injectable()
 export class TranslationsService {
   private readonly logger = new Logger(TranslationsService.name);
+  // Serializes fire-and-forget auto-translations (see translateToAllEnabledLocales).
+  private autoTranslateQueue: Promise<void> = Promise.resolve();
+  private readonly pendingAutoTranslations = new Map<string, any>();
 
   constructor(
     private prisma: PrismaService,
@@ -248,19 +262,48 @@ export class TranslationsService {
   // non-English locale. Not awaited by callers — errors are logged, never
   // surfaced to the save response, so a slow/failed AI call never blocks or
   // fails an admin's save.
+  //
+  // Jobs run one at a time through a single queue. Before this, a bulk admin
+  // action (e.g. publishing 55 courses at once from the courses list) fired
+  // 55 x 2 translation requests in parallel, which used up the AI provider's
+  // per-minute allowance on every model within seconds and failed them all
+  // (confirmed live Dec 15-16). If the same row is saved again while it is
+  // still waiting, only its newest version is translated.
   translateToAllEnabledLocales(entityType: EntityType, row: any): void {
-    this.languagesService.getEnabledLocaleCodes()
-      .then(async (locales) => {
+    const key = `${entityType}:${row.id ?? row.key}`;
+    const alreadyQueued = this.pendingAutoTranslations.has(key);
+    this.pendingAutoTranslations.set(key, row);
+    if (alreadyQueued) return;
+
+    this.autoTranslateQueue = this.autoTranslateQueue
+      .then(async () => {
+        const latest = this.pendingAutoTranslations.get(key);
+        this.pendingAutoTranslations.delete(key);
+        const locales = await this.languagesService.getEnabledLocaleCodes();
         // Sequential, not Promise.all — each locale's write must land before
         // the next one starts, or writeTranslations' fresh-fetch-then-merge
         // still only narrows the clobber race instead of closing it outright.
         for (const locale of locales) {
-          await this.translateRow(entityType, row, locale).catch((err) =>
-            this.logger.error(`Auto-translate failed for ${entityType} ${row.id ?? row.key} -> ${locale}: ${err?.message ?? err}`)
+          await this.translateRow(entityType, latest, locale).catch((err) =>
+            this.logger.error(`Auto-translate failed for ${entityType} ${latest.id ?? latest.key} -> ${locale}: ${err?.message ?? err}`)
           );
         }
       })
-      .catch((err) => this.logger.error(`Auto-translate lookup failed for ${entityType}: ${err?.message ?? err}`));
+      .catch((err) => {
+        this.pendingAutoTranslations.delete(key);
+        this.logger.error(`Auto-translate lookup failed for ${entityType}: ${err?.message ?? err}`);
+      });
+  }
+
+  // True when an update touches at least one field that gets translated, so
+  // callers can skip re-translating on status / featured / sort-order-only
+  // saves, whose English text is unchanged and whose translations are still
+  // current. Entity types not listed here always count as changed.
+  changesTranslatableFields(entityType: EntityType, dto: Record<string, any> | null | undefined): boolean {
+    const fields = TRANSLATABLE_SOURCE_FIELDS[entityType];
+    if (!fields) return true;
+    if (!dto) return false;
+    return Object.keys(dto).some((k) => fields.includes(k) && dto[k] !== undefined);
   }
 
   // Bulk "first-time" job triggered when an admin adds a new language —
