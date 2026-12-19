@@ -78,6 +78,12 @@ describe("CertificatesService — centralized certification eligibility engine",
 
     const mail = {
       sendCertificateIssued: jest.fn().mockResolvedValue(undefined),
+      sendExamExemptionGranted: jest.fn().mockResolvedValue(undefined),
+      sendExamExemptionRevoked: jest.fn().mockResolvedValue(undefined),
+      sendCertificationFeeWaived: jest.fn().mockResolvedValue(undefined),
+      sendCertificationFeeWaiverRemoved: jest.fn().mockResolvedValue(undefined),
+      sendCertificationPaymentMarkedPaid: jest.fn().mockResolvedValue(undefined),
+      sendCourseWaiverGranted: jest.fn().mockResolvedValue(undefined),
     } as any;
     const auditLog = { log: jest.fn().mockResolvedValue(undefined) } as any;
 

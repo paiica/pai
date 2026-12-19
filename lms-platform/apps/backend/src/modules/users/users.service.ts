@@ -676,6 +676,14 @@ export class UsersService {
 
     if (role === Role.professor && before.role !== Role.professor) {
       this.mail.sendProfessorGranted({ to: updated.email, firstName: before.profile?.first_name ?? "there" }).catch(() => {});
+    } else if (before.role !== role) {
+      const roleLabels: Record<string, string> = {
+        super_admin: "Super Admin", admin: "Admin", professor: "Professor",
+        student: "Student", sales_rep: "Sales Rep", org_admin: "Org Admin",
+      };
+      this.mail.sendRoleChanged({
+        to: updated.email, firstName: before.profile?.first_name ?? "there", roleLabel: roleLabels[role] ?? role,
+      }).catch(() => {});
     }
     await this.auditLog.log({
       userId: actorUserId, action: "user.role_changed", entityType: "User", entityId: userId,
@@ -734,6 +742,13 @@ export class UsersService {
 
     if (is_active && before && !before.is_active && before.role === Role.professor) {
       this.mail.sendProfessorGranted({ to: updated.email, firstName: before.profile?.first_name ?? "there" }).catch(() => {});
+    } else if (before && before.is_active !== is_active) {
+      const firstName = before.profile?.first_name ?? "there";
+      if (is_active) {
+        this.mail.sendAccountReactivated({ to: updated.email, firstName }).catch(() => {});
+      } else {
+        this.mail.sendAccountDeactivated({ to: updated.email, firstName }).catch(() => {});
+      }
     }
     await this.auditLog.log({
       userId: actorUserId, action: is_active ? "user.activated" : "user.deactivated", entityType: "User", entityId: userId,

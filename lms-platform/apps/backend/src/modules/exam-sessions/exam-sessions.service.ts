@@ -81,10 +81,39 @@ export class ExamSessionsService {
       allow_late_cancellation?: boolean;
     },
   ) {
-    await this.findSessionOrThrow(id);
+    const before = await this.findSessionOrThrow(id);
     const data: any = { ...dto };
     if (dto.scheduled_at) data.scheduled_at = new Date(dto.scheduled_at);
-    return (this.prisma as any).examSession.update({ where: { id }, data });
+    const updated = await (this.prisma as any).examSession.update({ where: { id }, data });
+
+    const isCancellation = dto.is_active === false && before.is_active !== false;
+    const isReschedule = !!dto.scheduled_at && new Date(dto.scheduled_at).getTime() !== new Date(before.scheduled_at).getTime();
+    if (isCancellation || isReschedule) {
+      const [cert, affectedBookings] = await Promise.all([
+        this.prisma.certification.findUnique({ where: { id: before.certification_id }, select: { title: true } }),
+        (this.prisma as any).examBooking.findMany({
+          where: { exam_session_id: id, status: "confirmed" },
+          include: { user: { select: { email: true, profile: { select: { first_name: true } } } } },
+        }),
+      ]);
+      const oldDateStr = new Date(before.scheduled_at).toLocaleString("en-CA", { dateStyle: "full", timeStyle: "short" });
+      for (const booking of affectedBookings) {
+        if (isCancellation) {
+          this.mail.sendExamSessionCancelled({
+            to: booking.user.email, firstName: booking.user.profile?.first_name ?? "there",
+            certTitle: cert?.title ?? "your certification", scheduledAt: oldDateStr,
+          }).catch(() => {});
+        } else {
+          const newDateStr = new Date(updated.scheduled_at).toLocaleString("en-CA", { dateStyle: "full", timeStyle: "short" });
+          this.mail.sendExamSessionRescheduled({
+            to: booking.user.email, firstName: booking.user.profile?.first_name ?? "there",
+            certTitle: cert?.title ?? "your certification", oldDate: oldDateStr, newDate: newDateStr,
+          }).catch(() => {});
+        }
+      }
+    }
+
+    return updated;
   }
 
   async adminGetById(id: string) {

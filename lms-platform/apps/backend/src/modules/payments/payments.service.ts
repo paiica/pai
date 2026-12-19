@@ -1,4 +1,5 @@
 import { Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
 import { ConfigService } from "@nestjs/config";
 import { createHash } from "crypto";
 import Stripe from "stripe";
@@ -1092,6 +1093,13 @@ export class PaymentsService {
           currency: invoice.currency ?? "usd",
           receiptUrl: invoice.hosted_invoice_url ?? null,
         }).catch(() => {});
+
+        // Only the first-ever payment is a genuine "activation" — a monthly
+        // renewal already gets its own purchase confirmation above and
+        // shouldn't also claim access was just switched on.
+        if (invoice.billing_reason === "subscription_create") {
+          this.mail.sendLabSandboxActivated({ to: user.email, firstName: user.profile?.first_name ?? "there", expiresAt: periodEnd }).catch(() => {});
+        }
       }
     }
   }
@@ -1101,6 +1109,8 @@ export class PaymentsService {
     const userId = subscription.metadata.user_id;
     if (!userId) return;
 
+    const before = await this.prisma.labSandboxAccess.findUnique({ where: { user_id: userId }, select: { status: true } });
+
     await this.prisma.labSandboxAccess.updateMany({
       where: { user_id: userId, stripe_subscription_id: subscription.id },
       data: {
@@ -1109,6 +1119,18 @@ export class PaymentsService {
         expires_at: new Date(subscription.current_period_end * 1000),
       },
     });
+
+    // A fresh transition into past_due (not every webhook re-delivery of the
+    // same state) is the moment a student should be warned their payment
+    // method needs attention before access actually lapses.
+    if (subscription.status === "past_due" && before?.status !== "past_due") {
+      const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { first_name: true } } } });
+      if (user) {
+        this.mail.sendLabSandboxExpiringSoon({
+          to: user.email, firstName: user.profile?.first_name ?? "there", expiresAt: new Date(subscription.current_period_end * 1000),
+        }).catch(() => {});
+      }
+    }
   }
 
   private async handleLabSandboxSubscriptionDeleted(subscription: Stripe.Subscription) {
@@ -1125,6 +1147,30 @@ export class PaymentsService {
       data: { status: "canceled", expires_at: new Date(), cancel_at_period_end: false },
     });
     this.logger.log(`Lab sandbox subscription ended for user ${userId}`);
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { first_name: true } } } });
+    if (user) {
+      this.mail.sendLabSandboxCancelled({ to: user.email, firstName: user.profile?.first_name ?? "there" }).catch(() => {});
+    }
+  }
+
+  // Scheduled reminder for a subscription genuinely approaching its next
+  // renewal/expiry — distinct from the past_due warning above, which only
+  // fires once Stripe has already flagged a failed payment.
+  @Cron(CronExpression.EVERY_DAY_AT_9AM)
+  async notifyLabSandboxExpiringSoon() {
+    const windowStart = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000);
+    const windowEnd = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const rows = await this.prisma.labSandboxAccess.findMany({
+      where: { status: "active", cancel_at_period_end: true, expires_at: { gte: windowStart, lte: windowEnd } },
+      include: { user: { select: { email: true, profile: { select: { first_name: true } } } } },
+    });
+    for (const access of rows) {
+      this.mail.sendLabSandboxExpiringSoon({
+        to: access.user.email, firstName: access.user.profile?.first_name ?? "there", expiresAt: access.expires_at,
+      }).catch(() => {});
+    }
+    if (rows.length > 0) this.logger.log(`Lab sandbox expiry reminders sent to ${rows.length} student(s)`);
   }
 
   // ─── Event checkout (guest — no account required) ────────────────────────────
@@ -1942,6 +1988,22 @@ export class PaymentsService {
     this.logger.log(
       `Affiliate commission: affiliate=${affiliateProfileId} sale=${saleAmountUsd} rate=${commissionRate}% commission=${commissionAmount}`,
     );
+
+    const affiliateUser = await this.prisma.user.findUnique({
+      where: { id: (await this.prisma.affiliateProfile.findUnique({ where: { id: affiliateProfileId }, select: { user_id: true } }))?.user_id },
+      select: { email: true, profile: { select: { first_name: true } } },
+    });
+    const product = opts.certificationId
+      ? await this.prisma.certification.findUnique({ where: { id: opts.certificationId }, select: { title: true } })
+      : opts.courseId
+        ? await this.prisma.course.findUnique({ where: { id: opts.courseId }, select: { title: true } })
+        : null;
+    if (affiliateUser) {
+      this.mail.sendAffiliateCommissionEarned({
+        to: affiliateUser.email, firstName: affiliateUser.profile?.first_name ?? "there",
+        amount: commissionAmount, itemName: product?.title ?? "a PAII product",
+      }).catch(() => {});
+    }
   }
 
   async issueRefund(paymentIntentId: string) {

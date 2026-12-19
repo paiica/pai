@@ -19,6 +19,7 @@ import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CurrencyService } from "../currency/currency.service";
+import { SiteSettingsService } from "../site-settings/site-settings.service";
 
 @Injectable()
 export class PrepCoursesService {
@@ -35,6 +36,7 @@ export class PrepCoursesService {
     private translationsService: TranslationsService,
     private auditLog: AuditLogService,
     private currencyService: CurrencyService,
+    private settings: SiteSettingsService,
   ) {}
 
   // Attaches a resolved `{currency_code, symbol, price, compare_at_price,
@@ -2408,6 +2410,12 @@ export class PrepCoursesService {
       data: { approval_status: "pending", submitted_at: new Date(), rejection_reason: null },
     });
     await this.auditLog.log({ userId, action: "course.submitted_for_approval", entityType: "Course", entityId: courseId, newValue: { title: course.title } });
+
+    const professor = await this.prisma.user.findUnique({ where: { id: userId }, select: { profile: { select: { first_name: true, last_name: true } } } });
+    const professorName = professor?.profile ? `${professor.profile.first_name ?? ""} ${professor.profile.last_name ?? ""}`.trim() : "A professor";
+    const notifyEmail = (await this.settings.getAll().catch(() => ({} as Record<string, string>))).courses_submission_notification_email || "info@paii.ca";
+    this.mail.sendCourseSubmittedForReviewNotification({ to: notifyEmail, courseTitle: course.title, professorName: professorName || "A professor" }).catch(() => {});
+
     return updated;
   }
 

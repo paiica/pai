@@ -899,12 +899,20 @@ export class InstitutionsService {
   // this membership row, so deleting it can't orphan any of their academic
   // history — it only removes them from this institution's roster.
   async deleteStudent(institutionId: string, membershipId: string, actorUserId?: string) {
-    const membership = await this.prisma.institutionMembership.findFirst({ where: { id: membershipId, institution_id: institutionId }, include: { user: { select: { email: true } } } });
+    const membership = await this.prisma.institutionMembership.findFirst({
+      where: { id: membershipId, institution_id: institutionId },
+      include: { user: { select: { email: true, profile: { select: { first_name: true } } } }, institution: { select: { name: true } } },
+    });
     if (!membership) throw new NotFoundException("Membership not found");
     if (membership.role !== InstitutionRole.student) throw new BadRequestException("This endpoint only removes student memberships");
 
     await this.prisma.institutionMembership.delete({ where: { id: membershipId } });
     await this.auditLog.log({ userId: actorUserId, action: "institution.student_deleted", entityType: "Institution", entityId: institutionId, oldValue: { email: membership.user.email } });
+
+    this.mail.sendInstitutionMembershipRevoked({
+      to: membership.user.email, firstName: membership.user.profile?.first_name ?? "there", institutionName: membership.institution.name,
+    }).catch(() => {});
+
     return { deleted: true };
   }
 
@@ -1086,7 +1094,17 @@ export class InstitutionsService {
   }
 
   async adminRejectCompletion(completionId: string, actorUserId: string, reason: string) {
-    const completion = await this.prisma.enrollmentInstitutionCompletion.findUnique({ where: { id: completionId } });
+    const completion = await this.prisma.enrollmentInstitutionCompletion.findUnique({
+      where: { id: completionId },
+      include: {
+        enrollment: {
+          select: {
+            user: { select: { email: true, profile: { select: { first_name: true } } } },
+            certification: { select: { title: true, acronym: true } },
+          },
+        },
+      },
+    });
     if (!completion) throw new NotFoundException("Completion record not found");
     if (completion.status !== "pending_paii_review") throw new BadRequestException("This completion has already been reviewed");
 
@@ -1095,6 +1113,11 @@ export class InstitutionsService {
       data: { status: "rejected", reviewed_by: actorUserId, reviewed_at: new Date(), rejection_reason: reason },
     });
     await this.auditLog.log({ userId: actorUserId, action: "institution.completion_rejected", entityType: "Enrollment", entityId: completion.enrollment_id, newValue: { reason } });
+
+    this.mail.sendInstitutionCompletionRejected({
+      to: completion.enrollment.user.email, firstName: completion.enrollment.user.profile?.first_name ?? "there",
+      certTitle: completion.enrollment.certification.title, certAcronym: completion.enrollment.certification.acronym, reason,
+    }).catch(() => {});
 
     return { status: "rejected" as const };
   }
@@ -1272,6 +1295,17 @@ export class InstitutionsService {
     if (seatsUsed >= license.seats_purchased) return false;
 
     await this.prisma.seatRedemption.create({ data: { seat_license_id: license.id, user_id: userId, added_via: method } });
+
+    const [user, institutionRow] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { first_name: true } } } }),
+      this.prisma.institution.findUnique({ where: { id: institutionId }, select: { name: true } }),
+    ]);
+    if (user) {
+      this.mail.sendInstitutionSeatActivated({
+        to: user.email, firstName: user.profile?.first_name ?? "there", institutionName: institutionRow?.name ?? "your institution",
+      }).catch(() => {});
+    }
+
     return true;
   }
 

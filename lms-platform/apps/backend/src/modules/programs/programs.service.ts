@@ -6,6 +6,7 @@ import { AiService } from "../ai/ai.service";
 import { TranslationsService } from "../translations/translations.service";
 import { localize, localizeMany } from "../../common/utils/localize";
 import { CurrencyService } from "../currency/currency.service";
+import { MailService } from "../mail/mail.service";
 
 const PROGRAM_LOCALIZED_FIELDS = [
   "title", "short_description", "description", "overview",
@@ -20,6 +21,7 @@ export class ProgramsService {
     private aiService: AiService,
     private translationsService: TranslationsService,
     private currencyService: CurrencyService,
+    private mail: MailService,
   ) {}
 
   // ─── Admin: CRUD ─────────────────────────────────────────────────────────
@@ -736,6 +738,15 @@ export class ProgramsService {
       "Program completed!",
       `Congratulations — you've completed "${program.title}" and earned your certificate.`,
     ).catch(() => {});
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { first_name: true } } } });
+    if (user) {
+      this.mail.sendProgramCertificateIssued({
+        to: user.email, firstName: user.profile?.first_name ?? "there",
+        programTitle: program.title, certNumber: certificateNumber,
+        verificationUrl: certificate.verification_url ?? `https://www.paii.ca/verify?id=${certificateNumber}`,
+      }).catch(() => {});
+    }
 
     return certificate;
   }

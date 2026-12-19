@@ -482,7 +482,10 @@ export class CertificatesService {
 
   async grantExamExemption(enrollmentId: string, adminUserId: string, reason: string) {
     if (!reason?.trim()) throw new BadRequestException("A reason is required to grant an exam exemption");
-    const enrollment = await this.prisma.enrollment.findUnique({ where: { id: enrollmentId } });
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: { user: { select: { email: true, profile: { select: { first_name: true } } } }, certification: { select: { title: true, acronym: true } } },
+    });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
     const updated = await this.prisma.enrollment.update({
@@ -496,12 +499,24 @@ export class CertificatesService {
       newValue: { exam_exempt: true, reason },
     });
 
+    this.mail.sendExamExemptionGranted({
+      to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+      certTitle: enrollment.certification.title, certAcronym: enrollment.certification.acronym, reason,
+    }).catch(() => {});
+
     await this.tryAutoIssue(enrollmentId);
     return updated;
   }
 
   async revokeExamExemption(enrollmentId: string, adminUserId: string, reason?: string) {
-    const enrollment = await this.prisma.enrollment.findUnique({ where: { id: enrollmentId }, include: { certificate: true } });
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: {
+        certificate: true,
+        user: { select: { email: true, profile: { select: { first_name: true } } } },
+        certification: { select: { title: true, acronym: true } },
+      },
+    });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
     if (!enrollment.exam_exempt) throw new BadRequestException("This enrollment is not currently exam-exempt");
     // A certificate already issued on the basis of this exemption can't be
@@ -522,6 +537,11 @@ export class CertificatesService {
       newValue: { exam_exempt: false, revocation_reason: reason },
     });
 
+    this.mail.sendExamExemptionRevoked({
+      to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+      certTitle: enrollment.certification.title, certAcronym: enrollment.certification.acronym,
+    }).catch(() => {});
+
     return updated;
   }
 
@@ -529,7 +549,10 @@ export class CertificatesService {
 
   async waiveFee(enrollmentId: string, adminUserId: string, reason: string) {
     if (!reason?.trim()) throw new BadRequestException("A reason is required to waive the certification fee");
-    const enrollment = await this.prisma.enrollment.findUnique({ where: { id: enrollmentId } });
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: { user: { select: { email: true, profile: { select: { first_name: true } } } }, certification: { select: { title: true, acronym: true } } },
+    });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
     const updated = await this.prisma.enrollment.update({
@@ -546,12 +569,24 @@ export class CertificatesService {
       newValue: { certification_fee_waived: true, reason },
     });
 
+    this.mail.sendCertificationFeeWaived({
+      to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+      certTitle: enrollment.certification.title, certAcronym: enrollment.certification.acronym, reason,
+    }).catch(() => {});
+
     await this.tryAutoIssue(enrollmentId);
     return updated;
   }
 
   async unwaiveFee(enrollmentId: string, adminUserId: string, reason?: string) {
-    const enrollment = await this.prisma.enrollment.findUnique({ where: { id: enrollmentId }, include: { certificate: true } });
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: {
+        certificate: true,
+        user: { select: { email: true, profile: { select: { first_name: true } } } },
+        certification: { select: { title: true, acronym: true } },
+      },
+    });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
     if (!enrollment.certification_fee_waived) throw new BadRequestException("This enrollment's certification fee is not currently waived");
     if ((enrollment as any).certificate) {
@@ -572,6 +607,11 @@ export class CertificatesService {
       newValue: { certification_fee_waived: false, revocation_reason: reason },
     });
 
+    this.mail.sendCertificationFeeWaiverRemoved({
+      to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+      certTitle: enrollment.certification.title, certAcronym: enrollment.certification.acronym,
+    }).catch(() => {});
+
     return updated;
   }
 
@@ -580,7 +620,10 @@ export class CertificatesService {
   async markCertificationPaid(enrollmentId: string, adminUserId: string, reason?: string) {
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
-      include: { certification: { select: { price: true, title: true } } },
+      include: {
+        user: { select: { email: true, profile: { select: { first_name: true } } } },
+        certification: { select: { price: true, title: true, acronym: true } },
+      },
     });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
@@ -609,6 +652,11 @@ export class CertificatesService {
       oldValue: { certification_payment_status: enrollment.certification_payment_status },
       newValue: { certification_payment_status: "succeeded", reason },
     });
+
+    this.mail.sendCertificationPaymentMarkedPaid({
+      to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+      certTitle: enrollment.certification.title, certAcronym: enrollment.certification.acronym,
+    }).catch(() => {});
 
     await this.tryAutoIssue(enrollmentId);
     return updated;
@@ -934,16 +982,28 @@ export class CertificatesService {
   async setCourseWaiver(enrollmentId: string, courseId: string, adminUserId: string, reason?: string) {
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
-      select: { certification_id: true },
+      select: {
+        certification_id: true,
+        certification: { select: { title: true } },
+        user: { select: { email: true, profile: { select: { first_name: true } } } },
+      },
     });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
     await this.assertRequiredCourse(enrollment.certification_id, courseId);
 
-    return this.prisma.enrollmentCourseWaiver.upsert({
+    const waiver = await this.prisma.enrollmentCourseWaiver.upsert({
       where: { enrollment_id_course_id: { enrollment_id: enrollmentId, course_id: courseId } },
       create: { enrollment_id: enrollmentId, course_id: courseId, reason, waived_by: adminUserId },
       update: { reason, waived_by: adminUserId, waived_at: new Date() },
     });
+
+    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { title: true } });
+    this.mail.sendCourseWaiverGranted({
+      to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+      courseTitle: course?.title ?? "a required course", certTitle: enrollment.certification.title, reason,
+    }).catch(() => {});
+
+    return waiver;
   }
 
   async removeCourseWaiver(enrollmentId: string, courseId: string) {
@@ -956,13 +1016,17 @@ export class CertificatesService {
   async waiveAllRequiredCourses(enrollmentId: string, adminUserId: string, reason?: string) {
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
-      select: { certification_id: true },
+      select: {
+        certification_id: true,
+        certification: { select: { title: true } },
+        user: { select: { email: true, profile: { select: { first_name: true } } } },
+      },
     });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
     const required = await this.prisma.courseCertRecommendation.findMany({
       where: { certification_id: enrollment.certification_id, is_required: true },
-      select: { course_id: true },
+      select: { course_id: true, course: { select: { title: true } } },
     });
     if (!required.length) return { message: "No required courses on this certification" };
 
@@ -975,6 +1039,14 @@ export class CertificatesService {
         }),
       ),
     );
+
+    for (const r of required) {
+      this.mail.sendCourseWaiverGranted({
+        to: enrollment.user.email, firstName: enrollment.user.profile?.first_name ?? "there",
+        courseTitle: r.course.title, certTitle: enrollment.certification.title, reason,
+      }).catch(() => {});
+    }
+
     return { message: `Exempted ${required.length} required course(s)` };
   }
 }

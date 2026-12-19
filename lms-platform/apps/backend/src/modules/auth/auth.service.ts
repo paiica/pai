@@ -141,6 +141,7 @@ export class AuthService {
           where: { affiliate_id: affiliateProfile.id, email: user.email, status: "pending" as any },
           data: { status: "registered" as any },
         });
+        this.notifyAffiliateNewLead(affiliateProfile.id, name || user.email).catch(() => {});
       }
     }
 
@@ -190,6 +191,21 @@ export class AuthService {
           ? "Account created successfully. You can now log in."
           : "Account created. Please verify your email to continue.",
     };
+  }
+
+  // Shared by both places a referred registration creates an AffiliateLead
+  // (the primary path in register(), and the post-verification fallback in
+  // login()) so the affiliate always hears about a new lead exactly once,
+  // regardless of which path actually created the row.
+  private async notifyAffiliateNewLead(affiliateProfileId: string, leadName: string) {
+    const affiliateUser = await this.prisma.user.findUnique({
+      where: { id: (await this.prisma.affiliateProfile.findUnique({ where: { id: affiliateProfileId }, select: { user_id: true } }))?.user_id },
+      select: { email: true, profile: { select: { first_name: true } } },
+    });
+    if (!affiliateUser) return;
+    await this.mail.sendAffiliateNewLead({
+      to: affiliateUser.email, firstName: affiliateUser.profile?.first_name ?? "there", leadName,
+    });
   }
 
   async login(dto: LoginDto, ipAddress?: string, userAgent?: string) {
@@ -587,6 +603,7 @@ export class AuthService {
             where: { affiliate_id: affiliateProfile.id, email: user.email, status: "pending" as any },
             data: { status: "registered" as any },
           });
+          this.notifyAffiliateNewLead(affiliateProfile.id, name || user.email).catch(() => {});
         }
         // Clean up pending_referral_code
         try {

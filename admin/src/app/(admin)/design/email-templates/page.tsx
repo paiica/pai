@@ -506,6 +506,331 @@ const TEMPLATES: TemplateDef[] = [
             <a href="{{registerUrl}}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px;letter-spacing:0.2px">Register Now →</a>
           </div>`),
   },
+  {
+    key: "exam_exemption_granted",
+    name: "Exam Exemption Granted",
+    description: "Sent to a student when an admin grants them a direct exam exemption.",
+    category: "Certificates",
+    categoryColor: "amber",
+    defaultSubject: "Exam exemption granted — {{certAcronym}}",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">You're exempt from the exam</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, you've been exempted from the examination requirement for <strong>{{certTitle}}</strong>.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Reason</td><td style="font-size:13px;color:#15803d;font-weight:600;text-align:right;padding:4px 0">{{reason}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "exam_exemption_revoked",
+    name: "Exam Exemption Revoked",
+    description: "Sent to a student when an admin revokes a previously-granted exam exemption.",
+    category: "Certificates",
+    categoryColor: "amber",
+    defaultSubject: "Exam exemption update — {{certAcronym}}",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Exam exemption update</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your previous exam exemption for <strong>{{certTitle}}</strong> has been revoked. You'll need to pass the examination to complete this certification.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "certification_fee_waived",
+    name: "Certification Fee Waived",
+    description: "Sent to a student when an admin waives their certification fee.",
+    category: "Certificates",
+    categoryColor: "amber",
+    defaultSubject: "Certification fee waived — {{certAcronym}}",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your certification fee has been waived</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your certification fee for <strong>{{certTitle}}</strong> has been waived — no payment is required.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Reason</td><td style="font-size:13px;color:#15803d;font-weight:600;text-align:right;padding:4px 0">{{reason}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "certification_fee_waiver_removed",
+    name: "Certification Fee Waiver Removed",
+    description: "Sent to a student when an admin removes a previously-applied fee waiver.",
+    category: "Certificates",
+    categoryColor: "amber",
+    defaultSubject: "Certification fee waiver update — {{certAcronym}}",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Certification fee waiver update</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, the fee waiver previously applied to your <strong>{{certTitle}}</strong> certification has been removed. The certification fee is now required before your certificate can be issued.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "certification_payment_marked_paid",
+    name: "Certification Payment Marked Paid",
+    description: "Sent to a student when an admin manually marks their certification fee as paid.",
+    category: "Certificates",
+    categoryColor: "amber",
+    defaultSubject: "Payment confirmed — {{certAcronym}}",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Payment confirmed</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your certification fee for <strong>{{certTitle}}</strong> has been recorded as paid.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "account_deactivated",
+    name: "Account Deactivated",
+    description: "Sent to a user when an admin disables their account.",
+    category: "Account",
+    categoryColor: "blue",
+    defaultSubject: "Your PAII account has been disabled",
+    variables: ["{{firstName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your account has been disabled</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, an administrator has disabled your PAII account. You won't be able to sign in until it's re-enabled. If you believe this is a mistake, contact support.</p>
+          <div style="text-align:center;margin:28px 0"><a href="https://paii.ca/contact" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Contact Support →</a></div>`),
+  },
+  {
+    key: "account_reactivated",
+    name: "Account Reactivated",
+    description: "Sent to a user when an admin re-enables their account.",
+    category: "Account",
+    categoryColor: "blue",
+    defaultSubject: "Your PAII account has been re-enabled",
+    variables: ["{{firstName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your account is active again</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your PAII account has been re-enabled. You can sign back in whenever you're ready.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Sign In →</a></div>`),
+  },
+  {
+    key: "role_changed",
+    name: "Account Role Changed",
+    description: "Sent to a user when their account role changes (promotions other than Professor, which has its own email).",
+    category: "Account",
+    categoryColor: "blue",
+    defaultSubject: "Your PAII account role has changed",
+    variables: ["{{firstName}}", "{{roleLabel}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your account role has changed</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your PAII account role has been updated to <strong>{{roleLabel}}</strong>.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Sign In →</a></div>`),
+  },
+  {
+    key: "course_waiver_granted",
+    name: "Required Course Waived",
+    description: "Sent to a student when an admin waives a required prep course for their certification exam.",
+    category: "Courses",
+    categoryColor: "violet",
+    defaultSubject: "A required course has been waived for you",
+    variables: ["{{firstName}}", "{{courseTitle}}", "{{certTitle}}", "{{reason}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">A required course has been waived</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, you no longer need to complete <strong>{{courseTitle}}</strong> as a prerequisite for your <strong>{{certTitle}}</strong> exam.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Reason</td><td style="font-size:13px;color:#15803d;font-weight:600;text-align:right;padding:4px 0">{{reason}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "instructor_assigned",
+    name: "Instructor Assigned",
+    description: "Sent to a professor when they're assigned to teach a course.",
+    category: "Courses",
+    categoryColor: "violet",
+    defaultSubject: "You've been assigned to a course",
+    variables: ["{{firstName}}", "{{courseTitle}}", "{{role}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">You've been assigned to a course</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, you've been assigned as {{role}} on <strong>{{courseTitle}}</strong>.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Go to Dashboard →</a></div>`),
+  },
+  {
+    key: "instructor_removed",
+    name: "Instructor Removed",
+    description: "Sent to a professor when they're removed as an instructor from a course.",
+    category: "Courses",
+    categoryColor: "violet",
+    defaultSubject: "Instructor update",
+    variables: ["{{firstName}}", "{{courseTitle}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Instructor assignment update</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, you've been removed as an instructor from <strong>{{courseTitle}}</strong>.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Go to Dashboard →</a></div>`),
+  },
+  {
+    key: "organization_admin_welcome",
+    name: "Organization Admin Welcome",
+    description: "Sent to a newly-provisioned organization admin when PAII staff creates their org account.",
+    category: "Institutions",
+    categoryColor: "pink",
+    defaultSubject: "Your PAII organization account is ready",
+    variables: ["{{firstName}}", "{{orgName}}", "{{link}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII organization account is ready</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your organization, <strong>{{orgName}}</strong>, has been set up on PAII. A separate email with password setup instructions is on its way — once that's done, you can manage your team from the organization portal.</p>
+          <div style="text-align:center;margin:28px 0"><a href="{{link}}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Go to Org Portal →</a></div>`),
+  },
+  {
+    key: "institution_membership_revoked",
+    name: "Institution Membership Revoked",
+    description: "Sent to a student when their institution membership is removed.",
+    category: "Institutions",
+    categoryColor: "pink",
+    defaultSubject: "Your institution access has changed",
+    variables: ["{{firstName}}", "{{institutionName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your institution access has changed</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your membership with <strong>{{institutionName}}</strong> has been removed, and any Access Pass benefits tied to it no longer apply. Courses and certifications you've already paid for individually are unaffected.</p>
+          <div style="text-align:center;margin:28px 0"><a href="https://paii.ca/contact" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Contact Support →</a></div>`),
+  },
+  {
+    key: "institution_completion_rejected",
+    name: "Institution Completion Rejected",
+    description: "Sent to a student when PAII sends their institution-confirmed completion back for revision.",
+    category: "Institutions",
+    categoryColor: "pink",
+    defaultSubject: "Update on your completion review",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Update on your completion review</p>
+          <p style="margin:0 0 16px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, PAII reviewed your institution's confirmation of your completion of <strong>{{certTitle}}</strong> and sent it back for revision.</p>
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <p style="margin:0;font-size:13px;font-weight:700;color:#92400e">Reason</p>
+            <p style="margin:6px 0 0;font-size:14px;color:#78350f">{{reason}}</p>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Progress →</a></div>`),
+  },
+  {
+    key: "institution_seat_activated",
+    name: "Institution Seat Activated",
+    description: "Sent to a student when their institution Access Pass seat becomes active.",
+    category: "Institutions",
+    categoryColor: "pink",
+    defaultSubject: "Your PAII access is now active",
+    variables: ["{{firstName}}", "{{institutionName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII access is now active</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your Access Pass seat through <strong>{{institutionName}}</strong> is now active — you have free access to PAII's own course catalog.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Start Learning →</a></div>`),
+  },
+  {
+    key: "affiliate_commission_earned",
+    name: "Affiliate Commission Earned",
+    description: "Sent to an affiliate/sales rep when a referral converts into a commission.",
+    category: "Sales",
+    categoryColor: "teal",
+    defaultSubject: "You just earned a commission!",
+    variables: ["{{firstName}}", "{{amount}}", "{{itemName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">You just earned a commission!</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, someone used your referral to purchase <strong>{{itemName}}</strong> — nice work.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Commission Earned</td><td style="font-size:18px;color:#15803d;font-weight:900;text-align:right;padding:4px 0">{{amount}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Commissions →</a></div>`),
+  },
+  {
+    key: "affiliate_commission_paid",
+    name: "Affiliate Commission Paid",
+    description: "Sent to an affiliate/sales rep when their commission payout is processed.",
+    category: "Sales",
+    categoryColor: "teal",
+    defaultSubject: "Your commission payout is on its way",
+    variables: ["{{firstName}}", "{{amount}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your commission payout is on its way</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your commission payout has been processed.</p>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Amount Paid</td><td style="font-size:18px;color:#15803d;font-weight:900;text-align:right;padding:4px 0">{{amount}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Commissions →</a></div>`),
+  },
+  {
+    key: "affiliate_new_lead",
+    name: "Affiliate New Lead",
+    description: "Sent to an affiliate/sales rep when someone registers using their referral link.",
+    category: "Sales",
+    categoryColor: "teal",
+    defaultSubject: "You have a new referral lead",
+    variables: ["{{firstName}}", "{{leadName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">You have a new lead</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, <strong>{{leadName}}</strong> just signed up using your referral link.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Leads →</a></div>`),
+  },
+  {
+    key: "lab_sandbox_activated",
+    name: "Lab Sandbox Activated",
+    description: "Sent to a student when their Cloud Sandbox subscription activates.",
+    category: "Labs",
+    categoryColor: "orange",
+    defaultSubject: "Your Cloud Sandbox access is active",
+    variables: ["{{firstName}}", "{{expiresAt}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your Cloud Sandbox access is active</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, you now have full access to the PAII Cloud Sandbox — a live coding environment for your hands-on lab exercises.</p>
+          <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Renews/Expires</td><td style="font-size:13px;color:#0f172a;font-weight:600;text-align:right;padding:4px 0">{{expiresAt}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Open the Sandbox →</a></div>`),
+  },
+  {
+    key: "lab_sandbox_expiring",
+    name: "Lab Sandbox Expiring Soon",
+    description: "Sent to a student a few days before their Cloud Sandbox subscription renews or expires.",
+    category: "Labs",
+    categoryColor: "orange",
+    defaultSubject: "Your Cloud Sandbox access expires soon",
+    variables: ["{{firstName}}", "{{expiresAt}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your Cloud Sandbox access expires soon</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your Cloud Sandbox subscription is set to renew or expire soon. Make sure your payment method is up to date to avoid losing access.</p>
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#92400e;padding:4px 0">Expires</td><td style="font-size:13px;color:#78350f;font-weight:600;text-align:right;padding:4px 0">{{expiresAt}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Manage Subscription →</a></div>`),
+  },
+  {
+    key: "lab_sandbox_cancelled",
+    name: "Lab Sandbox Cancelled",
+    description: "Sent to a student when their Cloud Sandbox subscription ends (cancelled or payment failed).",
+    category: "Labs",
+    categoryColor: "orange",
+    defaultSubject: "Your Cloud Sandbox subscription has ended",
+    variables: ["{{firstName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your Cloud Sandbox subscription has ended</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your Cloud Sandbox subscription has been cancelled and access has ended. You can resubscribe anytime.</p>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Resubscribe →</a></div>`),
+  },
+  {
+    key: "exam_session_cancelled",
+    name: "Exam Session Cancelled",
+    description: "Sent to every student with a confirmed booking when an admin cancels a scheduled exam session.",
+    category: "Exams",
+    categoryColor: "purple",
+    defaultSubject: "Your exam session was cancelled",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{scheduledAt}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your exam session was cancelled</p>
+          <p style="margin:0 0 16px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your booked exam session for <strong>{{certTitle}}</strong> has been cancelled by PAII. You'll need to book a new session — sorry for the inconvenience.</p>
+          <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0"><tr><td style="font-size:13px;color:#64748b;padding:4px 0">Original Date</td><td style="font-size:13px;color:#991b1b;font-weight:600;text-align:right;padding:4px 0">{{scheduledAt}}</td></tr></table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Rebook My Exam →</a></div>`),
+  },
+  {
+    key: "exam_session_rescheduled",
+    name: "Exam Session Rescheduled",
+    description: "Sent to every student with a confirmed booking when an admin reschedules a scheduled exam session.",
+    category: "Exams",
+    categoryColor: "purple",
+    defaultSubject: "Your exam session was rescheduled",
+    variables: ["{{firstName}}", "{{certTitle}}", "{{oldDate}}", "{{newDate}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your exam session was rescheduled</p>
+          <p style="margin:0 0 16px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your booked exam session for <strong>{{certTitle}}</strong> has been moved to a new date/time.</p>
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <table width="100%" cellpadding="0" cellspacing="0">
+              <tr><td style="font-size:13px;color:#92400e;padding:4px 0">Previous Date</td><td style="font-size:13px;color:#78350f;font-weight:600;text-align:right;padding:4px 0">{{oldDate}}</td></tr>
+              <tr><td style="font-size:13px;color:#92400e;padding:4px 0">New Date</td><td style="font-size:13px;color:#78350f;font-weight:600;text-align:right;padding:4px 0">{{newDate}}</td></tr>
+            </table>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="#" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Booking →</a></div>`),
+  },
+  {
+    key: "program_certificate_issued",
+    name: "Program Certificate Issued",
+    description: "Sent to a student when they complete a Program and earn their program certificate.",
+    category: "Programs",
+    categoryColor: "rose",
+    defaultSubject: "Congratulations — you've completed your program!",
+    variables: ["{{firstName}}", "{{programTitle}}", "{{certNumber}}", "{{verificationUrl}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Congratulations on completing your program!</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, you've successfully completed <strong>{{programTitle}}</strong> and earned your program certificate.</p>
+          <div style="background:linear-gradient(135deg,#fef3c7,#fde68a);border:1px solid #fcd34d;border-radius:12px;padding:16px 20px;margin:0 0 24px;text-align:center">
+            <p style="margin:0;font-size:12px;color:#92400e;letter-spacing:1px">CERTIFICATE NO. {{certNumber}}</p>
+          </div>
+          <div style="text-align:center;margin:28px 0"><a href="{{verificationUrl}}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Certificate →</a></div>`),
+  },
 ];
 
 // ─── Category styling ─────────────────────────────────────────────────────────
@@ -520,6 +845,10 @@ const CATEGORY_STYLES: Record<string, { border: string; chip: string }> = {
   indigo:  { border: "border-l-indigo-400",  chip: "bg-indigo-50 text-indigo-600 border-indigo-200" },
   teal:    { border: "border-l-teal-400",    chip: "bg-teal-50 text-teal-600 border-teal-200" },
   cyan:    { border: "border-l-cyan-400",    chip: "bg-cyan-50 text-cyan-600 border-cyan-200" },
+  violet:  { border: "border-l-violet-400",  chip: "bg-violet-50 text-violet-600 border-violet-200" },
+  pink:    { border: "border-l-pink-400",    chip: "bg-pink-50 text-pink-600 border-pink-200" },
+  orange:  { border: "border-l-orange-400",  chip: "bg-orange-50 text-orange-600 border-orange-200" },
+  rose:    { border: "border-l-rose-400",    chip: "bg-rose-50 text-rose-600 border-rose-200" },
 };
 
 // ─── API helper ───────────────────────────────────────────────────────────────

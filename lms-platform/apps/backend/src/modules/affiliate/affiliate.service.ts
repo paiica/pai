@@ -396,15 +396,25 @@ export class AffiliateService {
   }
 
   async adminMarkCommissionPaid(id: string) {
-    const commission = await this.prisma.affiliateCommission.findUnique({ where: { id } });
+    const commission = await this.prisma.affiliateCommission.findUnique({
+      where: { id },
+      include: { affiliate: { include: { user: { select: { email: true, profile: { select: { first_name: true } } } } } } },
+    });
     if (!commission) throw new NotFoundException("Commission not found");
     if (commission.status !== "approved") {
       throw new BadRequestException(`Cannot mark a commission with status "${commission.status}" as paid — it must be approved first`);
     }
-    return this.prisma.affiliateCommission.update({
+    const updated = await this.prisma.affiliateCommission.update({
       where: { id },
       data: { status: "paid", paid_at: new Date() },
     });
+
+    this.mail.sendAffiliateCommissionPaid({
+      to: commission.affiliate.user.email, firstName: commission.affiliate.user.profile?.first_name ?? "there",
+      amount: Number(commission.amount),
+    }).catch(() => {});
+
+    return updated;
   }
 
   // ── admin: get leads for a rep ────────────────────────────────────────────────

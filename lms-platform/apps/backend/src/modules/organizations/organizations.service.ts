@@ -571,6 +571,11 @@ export class OrganizationsService {
 
     await this.users.requirePasswordReset(user.id);
 
+    this.mail.sendOrganizationAdminWelcome({
+      to: user.email, firstName: dto.first_name, orgName: org.name,
+      portalUrl: this.config.get<string>("ORG_PORTAL_URL", "http://localhost:3007"),
+    }).catch(() => {});
+
     return { id: user.id, email: user.email, message: "Org admin invited — password setup email sent." };
   }
 }
