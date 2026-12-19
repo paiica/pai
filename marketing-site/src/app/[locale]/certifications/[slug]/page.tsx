@@ -18,7 +18,8 @@ import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
-type CurriculumItem  = { title: string; description: string; lessons: number };
+type CurriculumModule = { title: string };
+type CurriculumItem   = { title: string; description: string; modules?: CurriculumModule[] };
 type FaqItem         = { question: string; answer: string };
 type Testimonial     = { name: string; role: string; company: string; quote: string; avatar_initials: string };
 type MarketingMeta   = {
@@ -147,7 +148,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
   const modulesRaw    = safeArray(cert.modules);
   const curriculum: CurriculumItem[] = curriculumRaw.length > 0
     ? curriculumRaw
-    : modulesRaw.map((m: any) => ({ title: m.title, description: m.description ?? "", lessons: m._count?.lessons ?? 0 }));
+    : modulesRaw.map((m: any) => ({ title: m.title, description: m.description ?? "" }));
 
   const meta               = cert.marketing_meta;
   const socialProof        = meta?.social_proof        || "";

@@ -10,7 +10,7 @@ import {
   Briefcase, Calendar, Loader2, AlertCircle, RefreshCw, CheckCircle2, XCircle,
   Clock, RefreshCw as RenewIcon, ExternalLink, FileText, ShieldAlert, Building2,
   LayoutDashboard, User as UserIcon, ClipboardList, Activity, MessageSquare,
-  History, Download, Bell, Info, Paperclip,
+  History, Download, Bell, Info, Paperclip, Pencil, Save, X, Send, StickyNote, Plus,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -454,6 +454,304 @@ function ApplicationCard({ application }: { application: any }) {
   );
 }
 
+// ── Section: Personal Information — editable fields ───────────────────────────
+
+const EDITABLE_PERSONAL_FIELDS: { key: string; label: string; type?: "text" | "date" }[] = [
+  { key: "first_name", label: "First Name" },
+  { key: "last_name", label: "Last Name" },
+  { key: "display_name", label: "Display Name" },
+  { key: "phone", label: "Phone" },
+  { key: "date_of_birth", label: "Date of Birth", type: "date" },
+  { key: "gender", label: "Gender" },
+  { key: "nationality", label: "Nationality" },
+  { key: "country", label: "Country" },
+  { key: "timezone", label: "Timezone" },
+  { key: "language", label: "Language" },
+];
+const EDITABLE_PROFESSIONAL_FIELDS: { key: string; label: string; type?: "number" }[] = [
+  { key: "career_status", label: "Career Status" },
+  { key: "job_title", label: "Job Title" },
+  { key: "company", label: "Company" },
+  { key: "industry", label: "Industry" },
+  { key: "years_experience", label: "Years of Experience", type: "number" },
+  { key: "linkedin_url", label: "LinkedIn" },
+];
+const EDITABLE_EDUCATION_FIELDS: { key: string; label: string; type?: "number" }[] = [
+  { key: "university", label: "University" },
+  { key: "degree_program", label: "Degree Program" },
+  { key: "graduation_year", label: "Graduation Year", type: "number" },
+];
+
+function toDateInput(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+function PersonalInfoSection({ userId, profile, email, token, onSaved }: { userId: string; profile: any; email: string; token: string; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<Record<string, any>>({});
+
+  function startEdit() {
+    const all = [...EDITABLE_PERSONAL_FIELDS, ...EDITABLE_PROFESSIONAL_FIELDS, ...EDITABLE_EDUCATION_FIELDS];
+    const draft: Record<string, any> = {};
+    for (const f of all) {
+      draft[f.key] = f.type === "date" ? toDateInput(profile?.[f.key]) : profile?.[f.key] ?? "";
+    }
+    setForm(draft);
+    setEditing(true);
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api.patch(`/users/${userId}/profile`, form, token);
+      toast.success("Profile updated");
+      setEditing(false);
+      onSaved();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update profile");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function renderGroup(fields: { key: string; label: string; type?: string }[]) {
+    return (
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
+        {fields.map((f) => editing ? (
+          <div key={f.key}>
+            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{f.label}</label>
+            <input
+              className="input-base !py-1.5 !text-sm"
+              type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
+              value={form[f.key] ?? ""}
+              onChange={(e) => setForm((p) => ({ ...p, [f.key]: e.target.value }))}
+            />
+          </div>
+        ) : (
+          <Field key={f.key} label={f.label} value={f.key === "date_of_birth" ? (profile?.date_of_birth ? fmtDate(profile.date_of_birth) : null) : f.key === "career_status" ? profile?.career_status?.replace(/_/g, " ") : f.key === "linkedin_url" ? (profile?.linkedin_url ? <a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="text-navy-600 hover:underline">{profile.linkedin_url}</a> : null) : profile?.[f.key]} />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Personal</p>
+        {!editing ? (
+          <button type="button" onClick={startEdit} className="btn-outline !py-1 !px-2.5 !text-xs">
+            <Pencil size={12} /> Edit
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => setEditing(false)} disabled={saving} className="btn-outline !py-1 !px-2.5 !text-xs">
+              <X size={12} /> Cancel
+            </button>
+            <button type="button" onClick={save} disabled={saving} className="btn-primary !py-1 !px-2.5 !text-xs">
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
+        <Field label="Email" value={email} />
+        <Field label="PAI ID" value={profile?.pai_id} />
+      </div>
+
+      {renderGroup(EDITABLE_PERSONAL_FIELDS)}
+
+      <div>
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Professional</p>
+        {renderGroup(EDITABLE_PROFESSIONAL_FIELDS)}
+      </div>
+
+      <div>
+        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Education</p>
+        {renderGroup(EDITABLE_EDUCATION_FIELDS)}
+      </div>
+    </div>
+  );
+}
+
+// ── Section: Admin notes (own lazy fetch) ─────────────────────────────────────
+
+function AdminNotesSection({ userId, token }: { userId: string; token: string }) {
+  const { data, isLoading, mutate } = useSWR(
+    [`/users/${userId}/notes`, token],
+    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+  );
+  const notes: any[] = Array.isArray(data) ? data : [];
+  const [draft, setDraft] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  async function addNote() {
+    const body = draft.trim();
+    if (!body) return;
+    setSubmitting(true);
+    try {
+      await api.post(`/users/${userId}/notes`, { body }, token);
+      setDraft("");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to add note");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+        <StickyNote size={12} /> Admin Notes
+      </p>
+      <div className="flex items-start gap-2 mb-3">
+        <textarea
+          className="input-base flex-1 h-16 resize-none !text-sm"
+          placeholder="Add a note about this student — visible to other admins…"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <button type="button" onClick={addNote} disabled={submitting || !draft.trim()} className="btn-primary !py-2 !px-3 !text-xs self-stretch">
+          {submitting ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+        </button>
+      </div>
+      {isLoading ? (
+        <Loader2 size={16} className="animate-spin text-slate-300" />
+      ) : notes.length === 0 ? (
+        <p className="text-xs text-slate-400 italic">No notes yet.</p>
+      ) : (
+        <div className="card overflow-hidden p-0">
+          {notes.map((n: any) => (
+            <div key={n.id} className="px-4 py-3 border-b border-slate-50 last:border-0">
+              <p className="text-sm text-slate-700 whitespace-pre-wrap">{n.body}</p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                {n.author?.profile ? fullName(n.author.profile, n.author.email) : (n.author?.email ?? "—")} · {fmtDateTime(n.created_at)}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Section: Membership allocation (own lazy fetches) ─────────────────────────
+
+function MembershipAllocationControls({ userId, email, firstName, lastName, token, onSaved }: {
+  userId: string; email: string; firstName?: string; lastName?: string; token: string; onSaved: () => void;
+}) {
+  const { data: institutionsData } = useSWR(["/admin/institutions", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
+  const { data: orgsData } = useSWR(["/admin/organizations", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
+  const { data: certsData } = useSWR(["/admin/certifications", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
+  const { data: programsData } = useSWR(["/admin/programs?limit=200", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
+
+  const institutions: any[] = Array.isArray(institutionsData) ? institutionsData : [];
+  const organizations: any[] = Array.isArray(orgsData) ? orgsData : [];
+  const certifications: any[] = Array.isArray(certsData) ? certsData : [];
+  const programs: any[] = Array.isArray(programsData?.items) ? programsData.items : Array.isArray(programsData) ? programsData : [];
+
+  const [instId, setInstId] = useState("");
+  const [addingInst, setAddingInst] = useState(false);
+
+  const [orgId, setOrgId] = useState("");
+  const [selectedCertIds, setSelectedCertIds] = useState<string[]>([]);
+  const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([]);
+  const [addingOrg, setAddingOrg] = useState(false);
+
+  async function addToInstitution() {
+    if (!instId) return;
+    setAddingInst(true);
+    try {
+      await api.post(`/admin/institutions/${instId}/students`, { email, first_name: firstName, last_name: lastName }, token);
+      toast.success("Added to institution");
+      setInstId("");
+      onSaved();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to add to institution");
+    } finally {
+      setAddingInst(false);
+    }
+  }
+
+  async function addToOrganization() {
+    if (!orgId || (selectedCertIds.length === 0 && selectedProgramIds.length === 0)) {
+      toast.error("Pick an organization and at least one certification or program");
+      return;
+    }
+    setAddingOrg(true);
+    try {
+      await api.post(`/admin/organizations/${orgId}/invite-employees`, { emails: [email], certification_ids: selectedCertIds, program_ids: selectedProgramIds }, token);
+      toast.success("Enrolled under organization");
+      setOrgId(""); setSelectedCertIds([]); setSelectedProgramIds([]);
+      onSaved();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to enroll under organization");
+    } finally {
+      setAddingOrg(false);
+    }
+  }
+
+  function toggleCert(certId: string) {
+    setSelectedCertIds((p) => p.includes(certId) ? p.filter((x) => x !== certId) : [...p, certId]);
+  }
+  function toggleProgram(programId: string) {
+    setSelectedProgramIds((p) => p.includes(programId) ? p.filter((x) => x !== programId) : [...p, programId]);
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="card p-5">
+        <p className="text-sm font-display font-bold text-navy-900 mb-3">Add to Institution</p>
+        <div className="space-y-2">
+          <select className="input-base !py-1.5 !text-sm" value={instId} onChange={(e) => setInstId(e.target.value)}>
+            <option value="">Select institution…</option>
+            {institutions.map((i: any) => <option key={i.id} value={i.id}>{i.name}</option>)}
+          </select>
+          <button type="button" onClick={addToInstitution} disabled={!instId || addingInst} className="btn-primary !py-1.5 !px-3 !text-xs w-full">
+            {addingInst ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add
+          </button>
+        </div>
+      </div>
+
+      <div className="card p-5">
+        <p className="text-sm font-display font-bold text-navy-900 mb-3">Add to Organization</p>
+        <div className="space-y-2">
+          <select className="input-base !py-1.5 !text-sm" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
+            <option value="">Select organization…</option>
+            {organizations.map((o: any) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+          {orgId && (
+            <>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2">Enroll in (uses org seats)</p>
+              <div className="max-h-32 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-2">
+                {certifications.map((c: any) => (
+                  <label key={c.id} className="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" checked={selectedCertIds.includes(c.id)} onChange={() => toggleCert(c.id)} />
+                    {c.acronym} — {c.title}
+                  </label>
+                ))}
+                {programs.map((p: any) => (
+                  <label key={p.id} className="flex items-center gap-2 text-xs text-slate-600">
+                    <input type="checkbox" checked={selectedProgramIds.includes(p.id)} onChange={() => toggleProgram(p.id)} />
+                    {p.title} <span className="text-slate-400">(program)</span>
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+          <button type="button" onClick={addToOrganization} disabled={!orgId || addingOrg} className="btn-primary !py-1.5 !px-3 !text-xs w-full">
+            {addingOrg ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Add
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Section: Admin History tab (own lazy fetch) ──────────────────────────────
 
 function AdminHistoryTab({ userId, token }: { userId: string; token: string }) {
@@ -736,41 +1034,11 @@ export default function StudentDetailPage() {
       {/* Personal Information */}
       {activeTab === "personal" && (
         <div className="card p-6 space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
-            <Field label="First Name" value={profile?.first_name} />
-            <Field label="Last Name" value={profile?.last_name} />
-            <Field label="Display Name" value={profile?.display_name} />
-            <Field label="Email" value={student.email} />
-            <Field label="Phone" value={profile?.phone} />
-            <Field label="Date of Birth" value={profile?.date_of_birth ? fmtDate(profile.date_of_birth) : null} />
-            <Field label="Gender" value={profile?.gender} />
-            <Field label="Nationality" value={profile?.nationality} />
-            <Field label="Country" value={profile?.country} />
-            <Field label="Timezone" value={profile?.timezone} />
-            <Field label="Language" value={profile?.language} />
-            <Field label="PAI ID" value={profile?.pai_id} />
-          </div>
+          <PersonalInfoSection userId={id as string} profile={profile} email={student.email} token={accessToken!} onSaved={mutate} />
 
-          <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Professional</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
-              <Field label="Career Status" value={profile?.career_status?.replace(/_/g, " ")} />
-              <Field label="Job Title" value={profile?.job_title} />
-              <Field label="Company" value={profile?.company} />
-              <Field label="Industry" value={profile?.industry} />
-              <Field label="Years of Experience" value={profile?.years_experience} />
-              <Field label="LinkedIn" value={profile?.linkedin_url ? <a href={profile.linkedin_url} target="_blank" rel="noreferrer" className="text-navy-600 hover:underline">{profile.linkedin_url}</a> : null} />
-            </div>
-          </div>
-
-          <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Education</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-5 mb-3">
-              <Field label="University" value={profile?.university} />
-              <Field label="Degree Program" value={profile?.degree_program} />
-              <Field label="Graduation Year" value={profile?.graduation_year} />
-            </div>
-            {Array.isArray(profile?.education_entries) && profile.education_entries.length > 0 && (
+          {Array.isArray(profile?.education_entries) && profile.education_entries.length > 0 && (
+            <div>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Education History</p>
               <ul className="space-y-1.5">
                 {profile.education_entries.map((ed: any, i: number) => (
                   <li key={i} className="text-sm text-slate-700">
@@ -779,8 +1047,8 @@ export default function StudentDetailPage() {
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
+            </div>
+          )}
 
           <div>
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Work History</p>
@@ -809,6 +1077,8 @@ export default function StudentDetailPage() {
               </ul>
             ) : nd(null)}
           </div>
+
+          <AdminNotesSection userId={id as string} token={accessToken!} />
         </div>
       )}
 
@@ -985,6 +1255,14 @@ export default function StudentDetailPage() {
       {/* Membership */}
       {activeTab === "membership" && (
         <div className="space-y-4">
+          <MembershipAllocationControls
+            userId={id as string}
+            email={student.email}
+            firstName={profile?.first_name}
+            lastName={profile?.last_name}
+            token={accessToken!}
+            onSaved={mutate}
+          />
           {student.lab_sandbox_access && (
             <div className="card p-5">
               <p className="text-sm font-display font-bold text-navy-900 mb-3">Lab Sandbox Access</p>

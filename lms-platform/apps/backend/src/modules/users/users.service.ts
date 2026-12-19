@@ -564,6 +564,23 @@ export class UsersService {
     return rows[0] ?? null;
   }
 
+  async listAdminNotes(subjectUserId: string) {
+    return this.prisma.userAdminNote.findMany({
+      where: { subject_user_id: subjectUserId },
+      include: { author: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } } },
+      orderBy: { created_at: "desc" },
+    });
+  }
+
+  async addAdminNote(subjectUserId: string, authorId: string, body: string) {
+    const trimmed = (body ?? "").trim();
+    if (!trimmed) throw new BadRequestException("Note text is required");
+    return this.prisma.userAdminNote.create({
+      data: { subject_user_id: subjectUserId, author_id: authorId, body: trimmed },
+      include: { author: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } } },
+    });
+  }
+
   // Resolves which app a change was requested from to that app's own base
   // URL, server-side only — never trusts a client-supplied redirect target
   // (that would be an open-redirect hole). Unrecognized/missing `app`

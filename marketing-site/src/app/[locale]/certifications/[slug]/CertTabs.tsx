@@ -12,7 +12,8 @@ type Stat     = { value: string; label: string };
 type Step     = { title: string; description: string };
 type Resource = { title: string; description: string };
 
-type CurriculumItem = { title: string; description: string; lessons: number };
+type CurriculumModule = { title: string };
+type CurriculumItem   = { title: string; description: string; modules?: CurriculumModule[] };
 type FaqItem        = { question: string; answer: string };
 
 type Props = {
@@ -492,29 +493,39 @@ function PrepareTab({
           <>
             <h3 className="text-base font-display font-bold text-ink-900 mb-1.5">{t("curriculumLabel")}</h3>
             <p className="text-xs text-slate-500 mb-5">
-              {t("moduleCount", { count: curriculum.length })}
+              {t("courseCount", { count: curriculum.length })}
               {totalLessons > 0 && ` · ${t("lessonsCount", { count: totalLessons })}`}
               {totalHours > 0 && ` · ${t("hoursPlus", { count: totalHours })}`}
             </p>
             <div className="space-y-2">
-              {curriculum.map((mod, i) => (
+              {curriculum.map((course, i) => (
                 <div key={i} className="border border-sand-200 rounded-xl overflow-hidden">
                   <div className="flex items-center gap-3 p-4 bg-white">
                     <div className="w-6 h-6 rounded-lg bg-ink-800 text-white flex items-center justify-center text-xs font-bold flex-shrink-0">
                       {i + 1}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-display font-bold text-ink-900 text-sm">{mod.title}</div>
-                      {mod.description && (
-                        <div className="text-xs text-slate-500 mt-0.5 truncate">{mod.description}</div>
+                      <div className="font-display font-bold text-ink-900 text-sm">{course.title}</div>
+                      {course.description && (
+                        <div className="text-xs text-slate-500 mt-0.5 truncate">{course.description}</div>
                       )}
                     </div>
-                    {mod.lessons > 0 && (
-                      <div className="text-xs text-slate-400 flex items-center gap-1 flex-shrink-0 ml-2">
-                        <BookOpen size={10} /> {mod.lessons}
-                      </div>
-                    )}
                   </div>
+                  {course.modules && course.modules.length > 0 && (
+                    <div className="border-t border-sand-200 bg-sand-50/60 px-4 py-2.5">
+                      <p className="text-[10px] uppercase tracking-wide text-slate-400 mb-1.5">
+                        {t("moduleCount", { count: course.modules.length })}
+                      </p>
+                      <ul className="space-y-1">
+                        {course.modules.map((mod, mi) => (
+                          <li key={mi} className="text-xs text-slate-600 flex items-center gap-1.5">
+                            <span className="w-1 h-1 rounded-full bg-slate-300 flex-shrink-0" />
+                            {mod.title}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

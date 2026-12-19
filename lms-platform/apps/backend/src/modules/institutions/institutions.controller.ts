@@ -150,6 +150,14 @@ export class InstitutionsController {
     return this.service.resendProfessorInvite(id, membershipId, userId);
   }
 
+  @Post("admin/institutions/:id/students")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: directly add a student (new or existing account) to an institution" })
+  adminInviteStudent(@CurrentUser("id") userId: string, @Param("id") id: string, @Body() dto: { email: string; first_name?: string; last_name?: string }) {
+    return this.service.inviteStudent(id, userId, dto);
+  }
+
   @Get("admin/institutions/:id/certification-deals")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
