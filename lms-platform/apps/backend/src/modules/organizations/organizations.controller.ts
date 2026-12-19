@@ -146,6 +146,14 @@ export class OrganizationsController {
     return this.service.adminUpdate(id, dto);
   }
 
+  @Post("admin/organizations/:id/invite-employees")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: enroll an existing employee into certifications/programs under this organization's seats" })
+  adminInviteEmployees(@Param("id") id: string, @Body() dto: { emails: string[]; certification_ids?: string[]; program_ids?: string[] }) {
+    return this.service.inviteEmployees(id, dto);
+  }
+
   @Post("admin/organizations/:id/admins")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)

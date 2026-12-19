@@ -477,6 +477,8 @@ model User {
   institution_completions_reviewed  EnrollmentInstitutionCompletion[] @relation("InstitutionCompletionReviewedBy")
   report_exports_about_me           UserReportExport[] @relation("UserReportSubject")
   report_exports_generated          UserReportExport[] @relation("UserReportGeneratedBy")
+  admin_notes_about_me     UserAdminNote[] @relation("UserAdminNoteSubject")
+  admin_notes_authored     UserAdminNote[] @relation("UserAdminNoteAuthor")
   external_pdu_submissions ExternalPduSubmission[] @relation("ExternalPduSubmissions")
   reviewed_external_pdus   ExternalPduSubmission[] @relation("ExternalPduReviews")
   professor_students       ProfessorStudent[] @relation("ProfessorStudents")
@@ -2413,6 +2415,24 @@ model UserReportExport {
 
   @@index([subject_user_id])
   @@map("user_report_exports")
+  @@schema("lms")
+}
+
+// Admin-authored notes about a student, shown on their profile's Personal
+// Information tab — an append-only running log (like AuditLog) rather than
+// a single overwritable field, so multiple admins can leave notes over time
+// without clobbering each other.
+model UserAdminNote {
+  id              String   @id @default(uuid())
+  subject_user_id String
+  subject_user    User     @relation("UserAdminNoteSubject", fields: [subject_user_id], references: [id], onDelete: Cascade)
+  author_id       String
+  author          User     @relation("UserAdminNoteAuthor", fields: [author_id], references: [id], onDelete: Cascade)
+  body            String   @db.Text
+  created_at      DateTime @default(now())
+
+  @@index([subject_user_id])
+  @@map("user_admin_notes")
   @@schema("lms")
 }
 

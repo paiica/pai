@@ -166,6 +166,27 @@ export class UsersController {
     return this.usersService.adminGetStudentDetail(id);
   }
 
+  @Patch(":id/profile")
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Update a user's profile fields (admin)" })
+  adminUpdateProfile(@Param("id", ParseUUIDPipe) id: string, @Body() dto: any) {
+    return this.usersService.updateProfile(id, dto);
+  }
+
+  @Get(":id/notes")
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "List admin notes left on a user's profile (admin)" })
+  listAdminNotes(@Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.listAdminNotes(id);
+  }
+
+  @Post(":id/notes")
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Add an admin note to a user's profile (admin)" })
+  addAdminNote(@CurrentUser("id") authorId: string, @Param("id", ParseUUIDPipe) id: string, @Body("body") body: string) {
+    return this.usersService.addAdminNote(id, authorId, body);
+  }
+
   @Patch(":id/role")
   @Roles(Role.super_admin)
   @ApiOperation({ summary: "Change user role (super_admin)" })
