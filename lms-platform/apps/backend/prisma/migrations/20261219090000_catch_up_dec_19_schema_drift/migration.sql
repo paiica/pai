@@ -3,7 +3,8 @@
 -- Like 20261215070000_catch_up_schema_drift, this records schema changes
 -- that were applied to the live database directly (without a migration
 -- file): exam exemptions, certification fee waivers, certification payment
--- status, courses.certification_fee_included and user_report_exports.
+-- status, courses.certification_fee_included, user_report_exports and
+-- user_admin_notes.
 --
 -- DO NOT run this by hand on production. Production already has these
 -- columns; `npm run db:baseline -- --yes` marks this migration as applied.
@@ -55,6 +56,26 @@ ALTER TABLE "lms"."user_report_exports" ADD CONSTRAINT "user_report_exports_subj
 -- AddForeignKey
 ALTER TABLE "lms"."user_report_exports" ADD CONSTRAINT "user_report_exports_generated_by_fkey" FOREIGN KEY ("generated_by") REFERENCES "lms"."users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+
+-- CreateTable
+CREATE TABLE "lms"."user_admin_notes" (
+    "id" TEXT NOT NULL,
+    "subject_user_id" TEXT NOT NULL,
+    "author_id" TEXT NOT NULL,
+    "body" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "user_admin_notes_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "user_admin_notes_subject_user_id_idx" ON "lms"."user_admin_notes"("subject_user_id");
+
+-- AddForeignKey
+ALTER TABLE "lms"."user_admin_notes" ADD CONSTRAINT "user_admin_notes_subject_user_id_fkey" FOREIGN KEY ("subject_user_id") REFERENCES "lms"."users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lms"."user_admin_notes" ADD CONSTRAINT "user_admin_notes_author_id_fkey" FOREIGN KEY ("author_id") REFERENCES "lms"."users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- schema.prisma says enrollments that existed before certification_payment_status
 -- was added count as paid, so historical enrollments never look unpaid.
