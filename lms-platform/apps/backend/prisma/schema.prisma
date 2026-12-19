@@ -479,6 +479,8 @@ model User {
   report_exports_generated          UserReportExport[] @relation("UserReportGeneratedBy")
   admin_notes_about_me     UserAdminNote[] @relation("UserAdminNoteSubject")
   admin_notes_authored     UserAdminNote[] @relation("UserAdminNoteAuthor")
+  support_tickets_submitted SupportTicket[] @relation("SupportTicketSubmitter")
+  support_tickets_resolved  SupportTicket[] @relation("SupportTicketResolvedBy")
   external_pdu_submissions ExternalPduSubmission[] @relation("ExternalPduSubmissions")
   reviewed_external_pdus   ExternalPduSubmission[] @relation("ExternalPduReviews")
   professor_students       ProfessorStudent[] @relation("ProfessorStudents")
@@ -2433,6 +2435,38 @@ model UserAdminNote {
 
   @@index([subject_user_id])
   @@map("user_admin_notes")
+  @@schema("lms")
+}
+
+enum SupportTicketStatus {
+  open
+  resolved
+
+  @@schema("lms")
+}
+
+// Unified support inbox — fed by both the public marketing-site contact
+// form (user_id null, submitter typed name/email by hand) and the
+// logged-in student Help & Support page (user_id set from the JWT, name/
+// email taken from their account). Previously /support only sent an email
+// with no database record at all; this is the first persisted copy.
+model SupportTicket {
+  id          String              @id @default(uuid())
+  user_id     String?
+  user        User?               @relation("SupportTicketSubmitter", fields: [user_id], references: [id], onDelete: SetNull)
+  name        String
+  email       String
+  subject     String
+  message     String              @db.Text
+  status      SupportTicketStatus @default(open)
+  resolved_at DateTime?
+  resolved_by String?
+  resolved_by_user User?          @relation("SupportTicketResolvedBy", fields: [resolved_by], references: [id], onDelete: SetNull)
+  created_at  DateTime            @default(now())
+
+  @@index([user_id])
+  @@index([status])
+  @@map("support_tickets")
   @@schema("lms")
 }
 

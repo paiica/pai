@@ -8,7 +8,7 @@ import useSWR from "swr";
 import {
   LayoutDashboard, BookOpen, Award, GraduationCap,
   User, LogOut, BarChart2, ChevronLeft, ChevronRight, ExternalLink, Shield,
-  Wrench, ChevronDown, Menu, X, FlaskConical, Lock, Bell, CreditCard, FileText,
+  Wrench, ChevronDown, Menu, X, FlaskConical, Lock, Bell, CreditCard, FileText, MessageCircleQuestion,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
@@ -33,6 +33,7 @@ const ACCOUNT_SUB_ITEMS = [
   { tab: "comms",     labelKey: "notifications", icon: Bell },
   { tab: "payment",   labelKey: "payment",       icon: CreditCard },
   { tab: "orders",    labelKey: "orders",        icon: FileText },
+  { tab: "support",   labelKey: "support",       icon: MessageCircleQuestion },
 ] as const;
 
 function fetcher(url: string, token: string) {

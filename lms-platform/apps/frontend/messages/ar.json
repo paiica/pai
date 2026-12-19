@@ -13,6 +13,7 @@
     "programs": "البرامج",
     "university": "جامعتي",
     "grades": "الدرجات",
+    "support": "المساعدة والدعم",
     "account": "الحساب",
     "profile": "الملف الشخصي",
     "password": "كلمة المرور",
@@ -26,6 +27,24 @@
     "closeMenu": "إغلاق القائمة",
     "expandSidebar": "توسيع الشريط الجانبي",
     "collapseSidebar": "طي الشريط الجانبي"
+  },
+  "SupportPage": {
+    "title": "المساعدة والدعم",
+    "intro": "هل لديك سؤال أو واجهت مشكلة؟ أرسل لنا رسالة وسيتواصل معك فريقنا عبر البريد الإلكتروني.",
+    "subjectLabel": "الموضوع",
+    "subjectPlaceholder": "ما هو موضوع رسالتك؟",
+    "messageLabel": "الرسالة",
+    "messagePlaceholder": "صِف المشكلة…",
+    "sendMessage": "إرسال الرسالة",
+    "sending": "جارٍ الإرسال…",
+    "messageSent": "تم إرسال الرسالة",
+    "teamWillRespond": "سيرد عليك فريقنا عبر البريد الإلكتروني.",
+    "sendAnotherMessage": "إرسال رسالة أخرى",
+    "submitError": "حدث خطأ ما — يرجى المحاولة مرة أخرى.",
+    "yourTickets": "طلباتك السابقة",
+    "noTickets": "لم ترسل أي طلبات دعم بعد.",
+    "statusOpen": "مفتوح",
+    "statusResolved": "تم الحل"
   },
   "TopBar": {
     "cart": "السلة",

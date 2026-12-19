@@ -51,6 +51,7 @@ const NAV = [
   { href: "/exam-sessions",label: "Exam Sessions", icon: CalendarDays,                tab: "exam_sessions"  },
   { href: "/users",        label: "Users",         icon: Users,                       tab: "users"          },
   { href: "/students",     label: "Students",      icon: GraduationCap,               tab: "students"       },
+  { href: "/support-tickets", label: "Support Tickets", icon: Mail,                    tab: "students"       },
   { href: "/professors",   label: "Professors",    icon: Users2,                      tab: "professors"     },
   { href: "/blog",         label: "Blog",          icon: Rss,                         tab: "blog"           },
   { href: "/leads",        label: "Leads",         icon: Magnet,                      tab: "leads"          },

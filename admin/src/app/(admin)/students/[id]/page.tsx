@@ -752,6 +752,46 @@ function MembershipAllocationControls({ userId, email, firstName, lastName, toke
   );
 }
 
+// ── Section: Support ticket row — status toggle ───────────────────────────────
+
+function SupportTicketRow({ ticket, token, onUpdated }: { ticket: any; token: string; onUpdated: () => void }) {
+  const [updating, setUpdating] = useState(false);
+  const resolved = ticket.status === "resolved";
+
+  async function toggleStatus() {
+    setUpdating(true);
+    try {
+      await api.patch(`/admin/support-tickets/${ticket.id}`, { status: resolved ? "open" : "resolved" }, token);
+      onUpdated();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update ticket");
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  return (
+    <div className="px-5 py-3 border-b border-slate-50 last:border-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-700">{ticket.subject}</p>
+          <p className="text-xs text-slate-500 mt-0.5 whitespace-pre-wrap">{ticket.message}</p>
+          <p className="text-[11px] text-slate-400 mt-1">{fmtDateTime(ticket.created_at)}</p>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className={cn("badge", resolved ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200")}>
+            {resolved ? "Resolved" : "Open"}
+          </span>
+          <button type="button" onClick={toggleStatus} disabled={updating} className="btn-outline !py-1 !px-2 !text-[11px]">
+            {updating ? <Loader2 size={11} className="animate-spin" /> : resolved ? <RefreshCw size={11} /> : <CheckCircle2 size={11} />}
+            {resolved ? "Reopen" : "Resolve"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Section: Admin History tab (own lazy fetch) ──────────────────────────────
 
 function AdminHistoryTab({ userId, token }: { userId: string; token: string }) {
@@ -871,6 +911,7 @@ export default function StudentDetailPage() {
   const payments: any[] = student.payments ?? [];
   const applications: any[] = student.applications ?? [];
   const notifications: any[] = student.notifications ?? [];
+  const supportTickets: any[] = student.support_tickets ?? [];
   const timeline: any[] = student.activity_timeline ?? [];
   const engagement = student.engagement ?? { label: "Unknown", rule: "" };
   const trackingGaps: string[] = student.activity_tracking_gaps ?? [];
@@ -1295,26 +1336,45 @@ export default function StudentDetailPage() {
         <div className="space-y-4">
           <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
             <Info size={14} className="flex-shrink-0 mt-0.5" />
-            Email-send history and support tickets are not currently tracked. Only the in-app notifications below are recorded.
+            Sent-email history is not currently tracked. In-app notifications and support tickets below are recorded.
           </div>
-          {notifications.length === 0 ? (
-            <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
-              No in-app notifications on record.
-            </div>
-          ) : (
-            <div className="card overflow-hidden p-0">
-              {notifications.map((n: any) => (
-                <div key={n.id} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
-                  <Bell size={14} className={cn("mt-0.5 flex-shrink-0", n.read ? "text-slate-300" : "text-teal-500")} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-slate-700 font-semibold">{n.title}</p>
-                    <p className="text-slate-500 mt-0.5">{n.body}</p>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Support Tickets</p>
+            {supportTickets.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No support tickets on record.
+              </div>
+            ) : (
+              <div className="card overflow-hidden p-0">
+                {supportTickets.map((ticket: any) => (
+                  <SupportTicketRow key={ticket.id} ticket={ticket} token={accessToken!} onUpdated={mutate} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">In-App Notifications</p>
+            {notifications.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No in-app notifications on record.
+              </div>
+            ) : (
+              <div className="card overflow-hidden p-0">
+                {notifications.map((n: any) => (
+                  <div key={n.id} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
+                    <Bell size={14} className={cn("mt-0.5 flex-shrink-0", n.read ? "text-slate-300" : "text-teal-500")} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-700 font-semibold">{n.title}</p>
+                      <p className="text-slate-500 mt-0.5">{n.body}</p>
+                    </div>
+                    <div className="text-slate-400 flex-shrink-0">{fmtDateTime(n.created_at)}</div>
                   </div>
-                  <div className="text-slate-400 flex-shrink-0">{fmtDateTime(n.created_at)}</div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

@@ -13,6 +13,7 @@
     "programs": "Programmes",
     "university": "Mon université",
     "grades": "Notes",
+    "support": "Aide et support",
     "account": "Compte",
     "profile": "Profil",
     "password": "Mot de passe",
@@ -26,6 +27,24 @@
     "closeMenu": "Fermer le menu",
     "expandSidebar": "Développer la barre latérale",
     "collapseSidebar": "Réduire la barre latérale"
+  },
+  "SupportPage": {
+    "title": "Aide et support",
+    "intro": "Une question ou un problème ? Envoyez-nous un message et notre équipe vous répondra par e-mail.",
+    "subjectLabel": "Sujet",
+    "subjectPlaceholder": "De quoi s'agit-il ?",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Décrivez votre problème…",
+    "sendMessage": "Envoyer le message",
+    "sending": "Envoi…",
+    "messageSent": "Message envoyé",
+    "teamWillRespond": "Notre équipe vous répondra par e-mail.",
+    "sendAnotherMessage": "Envoyer un autre message",
+    "submitError": "Une erreur s'est produite — veuillez réessayer.",
+    "yourTickets": "Vos tickets précédents",
+    "noTickets": "Vous n'avez soumis aucun ticket pour le moment.",
+    "statusOpen": "Ouvert",
+    "statusResolved": "Résolu"
   },
   "TopBar": {
     "cart": "Panier",
