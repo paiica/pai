@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { GraduationCap, Search, ChevronRight, Loader2, AlertCircle, RefreshCw, Mail } from "lucide-react";
+import toast from "react-hot-toast";
+import { GraduationCap, Search, ChevronRight, Loader2, AlertCircle, RefreshCw, Mail, Trash2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
 
 interface StudentRow {
@@ -20,6 +22,7 @@ interface StudentRow {
   country: string | null;
   enrolled_via_organization: string | null;
   previously_organization_name: string | null;
+  enrolled_via_institution: string | null;
 }
 
 const LIMIT = 25;
@@ -35,10 +38,13 @@ function fullName(s: StudentRow) {
 }
 
 export default function StudentsPage() {
-  const { accessToken } = useAuthStore();
+  const { accessToken, user } = useAuthStore();
+  const isSuperAdmin = user?.role === "super_admin";
+  const confirm = useConfirm();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data, isLoading, error, mutate } = useSWR(
     accessToken ? [`/users?page=${page}&limit=${LIMIT}&role=student&q=${encodeURIComponent(q)}`, accessToken] : null,
@@ -54,6 +60,30 @@ export default function StudentsPage() {
     e.preventDefault();
     setPage(1);
     setQ(search.trim());
+  }
+
+  // Hard delete — only super_admin can reach this route at all (see
+  // users.controller.ts), and the backend itself refuses when the student
+  // has any enrollments/certificates/payments/course enrollments to protect,
+  // suggesting disabling their account instead. This just surfaces that.
+  async function handleDelete(s: StudentRow) {
+    const ok = await confirm({
+      title: `Delete ${fullName(s)}?`,
+      description: "This permanently deletes the account. Students with any course/certificate/payment history can't be deleted this way — disable their access instead.",
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    setDeletingId(s.id);
+    try {
+      await api.delete(`/users/${s.id}`, accessToken!);
+      toast.success("Student deleted");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to delete student", { duration: 8000 });
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -128,9 +158,19 @@ export default function StudentsPage() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-navy-900 truncate flex items-center gap-1.5">
                     {fullName(s)}
+                    {s.enrolled_via_institution && (
+                      <span className="badge bg-violet-100 text-violet-700 !text-[10px] !py-0.5" title={`Institution: ${s.enrolled_via_institution}`}>
+                        {s.enrolled_via_institution}
+                      </span>
+                    )}
                     {s.enrolled_via_organization && (
                       <span className="badge bg-indigo-100 text-indigo-700 !text-[10px] !py-0.5" title={`Enrolled via ${s.enrolled_via_organization}`}>
                         {s.enrolled_via_organization}
+                      </span>
+                    )}
+                    {!s.enrolled_via_institution && !s.enrolled_via_organization && (
+                      <span className="badge bg-slate-100 text-slate-500 !text-[10px] !py-0.5" title="Not affiliated with any institution or organization">
+                        Independent
                       </span>
                     )}
                     {!s.enrolled_via_organization && s.previously_organization_name && (
@@ -154,6 +194,16 @@ export default function StudentsPage() {
                     {s.is_active ? "Active" : "Disabled"}
                   </span>
                 </div>
+                {isSuperAdmin && (
+                  <button
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleDelete(s); }}
+                    disabled={deletingId === s.id}
+                    title="Delete student"
+                    className="p-1.5 rounded text-slate-300 hover:text-red-600 hover:bg-red-50 transition-colors flex-shrink-0 disabled:opacity-50"
+                  >
+                    {deletingId === s.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                  </button>
+                )}
                 <ChevronRight size={15} className="text-slate-300 flex-shrink-0" />
               </Link>
             ))}

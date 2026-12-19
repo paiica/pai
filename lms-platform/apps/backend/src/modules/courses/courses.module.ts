@@ -11,9 +11,10 @@ import { AiModule } from "../ai/ai.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { TranslationsModule } from "../translations/translations.module";
 import { CurrencyModule } from "../currency/currency.module";
+import { MailModule } from "../mail/mail.module";
 
 @Module({
-  imports: [LearningModule, PrepCoursesModule, ContentImportModule, UploadsModule, AiModule, NotificationsModule, TranslationsModule, CurrencyModule],
+  imports: [LearningModule, PrepCoursesModule, ContentImportModule, UploadsModule, AiModule, NotificationsModule, TranslationsModule, CurrencyModule, MailModule],
   providers: [CoursesService],
   controllers: [CoursesController, ProfCoursesController, AdminCoursesController],
   exports: [CoursesService],

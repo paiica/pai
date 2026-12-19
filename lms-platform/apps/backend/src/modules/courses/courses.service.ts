@@ -19,6 +19,7 @@ import { renderBlockItems, wrapLessonContent, ImportPlan, stripHtmlExcerpt } fro
 import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
 import { CurrencyService } from "../currency/currency.service";
+import { MailService } from "../mail/mail.service";
 
 const CERT_LOCALIZED_FIELDS = [
   "title", "description", "long_description", "learning_outcomes", "target_audience", "skills",
@@ -36,6 +37,7 @@ export class CoursesService {
     private notificationsService: NotificationsService,
     private translationsService: TranslationsService,
     private currencyService: CurrencyService,
+    private mail: MailService,
   ) {}
 
   private async attachResolvedPrice<T extends { price: any; regional_prices?: any }>(row: T, currency?: string) {
@@ -1018,7 +1020,11 @@ export class CoursesService {
           JSON.stringify({ link_grace_minutes: Number(link_grace_minutes) }), certId,
         );
       }
-      this.translationsService.translateToAllEnabledLocales("certification", updated);
+      // Featured / status / settings-only saves leave the English text
+      // unchanged, so skip re-translating.
+      if (this.translationsService.changesTranslatableFields("certification", rest)) {
+        this.translationsService.translateToAllEnabledLocales("certification", updated);
+      }
       return updated;
     } catch (e: any) {
       throw new InternalServerErrorException(e?.message ?? "Unknown error updating certification");
@@ -1068,22 +1074,48 @@ export class CoursesService {
   }
 
   async assignInstructor(certId: string, instructorUserId: string, isLead: boolean) {
-    const user = await this.prisma.user.findUnique({ where: { id: instructorUserId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: instructorUserId },
+      include: { profile: { select: { first_name: true } } },
+    });
     if (!user) throw new NotFoundException("User not found");
     if (user.role !== "professor" && user.role !== "admin" && user.role !== "super_admin") {
       throw new BadRequestException("User must be a professor or admin");
     }
-    return this.prisma.courseInstructor.upsert({
+    const result = await this.prisma.courseInstructor.upsert({
       where: { certification_id_user_id: { certification_id: certId, user_id: instructorUserId } },
       create: { certification_id: certId, user_id: instructorUserId, is_lead: isLead },
       update: { is_lead: isLead },
     });
+
+    const cert = await this.prisma.certification.findUnique({ where: { id: certId }, select: { title: true } });
+    this.mail.sendInstructorAssigned({
+      to: user.email, firstName: user.profile?.first_name ?? "there",
+      courseTitle: cert?.title ?? "a certification", isLead,
+    }).catch(() => {});
+
+    return result;
   }
 
   async removeInstructor(certId: string, instructorUserId: string) {
+    // Fetched before deleting — the join (and the row itself) won't exist
+    // to re-query afterward.
+    const user = await this.prisma.user.findUnique({
+      where: { id: instructorUserId },
+      select: { email: true, profile: { select: { first_name: true } } },
+    });
+    const cert = await this.prisma.certification.findUnique({ where: { id: certId }, select: { title: true } });
+
     await this.prisma.courseInstructor.delete({
       where: { certification_id_user_id: { certification_id: certId, user_id: instructorUserId } },
     });
+
+    if (user) {
+      this.mail.sendInstructorRemoved({
+        to: user.email, firstName: user.profile?.first_name ?? "there", courseTitle: cert?.title ?? "a certification",
+      }).catch(() => {});
+    }
+
     return { message: "Instructor removed" };
   }
 

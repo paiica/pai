@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Patch, Delete, Param, Body, UseGuards, ParseUUIDPipe, Query, ParseIntPipe } from "@nestjs/common";
+import { Controller, Get, Post, Put, Patch, Delete, Param, Body, UseGuards, ParseUUIDPipe, Query, ParseIntPipe, BadRequestException, ForbiddenException } from "@nestjs/common";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { CertificatesService } from "./certificates.service";
@@ -7,6 +7,8 @@ import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
+import { AdminPermissionGuard } from "../../common/guards/admin-permission.guard";
+import { RequireAdminPermission } from "../../common/decorators/admin-permission.decorator";
 
 @ApiTags("Certificates")
 @Controller("certificates")
@@ -111,12 +113,114 @@ export class CertificatesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.admin, Role.super_admin)
   @Post("issue/:enrollmentId")
-  @ApiOperation({ summary: "Issue certificate for completed enrollment (admin)" })
-  issue(
+  @ApiOperation({ summary: "Issue certificate for an eligible enrollment, or force-issue (super_admin only) bypassing the eligibility engine (admin)" })
+  async issue(
     @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
-    @Body("exam_score") examScore: number,
+    @Body() body: { exam_score?: number; force?: boolean; reason?: string },
+    @CurrentUser("id") adminUserId: string,
+    @CurrentUser("role") role: string,
   ) {
-    return this.certificatesService.issue(enrollmentId, examScore);
+    if (body?.force) {
+      if (role !== Role.super_admin) throw new ForbiddenException("Only a super admin can force-issue a certificate");
+      return this.certificatesService.forceIssue(enrollmentId, adminUserId, body.reason ?? "");
+    }
+    const certificate = await this.certificatesService.tryAutoIssue(enrollmentId, body?.exam_score ?? undefined);
+    if (!certificate) {
+      const eligibility = await this.certificatesService.getEligibility(enrollmentId);
+      throw new BadRequestException(eligibility.blocking_reasons[0] ?? "This enrollment is not yet eligible for a certificate");
+    }
+    return certificate;
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @Get(":enrollmentId/eligibility")
+  @ApiOperation({ summary: "Get this enrollment's certification eligibility breakdown (admin)" })
+  getEligibilityAdmin(@Param("enrollmentId", ParseUUIDPipe) enrollmentId: string) {
+    return this.certificatesService.getEligibility(enrollmentId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Get(":enrollmentId/my-eligibility")
+  @ApiOperation({ summary: "Get my own enrollment's certification eligibility breakdown" })
+  async getEligibilityMine(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    const enrollment = await this.certificatesService.assertOwnEnrollment(enrollmentId, userId);
+    return this.certificatesService.getEligibility(enrollment.id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("certification_exemptions")
+  @Put(":enrollmentId/exam-exemption")
+  @ApiOperation({ summary: "Grant a direct exam exemption for this enrollment (admin, requires certification_exemptions permission)" })
+  grantExamExemption(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Body("reason") reason: string,
+    @CurrentUser("id") adminUserId: string,
+  ) {
+    return this.certificatesService.grantExamExemption(enrollmentId, adminUserId, reason);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("certification_exemptions")
+  @Delete(":enrollmentId/exam-exemption")
+  @ApiOperation({ summary: "Revoke this enrollment's exam exemption (admin, requires certification_exemptions permission)" })
+  revokeExamExemption(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Body("reason") reason: string | undefined,
+    @CurrentUser("id") adminUserId: string,
+  ) {
+    return this.certificatesService.revokeExamExemption(enrollmentId, adminUserId, reason);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("certification_exemptions")
+  @Put(":enrollmentId/fee-waiver")
+  @ApiOperation({ summary: "Waive this enrollment's certification fee (admin, requires certification_exemptions permission)" })
+  waiveFee(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Body("reason") reason: string,
+    @CurrentUser("id") adminUserId: string,
+  ) {
+    return this.certificatesService.waiveFee(enrollmentId, adminUserId, reason);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("certification_exemptions")
+  @Delete(":enrollmentId/fee-waiver")
+  @ApiOperation({ summary: "Remove this enrollment's certification fee waiver (admin, requires certification_exemptions permission)" })
+  unwaiveFee(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Body("reason") reason: string | undefined,
+    @CurrentUser("id") adminUserId: string,
+  ) {
+    return this.certificatesService.unwaiveFee(enrollmentId, adminUserId, reason);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("certification_exemptions")
+  @Patch(":enrollmentId/mark-paid")
+  @ApiOperation({ summary: "Manually mark this enrollment's certification fee as paid (admin, requires certification_exemptions permission)" })
+  markCertificationPaid(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Body("reason") reason: string | undefined,
+    @CurrentUser("id") adminUserId: string,
+  ) {
+    return this.certificatesService.markCertificationPaid(enrollmentId, adminUserId, reason);
   }
 
   @ApiBearerAuth()
@@ -155,8 +259,8 @@ export class CertificatesController {
   @Roles(Role.admin, Role.super_admin)
   @Patch("revoke/:certificateId")
   @ApiOperation({ summary: "Revoke an issued certificate (admin)" })
-  revoke(@Param("certificateId", ParseUUIDPipe) certificateId: string) {
-    return this.certificatesService.revoke(certificateId);
+  revoke(@CurrentUser("id") actorUserId: string, @Param("certificateId", ParseUUIDPipe) certificateId: string) {
+    return this.certificatesService.revoke(certificateId, actorUserId);
   }
 
   @ApiBearerAuth()

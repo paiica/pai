@@ -15,8 +15,8 @@ export class AuditLogController {
   constructor(private service: AuditLogService) {}
 
   @Get()
-  @ApiOperation({ summary: "Admin: browse the audit log, optionally filtered by entity/action" })
-  list(@Query() query: { entityType?: string; entityId?: string; action?: string; page?: string; limit?: string }) {
+  @ApiOperation({ summary: "Admin: browse the audit log, optionally filtered by entity/action, or by userId for everything concerning one user" })
+  list(@Query() query: { entityType?: string; entityId?: string; action?: string; userId?: string; page?: string; limit?: string }) {
     return this.service.adminList(query);
   }
 }

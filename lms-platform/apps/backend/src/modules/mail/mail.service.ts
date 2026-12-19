@@ -654,6 +654,362 @@ export class MailService {
     return this.send({ to: opts.to, subject: resolvedSubject, html });
   }
 
+  // ─── Certification exemptions & fee waivers ──────────────────────────────────
+
+  async sendExamExemptionGranted(opts: { to: string; firstName: string; certTitle: string; certAcronym: string; reason: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_exemption_granted");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, certAcronym: opts.certAcronym, reason: opts.reason })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "You're exempt from the exam", tone: "success",
+          message: `you've been exempted from the examination requirement for <strong>${opts.certTitle}</strong>.`,
+          details: [{ label: "Reason", value: opts.reason }],
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Exam exemption granted — ${opts.certAcronym}`, html });
+  }
+
+  async sendExamExemptionRevoked(opts: { to: string; firstName: string; certTitle: string; certAcronym: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_exemption_revoked");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, certAcronym: opts.certAcronym })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Exam exemption update", tone: "warning",
+          message: `your previous exam exemption for <strong>${opts.certTitle}</strong> has been revoked. You'll need to pass the examination to complete this certification.`,
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Exam exemption update — ${opts.certAcronym}`, html });
+  }
+
+  async sendCertificationFeeWaived(opts: { to: string; firstName: string; certTitle: string; certAcronym: string; reason: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("certification_fee_waived");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, certAcronym: opts.certAcronym, reason: opts.reason })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your certification fee has been waived", tone: "success",
+          message: `your certification fee for <strong>${opts.certTitle}</strong> has been waived — no payment is required.`,
+          details: [{ label: "Reason", value: opts.reason }],
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Certification fee waived — ${opts.certAcronym}`, html });
+  }
+
+  async sendCertificationFeeWaiverRemoved(opts: { to: string; firstName: string; certTitle: string; certAcronym: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("certification_fee_waiver_removed");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, certAcronym: opts.certAcronym })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Certification fee waiver update", tone: "warning",
+          message: `the fee waiver previously applied to your <strong>${opts.certTitle}</strong> certification has been removed. The certification fee is now required before your certificate can be issued.`,
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Certification fee waiver update — ${opts.certAcronym}`, html });
+  }
+
+  async sendCertificationPaymentMarkedPaid(opts: { to: string; firstName: string; certTitle: string; certAcronym: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("certification_payment_marked_paid");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, certAcronym: opts.certAcronym })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Payment confirmed", tone: "success",
+          message: `your certification fee for <strong>${opts.certTitle}</strong> has been recorded as paid.`,
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Payment confirmed — ${opts.certAcronym}`, html });
+  }
+
+  // ─── Account lifecycle ─────────────────────────────────────────────────────────
+
+  async sendAccountDeactivated(opts: { to: string; firstName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("account_deactivated");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your account has been disabled", tone: "danger",
+          message: `an administrator has disabled your PAII account. You won't be able to sign in until it's re-enabled. If you believe this is a mistake, contact support.`,
+          ctaLabel: "Contact Support", ctaLink: "https://paii.ca/contact",
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your PAII account has been disabled", html });
+  }
+
+  async sendAccountReactivated(opts: { to: string; firstName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("account_reactivated");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your account is active again", tone: "success",
+          message: `your PAII account has been re-enabled. You can sign back in whenever you're ready.`,
+          ctaLabel: "Sign In", ctaLink: `${this.frontendUrl}/login`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your PAII account has been re-enabled", html });
+  }
+
+  async sendRoleChanged(opts: { to: string; firstName: string; roleLabel: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("role_changed");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, roleLabel: opts.roleLabel })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your account role has changed", tone: "neutral",
+          message: `your PAII account role has been updated to <strong>${opts.roleLabel}</strong>.`,
+          ctaLabel: "Sign In", ctaLink: `${this.frontendUrl}/login`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your PAII account role has changed", html });
+  }
+
+  // ─── Course & instructor notifications ─────────────────────────────────────────
+
+  async sendCourseWaiverGranted(opts: { to: string; firstName: string; courseTitle: string; certTitle: string; reason?: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("course_waiver_granted");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, courseTitle: opts.courseTitle, certTitle: opts.certTitle, reason: opts.reason ?? "" })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "A required course has been waived", tone: "success",
+          message: `you no longer need to complete <strong>${opts.courseTitle}</strong> as a prerequisite for your <strong>${opts.certTitle}</strong> exam.`,
+          details: opts.reason ? [{ label: "Reason", value: opts.reason }] : undefined,
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "A required course has been waived for you", html });
+  }
+
+  // Internal ops notification, not professor-facing — same fixed-format
+  // convention as sendInstitutionApplicationAdminNotification: no site-settings
+  // template override, no admin-editable entry, always goes to whichever
+  // inbox is configured for course-review notifications.
+  async sendCourseSubmittedForReviewNotification(opts: { to: string; courseTitle: string; professorName: string }) {
+    const html = await this.wrapper(`
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">New Course Submitted for Review</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#64748b;line-height:1.6"><strong>${opts.professorName}</strong> submitted <strong>${opts.courseTitle}</strong> for approval.</p>
+      <p style="margin:24px 0 0;font-size:13px;color:#64748b;line-height:1.6">Review it in the admin dashboard under Courses.</p>
+    `);
+    return this.send({ to: opts.to, subject: `New course submitted for review: ${opts.courseTitle}`, html });
+  }
+
+  async sendInstructorAssigned(opts: { to: string; firstName: string; courseTitle: string; isLead: boolean }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("instructor_assigned");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, courseTitle: opts.courseTitle, role: opts.isLead ? "Lead Instructor" : "Instructor" })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "You've been assigned to a course", tone: "success",
+          message: `you've been assigned as ${opts.isLead ? "<strong>Lead Instructor</strong>" : "an <strong>Instructor</strong>"} on <strong>${opts.courseTitle}</strong>.`,
+          ctaLabel: "Go to Dashboard", ctaLink: `${this.professorUrl}/courses`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `You've been assigned to ${opts.courseTitle}`, html });
+  }
+
+  async sendInstructorRemoved(opts: { to: string; firstName: string; courseTitle: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("instructor_removed");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, courseTitle: opts.courseTitle })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Instructor assignment update", tone: "neutral",
+          message: `you've been removed as an instructor from <strong>${opts.courseTitle}</strong>.`,
+          ctaLabel: "Go to Dashboard", ctaLink: `${this.professorUrl}/courses`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Instructor update — ${opts.courseTitle}`, html });
+  }
+
+  // ─── Organizations & institutions ──────────────────────────────────────────────
+
+  async sendOrganizationAdminWelcome(opts: { to: string; firstName: string; orgName: string; portalUrl: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("organization_admin_welcome");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, orgName: opts.orgName, link: opts.portalUrl })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII organization account is ready", tone: "success",
+          message: `your organization, <strong>${opts.orgName}</strong>, has been set up on PAII. A separate email with password setup instructions is on its way — once that's done, you can manage your team from the organization portal.`,
+          ctaLabel: "Go to Org Portal", ctaLink: opts.portalUrl,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your PAII organization account is ready", html });
+  }
+
+  async sendInstitutionMembershipRevoked(opts: { to: string; firstName: string; institutionName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_membership_revoked");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your institution access has changed", tone: "warning",
+          message: `your membership with <strong>${opts.institutionName}</strong> has been removed, and any Access Pass benefits tied to it no longer apply. Courses and certifications you've already paid for individually are unaffected.`,
+          ctaLabel: "Contact Support", ctaLink: "https://paii.ca/contact",
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your institution access has changed", html });
+  }
+
+  async sendInstitutionCompletionRejected(opts: { to: string; firstName: string; certTitle: string; certAcronym: string; reason?: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_completion_rejected");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, certAcronym: opts.certAcronym, reason: opts.reason ?? "No reason provided." })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Update on your completion review", tone: "warning",
+          message: `PAII reviewed your institution's confirmation of your completion of <strong>${opts.certTitle}</strong> and sent it back for revision.`,
+          details: opts.reason ? [{ label: "Reason", value: opts.reason }] : undefined,
+          ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Update on your ${opts.certAcronym} completion review`, html });
+  }
+
+  async sendInstitutionSeatActivated(opts: { to: string; firstName: string; institutionName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("institution_seat_activated");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, institutionName: opts.institutionName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII access is now active", tone: "success",
+          message: `your Access Pass seat through <strong>${opts.institutionName}</strong> is now active — you have free access to PAII's own course catalog.`,
+          ctaLabel: "Start Learning", ctaLink: `${this.frontendUrl}/dashboard`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your PAII access is now active", html });
+  }
+
+  // ─── Affiliates ─────────────────────────────────────────────────────────────────
+
+  async sendAffiliateCommissionEarned(opts: { to: string; firstName: string; amount: number; currency?: string; itemName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("affiliate_commission_earned");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const formattedAmount = new Intl.NumberFormat("en-US", { style: "currency", currency: (opts.currency ?? "usd").toUpperCase() }).format(opts.amount);
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, amount: formattedAmount, itemName: opts.itemName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "You just earned a commission!", tone: "success",
+          message: `someone used your referral to purchase <strong>${opts.itemName}</strong> — nice work.`,
+          details: [{ label: "Commission Earned", value: formattedAmount }],
+          ctaLabel: "View My Commissions", ctaLink: `${this.frontendUrl}/affiliate`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "You just earned a commission!", html });
+  }
+
+  async sendAffiliateCommissionPaid(opts: { to: string; firstName: string; amount: number; currency?: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("affiliate_commission_paid");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const formattedAmount = new Intl.NumberFormat("en-US", { style: "currency", currency: (opts.currency ?? "usd").toUpperCase() }).format(opts.amount);
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, amount: formattedAmount })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your commission payout is on its way", tone: "success",
+          message: `your commission payout has been processed.`,
+          details: [{ label: "Amount Paid", value: formattedAmount }],
+          ctaLabel: "View My Commissions", ctaLink: `${this.frontendUrl}/affiliate`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your commission payout is on its way", html });
+  }
+
+  async sendAffiliateNewLead(opts: { to: string; firstName: string; leadName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("affiliate_new_lead");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, leadName: opts.leadName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "You have a new lead", tone: "neutral",
+          message: `<strong>${opts.leadName}</strong> just signed up using your referral link.`,
+          ctaLabel: "View My Leads", ctaLink: `${this.frontendUrl}/affiliate`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "You have a new referral lead", html });
+  }
+
+  // ─── Lab sandbox access ─────────────────────────────────────────────────────────
+
+  async sendLabSandboxActivated(opts: { to: string; firstName: string; expiresAt: Date }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("lab_sandbox_activated");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const expiresAtStr = opts.expiresAt.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, expiresAt: expiresAtStr })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your Cloud Sandbox access is active", tone: "success",
+          message: `you now have full access to the PAII Cloud Sandbox — a live coding environment for your hands-on lab exercises.`,
+          details: [{ label: "Renews/Expires", value: expiresAtStr }],
+          ctaLabel: "Open the Sandbox", ctaLink: `${this.frontendUrl}/labs/playground`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your Cloud Sandbox access is active", html });
+  }
+
+  async sendLabSandboxExpiringSoon(opts: { to: string; firstName: string; expiresAt: Date }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("lab_sandbox_expiring");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const expiresAtStr = opts.expiresAt.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, expiresAt: expiresAtStr })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your Cloud Sandbox access expires soon", tone: "warning",
+          message: `your Cloud Sandbox subscription is set to renew or expire soon. Make sure your payment method is up to date to avoid losing access.`,
+          details: [{ label: "Expires", value: expiresAtStr }],
+          ctaLabel: "Manage Subscription", ctaLink: `${this.frontendUrl}/labs/playground`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your Cloud Sandbox access expires soon", html });
+  }
+
+  async sendLabSandboxCancelled(opts: { to: string; firstName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("lab_sandbox_cancelled");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your Cloud Sandbox subscription has ended", tone: "neutral",
+          message: `your Cloud Sandbox subscription has been cancelled and access has ended. You can resubscribe anytime.`,
+          ctaLabel: "Resubscribe", ctaLink: `${this.frontendUrl}/labs/playground`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? "Your Cloud Sandbox subscription has ended", html });
+  }
+
+  // ─── Exam sessions (admin-managed) ──────────────────────────────────────────────
+
+  async sendExamSessionCancelled(opts: { to: string; firstName: string; certTitle: string; scheduledAt: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_session_cancelled");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, scheduledAt: opts.scheduledAt })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your exam session was cancelled", tone: "danger",
+          message: `your booked exam session for <strong>${opts.certTitle}</strong> has been cancelled by PAII. You'll need to book a new session — sorry for the inconvenience.`,
+          details: [{ label: "Original Date", value: opts.scheduledAt }],
+          ctaLabel: "Rebook My Exam", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your exam session was cancelled — ${opts.certTitle}`, html });
+  }
+
+  async sendExamSessionRescheduled(opts: { to: string; firstName: string; certTitle: string; oldDate: string; newDate: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_session_rescheduled");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle, oldDate: opts.oldDate, newDate: opts.newDate })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your exam session was rescheduled", tone: "warning",
+          message: `your booked exam session for <strong>${opts.certTitle}</strong> has been moved to a new date/time.`,
+          details: [{ label: "Previous Date", value: opts.oldDate }, { label: "New Date", value: opts.newDate }],
+          ctaLabel: "View My Booking", ctaLink: `${this.frontendUrl}/certificates`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your exam session was rescheduled — ${opts.certTitle}`, html });
+  }
+
+  // ─── Programs ───────────────────────────────────────────────────────────────────
+
+  async sendProgramCertificateIssued(opts: { to: string; firstName: string; programTitle: string; certNumber: string; verificationUrl: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("program_certificate_issued");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, programTitle: opts.programTitle, certNumber: opts.certNumber, verificationUrl: opts.verificationUrl })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Congratulations on completing your program!", tone: "success",
+          message: `you've successfully completed <strong>${opts.programTitle}</strong> and earned your program certificate.`,
+          details: [{ label: "Certificate No.", value: opts.certNumber }],
+          ctaLabel: "View My Certificate", ctaLink: opts.verificationUrl,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Congratulations — you've completed ${opts.programTitle}!`, html });
+  }
+
   // ─── Per-template test send (admin) ───────────────────────────────────────────
 
   async sendTemplateTest(key: string, to: string): Promise<{ sent: boolean; reason?: string }> {
@@ -716,6 +1072,54 @@ export class MailService {
         return this.sendEventRegistrationConfirmed({ to, name: "John", eventTitle: "The Future of AI in the Workplace", eventDate: sampleDate, location: "Online", meetingLink: "https://meet.example.com/event", amountPaid: 49, currency: "usd", receiptUrl: "https://pay.stripe.com/receipts/sample" });
       case "event_announcement":
         return this.sendEventAnnouncement({ to, firstName: "John", eventTitle: "The Future of AI in the Workplace", eventDate: sampleDate, eventSummary: "A live session on where AI is headed and how professionals can prepare.", registerUrl: "https://paii.ca/events/future-of-ai" });
+      case "exam_exemption_granted":
+        return this.sendExamExemptionGranted({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "Approved via corporate training partnership" });
+      case "exam_exemption_revoked":
+        return this.sendExamExemptionRevoked({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym });
+      case "certification_fee_waived":
+        return this.sendCertificationFeeWaived({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "Scholarship recipient" });
+      case "certification_fee_waiver_removed":
+        return this.sendCertificationFeeWaiverRemoved({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym });
+      case "certification_payment_marked_paid":
+        return this.sendCertificationPaymentMarkedPaid({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym });
+      case "account_deactivated":
+        return this.sendAccountDeactivated({ to, firstName: "John" });
+      case "account_reactivated":
+        return this.sendAccountReactivated({ to, firstName: "John" });
+      case "role_changed":
+        return this.sendRoleChanged({ to, firstName: "John", roleLabel: "Admin" });
+      case "course_waiver_granted":
+        return this.sendCourseWaiverGranted({ to, firstName: "John", courseTitle: "AI Ethics Fundamentals", certTitle: sampleCert.certTitle, reason: "Equivalent prior coursework" });
+      case "instructor_assigned":
+        return this.sendInstructorAssigned({ to, firstName: "John", courseTitle: "AI Ethics Fundamentals", isLead: true });
+      case "instructor_removed":
+        return this.sendInstructorRemoved({ to, firstName: "John", courseTitle: "AI Ethics Fundamentals" });
+      case "organization_admin_welcome":
+        return this.sendOrganizationAdminWelcome({ to, firstName: "John", orgName: "Acme Corporation", portalUrl: "https://org.paii.ca" });
+      case "institution_membership_revoked":
+        return this.sendInstitutionMembershipRevoked({ to, firstName: "John", institutionName: "University of Niagara Falls Canada" });
+      case "institution_completion_rejected":
+        return this.sendInstitutionCompletionRejected({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "Missing final project submission" });
+      case "institution_seat_activated":
+        return this.sendInstitutionSeatActivated({ to, firstName: "John", institutionName: "University of Niagara Falls Canada" });
+      case "affiliate_commission_earned":
+        return this.sendAffiliateCommissionEarned({ to, firstName: "John", amount: 59.8, currency: "usd", itemName: sampleCert.certTitle });
+      case "affiliate_commission_paid":
+        return this.sendAffiliateCommissionPaid({ to, firstName: "John", amount: 312.4, currency: "usd" });
+      case "affiliate_new_lead":
+        return this.sendAffiliateNewLead({ to, firstName: "John", leadName: "Priya Natarajan" });
+      case "lab_sandbox_activated":
+        return this.sendLabSandboxActivated({ to, firstName: "John", expiresAt: sampleExpiry });
+      case "lab_sandbox_expiring":
+        return this.sendLabSandboxExpiringSoon({ to, firstName: "John", expiresAt: sampleExpiry });
+      case "lab_sandbox_cancelled":
+        return this.sendLabSandboxCancelled({ to, firstName: "John" });
+      case "exam_session_cancelled":
+        return this.sendExamSessionCancelled({ to, firstName: "John", certTitle: sampleCert.certTitle, scheduledAt: sampleDate });
+      case "exam_session_rescheduled":
+        return this.sendExamSessionRescheduled({ to, firstName: "John", certTitle: sampleCert.certTitle, oldDate: sampleDate, newDate: "Wednesday, Feb 5 2026 at 2:00 PM EST" });
+      case "program_certificate_issued":
+        return this.sendProgramCertificateIssued({ to, firstName: "John", programTitle: "AI Leadership Program", certNumber: "PGM-ABCD1234", verificationUrl: "https://paii.ca/verify?id=PGM-ABCD1234" });
       default:
         return { sent: false, reason: `Unknown template: ${key}` };
     }
@@ -878,6 +1282,150 @@ export class MailService {
         variables: ["{{firstName}}", "{{eventTitle}}", "{{eventDate}}", "{{eventSummary}}", "{{registerUrl}}"],
         defaultBody: this.eventAnnouncementBody({ firstName: "John", eventTitle: "The Future of AI in the Workplace", eventDate: sampleDate, eventSummary: "A live session on where AI is headed and how professionals can prepare.", registerUrl: "https://paii.ca/events/future-of-ai" }),
       },
+      {
+        key: "exam_exemption_granted", name: "Exam Exemption Granted",
+        defaultSubject: "Exam exemption granted — {{certAcronym}}",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "You're exempt from the exam", tone: "success", message: `you've been exempted from the examination requirement for <strong>${sampleCert.certTitle}</strong>.`, details: [{ label: "Reason", value: "Approved via corporate training partnership" }], ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "exam_exemption_revoked", name: "Exam Exemption Revoked",
+        defaultSubject: "Exam exemption update — {{certAcronym}}",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Exam exemption update", tone: "warning", message: `your previous exam exemption for <strong>${sampleCert.certTitle}</strong> has been revoked. You'll need to pass the examination to complete this certification.`, ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "certification_fee_waived", name: "Certification Fee Waived",
+        defaultSubject: "Certification fee waived — {{certAcronym}}",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your certification fee has been waived", tone: "success", message: `your certification fee for <strong>${sampleCert.certTitle}</strong> has been waived — no payment is required.`, details: [{ label: "Reason", value: "Scholarship recipient" }], ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "certification_fee_waiver_removed", name: "Certification Fee Waiver Removed",
+        defaultSubject: "Certification fee waiver update — {{certAcronym}}",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Certification fee waiver update", tone: "warning", message: `the fee waiver previously applied to your <strong>${sampleCert.certTitle}</strong> certification has been removed. The certification fee is now required before your certificate can be issued.`, ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "certification_payment_marked_paid", name: "Certification Payment Marked Paid",
+        defaultSubject: "Payment confirmed — {{certAcronym}}",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Payment confirmed", tone: "success", message: `your certification fee for <strong>${sampleCert.certTitle}</strong> has been recorded as paid.`, ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "account_deactivated", name: "Account Deactivated",
+        defaultSubject: "Your PAII account has been disabled",
+        variables: ["{{firstName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your account has been disabled", tone: "danger", message: "an administrator has disabled your PAII account. You won't be able to sign in until it's re-enabled. If you believe this is a mistake, contact support.", ctaLabel: "Contact Support", ctaLink: "https://paii.ca/contact" }),
+      },
+      {
+        key: "account_reactivated", name: "Account Reactivated",
+        defaultSubject: "Your PAII account has been re-enabled",
+        variables: ["{{firstName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your account is active again", tone: "success", message: "your PAII account has been re-enabled. You can sign back in whenever you're ready.", ctaLabel: "Sign In", ctaLink: `${this.frontendUrl}/login` }),
+      },
+      {
+        key: "role_changed", name: "Account Role Changed",
+        defaultSubject: "Your PAII account role has changed",
+        variables: ["{{firstName}}", "{{roleLabel}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your account role has changed", tone: "neutral", message: "your PAII account role has been updated to <strong>Admin</strong>.", ctaLabel: "Sign In", ctaLink: `${this.frontendUrl}/login` }),
+      },
+      {
+        key: "course_waiver_granted", name: "Required Course Waived",
+        defaultSubject: "A required course has been waived for you",
+        variables: ["{{firstName}}", "{{courseTitle}}", "{{certTitle}}", "{{reason}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "A required course has been waived", tone: "success", message: `you no longer need to complete <strong>AI Ethics Fundamentals</strong> as a prerequisite for your <strong>${sampleCert.certTitle}</strong> exam.`, details: [{ label: "Reason", value: "Equivalent prior coursework" }], ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "instructor_assigned", name: "Instructor Assigned",
+        defaultSubject: "You've been assigned to a course",
+        variables: ["{{firstName}}", "{{courseTitle}}", "{{role}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "You've been assigned to a course", tone: "success", message: "you've been assigned as <strong>Lead Instructor</strong> on <strong>AI Ethics Fundamentals</strong>.", ctaLabel: "Go to Dashboard", ctaLink: `${this.professorUrl}/courses` }),
+      },
+      {
+        key: "instructor_removed", name: "Instructor Removed",
+        defaultSubject: "Instructor update",
+        variables: ["{{firstName}}", "{{courseTitle}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Instructor assignment update", tone: "neutral", message: "you've been removed as an instructor from <strong>AI Ethics Fundamentals</strong>.", ctaLabel: "Go to Dashboard", ctaLink: `${this.professorUrl}/courses` }),
+      },
+      {
+        key: "organization_admin_welcome", name: "Organization Admin Welcome",
+        defaultSubject: "Your PAII organization account is ready",
+        variables: ["{{firstName}}", "{{orgName}}", "{{link}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII organization account is ready", tone: "success", message: "your organization, <strong>Acme Corporation</strong>, has been set up on PAII. A separate email with password setup instructions is on its way — once that's done, you can manage your team from the organization portal.", ctaLabel: "Go to Org Portal", ctaLink: "https://org.paii.ca" }),
+      },
+      {
+        key: "institution_membership_revoked", name: "Institution Membership Revoked",
+        defaultSubject: "Your institution access has changed",
+        variables: ["{{firstName}}", "{{institutionName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your institution access has changed", tone: "warning", message: "your membership with <strong>University of Niagara Falls Canada</strong> has been removed, and any Access Pass benefits tied to it no longer apply. Courses and certifications you've already paid for individually are unaffected.", ctaLabel: "Contact Support", ctaLink: "https://paii.ca/contact" }),
+      },
+      {
+        key: "institution_completion_rejected", name: "Institution Completion Rejected",
+        defaultSubject: "Update on your completion review",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{reason}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Update on your completion review", tone: "warning", message: `PAII reviewed your institution's confirmation of your completion of <strong>${sampleCert.certTitle}</strong> and sent it back for revision.`, details: [{ label: "Reason", value: "Missing final project submission" }], ctaLabel: "View My Progress", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "institution_seat_activated", name: "Institution Seat Activated",
+        defaultSubject: "Your PAII access is now active",
+        variables: ["{{firstName}}", "{{institutionName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII access is now active", tone: "success", message: "your Access Pass seat through <strong>University of Niagara Falls Canada</strong> is now active — you have free access to PAII's own course catalog.", ctaLabel: "Start Learning", ctaLink: `${this.frontendUrl}/dashboard` }),
+      },
+      {
+        key: "affiliate_commission_earned", name: "Affiliate Commission Earned",
+        defaultSubject: "You just earned a commission!",
+        variables: ["{{firstName}}", "{{amount}}", "{{itemName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "You just earned a commission!", tone: "success", message: `someone used your referral to purchase <strong>${sampleCert.certTitle}</strong> — nice work.`, details: [{ label: "Commission Earned", value: "$59.80" }], ctaLabel: "View My Commissions", ctaLink: `${this.frontendUrl}/affiliate` }),
+      },
+      {
+        key: "affiliate_commission_paid", name: "Affiliate Commission Paid",
+        defaultSubject: "Your commission payout is on its way",
+        variables: ["{{firstName}}", "{{amount}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your commission payout is on its way", tone: "success", message: "your commission payout has been processed.", details: [{ label: "Amount Paid", value: "$312.40" }], ctaLabel: "View My Commissions", ctaLink: `${this.frontendUrl}/affiliate` }),
+      },
+      {
+        key: "affiliate_new_lead", name: "Affiliate New Lead",
+        defaultSubject: "You have a new referral lead",
+        variables: ["{{firstName}}", "{{leadName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "You have a new lead", tone: "neutral", message: "<strong>Priya Natarajan</strong> just signed up using your referral link.", ctaLabel: "View My Leads", ctaLink: `${this.frontendUrl}/affiliate` }),
+      },
+      {
+        key: "lab_sandbox_activated", name: "Lab Sandbox Activated",
+        defaultSubject: "Your Cloud Sandbox access is active",
+        variables: ["{{firstName}}", "{{expiresAt}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your Cloud Sandbox access is active", tone: "success", message: "you now have full access to the PAII Cloud Sandbox — a live coding environment for your hands-on lab exercises.", details: [{ label: "Renews/Expires", value: sampleExpiry.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }) }], ctaLabel: "Open the Sandbox", ctaLink: `${this.frontendUrl}/labs/playground` }),
+      },
+      {
+        key: "lab_sandbox_expiring", name: "Lab Sandbox Expiring Soon",
+        defaultSubject: "Your Cloud Sandbox access expires soon",
+        variables: ["{{firstName}}", "{{expiresAt}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your Cloud Sandbox access expires soon", tone: "warning", message: "your Cloud Sandbox subscription is set to renew or expire soon. Make sure your payment method is up to date to avoid losing access.", details: [{ label: "Expires", value: sampleExpiry.toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" }) }], ctaLabel: "Manage Subscription", ctaLink: `${this.frontendUrl}/labs/playground` }),
+      },
+      {
+        key: "lab_sandbox_cancelled", name: "Lab Sandbox Cancelled",
+        defaultSubject: "Your Cloud Sandbox subscription has ended",
+        variables: ["{{firstName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your Cloud Sandbox subscription has ended", tone: "neutral", message: "your Cloud Sandbox subscription has been cancelled and access has ended. You can resubscribe anytime.", ctaLabel: "Resubscribe", ctaLink: `${this.frontendUrl}/labs/playground` }),
+      },
+      {
+        key: "exam_session_cancelled", name: "Exam Session Cancelled",
+        defaultSubject: "Your exam session was cancelled",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{scheduledAt}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your exam session was cancelled", tone: "danger", message: `your booked exam session for <strong>${sampleCert.certTitle}</strong> has been cancelled by PAII. You'll need to book a new session — sorry for the inconvenience.`, details: [{ label: "Original Date", value: sampleDate }], ctaLabel: "Rebook My Exam", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "exam_session_rescheduled", name: "Exam Session Rescheduled",
+        defaultSubject: "Your exam session was rescheduled",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{oldDate}}", "{{newDate}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your exam session was rescheduled", tone: "warning", message: `your booked exam session for <strong>${sampleCert.certTitle}</strong> has been moved to a new date/time.`, details: [{ label: "Previous Date", value: sampleDate }, { label: "New Date", value: "Wednesday, Feb 5 2026 at 2:00 PM EST" }], ctaLabel: "View My Booking", ctaLink: `${this.frontendUrl}/certificates` }),
+      },
+      {
+        key: "program_certificate_issued", name: "Program Certificate Issued",
+        defaultSubject: "Congratulations — you've completed your program!",
+        variables: ["{{firstName}}", "{{programTitle}}", "{{certNumber}}", "{{verificationUrl}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Congratulations on completing your program!", tone: "success", message: "you've successfully completed <strong>AI Leadership Program</strong> and earned your program certificate.", details: [{ label: "Certificate No.", value: "PGM-ABCD1234" }], ctaLabel: "View My Certificate", ctaLink: "https://paii.ca/verify?id=PGM-ABCD1234" }),
+      },
     ];
   }
 
@@ -893,6 +1441,44 @@ export class MailService {
       <p style="margin:0 0 8px;font-size:13px;color:#94a3b8;line-height:1.6">Or copy this link into your browser:</p>
       <p style="margin:0 0 24px;font-size:12px;color:#94a3b8;word-break:break-all">${link}</p>
       <p style="margin:0;font-size:13px;color:#94a3b8">This link expires in 24 hours. If you didn't create this account, you can safely ignore this email.</p>
+    `;
+  }
+
+  // Shared body builder for the newer, simpler notification emails added
+  // together in this pass (exemptions/waivers, account lifecycle, instructor
+  // assignment, affiliates, labs, exam sessions, program certificates) —
+  // same visual language (heading + message + optional detail box + CTA) as
+  // the bespoke *Body methods above, without 24 near-duplicate functions.
+  private genericNotificationBody(opts: {
+    firstName: string; heading: string; message: string;
+    tone?: "neutral" | "success" | "warning" | "danger";
+    details?: { label: string; value: string }[];
+    ctaLabel?: string; ctaLink?: string;
+  }): string {
+    const toneStyles = {
+      neutral: { bg: "#f8fafc", border: "#e2e8f0", text: "#0f172a" },
+      success: { bg: "#f0fdf4", border: "#bbf7d0", text: "#15803d" },
+      warning: { bg: "#fffbeb", border: "#fde68a", text: "#92400e" },
+      danger:  { bg: "#fef2f2", border: "#fecaca", text: "#991b1b" },
+    } as const;
+    const t = toneStyles[opts.tone ?? "neutral"];
+    const detailsHtml = opts.details?.length
+      ? `<div style="background:${t.bg};border:1px solid ${t.border};border-radius:12px;padding:16px 20px;margin:0 0 24px">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            ${opts.details.map((d) => `<tr><td style="font-size:13px;color:#64748b;padding:4px 0">${d.label}</td><td style="font-size:13px;color:${t.text};font-weight:600;text-align:right;padding:4px 0">${d.value}</td></tr>`).join("")}
+          </table>
+        </div>`
+      : "";
+    const ctaHtml = opts.ctaLabel && opts.ctaLink
+      ? `<div style="text-align:center;margin:28px 0">
+          <a href="${opts.ctaLink}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">${opts.ctaLabel} →</a>
+        </div>`
+      : "";
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">${opts.heading}</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi ${opts.firstName}, ${opts.message}</p>
+      ${detailsHtml}
+      ${ctaHtml}
     `;
   }
 

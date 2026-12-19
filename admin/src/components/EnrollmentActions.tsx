@@ -1,11 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, XCircle, Loader2, AlertTriangle, RotateCcw, Trash2, Check } from "lucide-react";
+import useSWR from "swr";
+import { CheckCircle2, XCircle, Loader2, AlertTriangle, RotateCcw, Trash2, Check, DollarSign, ShieldAlert } from "lucide-react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { useConfirm } from "@/components/ConfirmDialog";
+
+function fetcher(url: string, token: string) {
+  return api.get<any>(url, token).then((r: any) => r.data ?? r);
+}
 
 // Mirrors the student portal's getProgress() — returns the last completed step (0–4)
 // and a variant string describing the current state. Shared by the Issued
@@ -62,15 +67,24 @@ const STEP_DEFS = [
 // (admin/certificates/page.tsx) and the Students profile page
 // (admin/students/[id]/page.tsx) so there's one implementation of these
 // mutations, not two.
-export function EnrollmentActions({ row, token, studentName, onRefresh }: {
+export function EnrollmentActions({ row, token, studentName, onRefresh, canManageExemptions = false, isSuperAdmin = false }: {
   row: any; token: string; studentName: string; onRefresh: () => void;
+  canManageExemptions?: boolean; isSuperAdmin?: boolean;
 }) {
   const [score, setScore]     = useState("");
-  const [loading, setLoading] = useState<"grant" | "fail" | "revoke" | "reactivate" | "reset" | "delete" | `step${1|2|3|4}` | null>(null);
+  const [feeWaiverReason, setFeeWaiverReason] = useState("");
+  const [forceReason, setForceReason] = useState("");
+  const [showForce, setShowForce] = useState(false);
+  const [loading, setLoading] = useState<"grant" | "fail" | "revoke" | "reactivate" | "reset" | "delete" | "waive" | "markPaid" | "force" | `step${1|2|3|4}` | null>(null);
   const confirm = useConfirm();
 
   const cert = row.certificate;
   const canAct = !cert && row.status !== "suspended" && row.status !== "completed";
+
+  const { data: eligibility, mutate: mutateEligibility } = useSWR(
+    token ? [`/certificates/${row.id}/eligibility`, token] : null,
+    ([url, t]) => fetcher(url, t),
+  );
 
   async function handleGrant() {
     const s = parseFloat(score);
@@ -84,7 +98,70 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
       toast.success("Certificate issued successfully");
       onRefresh();
     } catch (e: any) {
-      toast.error(e?.message ?? "Failed to issue certificate");
+      toast.error(e?.message ?? "Not yet eligible — see the reasons above");
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  async function handleWaiveFee() {
+    if (!canManageExemptions) return;
+    setLoading("waive");
+    try {
+      if (eligibility?.fee_waived) {
+        await api.delete(`/certificates/${row.id}/fee-waiver`, token);
+        toast.success("Fee waiver removed");
+      } else {
+        if (!feeWaiverReason.trim()) {
+          toast.error("A reason is required to waive the certification fee");
+          setLoading(null);
+          return;
+        }
+        await api.put(`/certificates/${row.id}/fee-waiver`, { reason: feeWaiverReason }, token);
+        toast.success("Certification fee waived");
+        setFeeWaiverReason("");
+      }
+      mutateEligibility();
+      onRefresh();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to update fee waiver");
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  async function handleMarkPaid() {
+    if (!canManageExemptions) return;
+    if (!(await confirm({ description: "Mark this student's certification fee as manually paid? Only do this when you have a verified payment on file.", danger: false }))) return;
+    setLoading("markPaid");
+    try {
+      await api.patch(`/certificates/${row.id}/mark-paid`, { reason: feeWaiverReason || undefined }, token);
+      toast.success("Certification payment marked as paid");
+      mutateEligibility();
+      onRefresh();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to mark payment as paid");
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  async function handleForceIssue() {
+    if (!isSuperAdmin) return;
+    if (!forceReason.trim()) {
+      toast.error("A reason is required to force-issue a certificate");
+      return;
+    }
+    if (!(await confirm({ description: "Force-issue this certificate, bypassing the normal eligibility requirements? This is logged distinctly and should only be used for genuine edge cases.", danger: true }))) return;
+    setLoading("force");
+    try {
+      await api.post(`/certificates/issue/${row.id}`, { force: true, reason: forceReason }, token);
+      toast.success("Certificate force-issued");
+      setForceReason("");
+      setShowForce(false);
+      onRefresh();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to force-issue certificate");
     } finally {
       setLoading(null);
     }
@@ -206,6 +283,83 @@ export function EnrollmentActions({ row, token, studentName, onRefresh }: {
             {loading === "fail" ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} />}
             Fail
           </button>
+        </div>
+      )}
+
+      {/* Certification fee waiver / manual payment — requires the
+          certification_exemptions permission (or super_admin) */}
+      {canAct && canManageExemptions && (
+        <div className="pt-2 border-t border-slate-200" onClick={(e) => e.stopPropagation()}>
+          <div className="flex items-center justify-between gap-3 mb-2 flex-wrap">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+              <DollarSign size={12} /> Certification Fee
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                disabled={loading === "waive"}
+                onClick={handleWaiveFee}
+                className="flex items-center gap-1 text-[11px] font-semibold text-violet-600 hover:text-violet-800 disabled:opacity-60"
+              >
+                {loading === "waive" && <Loader2 size={11} className="animate-spin" />}
+                {eligibility?.fee_waived ? "Remove Waiver" : "Waive Fee"}
+              </button>
+              {!eligibility?.fee_paid && (
+                <button
+                  disabled={loading === "markPaid"}
+                  onClick={handleMarkPaid}
+                  className="flex items-center gap-1 text-[11px] font-semibold text-navy-600 hover:text-navy-800 disabled:opacity-60"
+                >
+                  {loading === "markPaid" && <Loader2 size={11} className="animate-spin" />}
+                  Mark Paid Manually
+                </button>
+              )}
+            </div>
+          </div>
+          {!eligibility?.fee_waived && (
+            <input
+              type="text"
+              value={feeWaiverReason}
+              onChange={(e) => setFeeWaiverReason(e.target.value)}
+              placeholder="Reason (required to waive, optional to mark paid)"
+              className="w-full text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-gold-400 bg-white"
+            />
+          )}
+        </div>
+      )}
+
+      {/* Force-issue escape hatch — super_admin only, bypasses the
+          eligibility engine entirely and is logged under a distinct action */}
+      {canAct && isSuperAdmin && eligibility && !eligibility.eligible_to_issue && (
+        <div className="pt-2 border-t border-red-100" onClick={(e) => e.stopPropagation()}>
+          {!showForce ? (
+            <button
+              onClick={() => setShowForce(true)}
+              className="flex items-center gap-1.5 text-[11px] font-semibold text-red-500 hover:text-red-700"
+            >
+              <ShieldAlert size={12} /> Force Issue Certificate (bypasses eligibility)
+            </button>
+          ) : (
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={forceReason}
+                onChange={(e) => setForceReason(e.target.value)}
+                placeholder="Reason required — this is logged distinctly from a normal issuance"
+                className="w-full text-xs border border-red-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-red-300 bg-white"
+              />
+              <div className="flex gap-2">
+                <button
+                  disabled={loading === "force"}
+                  onClick={handleForceIssue}
+                  className="flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60"
+                >
+                  {loading === "force" ? <Loader2 size={12} className="animate-spin" /> : <ShieldAlert size={12} />}
+                  Confirm Force Issue
+                </button>
+                <button onClick={() => setShowForce(false)} className="text-xs text-slate-500 hover:underline">Cancel</button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

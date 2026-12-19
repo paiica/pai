@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { EmailService } from "../email/email.service";
 import { MailService } from "../mail/mail.service";
 import { CertificatesService } from "../certificates/certificates.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { toCsv } from "../../common/utils/csv";
 
 @Injectable()
@@ -17,6 +18,7 @@ export class UsersService {
     private config: ConfigService,
     private mail: MailService,
     private certificates: CertificatesService,
+    private auditLog: AuditLogService,
   ) {}
 
   async findById(id: string) {
@@ -46,7 +48,7 @@ export class UsersService {
   async adminGetStudentDetail(userId: string) {
     const base = await this.findById(userId);
 
-    const [enrollments, courseEnrollments, payments] = await Promise.all([
+    const [enrollments, courseEnrollments, payments, applications, labSandboxAccess, affiliationRows, notifications] = await Promise.all([
       this.prisma.enrollment.findMany({
         where: { user_id: userId },
         include: {
@@ -87,6 +89,35 @@ export class UsersService {
         orderBy: { enrolled_at: "desc" },
       }),
       this.prisma.payment.findMany({ where: { user_id: userId }, orderBy: { created_at: "desc" } }),
+      // Standalone list — distinct from the summary already nested under
+      // each Enrollment above, this is every Application row regardless of
+      // whether it ever resulted in an enrollment, with its uploaded
+      // documents, for the profile's own Applications tab.
+      this.prisma.application.findMany({
+        where: { user_id: userId },
+        include: {
+          certification: { select: { id: true, acronym: true, title: true } },
+          documents: true,
+        },
+        orderBy: { created_at: "desc" },
+      }),
+      this.prisma.labSandboxAccess.findUnique({ where: { user_id: userId } }),
+      // Same subquery shape as the admin students LIST query — a student's
+      // own institution/org membership, most recent, name only.
+      this.prisma.$queryRawUnsafe<any[]>(`
+        SELECT
+          (SELECT o.name FROM lms.enrollments e2
+           JOIN lms.organizations o ON o.id = e2.organization_id
+           WHERE e2.user_id = $1 AND e2.organization_id IS NOT NULL
+           ORDER BY e2.enrolled_at DESC LIMIT 1) AS organization_name,
+          (SELECT i.name FROM lms.institution_memberships im
+           JOIN lms.institutions i ON i.id = im.institution_id
+           WHERE im.user_id = $1 AND im.role = 'student' AND im.status = 'active'
+           ORDER BY im.created_at DESC LIMIT 1) AS institution_name
+      `, userId),
+      // Real in-app notifications — NOT an email-send log (PAII doesn't
+      // persist one); labeled as such wherever this is rendered.
+      this.prisma.notification.findMany({ where: { user_id: userId }, orderBy: { created_at: "desc" }, take: 100 }),
     ]);
 
     // Attach PDU-earned + eligibility to each issued certificate — same
@@ -181,12 +212,106 @@ export class UsersService {
         };
       });
 
+    const allCourseEnrollments = [...courseEnrollments, ...bundledMapped];
+
+    // Real timeline — every event is a timestamp already captured elsewhere
+    // in this same payload, just reorganized newest-first. No new tracking,
+    // and deliberately does NOT include login events, page views, or video
+    // watches, because PAII doesn't record those today (see
+    // activity_tracking_gaps below, surfaced rather than invented).
+    const timeline = this.buildActivityTimeline(enrollmentsWithRenewal, allCourseEnrollments, payments, notifications);
+    const mostRecentActivityAt = timeline[0]?.at ?? null;
+    const engagement = this.classifyEngagement(base.last_login_at, mostRecentActivityAt);
+
     return {
       ...base,
       enrollments: enrollmentsWithRenewal,
-      course_enrollments: [...courseEnrollments, ...bundledMapped],
+      course_enrollments: allCourseEnrollments,
       payments,
+      applications,
+      lab_sandbox_access: labSandboxAccess,
+      affiliation: {
+        organization_name: affiliationRows[0]?.organization_name ?? null,
+        institution_name: affiliationRows[0]?.institution_name ?? null,
+      },
+      notifications,
+      activity_timeline: timeline,
+      engagement,
+      // Explicit, not a UI afterthought — the spec this was built against
+      // asked that unavailable tracking be reported rather than implied to
+      // exist. These are genuinely absent from the schema today.
+      activity_tracking_gaps: [
+        "Individual login events (only the single most-recent login timestamp is kept)",
+        "Page views and session history",
+        "Video watch / lesson open-without-complete tracking",
+        "Sent-email history (only in-app notifications are stored)",
+        "Support tickets (the contact form sends an email with no database record)",
+      ],
     };
+  }
+
+  // Builds the Behaviour & Activity timeline purely by re-sorting timestamps
+  // that already exist on rows this method already fetched — see the
+  // comment at its call site for why this intentionally excludes anything
+  // not actually tracked.
+  private buildActivityTimeline(
+    enrollments: any[], courseEnrollments: any[], payments: any[], notifications: any[],
+  ): { at: Date; type: string; description: string; related?: string }[] {
+    const events: { at: Date; type: string; description: string; related?: string }[] = [];
+
+    for (const e of enrollments) {
+      const certTitle = e.certification?.title;
+      if (e.enrolled_at) events.push({ at: e.enrolled_at, type: "enrollment_created", description: `Enrolled in ${certTitle ?? "a certification"}`, related: certTitle });
+      if (e.completed_at) events.push({ at: e.completed_at, type: "enrollment_completed", description: `Completed ${certTitle ?? "a certification"}`, related: certTitle });
+      if (e.certificate?.issued_at) events.push({ at: e.certificate.issued_at, type: "certificate_issued", description: `Certificate issued — ${e.certificate.certificate_number}`, related: certTitle });
+      if (e.certificate?.revoked_at) events.push({ at: e.certificate.revoked_at, type: "certificate_revoked", description: `Certificate revoked — ${e.certificate.certificate_number}`, related: certTitle });
+      for (const attempt of e.exam_attempts ?? []) {
+        if (attempt.submitted_at) events.push({ at: attempt.submitted_at, type: "exam_attempt", description: `Exam attempt #${attempt.attempt_number} — ${attempt.status}`, related: certTitle });
+      }
+      for (const sub of e.assignment_submissions ?? []) {
+        if (sub.submitted_at) events.push({ at: sub.submitted_at, type: "assignment_submitted", description: `Assignment submitted — ${sub.lesson?.title ?? certTitle ?? ""}`, related: certTitle });
+      }
+    }
+
+    for (const ce of courseEnrollments) {
+      const courseTitle = ce.course?.title;
+      if (ce.enrolled_at) events.push({ at: ce.enrolled_at, type: "course_enrollment_created", description: `Enrolled in ${courseTitle ?? "a course"}`, related: courseTitle });
+      if (ce.completed_at) events.push({ at: ce.completed_at, type: "course_completed", description: `Completed ${courseTitle ?? "a course"}`, related: courseTitle });
+    }
+
+    for (const p of payments) {
+      const at = p.succeeded_at ?? p.created_at;
+      events.push({ at, type: "payment", description: `Payment ${p.status} — ${p.currency} ${p.amount}${p.description ? ` (${p.description})` : ""}` });
+      if (p.refunded_at) events.push({ at: p.refunded_at, type: "payment_refunded", description: `Refund issued — ${p.currency} ${p.refund_amount ?? p.amount}` });
+    }
+
+    for (const n of notifications) {
+      if (n.created_at) events.push({ at: n.created_at, type: "notification", description: n.title });
+    }
+
+    return events
+      .filter((ev) => ev.at != null)
+      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  }
+
+  // Transparent, documented rule (not an AI guess) — the spec explicitly
+  // required the classification logic be visible, not inferred. `rule`
+  // is returned alongside `label` so the UI can show exactly why.
+  private classifyEngagement(lastLoginAt: Date | null, mostRecentActivityAt: Date | null): { label: string; rule: string } {
+    const daysSince = (d: Date | null) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86_400_000) : Infinity);
+    const loginDays = daysSince(lastLoginAt);
+    const activityDays = daysSince(mostRecentActivityAt);
+
+    if (loginDays <= 7 && activityDays <= 30) {
+      return { label: "Highly Active", rule: "Logged in within the last 7 days and has recorded activity within the last 30 days." };
+    }
+    if (loginDays <= 30) {
+      return { label: "Active", rule: "Logged in within the last 30 days." };
+    }
+    if (loginDays <= 90) {
+      return { label: "At Risk of Disengagement", rule: "Last login was 31-90 days ago." };
+    }
+    return { label: "Inactive", rule: lastLoginAt ? "Last login was more than 90 days ago." : "Has never logged in." };
   }
 
   async findAll({ page = 1, limit = 25, q, role, status }: {
@@ -226,7 +351,14 @@ export class UsersService {
                 WHERE e2.user_id = u.id AND e2.organization_id IS NOT NULL
                 ORDER BY e2.enrolled_at DESC LIMIT 1) AS enrolled_via_organization,
                lo.id AS previously_organization_id,
-               lo.name AS previously_organization_name
+               lo.name AS previously_organization_name,
+               -- A student's own membership (not staff roles) at an institution —
+               -- same "most recent, name only" shape as enrolled_via_organization
+               -- above, so the two can render identically in the admin UI.
+               (SELECT i.name FROM lms.institution_memberships im
+                JOIN lms.institutions i ON i.id = im.institution_id
+                WHERE im.user_id = u.id AND im.role = 'student' AND im.status = 'active'
+                ORDER BY im.created_at DESC LIMIT 1) AS enrolled_via_institution
         FROM lms.users u
         LEFT JOIN lms.profiles p ON p.user_id = u.id
         LEFT JOIN lms.organization_admins oa ON oa.user_id = u.id
@@ -247,7 +379,7 @@ export class UsersService {
     return { data: rows, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
   }
 
-  async deleteUser(userId: string) {
+  async deleteUser(userId: string, actorUserId?: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException("User not found");
 
@@ -268,6 +400,14 @@ export class UsersService {
       );
     }
 
+    // Logged before the delete — entity_id is a plain string, not an
+    // enforced FK, so the audit row survives the user row being gone,
+    // which is the point (a record that this account existed and was
+    // removed, by whom and when).
+    await this.auditLog.log({
+      userId: actorUserId, action: "user.deleted", entityType: "User", entityId: userId,
+      oldValue: { email: user.email, role: user.role },
+    });
     await this.prisma.user.delete({ where: { id: userId } });
     return { deleted: true };
   }
@@ -277,7 +417,7 @@ export class UsersService {
   // defaults to MailService's own frontendUrl when omitted. The return
   // value reflects whether the email actually sent, rather than always
   // claiming success — callers surface this instead of assuming it worked.
-  async requirePasswordReset(userId: string, baseUrl?: string) {
+  async requirePasswordReset(userId: string, baseUrl?: string, actorUserId?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { profile: true },
@@ -298,6 +438,9 @@ export class UsersService {
       token,
       baseUrl,
     );
+    await this.auditLog.log({
+      userId: actorUserId, action: "user.password_reset_required", entityType: "User", entityId: userId,
+    });
     return {
       sent: result.sent,
       reason: result.reason,
@@ -509,7 +652,7 @@ export class UsersService {
     return { message: "Password changed successfully" };
   }
 
-  async changeRole(userId: string, role: Role, affiliateAccess?: boolean, canViewExamAnswers?: boolean, organizationId?: string) {
+  async changeRole(userId: string, role: Role, affiliateAccess?: boolean, canViewExamAnswers?: boolean, organizationId?: string, actorUserId?: string) {
     // Fetched before the update so we can tell a genuine grant (wasn't
     // professor, now is) from an admin re-saving other fields on someone
     // who already holds the role — the latter must not re-send the email.
@@ -533,7 +676,19 @@ export class UsersService {
 
     if (role === Role.professor && before.role !== Role.professor) {
       this.mail.sendProfessorGranted({ to: updated.email, firstName: before.profile?.first_name ?? "there" }).catch(() => {});
+    } else if (before.role !== role) {
+      const roleLabels: Record<string, string> = {
+        super_admin: "Super Admin", admin: "Admin", professor: "Professor",
+        student: "Student", sales_rep: "Sales Rep", org_admin: "Org Admin",
+      };
+      this.mail.sendRoleChanged({
+        to: updated.email, firstName: before.profile?.first_name ?? "there", roleLabel: roleLabels[role] ?? role,
+      }).catch(() => {});
     }
+    await this.auditLog.log({
+      userId: actorUserId, action: "user.role_changed", entityType: "User", entityId: userId,
+      oldValue: { role: before.role }, newValue: { role },
+    });
 
     const wantsAffiliate = affiliateAccess ?? (role === ("sales_rep" as Role));
     if (wantsAffiliate) {
@@ -566,7 +721,7 @@ export class UsersService {
     return updated;
   }
 
-  async setActive(userId: string, is_active: boolean) {
+  async setActive(userId: string, is_active: boolean, actorUserId?: string) {
     // A professor applicant registers with is_active: false (see
     // auth.service.ts's register()) and this activate toggle IS the
     // approval action for them — there's no separate "approve application"
@@ -587,7 +742,18 @@ export class UsersService {
 
     if (is_active && before && !before.is_active && before.role === Role.professor) {
       this.mail.sendProfessorGranted({ to: updated.email, firstName: before.profile?.first_name ?? "there" }).catch(() => {});
+    } else if (before && before.is_active !== is_active) {
+      const firstName = before.profile?.first_name ?? "there";
+      if (is_active) {
+        this.mail.sendAccountReactivated({ to: updated.email, firstName }).catch(() => {});
+      } else {
+        this.mail.sendAccountDeactivated({ to: updated.email, firstName }).catch(() => {});
+      }
     }
+    await this.auditLog.log({
+      userId: actorUserId, action: is_active ? "user.activated" : "user.deactivated", entityType: "User", entityId: userId,
+      oldValue: { is_active: before?.is_active }, newValue: { is_active },
+    });
 
     return updated;
   }

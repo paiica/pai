@@ -470,8 +470,13 @@ model User {
   admin_permission         AdminPermission?
   cart_items               CartItem[]
   granted_course_waivers   EnrollmentCourseWaiver[] @relation("CourseWaiverGrantedBy")
+  granted_exam_exemptions  Enrollment[] @relation("ExamExemptionGrantedBy")
+  granted_fee_waivers      Enrollment[] @relation("FeeWaiverGrantedBy")
+  marked_payments_paid     Enrollment[] @relation("ManualPaymentMarkedBy")
   institution_completions_confirmed EnrollmentInstitutionCompletion[] @relation("InstitutionCompletionConfirmedBy")
   institution_completions_reviewed  EnrollmentInstitutionCompletion[] @relation("InstitutionCompletionReviewedBy")
+  report_exports_about_me           UserReportExport[] @relation("UserReportSubject")
+  report_exports_generated          UserReportExport[] @relation("UserReportGeneratedBy")
   external_pdu_submissions ExternalPduSubmission[] @relation("ExternalPduSubmissions")
   reviewed_external_pdus   ExternalPduSubmission[] @relation("ExternalPduReviews")
   professor_students       ProfessorStudent[] @relation("ProfessorStudents")
@@ -1221,6 +1226,12 @@ model Course {
   institution     Institution?     @relation(fields: [institution_id], references: [id], onDelete: SetNull)
   visibility      CourseVisibility @default(public)
 
+  // Display-only hint shown alongside pricing: this course's price is meant
+  // to already cover its linked certification's fee. Does NOT automatically
+  // waive anything — an admin still has to click "Waive Fee" on the
+  // student's profile when reviewing their certification eligibility.
+  certification_fee_included Boolean @default(false)
+
   modules          Module[]
   instructors      CourseTeacher[]
   enrollments      CourseEnrollment[]
@@ -1631,6 +1642,35 @@ model Enrollment {
   // individual purchase, same convention as organization_id above.
   institution_deal_id String?
   institution_deal     InstitutionCertificationDeal? @relation(fields: [institution_deal_id], references: [id])
+
+  // ── Direct admin-granted exam exemption — distinct from
+  // InstitutionCertificationDeal.exam_exempt (institution-deal, two-stage
+  // review). This is a simpler, single-step grant any admin with the
+  // certification_exemptions permission can apply to any enrollment.
+  exam_exempt           Boolean   @default(false)
+  exam_exempt_reason    String?   @db.Text
+  exam_exempt_by        String?
+  exam_exempt_by_user   User?     @relation("ExamExemptionGrantedBy", fields: [exam_exempt_by], references: [id])
+  exam_exempt_at        DateTime?
+
+  // ── Certification fee waiver — independent of exam exemption. An admin
+  // can waive the fee without touching exam requirements, and vice versa.
+  certification_fee_waived         Boolean   @default(false)
+  certification_fee_waived_reason  String?   @db.Text
+  certification_fee_waived_by      String?
+  certification_fee_waived_by_user User?     @relation("FeeWaiverGrantedBy", fields: [certification_fee_waived_by], references: [id])
+  certification_fee_waived_at      DateTime?
+
+  // ── Certification payment status — independent of Application.payment_status
+  // because some enrollments (institution deals, org bulk-invite) have no
+  // Application row at all. This field covers every enrollment path
+  // uniformly. Pre-existing enrollments are backfilled to "succeeded" in the
+  // migration that introduces this column, so historical enrollments never
+  // retroactively appear unpaid.
+  certification_payment_status      PaymentStatus @default(pending)
+  certification_paid_at             DateTime?
+  certification_marked_paid_by      String?
+  certification_marked_paid_by_user User?        @relation("ManualPaymentMarkedBy", fields: [certification_marked_paid_by], references: [id])
 
   lesson_progress         LessonProgress[]
   exam_attempts           ExamAttempt[]
@@ -2350,6 +2390,29 @@ model AuditLog {
   @@index([user_id])
   @@index([entity_type, entity_id])
   @@map("audit_logs")
+  @@schema("lms")
+}
+
+// One row per generated admin "Complete User Report" PDF — exists purely
+// to answer "who ran this report, on whom, and when" (the user's own
+// explicit audit requirement for the export feature), not as a cache of
+// the PDF itself; file_url is just where UploadsService put the bytes.
+model UserReportExport {
+  id                String   @id @default(uuid())
+  subject_user_id   String
+  subject_user      User     @relation("UserReportSubject", fields: [subject_user_id], references: [id], onDelete: Cascade)
+  generated_by      String
+  generated_by_user User     @relation("UserReportGeneratedBy", fields: [generated_by], references: [id], onDelete: Cascade)
+  sections          Json     @default("[]")
+  // Nullable — storage (S3/local-disk) is a best-effort copy for
+  // re-download later; the PDF is always streamed directly to the admin
+  // who requested it regardless of whether this upload succeeds, so a
+  // storage hiccup must not block the core feature or this record.
+  file_url          String?
+  generated_at      DateTime @default(now())
+
+  @@index([subject_user_id])
+  @@map("user_report_exports")
   @@schema("lms")
 }
 

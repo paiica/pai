@@ -8,6 +8,7 @@ import {
   Users, Search, Download, MoreHorizontal, Shield, Ban, KeyRound,
   Trash2, Check, ChevronLeft, ChevronRight, Loader2, UserCheck, X,
   ShieldCheck, UserPlus, Lock, ChevronDown, MapPin, Briefcase, GraduationCap,
+  Eye, FileText,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -87,6 +88,17 @@ function fullName(u: User) {
 
 function initial(u: User) {
   return (u.first_name || u.email).charAt(0).toUpperCase();
+}
+
+// Routes to whichever existing admin detail page is actually shaped for this
+// role, rather than dumping every row into the student-specific page.
+// admin/super_admin have no profile view — these are internal staff accounts.
+function profileHref(u: User): string | null {
+  if (u.role === "student") return `/students/${u.id}`;
+  if (u.role === "professor") return `/professors/${u.id}`;
+  if (u.role === "sales_rep" || u.has_affiliate) return `/affiliates/${u.id}`;
+  if (u.role === "org_admin" && u.organization_admin_org_id) return `/organizations/${u.organization_admin_org_id}`;
+  return null;
 }
 
 function primaryAddress(u: User): AddressEntry | null {
@@ -187,6 +199,54 @@ function TabPermissionPicker({ value, onChange }: {
   );
 }
 
+// Action-level permissions (e.g. "can grant exam exemptions") are stored in
+// the same AdminPermission.tabs[] array as the page-level entries above, but
+// rendered as a visually separate group — these don't correspond to a
+// sidebar section, so they don't belong in ADMIN_TAB_KEYS/TabPermissionPicker.
+const GRANULAR_PERMISSIONS = [
+  { key: "certification_exemptions", label: "Certification Exemptions", description: "Grant/revoke exam exemptions, waive certification fees, mark payments paid" },
+] as const;
+
+function GranularPermissionPicker({ value, onChange }: {
+  value: string[];
+  onChange: (tabs: string[]) => void;
+}) {
+  function toggle(key: string) {
+    onChange(value.includes(key) ? value.filter((k) => k !== key) : [...value, key]);
+  }
+
+  return (
+    <div className="mt-4 pt-4 border-t border-slate-100">
+      <p className="text-xs text-slate-500 mb-3">Additional permissions</p>
+      <div className="space-y-2">
+        {GRANULAR_PERMISSIONS.map((perm) => {
+          const selected = value.includes(perm.key);
+          return (
+            <button
+              key={perm.key}
+              type="button"
+              onClick={() => toggle(perm.key)}
+              className={`flex items-start gap-2.5 p-2.5 rounded-xl border-2 text-left transition-all w-full ${
+                selected ? "border-navy-700 bg-navy-50" : "border-slate-200 hover:border-slate-300"
+              }`}
+            >
+              <div className={`w-4 h-4 rounded shrink-0 mt-0.5 flex items-center justify-center border-2 ${
+                selected ? "border-navy-700 bg-navy-700" : "border-slate-300"
+              }`}>
+                {selected && <Check size={10} className="text-white" />}
+              </div>
+              <div className="min-w-0">
+                <div className={`text-xs font-semibold ${selected ? "text-navy-900" : "text-slate-700"}`}>{perm.label}</div>
+                <div className="text-[10px] text-slate-400">{perm.description}</div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function UsersPage() {
@@ -213,6 +273,7 @@ export default function UsersPage() {
   const [deleteModal, setDeleteModal]   = useState<User | null>(null);
   const [acting, setActing]             = useState(false);
   const [exporting, setExporting]     = useState(false);
+  const [reportDownloadingId, setReportDownloadingId] = useState<string | null>(null);
 
   // Bulk selection
   const [selectedIds, setSelectedIds]     = useState<Set<string>>(new Set());
@@ -340,6 +401,33 @@ export default function UsersPage() {
       toast.error("Export failed");
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function downloadReport(u: User) {
+    setReportDownloadingId(u.id);
+    try {
+      const res = await fetch(`${API_BASE}/admin/users/${u.id}/report`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      if (!res.ok) throw new Error("Report generation failed");
+      const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") || "";
+      const match = disposition.match(/filename="?([^"]+)"?/);
+      const filename = match?.[1] || `paii-user-report-${u.id}.pdf`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error("Report generation failed");
+    } finally {
+      setReportDownloadingId(null);
+      setOpenMenu(null);
     }
   }
 
@@ -677,6 +765,22 @@ export default function UsersPage() {
                       </button>
                       {openMenu === u.id && (
                         <div data-menu className="absolute right-4 top-full mt-1 w-56 bg-white rounded-xl shadow-lg border border-slate-200 z-20 py-1.5 text-sm">
+                          {profileHref(u) && (
+                            <Link href={profileHref(u)!} onClick={() => setOpenMenu(null)}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700">
+                              <Eye size={14} className="text-slate-500 shrink-0" /> View Complete Profile
+                            </Link>
+                          )}
+                          {u.role === "student" && (
+                            <button onClick={() => downloadReport(u)} disabled={reportDownloadingId === u.id}
+                              className="flex items-center gap-2.5 w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 disabled:opacity-60">
+                              {reportDownloadingId === u.id
+                                ? <Loader2 size={14} className="text-teal-600 shrink-0 animate-spin" />
+                                : <FileText size={14} className="text-teal-600 shrink-0" />}
+                              {reportDownloadingId === u.id ? "Generating report…" : "Download Complete User Report"}
+                            </button>
+                          )}
+                          {(profileHref(u) || u.role === "student") && <div className="mx-3 my-1 border-t border-slate-100" />}
                           {isSuperAdmin && (
                             <button onClick={() => {
                               const primaryRole = u.role === "sales_rep" && !u.has_affiliate ? "sales_rep" : u.role;
@@ -990,7 +1094,10 @@ export default function UsersPage() {
                 <Loader2 size={24} className="animate-spin text-navy-400" />
               </div>
             ) : (
-              <TabPermissionPicker value={permTabs} onChange={setPermTabs} />
+              <>
+                <TabPermissionPicker value={permTabs} onChange={setPermTabs} />
+                <GranularPermissionPicker value={permTabs} onChange={setPermTabs} />
+              </>
             )}
 
             <div className="flex gap-3 mt-6">
@@ -1062,6 +1169,7 @@ export default function UsersPage() {
               <div className="border-t border-slate-100 pt-4">
                 <p className="text-xs font-semibold text-slate-700 mb-3">Tab Permissions</p>
                 <TabPermissionPicker value={inviteTabs} onChange={setInviteTabs} />
+                <GranularPermissionPicker value={inviteTabs} onChange={setInviteTabs} />
               </div>
 
               {inviteTabs.length === 0 && (

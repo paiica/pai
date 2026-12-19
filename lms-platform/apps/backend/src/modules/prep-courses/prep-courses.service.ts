@@ -19,6 +19,7 @@ import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CurrencyService } from "../currency/currency.service";
+import { SiteSettingsService } from "../site-settings/site-settings.service";
 
 @Injectable()
 export class PrepCoursesService {
@@ -35,6 +36,7 @@ export class PrepCoursesService {
     private translationsService: TranslationsService,
     private auditLog: AuditLogService,
     private currencyService: CurrencyService,
+    private settings: SiteSettingsService,
   ) {}
 
   // Attaches a resolved `{currency_code, symbol, price, compare_at_price,
@@ -1536,7 +1538,7 @@ export class PrepCoursesService {
       'title', 'subtitle', 'description', 'price', 'compare_at_price', 'status', 'thumbnail_url',
       'preview_video_url', 'level', 'duration_hours', 'pdu_value', 'certification_id',
       'sort_order', 'slug', 'total_lessons', 'is_featured', 'is_listed', 'ai_professor_enabled', 'content',
-      'passing_score', 'regional_prices',
+      'passing_score', 'regional_prices', 'certification_fee_included',
     ];
     const sets: string[] = [];
     const vals: unknown[] = [];
@@ -1552,7 +1554,7 @@ export class PrepCoursesService {
         sets.push(`"${key}" = $${p}::numeric`);
       } else if (['sort_order', 'total_lessons', 'passing_score'].includes(key)) {
         sets.push(`"${key}" = $${p}::int`);
-      } else if (key === 'is_featured' || key === 'is_listed' || key === 'ai_professor_enabled') {
+      } else if (key === 'is_featured' || key === 'is_listed' || key === 'ai_professor_enabled' || key === 'certification_fee_included') {
         sets.push(`"${key}" = $${p}::boolean`);
       } else if (key === 'content' || key === 'regional_prices') {
         sets.push(`"${key}" = $${p}::jsonb`);
@@ -1574,7 +1576,11 @@ export class PrepCoursesService {
       ...vals,
     );
     const updated = await this.adminGetOne(id);
-    this.translationsService.translateToAllEnabledLocales("course", updated);
+    // Status / featured / sort-order-only saves (e.g. the courses list's bulk
+    // publish) leave the English text unchanged, so skip re-translating.
+    if (this.translationsService.changesTranslatableFields("course", dto)) {
+      this.translationsService.translateToAllEnabledLocales("course", updated);
+    }
     return updated;
   }
 
@@ -2408,6 +2414,12 @@ export class PrepCoursesService {
       data: { approval_status: "pending", submitted_at: new Date(), rejection_reason: null },
     });
     await this.auditLog.log({ userId, action: "course.submitted_for_approval", entityType: "Course", entityId: courseId, newValue: { title: course.title } });
+
+    const professor = await this.prisma.user.findUnique({ where: { id: userId }, select: { profile: { select: { first_name: true, last_name: true } } } });
+    const professorName = professor?.profile ? `${professor.profile.first_name ?? ""} ${professor.profile.last_name ?? ""}`.trim() : "A professor";
+    const notifyEmail = (await this.settings.getAll().catch(() => ({} as Record<string, string>))).courses_submission_notification_email || "info@paii.ca";
+    this.mail.sendCourseSubmittedForReviewNotification({ to: notifyEmail, courseTitle: course.title, professorName: professorName || "A professor" }).catch(() => {});
+
     return updated;
   }
 

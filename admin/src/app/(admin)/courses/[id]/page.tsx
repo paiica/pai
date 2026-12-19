@@ -43,6 +43,7 @@ type Course = {
   is_featured?: boolean;
   ai_professor_enabled?: boolean;
   is_listed?: boolean;
+  certification_fee_included?: boolean;
   instructors?: { user_id: string; is_lead: boolean; first_name: string; last_name: string }[];
   content?: CourseContent;
   programs?: { id: string; title: string; slug: string; status: string; is_required: boolean; special_type: "capstone" | "internship" | null }[];
@@ -407,6 +408,7 @@ export default function CourseDetailPage() {
     is_listed: false,
     ai_professor_enabled: false,
     passing_score: "70",
+    certification_fee_included: false,
   });
 
   const [contentForm, setContentForm] = useState<CourseContent>({
@@ -453,6 +455,7 @@ export default function CourseDetailPage() {
         is_listed: course.is_listed ?? false,
         ai_professor_enabled: course.ai_professor_enabled ?? false,
         passing_score: String(course.passing_score ?? 70),
+        certification_fee_included: course.certification_fee_included ?? false,
       });
       lastSavedThumbnailUrlRef.current = course.thumbnail_url || "";
 
@@ -519,6 +522,7 @@ export default function CourseDetailPage() {
         is_listed: form.is_listed,
         ai_professor_enabled: form.ai_professor_enabled,
         passing_score: parseInt(form.passing_score, 10) || 70,
+        certification_fee_included: form.certification_fee_included,
       }, token);
       if (lastSavedThumbnailUrlRef.current && lastSavedThumbnailUrlRef.current !== form.thumbnail_url) {
         deleteOldUpload(lastSavedThumbnailUrlRef.current, token);
@@ -1024,6 +1028,31 @@ export default function CourseDetailPage() {
                     <option key={c.id} value={c.id}>{c.acronym} — {c.title}</option>
                   ))}
                 </select>
+              </div>
+            )}
+            {form.certification_id && (
+              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div>
+                  <p className="text-xs font-semibold text-slate-700">Certification Fee Included</p>
+                  <p className="text-[11px] text-slate-400">
+                    Shown to students as a pricing hint — this course's price is meant to already cover the linked
+                    certification's fee. An admin still has to click "Waive Fee" on the student's profile when
+                    reviewing their certification application; this does not waive it automatically.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, certification_fee_included: !f.certification_fee_included }))}
+                  className={cn(
+                    "relative inline-flex h-5 w-9 flex-shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none",
+                    form.certification_fee_included ? "bg-navy-700" : "bg-slate-300"
+                  )}
+                >
+                  <span className={cn(
+                    "pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow transform transition-transform",
+                    form.certification_fee_included ? "translate-x-4" : "translate-x-0"
+                  )} />
+                </button>
               </div>
             )}
           </div>
