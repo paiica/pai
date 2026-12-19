@@ -328,6 +328,7 @@
     "viewFaqs": "عرض الأسئلة الشائعة",
     "studyResourcesComingSoon": "موارد الدراسة قريباً.",
     "curriculumLabel": "المنهج",
+    "courseCount": "{count, plural, one {# دورة} other {# دورات}}",
     "moduleCount": "{count, plural, one {# وحدة} other {# وحدات}}",
     "lessonsCount": "{count, plural, one {# درس} other {# دروس}}",
     "hoursPlus": "أكثر من {count} ساعة",

@@ -19,7 +19,8 @@ import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
 import { useConfirm } from "@/components/ConfirmDialog";
 
-type CurriculumItem  = { title: string; description: string; lessons: number };
+type CurriculumModule = { title: string };
+type CurriculumItem   = { title: string; description: string; modules?: CurriculumModule[] };
 type FaqItem         = { question: string; answer: string };
 type Testimonial     = { name: string; role: string; company: string; quote: string; avatar_initials: string };
 type Stat     = { value: string; label: string };
@@ -185,23 +186,48 @@ function StringListEditor({ label, values, onChange, placeholder, hint }: {
 }
 
 function CurriculumEditor({ items, onChange }: { items: CurriculumItem[]; onChange: (v: CurriculumItem[]) => void }) {
-  function update(i: number, f: keyof CurriculumItem, v: string | number) {
+  function update(i: number, f: "title" | "description", v: string) {
     const n = [...items]; n[i] = { ...n[i], [f]: v }; onChange(n);
+  }
+  function setModules(i: number, modules: CurriculumModule[]) {
+    const n = [...items]; n[i] = { ...n[i], modules }; onChange(n);
+  }
+  function addModule(i: number) {
+    setModules(i, [...(items[i].modules ?? []), { title: "" }]);
+  }
+  function updateModule(i: number, mi: number, title: string) {
+    const mods = [...(items[i].modules ?? [])];
+    mods[mi] = { ...mods[mi], title };
+    setModules(i, mods);
+  }
+  function removeModule(i: number, mi: number) {
+    setModules(i, (items[i].modules ?? []).filter((_, j) => j !== mi));
   }
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-2">Curriculum Modules</label>
+      <label className="block text-xs font-semibold text-slate-700 mb-2">Curriculum Courses</label>
       <div className="space-y-3 mb-3">
         {items.map((item, i) => (
           <div key={i} className="border border-slate-200 rounded-xl p-4 space-y-2 bg-slate-50 group">
             <div className="flex items-start gap-2">
               <div className="w-6 h-6 rounded-lg bg-navy-800 text-white flex items-center justify-center text-xs font-bold flex-shrink-0 mt-0.5">{i + 1}</div>
               <div className="flex-1 space-y-2">
-                <input className="input-base !py-1.5 !text-sm" placeholder="Module title" value={item.title} onChange={(e) => update(i, "title", e.target.value)} />
+                <input className="input-base !py-1.5 !text-sm" placeholder="Course title" value={item.title} onChange={(e) => update(i, "title", e.target.value)} />
                 <input className="input-base !py-1.5 !text-sm" placeholder="Short description" value={item.description} onChange={(e) => update(i, "description", e.target.value)} />
-                <div className="flex items-center gap-2">
-                  <input className="input-base !py-1.5 !text-sm w-24" type="number" min="0" value={item.lessons} onChange={(e) => update(i, "lessons", parseInt(e.target.value) || 0)} />
-                  <span className="text-xs text-slate-500">lessons</span>
+                <div className="pl-3 border-l-2 border-slate-200 space-y-1.5">
+                  {(item.modules ?? []).map((mod, mi) => (
+                    <div key={mi} className="flex items-center gap-2 group/mod">
+                      <input className="input-base flex-1 !py-1 !text-xs" placeholder={`Module ${mi + 1} title`} value={mod.title}
+                        onChange={(e) => updateModule(i, mi, e.target.value)} />
+                      <button type="button" onClick={() => removeModule(i, mi)}
+                        className="opacity-0 group-hover/mod:opacity-100 text-red-400 hover:text-red-600 transition-opacity flex-shrink-0">
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => addModule(i)} className="btn-outline !py-1 !px-2 !text-[11px]">
+                    <Plus size={11} /> Add Module
+                  </button>
                 </div>
               </div>
               <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))}
@@ -212,9 +238,9 @@ function CurriculumEditor({ items, onChange }: { items: CurriculumItem[]; onChan
           </div>
         ))}
       </div>
-      <button type="button" onClick={() => onChange([...items, { title: "", description: "", lessons: 0 }])}
+      <button type="button" onClick={() => onChange([...items, { title: "", description: "", modules: [] }])}
         className="btn-outline !py-1.5 !px-3 !text-xs w-full">
-        <Plus size={12} /> Add Module
+        <Plus size={12} /> Add Course
       </button>
     </div>
   );
@@ -2267,7 +2293,7 @@ export default function CertEditorPage() {
                     <Field label="Required Documents" hint="One per line">
                       <textarea className="input-base h-24 resize-none" value={getTranslatedStringList(activeLocale, "required_documents")} onChange={(e) => setTranslatedStringList(activeLocale, "required_documents", e.target.value)} />
                     </Field>
-                    <Field label="Curriculum Overview" hint="JSON — array of { title, description, lessons }">
+                    <Field label="Curriculum Overview" hint="JSON — array of { title, description, modules?: [{ title }] }">
                       <textarea
                         className="input-base h-48 resize-y font-mono text-xs"
                         value={getTranslatedJsonTextValue(activeLocale, "curriculum_overview")}

@@ -328,6 +328,7 @@
     "viewFaqs": "Voir la FAQ",
     "studyResourcesComingSoon": "Ressources d'étude à venir.",
     "curriculumLabel": "Curriculum",
+    "courseCount": "{count, plural, one {# cours} other {# cours}}",
     "moduleCount": "{count, plural, one {# module} other {# modules}}",
     "lessonsCount": "{count, plural, one {# leçon} other {# leçons}}",
     "hoursPlus": "{count}+ heures",
