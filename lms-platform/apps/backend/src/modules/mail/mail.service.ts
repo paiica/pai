@@ -1010,6 +1010,116 @@ export class MailService {
     return this.send({ to: opts.to, subject: subject ?? `Congratulations — you've completed ${opts.programTitle}!`, html });
   }
 
+  // ─── PAII Membership ──────────────────────────────────────────────────────────
+
+  async sendMembershipWelcome(opts: { to: string; firstName: string; planName: string; membershipNumber: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_welcome");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, membershipNumber: opts.membershipNumber })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Welcome to PAII Membership!", tone: "success",
+          message: `your <strong>${opts.planName}</strong> membership is now active. You now have access to your plan's benefits, discounts, and free courses.`,
+          details: [{ label: "Membership ID", value: opts.membershipNumber }],
+          ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Welcome to PAII Membership — ${opts.planName}`, html });
+  }
+
+  async sendMembershipPaymentConfirmation(opts: { to: string; firstName: string; planName: string; amount: number; currency: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_payment_confirmation");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, amount: String(opts.amount), currency: opts.currency })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Payment confirmed", tone: "success",
+          message: `we've received your payment for your <strong>${opts.planName}</strong> membership.`,
+          details: [{ label: "Amount", value: `${opts.amount.toFixed(2)} ${opts.currency.toUpperCase()}` }],
+          ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Payment confirmed — PAII Membership`, html });
+  }
+
+  async sendMembershipComplimentaryGranted(opts: { to: string; firstName: string; planName: string; membershipNumber: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_complimentary_granted");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, membershipNumber: opts.membershipNumber })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "You've been granted a complimentary PAII Membership", tone: "success",
+          message: `PAII has granted you a complimentary <strong>${opts.planName}</strong> membership — no payment required.`,
+          details: [{ label: "Membership ID", value: opts.membershipNumber }],
+          ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `You've been granted PAII Membership — ${opts.planName}`, html });
+  }
+
+  async sendMembershipExpirationReminder(opts: { to: string; firstName: string; planName: string; expiresAt: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_expiration_reminder");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, expiresAt: opts.expiresAt })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII Membership is expiring soon", tone: "warning",
+          message: `your <strong>${opts.planName}</strong> membership will expire on <strong>${opts.expiresAt}</strong>. Renew to keep your benefits active.`,
+          ctaLabel: "Renew My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your PAII Membership expires soon`, html });
+  }
+
+  async sendMembershipExpired(opts: { to: string; firstName: string; planName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_expired");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII Membership has expired", tone: "warning",
+          message: `your <strong>${opts.planName}</strong> membership has expired. Your membership benefits are no longer active — courses and certificates you already have remain yours.`,
+          ctaLabel: "Renew My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your PAII Membership has expired`, html });
+  }
+
+  async sendMembershipRenewalConfirmation(opts: { to: string; firstName: string; planName: string; newExpiresAt: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_renewal_confirmation");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, newExpiresAt: opts.newExpiresAt })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII Membership has been renewed", tone: "success",
+          message: `your <strong>${opts.planName}</strong> membership has been renewed.`,
+          details: [{ label: "New Expiration Date", value: opts.newExpiresAt }],
+          ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your PAII Membership has been renewed`, html });
+  }
+
+  async sendMembershipCancellation(opts: { to: string; firstName: string; planName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_cancellation");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII Membership has been cancelled", tone: "neutral",
+          message: `your <strong>${opts.planName}</strong> membership has been cancelled. Courses and certificates you already have remain yours.`,
+          ctaLabel: "Explore Membership Plans", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your PAII Membership has been cancelled`, html });
+  }
+
+  async sendMembershipUpgrade(opts: { to: string; firstName: string; oldPlanName: string; newPlanName: string }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("membership_upgrade");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, oldPlanName: opts.oldPlanName, newPlanName: opts.newPlanName })
+      : await this.wrapper(this.genericNotificationBody({
+          firstName: opts.firstName, heading: "Your PAII Membership has been upgraded", tone: "success",
+          message: `your membership has been upgraded from <strong>${opts.oldPlanName}</strong> to <strong>${opts.newPlanName}</strong>.`,
+          ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership`,
+        }));
+    return this.send({ to: opts.to, subject: subject ?? `Your PAII Membership has been upgraded — ${opts.newPlanName}`, html });
+  }
+
   // ─── Per-template test send (admin) ───────────────────────────────────────────
 
   async sendTemplateTest(key: string, to: string): Promise<{ sent: boolean; reason?: string }> {
@@ -1120,6 +1230,22 @@ export class MailService {
         return this.sendExamSessionRescheduled({ to, firstName: "John", certTitle: sampleCert.certTitle, oldDate: sampleDate, newDate: "Wednesday, Feb 5 2026 at 2:00 PM EST" });
       case "program_certificate_issued":
         return this.sendProgramCertificateIssued({ to, firstName: "John", programTitle: "AI Leadership Program", certNumber: "PGM-ABCD1234", verificationUrl: "https://paii.ca/verify?id=PGM-ABCD1234" });
+      case "membership_welcome":
+        return this.sendMembershipWelcome({ to, firstName: "John", planName: "Professional Member", membershipNumber: "PAII-MEM-2026-ABCD12" });
+      case "membership_payment_confirmation":
+        return this.sendMembershipPaymentConfirmation({ to, firstName: "John", planName: "Professional Member", amount: 99, currency: "usd" });
+      case "membership_complimentary_granted":
+        return this.sendMembershipComplimentaryGranted({ to, firstName: "John", planName: "Professional Member", membershipNumber: "PAII-MEM-2026-ABCD12" });
+      case "membership_expiration_reminder":
+        return this.sendMembershipExpirationReminder({ to, firstName: "John", planName: "Professional Member", expiresAt: sampleDate });
+      case "membership_expired":
+        return this.sendMembershipExpired({ to, firstName: "John", planName: "Professional Member" });
+      case "membership_renewal_confirmation":
+        return this.sendMembershipRenewalConfirmation({ to, firstName: "John", planName: "Professional Member", newExpiresAt: sampleDate });
+      case "membership_cancellation":
+        return this.sendMembershipCancellation({ to, firstName: "John", planName: "Professional Member" });
+      case "membership_upgrade":
+        return this.sendMembershipUpgrade({ to, firstName: "John", oldPlanName: "Student Member", newPlanName: "Professional Member" });
       default:
         return { sent: false, reason: `Unknown template: ${key}` };
     }
@@ -1425,6 +1551,54 @@ export class MailService {
         defaultSubject: "Congratulations — you've completed your program!",
         variables: ["{{firstName}}", "{{programTitle}}", "{{certNumber}}", "{{verificationUrl}}"],
         defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Congratulations on completing your program!", tone: "success", message: "you've successfully completed <strong>AI Leadership Program</strong> and earned your program certificate.", details: [{ label: "Certificate No.", value: "PGM-ABCD1234" }], ctaLabel: "View My Certificate", ctaLink: "https://paii.ca/verify?id=PGM-ABCD1234" }),
+      },
+      {
+        key: "membership_welcome", name: "Membership Welcome",
+        defaultSubject: "Welcome to PAII Membership — {{planName}}",
+        variables: ["{{firstName}}", "{{planName}}", "{{membershipNumber}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Welcome to PAII Membership!", tone: "success", message: "your <strong>Professional Member</strong> membership is now active. You now have access to your plan's benefits, discounts, and free courses.", details: [{ label: "Membership ID", value: "PAII-MEM-2026-ABCD12" }], ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_payment_confirmation", name: "Membership Payment Confirmation",
+        defaultSubject: "Payment confirmed — PAII Membership",
+        variables: ["{{firstName}}", "{{planName}}", "{{amount}}", "{{currency}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Payment confirmed", tone: "success", message: "we've received your payment for your <strong>Professional Member</strong> membership.", details: [{ label: "Amount", value: "99.00 USD" }], ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_complimentary_granted", name: "Membership Complimentary Granted",
+        defaultSubject: "You've been granted PAII Membership — {{planName}}",
+        variables: ["{{firstName}}", "{{planName}}", "{{membershipNumber}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "You've been granted a complimentary PAII Membership", tone: "success", message: "PAII has granted you a complimentary <strong>Professional Member</strong> membership — no payment required.", details: [{ label: "Membership ID", value: "PAII-MEM-2026-ABCD12" }], ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_expiration_reminder", name: "Membership Expiration Reminder",
+        defaultSubject: "Your PAII Membership expires soon",
+        variables: ["{{firstName}}", "{{planName}}", "{{expiresAt}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII Membership is expiring soon", tone: "warning", message: `your <strong>Professional Member</strong> membership will expire on <strong>${sampleDate}</strong>. Renew to keep your benefits active.`, ctaLabel: "Renew My Membership", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_expired", name: "Membership Expired",
+        defaultSubject: "Your PAII Membership has expired",
+        variables: ["{{firstName}}", "{{planName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII Membership has expired", tone: "warning", message: "your <strong>Professional Member</strong> membership has expired. Your membership benefits are no longer active — courses and certificates you already have remain yours.", ctaLabel: "Renew My Membership", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_renewal_confirmation", name: "Membership Renewal Confirmation",
+        defaultSubject: "Your PAII Membership has been renewed",
+        variables: ["{{firstName}}", "{{planName}}", "{{newExpiresAt}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII Membership has been renewed", tone: "success", message: "your <strong>Professional Member</strong> membership has been renewed.", details: [{ label: "New Expiration Date", value: sampleDate }], ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_cancellation", name: "Membership Cancellation",
+        defaultSubject: "Your PAII Membership has been cancelled",
+        variables: ["{{firstName}}", "{{planName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII Membership has been cancelled", tone: "neutral", message: "your <strong>Professional Member</strong> membership has been cancelled. Courses and certificates you already have remain yours.", ctaLabel: "Explore Membership Plans", ctaLink: `${this.frontendUrl}/membership` }),
+      },
+      {
+        key: "membership_upgrade", name: "Membership Upgrade",
+        defaultSubject: "Your PAII Membership has been upgraded",
+        variables: ["{{firstName}}", "{{oldPlanName}}", "{{newPlanName}}"],
+        defaultBody: this.genericNotificationBody({ firstName: "John", heading: "Your PAII Membership has been upgraded", tone: "success", message: "your membership has been upgraded from <strong>Student Member</strong> to <strong>Professional Member</strong>.", ctaLabel: "View My Membership", ctaLink: `${this.frontendUrl}/membership` }),
       },
     ];
   }

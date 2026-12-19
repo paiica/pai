@@ -10,7 +10,7 @@ import {
   Briefcase, Calendar, Loader2, AlertCircle, RefreshCw, CheckCircle2, XCircle,
   Clock, RefreshCw as RenewIcon, ExternalLink, FileText, ShieldAlert, Building2,
   LayoutDashboard, User as UserIcon, ClipboardList, Activity, MessageSquare,
-  History, Download, Bell, Info, Paperclip, Pencil, Save, X, Send, StickyNote, Plus,
+  History, Download, Bell, Info, Paperclip, Pencil, Save, X, Send, StickyNote, Plus, Crown,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -134,6 +134,7 @@ const TABS = [
   { key: "certificates", label: "Certificates", icon: Award },
   { key: "payments", label: "Payments", icon: CreditCard },
   { key: "membership", label: "Membership", icon: Building2 },
+  { key: "paii_membership", label: "PAII Membership", icon: Crown },
   { key: "communications", label: "Communications", icon: MessageSquare },
   { key: "admin_history", label: "Admin History", icon: History },
 ] as const;
@@ -792,6 +793,124 @@ function SupportTicketRow({ ticket, token, onUpdated }: { ticket: any; token: st
   );
 }
 
+// ── Section: PAII Membership tab (own lazy fetch) ──────────────────────────────
+
+function PaiiMembershipTab({ userId, token }: { userId: string; token: string }) {
+  const { data: membership, isLoading, mutate } = useSWR(
+    [`/admin/users/${userId}/membership`, token],
+    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+  );
+  const { data: plansData } = useSWR(["/admin/membership-plans", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
+  const plans: any[] = (plansData ?? []).filter((p: any) => p.status === "active");
+
+  const [planId, setPlanId] = useState("");
+  const [complimentary, setComplimentary] = useState(true);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function grant() {
+    if (!planId) { toast.error("Select a plan"); return; }
+    if (complimentary && !reason.trim()) { toast.error("A reason is required for a complimentary grant"); return; }
+    setBusy(true);
+    try {
+      await api.post(`/admin/users/${userId}/membership`, { plan_id: planId, complimentary, reason }, token);
+      toast.success("Membership granted");
+      setReason(""); setPlanId("");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to grant membership");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function action(endpoint: string, body: any, successMsg: string) {
+    setBusy(true);
+    try {
+      await api.patch(`/admin/memberships/${membership.id}/${endpoint}`, body, token);
+      toast.success(successMsg);
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (isLoading) return <Loader2 size={16} className="animate-spin text-slate-300" />;
+
+  if (!membership) {
+    return (
+      <div className="card p-6 space-y-4 max-w-md">
+        <p className="text-sm font-display font-bold text-navy-900">Grant a PAII Membership</p>
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Plan</label>
+          <select className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            <option value="">Select a plan…</option>
+            {plans.map((p: any) => <option key={p.id} value={p.id}>{p.name} — ${Number(p.price).toFixed(2)}</option>)}
+          </select>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={complimentary} onChange={(e) => setComplimentary(e.target.checked)} /> Complimentary (no payment)
+        </label>
+        {complimentary && (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
+            <input className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Scholarship recipient" />
+          </div>
+        )}
+        <button onClick={grant} disabled={busy} className="btn-primary !py-2 !px-4 !text-xs">
+          {busy ? <Loader2 size={12} className="animate-spin" /> : <Crown size={12} />} Grant Membership
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card p-6 space-y-4 max-w-md">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-display font-bold text-navy-900 flex items-center gap-1.5"><Crown size={14} className="text-amber-400" /> {membership.plan.name}</p>
+        <span className={cn("badge", membership.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : membership.status === "suspended" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-slate-100 text-slate-500")}>
+          {membership.status}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 text-xs">
+        <Field label="Membership ID" value={membership.membership_number} />
+        <Field label="Payment Status" value={membership.payment_status} />
+        <Field label="Started" value={membership.started_at ? fmtDate(membership.started_at) : "—"} />
+        <Field label="Expires" value={membership.expires_at ? fmtDate(membership.expires_at) : "Never"} />
+      </div>
+      {membership.grant_reason && <Field label="Grant Reason" value={membership.grant_reason} />}
+
+      <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
+        {membership.status === "active" && (
+          <>
+            <button onClick={() => {
+              const days = prompt("Extend by how many days?", "30");
+              if (!days) return;
+              const newDate = new Date(Date.now() + parseInt(days) * 86400000).toISOString();
+              action("extend", { expires_at: newDate }, "Membership extended");
+            }} className="btn-outline !py-1.5 !px-3 !text-xs">Extend</button>
+            <button onClick={() => {
+              const r = prompt("Reason for suspending?");
+              if (!r) return;
+              action("suspend", { reason: r }, "Membership suspended");
+            }} className="btn-outline !py-1.5 !px-3 !text-xs">Suspend</button>
+            <button onClick={() => {
+              const r = prompt("Reason for revoking?");
+              if (!r) return;
+              action("revoke", { reason: r }, "Membership revoked");
+            }} className="btn-outline !py-1.5 !px-3 !text-xs text-red-500 hover:border-red-300">Revoke</button>
+          </>
+        )}
+        {membership.status === "suspended" && (
+          <button onClick={() => action("reactivate", {}, "Membership reactivated")} className="btn-outline !py-1.5 !px-3 !text-xs">Reactivate</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Section: Admin History tab (own lazy fetch) ──────────────────────────────
 
 function AdminHistoryTab({ userId, token }: { userId: string; token: string }) {
@@ -1329,6 +1448,11 @@ export default function StudentDetailPage() {
             </div>
           )}
         </div>
+      )}
+
+      {/* PAII Membership */}
+      {activeTab === "paii_membership" && (
+        <PaiiMembershipTab userId={id as string} token={accessToken!} />
       )}
 
       {/* Communications */}

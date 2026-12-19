@@ -150,6 +150,22 @@ export class PaymentsController {
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @Post("membership-checkout")
+  @ApiOperation({ summary: "Purchase a PAII membership — subscription checkout for monthly/annual plans, one-time for lifetime/one_time plans" })
+  membershipCheckout(@CurrentUser("id") userId: string, @Body("plan_id") planId: string, @Body("promo_code") promoCode?: string) {
+    return this.paymentsService.createMembershipCheckoutSession(userId, planId, promoCode);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post("membership-subscription/cancel")
+  @ApiOperation({ summary: "Stop auto-renewal of a recurring membership (access continues until period end)" })
+  cancelMembershipSubscription(@CurrentUser("id") userId: string) {
+    return this.paymentsService.cancelMembershipSubscription(userId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @Post("lab-sandbox-subscription/resume")
   @ApiOperation({ summary: "Undo a scheduled cancellation before the current period ends" })
   resumeLabSandboxSubscription(@CurrentUser("id") userId: string) {

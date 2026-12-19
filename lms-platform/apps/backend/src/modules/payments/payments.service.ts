@@ -16,6 +16,7 @@ import { InstitutionsService } from "../institutions/institutions.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { EventCheckoutDto } from "./dto/checkout.dto";
 import { CurrencyService } from "../currency/currency.service";
+import { MembershipsService } from "../membership/memberships.service";
 
 @Injectable()
 export class PaymentsService {
@@ -37,6 +38,7 @@ export class PaymentsService {
     private institutions: InstitutionsService,
     private notifications: NotificationsService,
     private currencyService: CurrencyService,
+    private memberships: MembershipsService,
   ) {
     const stripeKey = config.get<string>("stripe.secretKey");
     this.envStripe = stripeKey && stripeKey.length > 10
@@ -195,6 +197,16 @@ export class PaymentsService {
     let promoId: string | undefined;
     let promoDiscount = 0;
     let memberDiscountInfo: { percentage: number; certification: unknown } = { percentage: 0, certification: null };
+    let grantedViaMembershipId: string | null = null;
+
+    // Membership free-course grant — checked ahead of Access Pass since it's
+    // a more specific, admin-configured entitlement. Same revenue-share
+    // exclusion reasoning as Access Pass: only PAII's own courses, never an
+    // independent professor's, since there's no payment to split on a $0
+    // enrollment bypassing Stripe entirely.
+    const membershipFreeCourse = !course.created_by && basePrice > 0
+      ? await this.memberships.getFreeCourseEligibility(userId, courseId, course.category ?? null)
+      : { eligible: false };
 
     // Access Pass: a seat-redeeming student gets PAII's own catalog
     // (created_by IS NULL) for free. Deliberately excluded for
@@ -202,9 +214,12 @@ export class PaymentsService {
     // obligation that can't be paid out on a $0 enrollment, since it
     // bypasses Stripe entirely and recordSaleIfApplicable only ever fires
     // from the checkout-completed webhook.
-    const hasAccessPass = !course.created_by && basePrice > 0 && await this.institutions.hasActiveAccessPassSeat(userId);
+    const hasAccessPass = !membershipFreeCourse.eligible && !course.created_by && basePrice > 0 && await this.institutions.hasActiveAccessPassSeat(userId);
 
-    if (hasAccessPass) {
+    if (membershipFreeCourse.eligible) {
+      price = 0;
+      grantedViaMembershipId = membershipFreeCourse.membershipId ?? null;
+    } else if (hasAccessPass) {
       price = 0;
     } else {
       if (promoCode && price > 0) {
@@ -214,13 +229,28 @@ export class PaymentsService {
         promoId = result.promo_id;
       }
 
-      // Member discount (from holding a certification) vs. the promo code —
-      // whichever gives the bigger discount wins; they never stack. If the
-      // promo code loses out, it's simply not applied (not consumed/counted).
+      // Member discount (from holding a certification) vs. the promo code
+      // vs. an active membership's course-discount rule — whichever gives
+      // the biggest discount wins; they never stack. Whichever loses out is
+      // simply not applied (not consumed/counted).
       memberDiscountInfo = basePrice > 0 ? await this.prepCourses.getMemberDiscount(userId) : { percentage: 0, certification: null };
       const memberDiscount = basePrice * memberDiscountInfo.percentage / 100;
 
-      if (memberDiscount > promoDiscount) {
+      const membershipDiscountRule = basePrice > 0 ? await this.memberships.getDiscountForCourse(userId, courseId, course.category ?? null) : null;
+      const membershipDiscount = membershipDiscountRule
+        ? membershipDiscountRule.discount_type === "percentage"
+          ? basePrice * membershipDiscountRule.discount_value / 100
+          : membershipDiscountRule.discount_value
+        : 0;
+
+      const bestDiscount = Math.max(promoDiscount, memberDiscount, membershipDiscount);
+      if (bestDiscount === 0) {
+        price = basePrice;
+      } else if (bestDiscount === membershipDiscount && membershipDiscount >= memberDiscount && membershipDiscount >= promoDiscount) {
+        price = Math.max(0, basePrice - membershipDiscount);
+        promoId = undefined;
+        promoDiscount = 0;
+      } else if (bestDiscount === memberDiscount) {
         price = Math.max(0, basePrice - memberDiscount);
         promoId = undefined;
         promoDiscount = 0;
@@ -242,7 +272,7 @@ export class PaymentsService {
       // once. Ordering this after enrollment (as before) only protected
       // the used_count column, not the free access itself.
       if (promoId) await this.promoCodes.incrementUsed(promoId, userId);
-      const didEnroll = await this.enrollInCourse(userId, courseId, null, price);
+      const didEnroll = await this.enrollInCourse(userId, courseId, null, price, this.prisma, grantedViaMembershipId);
       // A near-simultaneous duplicate request (e.g. a rapid double-click)
       // that lost the race to actually insert the enrollment shouldn't also
       // send a second email.
@@ -475,6 +505,26 @@ export class PaymentsService {
         if (priceWithDeal < price) {
           price = priceWithDeal;
           institutionDealId = deal.id;
+          promoId = undefined;
+        }
+      }
+    }
+
+    // Membership course/certification discount — same "whichever gives a
+    // better price wins, never stacked" treatment as the promo code and
+    // institution deal above. Membership never grants the certification
+    // itself for free — only ever a discount on its fee; the academic and
+    // assessment requirements are unaffected regardless of membership.
+    if (price > 0) {
+      const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id);
+      if (membershipDiscount) {
+        const discountAmount = membershipDiscount.discount_type === "percentage"
+          ? basePrice * (membershipDiscount.discount_value / 100)
+          : membershipDiscount.discount_value;
+        const priceWithMembership = Math.max(0, basePrice - discountAmount);
+        if (priceWithMembership < price) {
+          price = priceWithMembership;
+          institutionDealId = undefined;
           promoId = undefined;
         }
       }
@@ -981,6 +1031,233 @@ export class PaymentsService {
     } catch (err) { this.stripeError(err); }
   }
 
+  // ─── PAII Membership checkout ─────────────────────────────────────────────
+  // monthly/annual plans use the same real, auto-renewing Stripe Subscription
+  // pattern as Lab Sandbox — price_data built fresh from the plan's current
+  // DB price at request time (never a pre-created Stripe Price ID), so an
+  // admin price edit applies immediately with no Stripe product/price sync.
+  // lifetime/one_time plans use a plain one-time payment-mode session
+  // instead, fulfilled from checkout.session.completed like a course/cert
+  // purchase rather than from invoice.payment_succeeded.
+
+  async createMembershipCheckoutSession(userId: string, planId: string, promoCode?: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+    if (!user) throw new NotFoundException("User not found");
+
+    const plan = await this.prisma.membershipPlan.findUnique({ where: { id: planId } });
+    if (!plan || plan.status !== "active") throw new NotFoundException("Membership plan not found");
+
+    const existing = await this.prisma.userMembership.findFirst({ where: { user_id: userId, status: "active" } });
+    if (existing) throw new BadRequestException("You already have an active membership.");
+
+    const basePrice = Number(plan.promotional_price ?? plan.price);
+    let price = basePrice;
+    let promoId: string | undefined;
+    if (promoCode && price > 0) {
+      const result = await this.promoCodes.validate(promoCode, price, { userId });
+      if (!result.valid) throw new BadRequestException(result.message);
+      price = Math.max(0, price - result.discount_amount);
+      promoId = result.promo_id;
+    }
+
+    const membershipStripeClient = await this.resolveStripe();
+    if (!membershipStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+
+    const frontendUrl = this.config.get("frontendUrl");
+    const successUrl = `${frontendUrl}/membership?purchased=1&session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = `${frontendUrl}/membership?checkout=cancelled`;
+
+    try {
+      const isRecurring = plan.billing_frequency === "monthly" || plan.billing_frequency === "annual";
+
+      if (isRecurring) {
+        const customerId = await this.getOrCreateStripeCustomer(membershipStripeClient.stripe, user.email);
+        const session = await this.startCheckout(membershipStripeClient.stripe, {
+          mode: "subscription",
+          ui_mode: "embedded",
+          customer: customerId,
+          metadata: { user_id: userId, checkout_type: "membership", plan_id: planId, promo_id: promoId || "" },
+          subscription_data: { metadata: { user_id: userId, checkout_type: "membership", plan_id: planId } },
+          line_items: [{
+            price_data: {
+              currency: plan.currency.toLowerCase(),
+              unit_amount: Math.round(price * 100),
+              recurring: { interval: plan.billing_frequency === "monthly" ? "month" : "year" },
+              product_data: { name: `PAII Membership — ${plan.name}`, ...(plan.description ? { description: plan.description } : {}) },
+            },
+            quantity: 1,
+          }],
+          return_url: successUrl,
+        });
+        return { client_secret: session.client_secret, publishable_key: membershipStripeClient.publishableKey, session_id: session.id };
+      }
+
+      // lifetime / one_time / custom — a single charge, no subscription.
+      const session = await this.startCheckout(membershipStripeClient.stripe, {
+        mode: "payment",
+        customer_email: user.email,
+        metadata: { user_id: userId, checkout_type: "membership", plan_id: planId, promo_id: promoId || "" },
+        line_items: [{
+          price_data: {
+            currency: plan.currency.toLowerCase(),
+            unit_amount: Math.round(price * 100),
+            product_data: { name: `PAII Membership — ${plan.name}`, ...(plan.description ? { description: plan.description } : {}) },
+          },
+          quantity: 1,
+        }],
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      });
+      return { checkout_url: session.url, session_id: session.id };
+    } catch (err) { this.stripeError(err); }
+  }
+
+  async cancelMembershipSubscription(userId: string) {
+    const membership = await this.prisma.userMembership.findFirst({ where: { user_id: userId, status: "active" } });
+    if (!membership?.stripe_subscription_id) throw new BadRequestException("No recurring membership subscription found.");
+    const membershipStripeClient = await this.resolveStripe();
+    if (!membershipStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+    try {
+      await membershipStripeClient.stripe.subscriptions.update(membership.stripe_subscription_id, { cancel_at_period_end: true });
+    } catch (err) { this.stripeError(err); }
+    const updated = await this.prisma.userMembership.update({ where: { id: membership.id }, data: { cancel_at_period_end: true } });
+    return { cancelAtPeriodEnd: true, expiresAt: updated.expires_at };
+  }
+
+  private async handleMembershipCheckoutCompleted(session: Stripe.Checkout.Session) {
+    const { user_id, checkout_type, plan_id, promo_id } = session.metadata || {};
+    if (checkout_type !== "membership" || session.mode === "subscription") return; // subscription fulfillment happens via invoice.payment_succeeded
+    if (!user_id || !plan_id) return;
+
+    const existingPayment = await this.prisma.payment.findFirst({ where: { stripe_checkout_session_id: session.id } });
+    if (existingPayment) { this.logger.log(`Webhook idempotency: membership session ${session.id} already processed, skipping`); return; }
+
+    const plan = await this.prisma.membershipPlan.findUnique({ where: { id: plan_id } });
+    if (!plan) return;
+    const user = await this.prisma.user.findUnique({ where: { id: user_id }, include: { profile: true } });
+    if (!user) return;
+
+    const amount = session.amount_total ? session.amount_total / 100 : 0;
+    const paymentIntentId = session.payment_intent as string | undefined;
+    const startedAt = new Date();
+    const expiresAt = plan.billing_frequency === "custom" && plan.duration_days
+      ? new Date(startedAt.getTime() + plan.duration_days * 86400000)
+      : null; // lifetime / one_time
+
+    const membership = await this.prisma.userMembership.create({
+      data: {
+        membership_number: `PAII-MEM-${startedAt.getFullYear()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+        user_id, plan_id, status: "active", payment_status: "paid", assignment_source: "self_purchase",
+        started_at: startedAt, expires_at: expiresAt, amount_paid: amount, currency: session.currency?.toUpperCase() ?? plan.currency,
+      },
+    });
+
+    if (promo_id) await this.trackPromoUseAfterPayment(promo_id, user_id);
+
+    if (paymentIntentId) {
+      await this.prisma.payment.create({
+        data: {
+          user_id, type: PaymentType.membership, status: PaymentStatus.succeeded, amount, currency: session.currency?.toUpperCase() ?? plan.currency,
+          stripe_payment_intent_id: paymentIntentId, stripe_checkout_session_id: session.id,
+          membership_id: membership.id, description: `PAII Membership — ${plan.name}`, succeeded_at: new Date(),
+        },
+      });
+    }
+
+    await this.mail.sendMembershipWelcome({ to: user.email, firstName: user.profile?.first_name ?? "", planName: plan.name, membershipNumber: membership.membership_number }).catch(() => {});
+    await this.mail.sendMembershipPaymentConfirmation({ to: user.email, firstName: user.profile?.first_name ?? "", planName: plan.name, amount, currency: session.currency?.toUpperCase() ?? plan.currency }).catch(() => {});
+  }
+
+  private async handleMembershipInvoicePaid(invoice: Stripe.Invoice) {
+    const subscriptionId = invoice.subscription as string | null;
+    if (!subscriptionId) return;
+
+    const membershipStripeClient = await this.resolveStripe();
+    if (!membershipStripeClient) return;
+
+    const subscription = await membershipStripeClient.stripe.subscriptions.retrieve(subscriptionId);
+    if (subscription.metadata?.checkout_type !== "membership") return;
+    const userId = subscription.metadata.user_id;
+    const planId = subscription.metadata.plan_id;
+    if (!userId || !planId) return;
+
+    const paymentIntentId = invoice.payment_intent as string | null;
+    if (paymentIntentId) {
+      const existingPayment = await this.prisma.payment.findFirst({ where: { stripe_payment_intent_id: paymentIntentId } });
+      if (existingPayment) { this.logger.log(`Webhook idempotency: membership invoice payment ${paymentIntentId} already processed, skipping`); return; }
+    }
+
+    const plan = await this.prisma.membershipPlan.findUnique({ where: { id: planId } });
+    if (!plan) return;
+    const periodEnd = new Date(subscription.current_period_end * 1000);
+    const amount = invoice.amount_paid ? invoice.amount_paid / 100 : 0;
+
+    const existingMembership = await this.prisma.userMembership.findFirst({ where: { stripe_subscription_id: subscription.id } });
+    const membership = existingMembership
+      ? await this.prisma.userMembership.update({
+          where: { id: existingMembership.id },
+          data: { status: "active", expires_at: periodEnd, cancel_at_period_end: subscription.cancel_at_period_end, payment_status: "paid" },
+        })
+      : await this.prisma.userMembership.create({
+          data: {
+            membership_number: `PAII-MEM-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+            user_id: userId, plan_id: planId, status: "active", payment_status: "paid", assignment_source: "self_purchase",
+            started_at: new Date(), expires_at: periodEnd, amount_paid: amount, currency: invoice.currency?.toUpperCase() ?? plan.currency,
+            stripe_customer_id: subscription.customer as string, stripe_subscription_id: subscription.id,
+          },
+        });
+
+    if (amount > 0 && paymentIntentId) {
+      const isFirst = invoice.billing_reason === "subscription_create";
+      await this.prisma.payment.upsert({
+        where: { stripe_payment_intent_id: paymentIntentId },
+        create: {
+          user_id: userId, type: PaymentType.membership, status: PaymentStatus.succeeded, amount, currency: invoice.currency?.toUpperCase() ?? plan.currency,
+          stripe_payment_intent_id: paymentIntentId, membership_id: membership.id, stripe_receipt_url: invoice.hosted_invoice_url ?? null,
+          description: isFirst ? `PAII Membership — ${plan.name} (first payment)` : `PAII Membership — ${plan.name} (renewal)`, succeeded_at: new Date(),
+        },
+        update: { status: PaymentStatus.succeeded, stripe_receipt_url: invoice.hosted_invoice_url ?? null, succeeded_at: new Date() },
+      });
+
+      const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+      if (user) {
+        if (isFirst) {
+          await this.mail.sendMembershipWelcome({ to: user.email, firstName: user.profile?.first_name ?? "", planName: plan.name, membershipNumber: membership.membership_number }).catch(() => {});
+        } else {
+          await this.mail.sendMembershipRenewalConfirmation({ to: user.email, firstName: user.profile?.first_name ?? "", planName: plan.name, newExpiresAt: periodEnd.toISOString().split("T")[0] }).catch(() => {});
+        }
+      }
+    }
+  }
+
+  private async handleMembershipSubscriptionUpdated(subscription: Stripe.Subscription) {
+    if (subscription.metadata?.checkout_type !== "membership") return;
+    await this.prisma.userMembership.updateMany({
+      where: { stripe_subscription_id: subscription.id },
+      data: {
+        cancel_at_period_end: subscription.cancel_at_period_end,
+        status: subscription.status === "active" || subscription.status === "trialing" ? "active" : subscription.status === "canceled" ? "cancelled" : "suspended",
+        expires_at: new Date(subscription.current_period_end * 1000),
+      },
+    });
+  }
+
+  private async handleMembershipSubscriptionDeleted(subscription: Stripe.Subscription) {
+    if (subscription.metadata?.checkout_type !== "membership") return;
+    const membership = await this.prisma.userMembership.findFirst({ where: { stripe_subscription_id: subscription.id } });
+    if (!membership) return;
+    await this.prisma.userMembership.update({ where: { id: membership.id }, data: { status: "cancelled", cancel_at_period_end: false, expires_at: new Date() } });
+    const user = await this.prisma.user.findUnique({ where: { id: membership.user_id }, include: { profile: true } });
+    const plan = await this.prisma.membershipPlan.findUnique({ where: { id: membership.plan_id } });
+    if (user && plan) await this.mail.sendMembershipCancellation({ to: user.email, firstName: user.profile?.first_name ?? "", planName: plan.name }).catch(() => {});
+  }
+
+  @Cron(CronExpression.EVERY_DAY_AT_9AM)
+  async notifyMembershipExpiringSoon() {
+    await this.memberships.expireLapsedMemberships();
+    await this.memberships.notifyExpiringSoon();
+  }
+
   async cancelLabSandboxSubscription(userId: string) {
     const access = await this.prisma.labSandboxAccess.findUnique({ where: { user_id: userId } });
     if (!access?.stripe_subscription_id) throw new BadRequestException("No Cloud Sandbox subscription found.");
@@ -1274,12 +1551,12 @@ export class PaymentsService {
   // need to know whether THEY were the one who inserted it, so they don't
   // double-count a promo code's use or send a duplicate confirmation email
   // for a request that didn't actually change anything.
-  private async enrollInCourse(userId: string, courseId: string, paymentIntentId: string | null, amountPaid: number, client: any = this.prisma): Promise<boolean> {
+  private async enrollInCourse(userId: string, courseId: string, paymentIntentId: string | null, amountPaid: number, client: any = this.prisma, grantedViaMembershipId: string | null = null): Promise<boolean> {
     const rowsAffected = await client.$executeRawUnsafe(
-      `INSERT INTO lms.course_enrollments (id, user_id, course_id, progress_percentage, enrolled_at, stripe_payment_intent_id, amount_paid)
-       VALUES (gen_random_uuid(), $1, $2, 0, now(), $3, $4::numeric)
+      `INSERT INTO lms.course_enrollments (id, user_id, course_id, progress_percentage, enrolled_at, stripe_payment_intent_id, amount_paid, granted_via_membership_id)
+       VALUES (gen_random_uuid(), $1, $2, 0, now(), $3, $4::numeric, $5)
        ON CONFLICT (user_id, course_id) DO NOTHING`,
-      userId, courseId, paymentIntentId, amountPaid
+      userId, courseId, paymentIntentId, amountPaid, grantedViaMembershipId
     );
     this.logger.log(`Course enrollment created: user=${userId} course=${courseId}`);
     return rowsAffected > 0;
@@ -1383,16 +1660,19 @@ export class PaymentsService {
         // no-op if the invoice's checkout_type metadata doesn't match it).
         const invoice = event.data.object as Stripe.Invoice;
         await this.handleLabSandboxInvoicePaid(invoice);
+        await this.handleMembershipInvoicePaid(invoice);
         break;
       }
       case "customer.subscription.updated": {
         const subscription = event.data.object as Stripe.Subscription;
         await this.handleLabSandboxSubscriptionUpdated(subscription);
+        await this.handleMembershipSubscriptionUpdated(subscription);
         break;
       }
       case "customer.subscription.deleted": {
         const subscription = event.data.object as Stripe.Subscription;
         await this.handleLabSandboxSubscriptionDeleted(subscription);
+        await this.handleMembershipSubscriptionDeleted(subscription);
         break;
       }
       case "charge.failed":
@@ -1539,6 +1819,15 @@ export class PaymentsService {
     // and recording the Payment happens entirely via invoice.payment_succeeded
     // (which fires for this same first invoice too), not here. Nothing to do.
     if (checkout_type === "lab_sandbox") return;
+
+    // Membership: recurring (monthly/annual) plans are also subscription-mode
+    // and fulfilled via invoice.payment_succeeded instead — see
+    // handleMembershipCheckoutCompleted's own guard. lifetime/one_time plans
+    // ARE fulfilled here, since they're a plain one-time payment-mode session.
+    if (checkout_type === "membership") {
+      await this.handleMembershipCheckoutCompleted(session);
+      return;
+    }
 
     if (!user_id) return;
 

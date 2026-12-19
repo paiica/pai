@@ -7,6 +7,7 @@ import {
   LayoutDashboard, Users, Users2, BookOpen, Award, GraduationCap,
   ClipboardList, LogOut, Settings,
   Paintbrush, LayoutTemplate, Navigation, ChevronDown, PanelBottom, FileText, Rss, Tag, Wrench, CalendarDays, Key, CreditCard, BarChart3, ReceiptText, Mail, ListChecks, UserCheck, DollarSign, TrendingUp, ChevronsLeft, ChevronsRight, Presentation, Building2, Magnet, Palette, Package, PieChart, ShieldCheck, Landmark, ClipboardCheck, FileSearch, Activity,
+  IdCard, Star, UploadCloud, BookMarked, Gift, Crown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
@@ -15,7 +16,7 @@ import { useAuthStore } from "@/store/auth.store";
 export const ADMIN_TAB_KEYS = [
   "dashboard", "applications", "exam_sessions",
   "users", "students", "professors", "blog", "pages", "leadership", "online_tools", "programs", "events", "leads",
-  "sales", "payments", "prep_courses", "certificates", "design", "compliance", "settings",
+  "sales", "payments", "prep_courses", "certificates", "design", "compliance", "settings", "membership_management",
 ] as const;
 
 export type AdminTabKey = typeof ADMIN_TAB_KEYS[number];
@@ -41,6 +42,7 @@ export const ADMIN_TAB_META: Record<AdminTabKey, { label: string; description: s
   design:        { label: "Design",           description: "Site design & templates" },
   compliance:    { label: "Compliance",       description: "Access reviews, data subject requests, status & incidents" },
   settings:      { label: "Site Settings",    description: "Site settings & API keys" },
+  membership_management: { label: "Membership Management", description: "Membership plans, benefits, members, bulk assignment & reports" },
 };
 
 // ── Nav definitions ───────────────────────────────────────────────────────────
@@ -76,6 +78,17 @@ const SALES_NAV = [
 const PAYMENTS_NAV = [
   { href: "/payments",         label: "Transactions", icon: ReceiptText },
   { href: "/payments/reports", label: "Reports",      icon: BarChart3   },
+];
+
+const MEMBERSHIP_NAV = [
+  { href: "/membership",             label: "Overview",      icon: LayoutDashboard },
+  { href: "/membership/plans",       label: "Plans",         icon: CreditCard      },
+  { href: "/membership/benefits",    label: "Benefits",      icon: Star            },
+  { href: "/membership/members",     label: "Members",       icon: IdCard          },
+  { href: "/membership/bulk-assign", label: "Bulk Assign",   icon: UploadCloud     },
+  { href: "/membership/resources",   label: "Resources",     icon: BookMarked      },
+  { href: "/membership/offers",      label: "Offers",        icon: Gift            },
+  { href: "/membership/reports",     label: "Reports",       icon: BarChart3       },
 ];
 
 const COMPLIANCE_NAV = [
@@ -147,6 +160,7 @@ export default function AdminSidebar() {
   const [complianceOpen, setComplianceOpen] = useState(pathname.startsWith("/compliance"));
   const [paymentsOpen, setPaymentsOpen] = useState(pathname.startsWith("/payments"));
   const [salesOpen,    setSalesOpen]    = useState(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/seat-pricing") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"));
+  const [membershipOpen, setMembershipOpen] = useState(pathname.startsWith("/membership"));
 
   function toggleCollapsed() {
     const next = !collapsed;
@@ -250,6 +264,29 @@ export default function AdminSidebar() {
               <div className="ml-3 mt-1 space-y-0.5 pl-3 border-l border-navy-700/50">
                 {SALES_NAV.map(({ href, label, icon: Icon }) => (
                   <Link key={href} href={href} className={subLinkCls(isActive(href))}>
+                    <Icon size={14} />{label}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Membership Management */}
+        {canAccess("membership_management") && (
+          <div>
+            <button
+              onClick={collapsed ? toggleCollapsed : () => setMembershipOpen(!membershipOpen)}
+              title={collapsed ? "Membership Management" : undefined}
+              className={groupBtnCls(pathname.startsWith("/membership"))}
+            >
+              <Crown size={17} className="flex-shrink-0" />
+              {!collapsed && <><span className="flex-1 text-left">Membership Management</span><ChevronDown size={14} className={cn("transition-transform", membershipOpen && "rotate-180")} /></>}
+            </button>
+            {!collapsed && membershipOpen && (
+              <div className="ml-3 mt-1 space-y-0.5 pl-3 border-l border-navy-700/50">
+                {MEMBERSHIP_NAV.map(({ href, label, icon: Icon }) => (
+                  <Link key={href} href={href} className={subLinkCls(isActive(href, href === "/membership"))}>
                     <Icon size={14} />{label}
                   </Link>
                 ))}
