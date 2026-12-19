@@ -1576,7 +1576,11 @@ export class PrepCoursesService {
       ...vals,
     );
     const updated = await this.adminGetOne(id);
-    this.translationsService.translateToAllEnabledLocales("course", updated);
+    // Status / featured / sort-order-only saves (e.g. the courses list's bulk
+    // publish) leave the English text unchanged, so skip re-translating.
+    if (this.translationsService.changesTranslatableFields("course", dto)) {
+      this.translationsService.translateToAllEnabledLocales("course", updated);
+    }
     return updated;
   }
 
