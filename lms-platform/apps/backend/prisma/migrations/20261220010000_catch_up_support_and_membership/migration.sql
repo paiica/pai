@@ -1,8 +1,10 @@
 -- Catch-up migration #3 (Dec 20, 2026).
 --
--- Records the support ticket system and the membership system, which were
--- added to schema.prisma on Dec 19 and applied to the live database
--- directly, without a migration file.
+-- Records the support ticket system, the membership system (Dec 19) and
+-- the Dec 20 follow-ups (membership_free_certifications,
+-- promo_codes.membership_plan_ids, organization_memberships), which were
+-- added to schema.prisma and applied to the live database directly,
+-- without a migration file.
 --
 -- DO NOT run this by hand on production. Production already has these
 -- tables; `npm run db:baseline -- --yes` marks this migration as applied.
@@ -282,4 +284,45 @@ ALTER TABLE "lms"."user_memberships" ADD CONSTRAINT "user_memberships_organizati
 
 -- AddForeignKey
 ALTER TABLE "lms"."member_resources" ADD CONSTRAINT "member_resources_min_plan_id_fkey" FOREIGN KEY ("min_plan_id") REFERENCES "lms"."membership_plans"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AlterTable
+ALTER TABLE "lms"."promo_codes" ADD COLUMN     "membership_plan_ids" TEXT[] DEFAULT ARRAY[]::TEXT[];
+
+-- CreateTable
+CREATE TABLE "lms"."membership_free_certifications" (
+    "id" TEXT NOT NULL,
+    "plan_id" TEXT NOT NULL,
+    "certification_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "membership_free_certifications_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "lms"."organization_memberships" (
+    "id" TEXT NOT NULL,
+    "user_id" TEXT NOT NULL,
+    "organization_id" TEXT NOT NULL,
+    "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "organization_memberships_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "membership_free_certifications_plan_id_certification_id_key" ON "lms"."membership_free_certifications"("plan_id", "certification_id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "organization_memberships_user_id_organization_id_key" ON "lms"."organization_memberships"("user_id", "organization_id");
+
+-- AddForeignKey
+ALTER TABLE "lms"."membership_free_certifications" ADD CONSTRAINT "membership_free_certifications_plan_id_fkey" FOREIGN KEY ("plan_id") REFERENCES "lms"."membership_plans"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lms"."membership_free_certifications" ADD CONSTRAINT "membership_free_certifications_certification_id_fkey" FOREIGN KEY ("certification_id") REFERENCES "lms"."certifications"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lms"."organization_memberships" ADD CONSTRAINT "organization_memberships_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "lms"."users"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "lms"."organization_memberships" ADD CONSTRAINT "organization_memberships_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "lms"."organizations"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
