@@ -13,6 +13,25 @@ import { SiteSettingsService } from "../site-settings/site-settings.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { toCsv } from "../../common/utils/csv";
 
+// First bytes of each file type the public application form accepts.
+// DOCX and PPTX are ZIP containers, so they start with "PK\x03\x04".
+function fileMatchesDeclaredType(buffer: Buffer, mimetype: string): boolean {
+  const starts = (...bytes: number[]) => bytes.every((b, i) => buffer[i] === b);
+  switch (mimetype) {
+    case "application/pdf":
+      return starts(0x25, 0x50, 0x44, 0x46); // %PDF
+    case "image/png":
+      return starts(0x89, 0x50, 0x4e, 0x47);
+    case "image/jpeg":
+      return starts(0xff, 0xd8, 0xff);
+    case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    case "application/vnd.openxmlformats-officedocument.presentationml.presentation":
+      return starts(0x50, 0x4b, 0x03, 0x04);
+    default:
+      return false;
+  }
+}
+
 @Injectable()
 export class InstitutionsService {
   // Institution staff (owner/admin/professor) sign in at academia.paii.ca,
@@ -484,6 +503,12 @@ export class InstitutionsService {
     ];
     if (!allowed.includes(mimetype)) throw new BadRequestException(`Unsupported file type: ${mimetype}`);
     if (buffer.length > 15 * 1024 * 1024) throw new BadRequestException("File too large (max 15MB)");
+    // The browser declares the type, so check the file's first bytes too:
+    // anyone can call this without signing in, and the file lands in the
+    // public storage bucket under PAII's name.
+    if (!fileMatchesDeclaredType(buffer, mimetype)) {
+      throw new BadRequestException("The file's contents don't match its type. Please upload a PDF, Word, PowerPoint, JPEG or PNG file.");
+    }
     return this.uploads.uploadBufferServerSide(buffer, filename, mimetype, "institution-application-documents");
   }
 

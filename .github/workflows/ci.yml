@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
@@ -75,6 +75,8 @@ jobs:
           - admin
           - professors
           - affiliate
+          - academia
+          - org-portal
           - lms-platform/apps/frontend
           - lms-platform/apps/paiiexams
           - lms-platform/apps/exam-admin
@@ -83,7 +85,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies
