@@ -481,51 +481,62 @@ export class PaymentsService {
     let price = basePrice;
     let promoId: string | undefined;
     let promoDiscount = 0;
-
-    if (promoCode && price > 0) {
-      const result = await this.promoCodes.validate(promoCode, price, { certificationId: cert.id, userId });
-      if (!result.valid) throw new BadRequestException(result.message);
-      promoDiscount = result.discount_amount;
-      promoId = result.promo_id;
-      price = Math.max(0, price - promoDiscount);
-    }
-
-    // University partnership discount — never stacks with a promo code;
-    // whichever gives the student the better price wins, same "best
-    // discount, never stacked" rule Certification.member_discount_percentage
-    // already uses for cert-to-cert discounts.
     let institutionDealId: string | undefined;
-    if (price > 0) {
-      const deal = await this.institutions.findApplicableCertificationDeal(userId, cert.id);
-      if (deal) {
-        const dealDiscount = deal.discount_type === "percentage"
-          ? basePrice * (Number(deal.discount_value) / 100)
-          : Number(deal.discount_value);
-        const priceWithDeal = Math.max(0, basePrice - dealDiscount);
-        if (priceWithDeal < price) {
-          price = priceWithDeal;
-          institutionDealId = deal.id;
-          promoId = undefined;
+
+    // Membership free-certification grant — an admin can explicitly mark a
+    // certification as free on a plan (distinct from a discount rule, which
+    // only ever reduces the fee). When granted this way it's the best
+    // possible price by definition, so it short-circuits the promo/
+    // institution-deal/discount comparisons below entirely. The student
+    // still has to meet the certification's own academic and assessment
+    // requirements — this only waives the fee.
+    const membershipFreeCert = basePrice > 0 ? await this.memberships.getFreeCertificationEligibility(userId, cert.id) : { eligible: false };
+
+    if (membershipFreeCert.eligible) {
+      price = 0;
+    } else {
+      if (promoCode && price > 0) {
+        const result = await this.promoCodes.validate(promoCode, price, { certificationId: cert.id, userId });
+        if (!result.valid) throw new BadRequestException(result.message);
+        promoDiscount = result.discount_amount;
+        promoId = result.promo_id;
+        price = Math.max(0, price - promoDiscount);
+      }
+
+      // University partnership discount — never stacks with a promo code;
+      // whichever gives the student the better price wins, same "best
+      // discount, never stacked" rule Certification.member_discount_percentage
+      // already uses for cert-to-cert discounts.
+      if (price > 0) {
+        const deal = await this.institutions.findApplicableCertificationDeal(userId, cert.id);
+        if (deal) {
+          const dealDiscount = deal.discount_type === "percentage"
+            ? basePrice * (Number(deal.discount_value) / 100)
+            : Number(deal.discount_value);
+          const priceWithDeal = Math.max(0, basePrice - dealDiscount);
+          if (priceWithDeal < price) {
+            price = priceWithDeal;
+            institutionDealId = deal.id;
+            promoId = undefined;
+          }
         }
       }
-    }
 
-    // Membership course/certification discount — same "whichever gives a
-    // better price wins, never stacked" treatment as the promo code and
-    // institution deal above. Membership never grants the certification
-    // itself for free — only ever a discount on its fee; the academic and
-    // assessment requirements are unaffected regardless of membership.
-    if (price > 0) {
-      const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id);
-      if (membershipDiscount) {
-        const discountAmount = membershipDiscount.discount_type === "percentage"
-          ? basePrice * (membershipDiscount.discount_value / 100)
-          : membershipDiscount.discount_value;
-        const priceWithMembership = Math.max(0, basePrice - discountAmount);
-        if (priceWithMembership < price) {
-          price = priceWithMembership;
-          institutionDealId = undefined;
-          promoId = undefined;
+      // Membership certification discount — same "whichever gives a better
+      // price wins, never stacked" treatment as the promo code and
+      // institution deal above.
+      if (price > 0) {
+        const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id);
+        if (membershipDiscount) {
+          const discountAmount = membershipDiscount.discount_type === "percentage"
+            ? basePrice * (membershipDiscount.discount_value / 100)
+            : membershipDiscount.discount_value;
+          const priceWithMembership = Math.max(0, basePrice - discountAmount);
+          if (priceWithMembership < price) {
+            price = priceWithMembership;
+            institutionDealId = undefined;
+            promoId = undefined;
+          }
         }
       }
     }
@@ -1002,6 +1013,10 @@ export class PaymentsService {
         mode: "subscription",
         ui_mode: "embedded",
         customer: customerId,
+        // See the matching comment in createMembershipCheckoutSession — a
+        // reused/newly-created Customer has no address on file, which
+        // automatic_tax requires once a persistent `customer` is attached.
+        customer_update: { address: "auto" },
         metadata: {
           user_id: userId,
           checkout_type: "lab_sandbox",
@@ -1076,6 +1091,12 @@ export class PaymentsService {
           mode: "subscription",
           ui_mode: "embedded",
           customer: customerId,
+          // getOrCreateStripeCustomer only ever sets an email — the Customer
+          // has no address on file, which automatic_tax (on by default, see
+          // startCheckout) requires once a persistent `customer` is
+          // attached. "auto" lets Checkout save the billing address the
+          // student enters right there instead of erroring outright.
+          customer_update: { address: "auto" },
           metadata: { user_id: userId, checkout_type: "membership", plan_id: planId, promo_id: promoId || "" },
           subscription_data: { metadata: { user_id: userId, checkout_type: "membership", plan_id: planId } },
           line_items: [{

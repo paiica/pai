@@ -65,7 +65,9 @@
     "arabic": "العربية",
     "french": "الفرنسية",
     "currency": "العملة",
-    "remove": "إزالة"
+    "remove": "إزالة",
+    "becomeMember": "كن عضوًا",
+    "member": "عضو"
   },
   "Dashboard": {
     "goodMorning": "صباح الخير",

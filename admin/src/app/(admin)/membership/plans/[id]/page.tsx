@@ -7,7 +7,7 @@ import toast from "react-hot-toast";
 import Link from "next/link";
 import {
   ArrowLeft, Save, Loader2, Plus, Trash2, X, Search, Settings, Star, BookOpen, Tag,
-  CheckCircle2, AlertCircle,
+  CheckCircle2, AlertCircle, Award,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -18,7 +18,7 @@ const BILLING_FREQUENCIES = ["monthly", "annual", "lifetime", "one_time", "custo
 const TABS = [
   { key: "basics", label: "Basic Info & Pricing", icon: Settings },
   { key: "benefits", label: "Benefits", icon: Star },
-  { key: "free_courses", label: "Free Courses", icon: BookOpen },
+  { key: "free_courses", label: "Free Access", icon: BookOpen },
   { key: "discounts", label: "Discount Rules", icon: Tag },
 ] as const;
 type TabKey = typeof TABS[number]["key"];
@@ -55,20 +55,23 @@ export default function MembershipPlanEditorPage() {
   const [form, setForm] = useState<any>(null);
   const [selectedBenefitIds, setSelectedBenefitIds] = useState<string[]>([]);
   const [selectedCourseIds, setSelectedCourseIds] = useState<string[]>([]);
+  const [selectedCertIds, setSelectedCertIds] = useState<string[]>([]);
   const [discountRules, setDiscountRules] = useState<any[]>([]);
 
   const [savingBasics, setSavingBasics] = useState(false);
   const [savingBenefits, setSavingBenefits] = useState(false);
-  const [savingCourses, setSavingCourses] = useState(false);
+  const [savingFreeAccess, setSavingFreeAccess] = useState(false);
   const [savingDiscounts, setSavingDiscounts] = useState(false);
 
   const [benefitSearch, setBenefitSearch] = useState("");
   const [courseSearch, setCourseSearch] = useState("");
+  const [certSearch, setCertSearch] = useState("");
 
   function resetFromPlan(p: any) {
     setForm(basicsFromPlan(p));
     setSelectedBenefitIds(p.benefits?.map((b: any) => b.benefit_id) ?? []);
     setSelectedCourseIds(p.free_courses?.filter((fc: any) => fc.course_id).map((fc: any) => fc.course_id) ?? []);
+    setSelectedCertIds(p.free_certifications?.map((fc: any) => fc.certification_id) ?? []);
     setDiscountRules(discountRulesFromPlan(p));
   }
 
@@ -96,6 +99,13 @@ export default function MembershipPlanEditorPage() {
     const current = selectedCourseIds.slice().sort();
     return JSON.stringify(original) !== JSON.stringify(current);
   }, [plan, selectedCourseIds]);
+  const certsDirty = useMemo(() => {
+    if (!plan) return false;
+    const original = (plan.free_certifications?.map((fc: any) => fc.certification_id) ?? []).slice().sort();
+    const current = selectedCertIds.slice().sort();
+    return JSON.stringify(original) !== JSON.stringify(current);
+  }, [plan, selectedCertIds]);
+  const freeAccessDirty = coursesDirty || certsDirty;
   const discountsDirty = useMemo(() => plan && JSON.stringify(discountRulesFromPlan(plan)) !== JSON.stringify(discountRules), [plan, discountRules]);
 
   if (isLoading || !form || !plan) return (
@@ -139,16 +149,19 @@ export default function MembershipPlanEditorPage() {
     }
   }
 
-  async function saveFreeCourses() {
-    setSavingCourses(true);
+  async function saveFreeAccess() {
+    setSavingFreeAccess(true);
     try {
-      await api.patch(`/admin/membership-plans/${id}/free-courses`, { course_ids: selectedCourseIds }, accessToken!);
-      toast.success("Free courses updated");
+      await Promise.all([
+        coursesDirty ? api.patch(`/admin/membership-plans/${id}/free-courses`, { course_ids: selectedCourseIds }, accessToken!) : Promise.resolve(),
+        certsDirty ? api.patch(`/admin/membership-plans/${id}/free-certifications`, { certification_ids: selectedCertIds }, accessToken!) : Promise.resolve(),
+      ]);
+      toast.success("Free access updated");
       mutate();
     } catch (err: any) {
-      toast.error(err.message ?? "Failed to update free courses");
+      toast.error(err.message ?? "Failed to update free access");
     } finally {
-      setSavingCourses(false);
+      setSavingFreeAccess(false);
     }
   }
 
@@ -184,12 +197,29 @@ export default function MembershipPlanEditorPage() {
   function toggleCourse(cid: string) {
     setSelectedCourseIds((p) => p.includes(cid) ? p.filter((x) => x !== cid) : [...p, cid]);
   }
+  function toggleCert(cid: string) {
+    setSelectedCertIds((p) => p.includes(cid) ? p.filter((x) => x !== cid) : [...p, cid]);
+  }
   function updateRule(i: number, patch: any) {
     setDiscountRules((p) => p.map((r, j) => j === i ? { ...r, ...patch } : r));
   }
 
   const filteredBenefits = benefits.filter((b) => b.title.toLowerCase().includes(benefitSearch.toLowerCase()));
   const filteredCourses = courses.filter((c) => c.title.toLowerCase().includes(courseSearch.toLowerCase()));
+  const filteredCerts = certifications.filter((c) => c.title.toLowerCase().includes(certSearch.toLowerCase()) || c.acronym?.toLowerCase().includes(certSearch.toLowerCase()));
+  const allFilteredCoursesSelected = filteredCourses.length > 0 && filteredCourses.every((c: any) => selectedCourseIds.includes(c.id));
+  const allFilteredCertsSelected = filteredCerts.length > 0 && filteredCerts.every((c: any) => selectedCertIds.includes(c.id));
+
+  function toggleSelectAllCourses() {
+    setSelectedCourseIds((p) => allFilteredCoursesSelected
+      ? p.filter((id) => !filteredCourses.some((c: any) => c.id === id))
+      : Array.from(new Set([...p, ...filteredCourses.map((c: any) => c.id)])));
+  }
+  function toggleSelectAllCerts() {
+    setSelectedCertIds((p) => allFilteredCertsSelected
+      ? p.filter((id) => !filteredCerts.some((c: any) => c.id === id))
+      : Array.from(new Set([...p, ...filteredCerts.map((c: any) => c.id)])));
+  }
 
   function SaveCancelBar({ dirty, saving, onSave, onCancel }: { dirty: boolean; saving: boolean; onSave: () => void; onCancel: () => void }) {
     return (
@@ -235,7 +265,7 @@ export default function MembershipPlanEditorPage() {
       {/* Tabs */}
       <div className="flex items-center gap-1 border-b border-slate-200 overflow-x-auto">
         {TABS.map(({ key, label, icon: Icon }) => {
-          const dirty = key === "basics" ? basicsDirty : key === "benefits" ? benefitsDirty : key === "free_courses" ? coursesDirty : discountsDirty;
+          const dirty = key === "basics" ? basicsDirty : key === "benefits" ? benefitsDirty : key === "free_courses" ? freeAccessDirty : discountsDirty;
           return (
             <button
               key={key}
@@ -353,32 +383,75 @@ export default function MembershipPlanEditorPage() {
         </div>
       )}
 
-      {/* Free Courses */}
+      {/* Free Access — courses and certifications granted at no charge */}
       {activeTab === "free_courses" && (
-        <div className="card p-6 space-y-3">
-          <p className="text-xs text-slate-400">Members on this plan enroll in these courses at no charge.</p>
-          {courses.length > 6 && (
-            <div className="relative">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" />
-              <input className="input-base !pl-8 !py-1.5 !text-sm" placeholder="Search courses…" value={courseSearch} onChange={(e) => setCourseSearch(e.target.value)} />
+        <div className="space-y-4">
+          <div className="card p-6 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-slate-400">Members on this plan enroll in these courses at no charge.</p>
+              {filteredCourses.length > 0 && (
+                <button onClick={toggleSelectAllCourses} className="text-[11px] font-semibold text-navy-600 hover:underline flex-shrink-0">
+                  {allFilteredCoursesSelected ? "Deselect All" : "Select All"}
+                </button>
+              )}
             </div>
-          )}
-          <div className="max-h-72 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-3">
-            {courses.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-3">No courses found.</p>
-            ) : filteredCourses.length === 0 ? (
-              <p className="text-xs text-slate-400 text-center py-3">No courses match "{courseSearch}"</p>
-            ) : filteredCourses.map((c: any) => (
-              <label key={c.id} className="flex items-center gap-2 text-sm text-slate-700 py-1 cursor-pointer hover:text-navy-900">
-                <input type="checkbox" checked={selectedCourseIds.includes(c.id)} onChange={() => toggleCourse(c.id)} />
-                {c.title}
-              </label>
-            ))}
+            {courses.length > 6 && (
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" />
+                <input className="input-base !pl-8 !py-1.5 !text-sm" placeholder="Search courses…" value={courseSearch} onChange={(e) => setCourseSearch(e.target.value)} />
+              </div>
+            )}
+            <div className="max-h-72 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-3">
+              {courses.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-3">No courses found.</p>
+              ) : filteredCourses.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-3">No courses match "{courseSearch}"</p>
+              ) : filteredCourses.map((c: any) => (
+                <label key={c.id} className="flex items-center gap-2 text-sm text-slate-700 py-1 cursor-pointer hover:text-navy-900">
+                  <input type="checkbox" checked={selectedCourseIds.includes(c.id)} onChange={() => toggleCourse(c.id)} />
+                  {c.title}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400">{selectedCourseIds.length} course(s) free on this plan</p>
           </div>
-          <p className="text-[11px] text-slate-400">{selectedCourseIds.length} course(s) free on this plan</p>
+
+          <div className="card p-6 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-slate-400 flex items-center gap-1.5"><Award size={13} className="text-slate-300" /> Members on this plan earn these certifications at no charge — they still must meet the certification's academic and assessment requirements.</p>
+              {filteredCerts.length > 0 && (
+                <button onClick={toggleSelectAllCerts} className="text-[11px] font-semibold text-navy-600 hover:underline flex-shrink-0">
+                  {allFilteredCertsSelected ? "Deselect All" : "Select All"}
+                </button>
+              )}
+            </div>
+            {certifications.length > 6 && (
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" />
+                <input className="input-base !pl-8 !py-1.5 !text-sm" placeholder="Search certifications…" value={certSearch} onChange={(e) => setCertSearch(e.target.value)} />
+              </div>
+            )}
+            <div className="max-h-72 overflow-y-auto space-y-1 border border-slate-100 rounded-lg p-3">
+              {certifications.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-3">No certifications found.</p>
+              ) : filteredCerts.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-3">No certifications match "{certSearch}"</p>
+              ) : filteredCerts.map((c: any) => (
+                <label key={c.id} className="flex items-center gap-2 text-sm text-slate-700 py-1 cursor-pointer hover:text-navy-900">
+                  <input type="checkbox" checked={selectedCertIds.includes(c.id)} onChange={() => toggleCert(c.id)} />
+                  {c.acronym} — {c.title}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-slate-400">{selectedCertIds.length} certification(s) free on this plan</p>
+          </div>
+
           <SaveCancelBar
-            dirty={coursesDirty} saving={savingCourses} onSave={saveFreeCourses}
-            onCancel={() => setSelectedCourseIds(plan.free_courses?.filter((fc: any) => fc.course_id).map((fc: any) => fc.course_id) ?? [])}
+            dirty={freeAccessDirty} saving={savingFreeAccess} onSave={saveFreeAccess}
+            onCancel={() => {
+              setSelectedCourseIds(plan.free_courses?.filter((fc: any) => fc.course_id).map((fc: any) => fc.course_id) ?? []);
+              setSelectedCertIds(plan.free_certifications?.map((fc: any) => fc.certification_id) ?? []);
+            }}
           />
         </div>
       )}

@@ -732,6 +732,7 @@ model Certification {
   professor_recommendations CertificationRecommendation[]
   institution_deals      InstitutionCertificationDeal[]
   membership_discount_rules MembershipDiscountRule[]
+  membership_free_certifications MembershipFreeCertification[]
 
   @@index([slug])
   @@index([status])
@@ -2581,11 +2582,12 @@ model MembershipPlan {
   created_at             DateTime                    @default(now())
   updated_at             DateTime                    @updatedAt
 
-  benefits       MembershipPlanBenefit[]
-  free_courses   MembershipFreeCourse[]
-  discount_rules MembershipDiscountRule[]
-  memberships    UserMembership[]
-  resources      MemberResource[]
+  benefits          MembershipPlanBenefit[]
+  free_courses      MembershipFreeCourse[]
+  free_certifications MembershipFreeCertification[]
+  discount_rules    MembershipDiscountRule[]
+  memberships       UserMembership[]
+  resources         MemberResource[]
 
   @@index([status, visibility])
   @@map("membership_plans")
@@ -2638,6 +2640,19 @@ model MembershipFreeCourse {
 
   @@unique([plan_id, course_id])
   @@map("membership_free_courses")
+  @@schema("lms")
+}
+
+model MembershipFreeCertification {
+  id               String          @id @default(uuid())
+  plan_id          String
+  plan             MembershipPlan  @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  certification_id String
+  certification    Certification   @relation(fields: [certification_id], references: [id], onDelete: Cascade)
+  created_at       DateTime        @default(now())
+
+  @@unique([plan_id, certification_id])
+  @@map("membership_free_certifications")
   @@schema("lms")
 }
 

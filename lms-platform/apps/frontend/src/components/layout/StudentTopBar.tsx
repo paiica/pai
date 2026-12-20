@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
-import { ShoppingCart, X, Award, BookOpen, LogOut, User, ChevronDown, Globe, DollarSign } from "lucide-react";
+import useSWR from "swr";
+import { ShoppingCart, X, Award, BookOpen, LogOut, User, ChevronDown, Globe, DollarSign, Crown } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
 import { useCurrencyStore } from "@/store/currency.store";
@@ -45,6 +46,12 @@ export default function StudentTopBar() {
   const currRef    = useRef<HTMLDivElement>(null);
   const t          = useTranslations("TopBar");
   const locale     = useLocale();
+
+  const { data: membership } = useSWR(
+    token ? ["/memberships/me", token] : null,
+    ([url, t]) => api.get<any>(url, t).then((r: any) => r.data ?? r),
+  );
+  const isMember = !!membership?.is_effectively_active;
 
   useEffect(() => { setMounted(true); }, []);
   useEffect(() => { initCurrencies(); }, [initCurrencies]);
@@ -260,6 +267,26 @@ export default function StudentTopBar() {
 
       {/* Divider */}
       <span className="hidden sm:inline-block h-4 w-px bg-slate-200 flex-shrink-0" />
+
+      {/* Membership status / upsell */}
+      {isMember ? (
+        <Link
+          href="/membership"
+          className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 hover:text-amber-700 transition-colors"
+          title={membership.plan?.name}
+        >
+          <Crown size={13} className="fill-amber-400 text-amber-400" />
+          <span className="hidden sm:inline">{t("member")}</span>
+        </Link>
+      ) : (
+        <Link
+          href="/membership"
+          className="flex-shrink-0 inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 text-[11px] font-bold px-3 py-1 rounded-full border border-amber-200 transition-colors"
+        >
+          <Crown size={12} />
+          <span className="hidden sm:inline">{t("becomeMember")}</span>
+        </Link>
+      )}
 
       {/* User dropdown */}
       <div className="relative flex-shrink-0" ref={userRef}>

@@ -47,7 +47,7 @@ export class MembershipsService {
   async getMyMembership(userId: string) {
     const membership = await this.prisma.userMembership.findFirst({
       where: { user_id: userId, status: { in: ["active", "pending"] } },
-      include: { plan: { include: { benefits: { include: { benefit: true } }, free_courses: true, discount_rules: true } } },
+      include: { plan: { include: { benefits: { include: { benefit: true } }, free_courses: true, free_certifications: true, discount_rules: true } } },
       orderBy: { created_at: "desc" },
     });
     if (!membership) return null;
@@ -59,7 +59,7 @@ export class MembershipsService {
   async getActiveMembershipForUser(userId: string) {
     const membership = await this.prisma.userMembership.findFirst({
       where: { user_id: userId, status: "active" },
-      include: { plan: { include: { free_courses: true, discount_rules: true } } },
+      include: { plan: { include: { free_courses: true, free_certifications: true, discount_rules: true } } },
     });
     if (!membership || !this.isEffectivelyActive(membership)) return null;
     return membership;
@@ -71,6 +71,13 @@ export class MembershipsService {
     const matches = membership.plan.free_courses.some(
       (fc) => fc.course_id === courseId || (fc.category && courseCategory && fc.category === courseCategory),
     );
+    return matches ? { eligible: true, membershipId: membership.id } : { eligible: false };
+  }
+
+  async getFreeCertificationEligibility(userId: string, certificationId: string): Promise<{ eligible: boolean; membershipId?: string }> {
+    const membership = await this.getActiveMembershipForUser(userId);
+    if (!membership) return { eligible: false };
+    const matches = membership.plan.free_certifications.some((fc) => fc.certification_id === certificationId);
     return matches ? { eligible: true, membershipId: membership.id } : { eligible: false };
   }
 
