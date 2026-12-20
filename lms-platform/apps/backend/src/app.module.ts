@@ -51,6 +51,7 @@ import { CurrencyModule } from "./modules/currency/currency.module";
 import { SsoModule } from "./modules/sso/sso.module";
 import { LeadsModule } from "./modules/leads/leads.module";
 import { SupportModule } from "./modules/support/support.module";
+import { MembershipModule } from "./modules/membership/membership.module";
 import { ProfessorStudentsModule } from "./modules/professor-students/professor-students.module";
 import { ProgramsModule } from "./modules/programs/programs.module";
 import { TranscriptsModule } from "./modules/transcripts/transcripts.module";
@@ -126,6 +127,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
     SsoModule,
     LeadsModule,
     SupportModule,
+    MembershipModule,
     ProfessorStudentsModule,
     ProgramsModule,
     TranscriptsModule,

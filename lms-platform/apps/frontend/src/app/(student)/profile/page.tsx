@@ -10,11 +10,12 @@ import {
   User, Lock, Bell, CreditCard, FileText, Briefcase,
   GraduationCap, MapPin, Plus, Trash2, ExternalLink,
   Save, Loader2, Eye, EyeOff, Building, Calendar, ChevronDown, ChevronUp, ChevronRight,
-  Award, Mail, CheckCircle2, XCircle, ClipboardList,
+  Award, Mail, CheckCircle2, XCircle, ClipboardList, MessageCircleQuestion, Send, Clock,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -189,6 +190,7 @@ function ProfilePageContent() {
         <div className={activeSection !== "comms"    ? "hidden" : ""}><CommsSection token={token} profile={profile} mutate={mutate} /></div>
         <div className={activeSection !== "payment"  ? "hidden" : ""}><PaymentSection /></div>
         <div className={activeSection !== "orders"   ? "hidden" : ""}><OrdersSection /></div>
+        <div className={activeSection !== "support"  ? "hidden" : ""}><SupportSection /></div>
       </div>
     </div>
   );
@@ -1143,6 +1145,110 @@ function OrdersSection() {
                   </a>
                 )}
               </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function fmtDateTime(iso: string) {
+  return new Date(iso).toLocaleString("en-CA", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function SupportSection() {
+  const t = useTranslations("SupportPage");
+  const token = useAuthStore((s) => s.accessToken) ?? "";
+  const user = useAuthStore((s) => s.user);
+
+  const { data: tickets, isLoading, mutate } = useSWR(
+    token ? ["/support/my-tickets", token] : null,
+    ([url, tok]) => fetcher(url, tok),
+  );
+
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!subject.trim() || !message.trim()) return;
+    setSending(true);
+    try {
+      const name = user?.profile ? `${user.profile.first_name ?? ""} ${user.profile.last_name ?? ""}`.trim() : "";
+      await api.post("/support", { name: name || user?.email, email: user?.email, subject, message }, token);
+      toast.success(t("messageSent"));
+      setSubject("");
+      setMessage("");
+      mutate();
+    } catch {
+      toast.error(t("submitError"));
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const list: any[] = tickets ?? [];
+
+  return (
+    <div className="space-y-5">
+      <SectionTitle>{t("title")}</SectionTitle>
+      <p className="text-slate-500 text-sm -mt-3">{t("intro")}</p>
+
+      <form onSubmit={handleSubmit} className="space-y-4 border border-slate-200 rounded-xl p-5 bg-white">
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t("subjectLabel")}</label>
+          <input
+            className="input-base"
+            required
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder={t("subjectPlaceholder")}
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">{t("messageLabel")}</label>
+          <textarea
+            className="input-base resize-none"
+            required
+            rows={6}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder={t("messagePlaceholder")}
+          />
+        </div>
+        <button type="submit" disabled={sending} className="btn-primary !py-2.5 !px-5 !text-sm disabled:opacity-60">
+          {sending ? t("sending") : <>{t("sendMessage")} <Send size={14} /></>}
+        </button>
+      </form>
+
+      <SectionTitle>{t("yourTickets")}</SectionTitle>
+      {isLoading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 size={22} className="animate-spin text-slate-300" />
+        </div>
+      ) : list.length === 0 ? (
+        <div className="text-center py-16 text-slate-400">
+          <MessageCircleQuestion size={36} className="mx-auto mb-3 opacity-30" />
+          <p className="text-sm font-medium">{t("noTickets")}</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {list.map((ticket: any) => (
+            <div key={ticket.id} className="flex items-start justify-between gap-4 p-4 border border-slate-200 rounded-xl bg-white">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-800">{ticket.subject}</p>
+                <p className="text-sm text-slate-500 mt-0.5 whitespace-pre-wrap">{ticket.message}</p>
+                <p className="text-xs text-slate-400 mt-1.5">{fmtDateTime(ticket.created_at)}</p>
+              </div>
+              <span className={cn(
+                "text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1 flex-shrink-0",
+                ticket.status === "resolved" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700",
+              )}>
+                {ticket.status === "resolved" ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                {ticket.status === "resolved" ? t("statusResolved") : t("statusOpen")}
+              </span>
             </div>
           ))}
         </div>

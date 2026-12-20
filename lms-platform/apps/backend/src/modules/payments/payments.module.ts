@@ -11,9 +11,10 @@ import { AuditLogModule } from "../audit-log/audit-log.module";
 import { InstitutionsModule } from "../institutions/institutions.module";
 import { NotificationsModule } from "../notifications/notifications.module";
 import { CurrencyModule } from "../currency/currency.module";
+import { MembershipModule } from "../membership/membership.module";
 
 @Module({
-  imports: [PromoCodesModule, MailModule, SiteSettingsModule, CertificatesModule, PrepCoursesModule, RevenueModule, AuditLogModule, InstitutionsModule, NotificationsModule, CurrencyModule],
+  imports: [PromoCodesModule, MailModule, SiteSettingsModule, CertificatesModule, PrepCoursesModule, RevenueModule, AuditLogModule, InstitutionsModule, NotificationsModule, CurrencyModule, MembershipModule],
   providers: [PaymentsService],
   controllers: [PaymentsController],
   exports: [PaymentsService],

@@ -8,7 +8,8 @@ import useSWR from "swr";
 import {
   LayoutDashboard, BookOpen, Award, GraduationCap,
   User, LogOut, BarChart2, ChevronLeft, ChevronRight, ExternalLink, Shield,
-  Wrench, ChevronDown, Menu, X, FlaskConical, Lock, Bell, CreditCard, FileText,
+  Wrench, ChevronDown, Menu, X, FlaskConical, Lock, Bell, CreditCard, FileText, MessageCircleQuestion,
+  Crown, Briefcase, Gift,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
@@ -33,6 +34,7 @@ const ACCOUNT_SUB_ITEMS = [
   { tab: "comms",     labelKey: "notifications", icon: Bell },
   { tab: "payment",   labelKey: "payment",       icon: CreditCard },
   { tab: "orders",    labelKey: "orders",        icon: FileText },
+  { tab: "support",   labelKey: "support",       icon: MessageCircleQuestion },
 ] as const;
 
 function fetcher(url: string, token: string) {
@@ -99,6 +101,58 @@ function UniversityNavItem({ collapsed, token }: { collapsed: boolean; token: st
       <GraduationCap size={16} className="flex-shrink-0" />
       {!collapsed && <span>{t("university")}</span>}
     </Link>
+  );
+}
+
+const MEMBER_RESOURCES_SUB_ITEMS = [
+  { href: "/membership", labelKey: "myMembership", icon: Crown },
+  { href: "/member-resources/research", labelKey: "aiResearchResources", icon: BookOpen },
+  { href: "/member-resources/career", labelKey: "careerDevelopment", icon: Briefcase },
+  { href: "/member-resources/offers", labelKey: "exclusiveOffers", icon: Gift },
+] as const;
+
+// Only shown once the student has an active (not just any, including
+// expired/cancelled) PAII membership — most students have none, so this
+// stays hidden by default, exactly mirroring ProgramsNavItem/
+// UniversityNavItem's "only show once there's something real to see" rule.
+function MemberResourcesSection({ collapsed, token }: { collapsed: boolean; token: string | null }) {
+  const pathname = usePathname();
+  const t = useTranslations("Sidebar");
+  const [open, setOpen] = useState(pathname.startsWith("/member-resources"));
+
+  const { data: membership } = useSWR(
+    token ? ["/memberships/me", token] : null,
+    ([url, t]) => fetcher(url, t),
+    { revalidateOnFocus: false },
+  );
+
+  if (!membership || !membership.is_effectively_active) return null;
+
+  if (collapsed) {
+    return (
+      <Link href="/member-resources/research" className={cn("sidebar-link justify-center !px-2")} title={t("memberResources")}>
+        <Crown size={16} className="flex-shrink-0 text-amber-400" />
+      </Link>
+    );
+  }
+
+  return (
+    <div>
+      <button onClick={() => setOpen((v) => !v)} className="sidebar-link w-full text-slate-500 hover:text-teal-700">
+        <Crown size={16} className="flex-shrink-0 text-amber-400" />
+        <span className="flex-1 text-left">{t("memberResources")}</span>
+        <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="ml-3 space-y-0.5 pl-3 border-l border-slate-200">
+          {MEMBER_RESOURCES_SUB_ITEMS.map(({ href, labelKey, icon: Icon }) => (
+            <Link key={href} href={href} className={cn("sidebar-link !py-1.5 !text-xs", pathname === href || pathname.startsWith(href + "/") ? "sidebar-link-active" : "")}>
+              <Icon size={13} />{t(labelKey)}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -430,6 +484,7 @@ export default function StudentSidebar() {
         ))}
         <ProgramsNavItem collapsed={collapsed} token={token} />
         <UniversityNavItem collapsed={collapsed} token={token} />
+        <MemberResourcesSection collapsed={collapsed} token={token} />
 
         {/* Other items */}
         {!collapsed && <div className="h-px bg-slate-100 my-1" />}

@@ -10,7 +10,7 @@ import {
   Briefcase, Calendar, Loader2, AlertCircle, RefreshCw, CheckCircle2, XCircle,
   Clock, RefreshCw as RenewIcon, ExternalLink, FileText, ShieldAlert, Building2,
   LayoutDashboard, User as UserIcon, ClipboardList, Activity, MessageSquare,
-  History, Download, Bell, Info, Paperclip, Pencil, Save, X, Send, StickyNote, Plus,
+  History, Download, Bell, Info, Paperclip, Pencil, Save, X, Send, StickyNote, Plus, Crown,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -134,6 +134,7 @@ const TABS = [
   { key: "certificates", label: "Certificates", icon: Award },
   { key: "payments", label: "Payments", icon: CreditCard },
   { key: "membership", label: "Membership", icon: Building2 },
+  { key: "paii_membership", label: "PAII Membership", icon: Crown },
   { key: "communications", label: "Communications", icon: MessageSquare },
   { key: "admin_history", label: "Admin History", icon: History },
 ] as const;
@@ -752,6 +753,164 @@ function MembershipAllocationControls({ userId, email, firstName, lastName, toke
   );
 }
 
+// ── Section: Support ticket row — status toggle ───────────────────────────────
+
+function SupportTicketRow({ ticket, token, onUpdated }: { ticket: any; token: string; onUpdated: () => void }) {
+  const [updating, setUpdating] = useState(false);
+  const resolved = ticket.status === "resolved";
+
+  async function toggleStatus() {
+    setUpdating(true);
+    try {
+      await api.patch(`/admin/support-tickets/${ticket.id}`, { status: resolved ? "open" : "resolved" }, token);
+      onUpdated();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to update ticket");
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  return (
+    <div className="px-5 py-3 border-b border-slate-50 last:border-0">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-700">{ticket.subject}</p>
+          <p className="text-xs text-slate-500 mt-0.5 whitespace-pre-wrap">{ticket.message}</p>
+          <p className="text-[11px] text-slate-400 mt-1">{fmtDateTime(ticket.created_at)}</p>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className={cn("badge", resolved ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200")}>
+            {resolved ? "Resolved" : "Open"}
+          </span>
+          <button type="button" onClick={toggleStatus} disabled={updating} className="btn-outline !py-1 !px-2 !text-[11px]">
+            {updating ? <Loader2 size={11} className="animate-spin" /> : resolved ? <RefreshCw size={11} /> : <CheckCircle2 size={11} />}
+            {resolved ? "Reopen" : "Resolve"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Section: PAII Membership tab (own lazy fetch) ──────────────────────────────
+
+function PaiiMembershipTab({ userId, token }: { userId: string; token: string }) {
+  const { data: membership, isLoading, mutate } = useSWR(
+    [`/admin/users/${userId}/membership`, token],
+    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+  );
+  const { data: plansData } = useSWR(["/admin/membership-plans", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
+  const plans: any[] = (plansData ?? []).filter((p: any) => p.status === "active");
+
+  const [planId, setPlanId] = useState("");
+  const [complimentary, setComplimentary] = useState(true);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function grant() {
+    if (!planId) { toast.error("Select a plan"); return; }
+    if (complimentary && !reason.trim()) { toast.error("A reason is required for a complimentary grant"); return; }
+    setBusy(true);
+    try {
+      await api.post(`/admin/users/${userId}/membership`, { plan_id: planId, complimentary, reason }, token);
+      toast.success("Membership granted");
+      setReason(""); setPlanId("");
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Failed to grant membership");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function action(endpoint: string, body: any, successMsg: string) {
+    setBusy(true);
+    try {
+      await api.patch(`/admin/memberships/${membership.id}/${endpoint}`, body, token);
+      toast.success(successMsg);
+      mutate();
+    } catch (e: any) {
+      toast.error(e.message ?? "Action failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (isLoading) return <Loader2 size={16} className="animate-spin text-slate-300" />;
+
+  if (!membership) {
+    return (
+      <div className="card p-6 space-y-4 max-w-md">
+        <p className="text-sm font-display font-bold text-navy-900">Grant a PAII Membership</p>
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Plan</label>
+          <select className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            <option value="">Select a plan…</option>
+            {plans.map((p: any) => <option key={p.id} value={p.id}>{p.name} — ${Number(p.price).toFixed(2)}</option>)}
+          </select>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={complimentary} onChange={(e) => setComplimentary(e.target.checked)} /> Complimentary (no payment)
+        </label>
+        {complimentary && (
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
+            <input className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Scholarship recipient" />
+          </div>
+        )}
+        <button onClick={grant} disabled={busy} className="btn-primary !py-2 !px-4 !text-xs">
+          {busy ? <Loader2 size={12} className="animate-spin" /> : <Crown size={12} />} Grant Membership
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card p-6 space-y-4 max-w-md">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-display font-bold text-navy-900 flex items-center gap-1.5"><Crown size={14} className="text-amber-400" /> {membership.plan.name}</p>
+        <span className={cn("badge", membership.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : membership.status === "suspended" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-slate-100 text-slate-500")}>
+          {membership.status}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 text-xs">
+        <Field label="Membership ID" value={membership.membership_number} />
+        <Field label="Payment Status" value={membership.payment_status} />
+        <Field label="Started" value={membership.started_at ? fmtDate(membership.started_at) : "—"} />
+        <Field label="Expires" value={membership.expires_at ? fmtDate(membership.expires_at) : "Never"} />
+      </div>
+      {membership.grant_reason && <Field label="Grant Reason" value={membership.grant_reason} />}
+
+      <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
+        {membership.status === "active" && (
+          <>
+            <button onClick={() => {
+              const days = prompt("Extend by how many days?", "30");
+              if (!days) return;
+              const newDate = new Date(Date.now() + parseInt(days) * 86400000).toISOString();
+              action("extend", { expires_at: newDate }, "Membership extended");
+            }} className="btn-outline !py-1.5 !px-3 !text-xs">Extend</button>
+            <button onClick={() => {
+              const r = prompt("Reason for suspending?");
+              if (!r) return;
+              action("suspend", { reason: r }, "Membership suspended");
+            }} className="btn-outline !py-1.5 !px-3 !text-xs">Suspend</button>
+            <button onClick={() => {
+              const r = prompt("Reason for revoking?");
+              if (!r) return;
+              action("revoke", { reason: r }, "Membership revoked");
+            }} className="btn-outline !py-1.5 !px-3 !text-xs text-red-500 hover:border-red-300">Revoke</button>
+          </>
+        )}
+        {membership.status === "suspended" && (
+          <button onClick={() => action("reactivate", {}, "Membership reactivated")} className="btn-outline !py-1.5 !px-3 !text-xs">Reactivate</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Section: Admin History tab (own lazy fetch) ──────────────────────────────
 
 function AdminHistoryTab({ userId, token }: { userId: string; token: string }) {
@@ -871,6 +1030,7 @@ export default function StudentDetailPage() {
   const payments: any[] = student.payments ?? [];
   const applications: any[] = student.applications ?? [];
   const notifications: any[] = student.notifications ?? [];
+  const supportTickets: any[] = student.support_tickets ?? [];
   const timeline: any[] = student.activity_timeline ?? [];
   const engagement = student.engagement ?? { label: "Unknown", rule: "" };
   const trackingGaps: string[] = student.activity_tracking_gaps ?? [];
@@ -1290,31 +1450,55 @@ export default function StudentDetailPage() {
         </div>
       )}
 
+      {/* PAII Membership */}
+      {activeTab === "paii_membership" && (
+        <PaiiMembershipTab userId={id as string} token={accessToken!} />
+      )}
+
       {/* Communications */}
       {activeTab === "communications" && (
         <div className="space-y-4">
           <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
             <Info size={14} className="flex-shrink-0 mt-0.5" />
-            Email-send history and support tickets are not currently tracked. Only the in-app notifications below are recorded.
+            Sent-email history is not currently tracked. In-app notifications and support tickets below are recorded.
           </div>
-          {notifications.length === 0 ? (
-            <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
-              No in-app notifications on record.
-            </div>
-          ) : (
-            <div className="card overflow-hidden p-0">
-              {notifications.map((n: any) => (
-                <div key={n.id} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
-                  <Bell size={14} className={cn("mt-0.5 flex-shrink-0", n.read ? "text-slate-300" : "text-teal-500")} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-slate-700 font-semibold">{n.title}</p>
-                    <p className="text-slate-500 mt-0.5">{n.body}</p>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Support Tickets</p>
+            {supportTickets.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No support tickets on record.
+              </div>
+            ) : (
+              <div className="card overflow-hidden p-0">
+                {supportTickets.map((ticket: any) => (
+                  <SupportTicketRow key={ticket.id} ticket={ticket} token={accessToken!} onUpdated={mutate} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">In-App Notifications</p>
+            {notifications.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No in-app notifications on record.
+              </div>
+            ) : (
+              <div className="card overflow-hidden p-0">
+                {notifications.map((n: any) => (
+                  <div key={n.id} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
+                    <Bell size={14} className={cn("mt-0.5 flex-shrink-0", n.read ? "text-slate-300" : "text-teal-500")} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-700 font-semibold">{n.title}</p>
+                      <p className="text-slate-500 mt-0.5">{n.body}</p>
+                    </div>
+                    <div className="text-slate-400 flex-shrink-0">{fmtDateTime(n.created_at)}</div>
                   </div>
-                  <div className="text-slate-400 flex-shrink-0">{fmtDateTime(n.created_at)}</div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

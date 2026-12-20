@@ -8,6 +8,7 @@ import { EmailService } from "../email/email.service";
 import { MailService } from "../mail/mail.service";
 import { CertificatesService } from "../certificates/certificates.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
+import { SupportService } from "../support/support.service";
 import { toCsv } from "../../common/utils/csv";
 
 @Injectable()
@@ -19,6 +20,7 @@ export class UsersService {
     private mail: MailService,
     private certificates: CertificatesService,
     private auditLog: AuditLogService,
+    private support: SupportService,
   ) {}
 
   async findById(id: string) {
@@ -48,7 +50,7 @@ export class UsersService {
   async adminGetStudentDetail(userId: string) {
     const base = await this.findById(userId);
 
-    const [enrollments, courseEnrollments, payments, applications, labSandboxAccess, affiliationRows, notifications] = await Promise.all([
+    const [enrollments, courseEnrollments, payments, applications, labSandboxAccess, affiliationRows, notifications, supportTickets] = await Promise.all([
       this.prisma.enrollment.findMany({
         where: { user_id: userId },
         include: {
@@ -118,6 +120,7 @@ export class UsersService {
       // Real in-app notifications — NOT an email-send log (PAII doesn't
       // persist one); labeled as such wherever this is rendered.
       this.prisma.notification.findMany({ where: { user_id: userId }, orderBy: { created_at: "desc" }, take: 100 }),
+      this.support.listForUser(userId),
     ]);
 
     // Attach PDU-earned + eligibility to each issued certificate — same
@@ -235,6 +238,7 @@ export class UsersService {
         institution_name: affiliationRows[0]?.institution_name ?? null,
       },
       notifications,
+      support_tickets: supportTickets,
       activity_timeline: timeline,
       engagement,
       // Explicit, not a UI afterthought — the spec this was built against
@@ -245,7 +249,6 @@ export class UsersService {
         "Page views and session history",
         "Video watch / lesson open-without-complete tracking",
         "Sent-email history (only in-app notifications are stored)",
-        "Support tickets (the contact form sends an email with no database record)",
       ],
     };
   }

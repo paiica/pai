@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { useTranslations } from "next-intl";
 import {
   ArrowRight, Play, ChevronRight,
-  Clock, CheckCircle2, GraduationCap, LayoutDashboard, Mail,
+  Clock, CheckCircle2, GraduationCap, LayoutDashboard, Mail, Crown,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -235,6 +235,12 @@ export default function StudentDashboard() {
   );
   const pendingInvitations: any[] = (invitations ?? []).filter((i: any) => i.status === "pending");
 
+  const { data: membership } = useSWR(
+    accessToken ? ["/memberships/me", accessToken] : null,
+    ([url, t]) => fetcher(url, t),
+  );
+  const hasActiveMembership = membership && membership.is_effectively_active;
+
   const profile = profileData?.profile ?? profileData;
   const paiId   = profile?.pai_id ?? null;
 
@@ -413,6 +419,34 @@ export default function StudentDashboard() {
             </div>
           </section>
         )}
+
+        {/* PAII Membership */}
+        <section>
+          {hasActiveMembership ? (
+            <Link href="/membership" className="block card p-5 border-teal-200 bg-teal-50/40 hover:bg-teal-50 transition-colors">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <Crown size={20} className="text-amber-400 flex-shrink-0" />
+                  <div>
+                    <p className="font-display font-bold text-navy-900 text-sm">My PAII Membership — {membership.plan.name}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">View your benefits, discounts, and digital credential</p>
+                  </div>
+                </div>
+                <ChevronRight size={16} className="text-slate-400" />
+              </div>
+            </Link>
+          ) : (
+            <Link href="/membership" className="block card p-6 bg-gradient-to-br from-navy-900 via-navy-800 to-[#2d1b69] text-white hover:opacity-95 transition-opacity">
+              <div className="flex items-center justify-between gap-4 flex-wrap">
+                <div>
+                  <p className="font-display font-black text-lg flex items-center gap-2"><Crown size={18} className="text-amber-300" /> Become a PAII Member</p>
+                  <p className="text-sm text-white/70 mt-1 max-w-lg">Take your AI journey further — unlock exclusive learning opportunities, professional benefits, special discounts, and a growing community of AI professionals.</p>
+                </div>
+                <span className="btn-primary !bg-white !text-navy-900 flex-shrink-0">Explore Membership <ArrowRight size={14} /></span>
+              </div>
+            </Link>
+          )}
+        </section>
 
         {/* Quick links */}
         {allEnrollments.length > 0 && (

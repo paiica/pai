@@ -259,6 +259,7 @@ enum PaymentType {
   lab_sandbox
   institution_subscription
   institution_seats
+  membership
 
   @@schema("lms")
 }
@@ -458,6 +459,8 @@ model User {
   course_enrollments  CourseEnrollment[]
   password_resets     PasswordReset[]
   uploaded_files      UploadedFile[]
+  memberships         UserMembership[] @relation("UserMemberships")
+  memberships_granted UserMembership[] @relation("MembershipGrantedBy")
   submissions              AssignmentSubmission[] @relation("student_submissions")
   graded_submissions       AssignmentSubmission[] @relation("graded_submissions")
   application_documents    ApplicationDocument[]
@@ -479,6 +482,8 @@ model User {
   report_exports_generated          UserReportExport[] @relation("UserReportGeneratedBy")
   admin_notes_about_me     UserAdminNote[] @relation("UserAdminNoteSubject")
   admin_notes_authored     UserAdminNote[] @relation("UserAdminNoteAuthor")
+  support_tickets_submitted SupportTicket[] @relation("SupportTicketSubmitter")
+  support_tickets_resolved  SupportTicket[] @relation("SupportTicketResolvedBy")
   external_pdu_submissions ExternalPduSubmission[] @relation("ExternalPduSubmissions")
   reviewed_external_pdus   ExternalPduSubmission[] @relation("ExternalPduReviews")
   professor_students       ProfessorStudent[] @relation("ProfessorStudents")
@@ -726,6 +731,7 @@ model Certification {
   cart_items             CartItem[]
   professor_recommendations CertificationRecommendation[]
   institution_deals      InstitutionCertificationDeal[]
+  membership_discount_rules MembershipDiscountRule[]
 
   @@index([slug])
   @@index([status])
@@ -1246,6 +1252,8 @@ model Course {
   invitations      CourseInvitation[]
   revenue_share_rule   RevenueShareRule?
   revenue_transactions RevenueTransaction[]
+  membership_free_courses   MembershipFreeCourse[]
+  membership_discount_rules MembershipDiscountRule[]
 
   // Prerequisites/co-requisites — self-referential. `prerequisites` = rows
   // where this course is the one being gated ("this course requires X");
@@ -1409,6 +1417,14 @@ model CourseEnrollment {
 
   stripe_payment_intent_id   String?
   amount_paid                Decimal? @db.Decimal(10, 2)
+
+  // Provenance only — never read by access-control logic. Once this
+  // enrollment exists it is permanent, exactly like any other enrollment;
+  // this field is purely for reporting ("how many enrollments came from
+  // membership") and is never used to retroactively revoke access when a
+  // membership later expires.
+  granted_via_membership_id String?
+  granted_via_membership    UserMembership? @relation("CourseEnrollmentGrantedViaMembership", fields: [granted_via_membership_id], references: [id], onDelete: SetNull)
 
   assignment_submissions AssignmentSubmission[]
   lesson_progress        LessonProgress[]
@@ -2313,6 +2329,10 @@ model Payment {
   institution_id String?
   institution    Institution? @relation(fields: [institution_id], references: [id])
 
+  // Set only for membership purchase/renewal payments (type: membership).
+  membership_id String?
+  membership    UserMembership? @relation(fields: [membership_id], references: [id])
+
   amount   Decimal @db.Decimal(10, 2)
   currency String  @default("USD")
 
@@ -2436,6 +2456,38 @@ model UserAdminNote {
   @@schema("lms")
 }
 
+enum SupportTicketStatus {
+  open
+  resolved
+
+  @@schema("lms")
+}
+
+// Unified support inbox — fed by both the public marketing-site contact
+// form (user_id null, submitter typed name/email by hand) and the
+// logged-in student Help & Support page (user_id set from the JWT, name/
+// email taken from their account). Previously /support only sent an email
+// with no database record at all; this is the first persisted copy.
+model SupportTicket {
+  id          String              @id @default(uuid())
+  user_id     String?
+  user        User?               @relation("SupportTicketSubmitter", fields: [user_id], references: [id], onDelete: SetNull)
+  name        String
+  email       String
+  subject     String
+  message     String              @db.Text
+  status      SupportTicketStatus @default(open)
+  resolved_at DateTime?
+  resolved_by String?
+  resolved_by_user User?          @relation("SupportTicketResolvedBy", fields: [resolved_by], references: [id], onDelete: SetNull)
+  created_at  DateTime            @default(now())
+
+  @@index([user_id])
+  @@index([status])
+  @@map("support_tickets")
+  @@schema("lms")
+}
+
 model SystemConfig {
   id          String  @id @default(uuid())
   key         String  @unique
@@ -2446,6 +2498,261 @@ model SystemConfig {
   created_at  DateTime @default(now())
 
   @@map("system_config")
+  @@schema("lms")
+}
+
+// ─────────────────────────────────────────────
+// MEMBERSHIP SYSTEM
+// ─────────────────────────────────────────────
+
+enum MembershipBillingFrequency {
+  monthly
+  annual
+  lifetime
+  one_time
+  custom
+
+  @@schema("lms")
+}
+
+enum MembershipStatus {
+  active
+  expired
+  suspended
+  cancelled
+  pending
+
+  @@schema("lms")
+}
+
+enum MembershipPaymentStatus {
+  paid
+  complimentary
+  refunded
+  pending
+  failed
+
+  @@schema("lms")
+}
+
+enum MembershipAssignmentSource {
+  self_purchase
+  admin_individual
+  admin_bulk
+
+  @@schema("lms")
+}
+
+enum MembershipDiscountScope {
+  all_courses
+  all_certifications
+  specific_course
+  specific_certification
+  category
+
+  @@schema("lms")
+}
+
+enum MemberResourceType {
+  research
+  career
+
+  @@schema("lms")
+}
+
+model MembershipPlan {
+  id                     String                      @id @default(uuid())
+  name                   String
+  slug                   String                      @unique
+  description            String?                     @db.Text
+  price                  Decimal                     @db.Decimal(10, 2)
+  currency               String                      @default("USD")
+  billing_frequency      MembershipBillingFrequency
+  // Only meaningful when billing_frequency = "custom" — monthly/annual/
+  // lifetime/one_time all derive their own duration from the frequency
+  // itself (or null for lifetime).
+  duration_days          Int?
+  promotional_price      Decimal?                    @db.Decimal(10, 2)
+  is_recommended         Boolean                     @default(false)
+  visibility             String                      @default("public") // "public" | "hidden"
+  status                 String                      @default("active") // "active" | "inactive"
+  terms_and_conditions   String?                     @db.Text
+  sort_order             Int                         @default(0)
+  created_at             DateTime                    @default(now())
+  updated_at             DateTime                    @updatedAt
+
+  benefits       MembershipPlanBenefit[]
+  free_courses   MembershipFreeCourse[]
+  discount_rules MembershipDiscountRule[]
+  memberships    UserMembership[]
+  resources      MemberResource[]
+
+  @@index([status, visibility])
+  @@map("membership_plans")
+  @@schema("lms")
+}
+
+model MembershipBenefit {
+  id          String   @id @default(uuid())
+  title       String
+  description String?  @db.Text
+  icon        String?
+  category    String?
+  is_active   Boolean  @default(true)
+  sort_order  Int      @default(0)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  plans MembershipPlanBenefit[]
+
+  @@map("membership_benefits")
+  @@schema("lms")
+}
+
+model MembershipPlanBenefit {
+  id               String  @id @default(uuid())
+  plan_id          String
+  plan             MembershipPlan     @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  benefit_id       String
+  benefit          MembershipBenefit  @relation(fields: [benefit_id], references: [id], onDelete: Cascade)
+  // Optional per-plan override of the benefit's generic description —
+  // e.g. the same "Course discounts" benefit might say "10% off" on one
+  // plan and "25% off" on another.
+  limitation_text  String?
+
+  @@unique([plan_id, benefit_id])
+  @@map("membership_plan_benefits")
+  @@schema("lms")
+}
+
+model MembershipFreeCourse {
+  id        String          @id @default(uuid())
+  plan_id   String
+  plan      MembershipPlan  @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  // Either a specific course, or a category string match (broader grant,
+  // e.g. every course tagged "machine-learning") — exactly one should be set.
+  course_id String?
+  course    Course?         @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  category  String?
+  created_at DateTime       @default(now())
+
+  @@unique([plan_id, course_id])
+  @@map("membership_free_courses")
+  @@schema("lms")
+}
+
+model MembershipDiscountRule {
+  id                String                    @id @default(uuid())
+  plan_id           String
+  plan              MembershipPlan            @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  scope             MembershipDiscountScope
+  course_id         String?
+  course            Course?                   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  certification_id  String?
+  certification     Certification?            @relation(fields: [certification_id], references: [id], onDelete: Cascade)
+  category          String?
+  discount_type     String                    // "percentage" | "fixed"
+  discount_value    Decimal                   @db.Decimal(10, 2)
+  created_at        DateTime                  @default(now())
+
+  @@map("membership_discount_rules")
+  @@schema("lms")
+}
+
+model UserMembership {
+  id                    String                      @id @default(uuid())
+  // "PAII-MEM-{year}-{6 random base36 chars}" — same generator convention
+  // as Certificate.certificate_number, no collision-retry loop needed at
+  // this scale (same precedent).
+  membership_number     String                      @unique
+  user_id               String
+  user                  User                        @relation("UserMemberships", fields: [user_id], references: [id], onDelete: Cascade)
+  plan_id               String
+  plan                  MembershipPlan              @relation(fields: [plan_id], references: [id])
+  status                MembershipStatus            @default(pending)
+  payment_status        MembershipPaymentStatus     @default(pending)
+  assignment_source     MembershipAssignmentSource  @default(self_purchase)
+
+  started_at            DateTime?
+  // Null for lifetime memberships.
+  expires_at            DateTime?
+  cancel_at_period_end  Boolean                     @default(false)
+
+  stripe_customer_id     String?
+  stripe_subscription_id String?                    @unique
+
+  amount_paid   Decimal? @db.Decimal(10, 2)
+  currency      String   @default("USD")
+
+  granted_by    String?
+  granted_by_user User?  @relation("MembershipGrantedBy", fields: [granted_by], references: [id], onDelete: SetNull)
+  grant_reason  String?  @db.Text
+
+  verification_enabled Boolean @default(true)
+
+  // Forward-compat only for future corporate/bulk-seat memberships (spec
+  // section 12) — not wired to any UI in this pass.
+  organization_id String?
+  organization     Organization? @relation(fields: [organization_id], references: [id], onDelete: SetNull)
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  payments            Payment[]
+  granted_enrollments CourseEnrollment[] @relation("CourseEnrollmentGrantedViaMembership")
+
+  @@index([user_id])
+  @@index([status])
+  @@index([plan_id])
+  @@map("user_memberships")
+  @@schema("lms")
+}
+
+model MemberResource {
+  id              String              @id @default(uuid())
+  resource_type   MemberResourceType
+  title           String
+  description     String?             @db.Text
+  category        String?
+  file_url        String?
+  external_url    String?
+  thumbnail_url   String?
+  is_downloadable Boolean             @default(true)
+  is_featured     Boolean             @default(false)
+  is_published    Boolean             @default(false)
+  published_at    DateTime?
+  // Null = visible to any active membership, regardless of plan.
+  min_plan_id     String?
+  min_plan        MembershipPlan?     @relation(fields: [min_plan_id], references: [id], onDelete: SetNull)
+  created_at      DateTime            @default(now())
+  updated_at      DateTime            @updatedAt
+
+  @@index([resource_type, is_published])
+  @@map("member_resources")
+  @@schema("lms")
+}
+
+model MemberOffer {
+  id                String   @id @default(uuid())
+  title             String
+  description       String?  @db.Text
+  partner_name      String
+  partner_logo_url  String?
+  discount_type     String?  // "percentage" | "fixed" | null (non-discount offer)
+  discount_value    Decimal? @db.Decimal(10, 2)
+  promo_code        String?
+  destination_url   String
+  starts_at         DateTime?
+  expires_at        DateTime?
+  // Empty array = eligible for every plan.
+  eligible_plan_ids String[] @default([])
+  is_active         Boolean  @default(true)
+  terms             String?  @db.Text
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  @@index([is_active])
+  @@map("member_offers")
   @@schema("lms")
 }
 
@@ -3258,6 +3565,7 @@ model Organization {
   payments    Payment[]
   users_last_here User[] @relation("UserLastOrganization")
   removal_logs OrganizationRemovalLog[]
+  memberships  UserMembership[]
 
   @@map("organizations")
   @@schema("lms")

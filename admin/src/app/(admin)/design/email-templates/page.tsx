@@ -831,6 +831,100 @@ const TEMPLATES: TemplateDef[] = [
           </div>
           <div style="text-align:center;margin:28px 0"><a href="{{verificationUrl}}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">View My Certificate →</a></div>`),
   },
+  {
+    key: "membership_welcome",
+    name: "Membership Welcome",
+    description: "Sent when a student's PAII membership becomes active — paid or complimentary.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Welcome to PAII Membership — {{planName}}",
+    variables: ["{{firstName}}", "{{planName}}", "{{membershipNumber}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Welcome to PAII Membership!</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your <strong>{{planName}}</strong> membership is now active. You now have access to your plan's benefits, discounts, and free courses.</p>
+          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px 20px;margin:0 0 24px;text-align:center">
+            <p style="margin:0;font-size:12px;color:#0f766e;letter-spacing:1px">MEMBERSHIP ID {{membershipNumber}}</p>
+          </div>`),
+  },
+  {
+    key: "membership_payment_confirmation",
+    name: "Membership Payment Confirmation",
+    description: "Sent when a student's membership payment is confirmed (initial or recurring renewal).",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Payment confirmed — PAII Membership",
+    variables: ["{{firstName}}", "{{planName}}", "{{amount}}", "{{currency}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Payment confirmed</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, we've received your payment for your <strong>{{planName}}</strong> membership.</p>`),
+  },
+  {
+    key: "membership_complimentary_granted",
+    name: "Membership Complimentary Granted",
+    description: "Sent when an admin grants a student a free (complimentary) membership.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "You've been granted PAII Membership — {{planName}}",
+    variables: ["{{firstName}}", "{{planName}}", "{{membershipNumber}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">You've been granted a complimentary PAII Membership</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, PAII has granted you a complimentary <strong>{{planName}}</strong> membership — no payment required.</p>
+          <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:12px;padding:16px 20px;margin:0 0 24px;text-align:center">
+            <p style="margin:0;font-size:12px;color:#0f766e;letter-spacing:1px">MEMBERSHIP ID {{membershipNumber}}</p>
+          </div>`),
+  },
+  {
+    key: "membership_expiration_reminder",
+    name: "Membership Expiration Reminder",
+    description: "Sent ~7 days before an active membership expires.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Your PAII Membership expires soon",
+    variables: ["{{firstName}}", "{{planName}}", "{{expiresAt}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII Membership is expiring soon</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your <strong>{{planName}}</strong> membership will expire on <strong>{{expiresAt}}</strong>. Renew to keep your benefits active.</p>`),
+  },
+  {
+    key: "membership_expired",
+    name: "Membership Expired",
+    description: "Sent when a membership's expiration date has passed.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Your PAII Membership has expired",
+    variables: ["{{firstName}}", "{{planName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII Membership has expired</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your <strong>{{planName}}</strong> membership has expired. Your membership benefits are no longer active — courses and certificates you already have remain yours.</p>`),
+  },
+  {
+    key: "membership_renewal_confirmation",
+    name: "Membership Renewal Confirmation",
+    description: "Sent when a recurring membership successfully renews.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Your PAII Membership has been renewed",
+    variables: ["{{firstName}}", "{{planName}}", "{{newExpiresAt}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII Membership has been renewed</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your <strong>{{planName}}</strong> membership has been renewed through <strong>{{newExpiresAt}}</strong>.</p>`),
+  },
+  {
+    key: "membership_cancellation",
+    name: "Membership Cancellation",
+    description: "Sent when a membership is cancelled or revoked.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Your PAII Membership has been cancelled",
+    variables: ["{{firstName}}", "{{planName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII Membership has been cancelled</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your <strong>{{planName}}</strong> membership has been cancelled. Courses and certificates you already have remain yours.</p>`),
+  },
+  {
+    key: "membership_upgrade",
+    name: "Membership Upgrade",
+    description: "Sent when an admin moves a student's membership to a different plan.",
+    category: "Membership",
+    categoryColor: "teal",
+    defaultSubject: "Your PAII Membership has been upgraded",
+    variables: ["{{firstName}}", "{{oldPlanName}}", "{{newPlanName}}"],
+    defaultHtml: emailShell(`          <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Your PAII Membership has been upgraded</p>
+          <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">Hi {{firstName}}, your membership has been upgraded from <strong>{{oldPlanName}}</strong> to <strong>{{newPlanName}}</strong>.</p>`),
+  },
 ];
 
 // ─── Category styling ─────────────────────────────────────────────────────────
