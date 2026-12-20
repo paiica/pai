@@ -6,6 +6,7 @@ import Footer from "@/components/layout/Footer";
 import { Shield, Globe2, Users2, Award, CheckCircle2, ArrowRight } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -74,7 +75,7 @@ export default async function AboutPage() {
 
         {/* Content — CMS if available, otherwise hardcoded */}
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: cms.content }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
         ) : (
           <>
             <section id="mission" className="section-padding bg-white">

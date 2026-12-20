@@ -8,6 +8,7 @@ import {
   XCircle, Flag, Eye,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const AUDIO_CHECK_INTERVAL_MS = 5_000;
 const NOISE_THRESHOLD = 0.15;
@@ -407,7 +408,7 @@ function QuestionBody({
                 selected ? "bg-blue-500 text-white" : "bg-slate-800 text-slate-400")}>
                 {String.fromCharCode(65 + options.indexOf(opt))}
               </span>
-              <span dangerouslySetInnerHTML={{ __html: opt.text }} />
+              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt.text) }} />
             </button>
           );
         })}
@@ -430,7 +431,7 @@ function QuestionBody({
                 selected ? "bg-blue-500 border-blue-400 text-white" : "bg-slate-800 border-slate-600 text-slate-400")}>
                 {selected ? "✓" : ""}
               </span>
-              <span dangerouslySetInnerHTML={{ __html: opt.text }} />
+              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt.text) }} />
             </button>
           );
         })}
@@ -508,7 +509,7 @@ function QuestionBody({
           <>
             <div
               className="bg-white text-slate-900 rounded-xl p-5 text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: htmlContent }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }}
             />
             {boxType === "textarea" ? (
               <textarea
@@ -906,7 +907,7 @@ function InstructionsScreen({
             )}
             <div
               className="rte-preview text-slate-300 leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: page.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(page.content) }}
             />
           </div>
 
@@ -979,7 +980,7 @@ function AnswerPreview({ q, answer }: { q: any; answer: Answer }) {
     return (
       <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-blue-900/30 border border-blue-800/50 rounded-lg text-blue-300 text-sm">
         <CheckCircle size={13} className="shrink-0 text-blue-400" />
-        <span dangerouslySetInnerHTML={{ __html: opt?.text ?? String(answer) }} />
+        <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt?.text ?? String(answer)) }} />
       </div>
     );
   }
@@ -994,7 +995,7 @@ function AnswerPreview({ q, answer }: { q: any; answer: Answer }) {
           return (
             <div key={id} className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-900/30 border border-blue-800/50 rounded-lg text-blue-300 text-xs">
               <CheckCircle size={10} className="text-blue-400" />
-              <span dangerouslySetInnerHTML={{ __html: opt?.text ?? id }} />
+              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt?.text ?? id) }} />
             </div>
           );
         })}
@@ -1046,7 +1047,7 @@ function AnswerPreview({ q, answer }: { q: any; answer: Answer }) {
               <div>
                 <p className="text-[10px] text-slate-500 uppercase tracking-widest mb-1.5">Student's filled-in view</p>
                 <div className="bg-white rounded-xl p-4 text-slate-900 text-sm leading-relaxed"
-                  dangerouslySetInnerHTML={{ __html: snapshot }} />
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(snapshot) }} />
               </div>
             )}
             {hasFields && (
@@ -1284,7 +1285,7 @@ function PreviewExam({ questions, sections, sessionTitle, durationMinutes }: {
                     </div>
                     <div
                       className="text-sm text-slate-300 leading-relaxed"
-                      dangerouslySetInnerHTML={{ __html: q.question_text }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(q.question_text) }}
                     />
                   </div>
                 </div>
@@ -1418,7 +1419,7 @@ function PreviewExam({ questions, sections, sessionTitle, durationMinutes }: {
               </p>
               <div
                 className="text-base font-medium text-white leading-relaxed rte-preview"
-                dangerouslySetInnerHTML={{ __html: q.question_text }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(q.question_text) }}
               />
             </div>
             <QuestionBody

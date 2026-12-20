@@ -8,6 +8,7 @@ import ShareButtons from "./ShareButtons";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { Calendar, Clock, ArrowLeft, Tag } from "lucide-react";
 import { localizedAlternates, jsonLdScript } from "@/lib/seo";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 type Post = {
   id: string; slug: string; title: string; excerpt: string; content: string;
@@ -137,7 +138,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 </p>
               )}
               {post.content ? (
-                <div className="prose prose-slate max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: post.content }} />
+                <div className="prose prose-slate max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }} />
               ) : (
                 <p className="text-slate-400 text-sm">{t("noContentYet")}</p>
               )}

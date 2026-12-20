@@ -10,6 +10,7 @@ import {
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import InquiryForm from "@/components/InquiryForm";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -86,7 +87,7 @@ export default async function EmployersPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: cms.content }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
         ) : (
           <>
             {/* Why it matters */}

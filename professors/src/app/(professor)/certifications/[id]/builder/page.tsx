@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import ImportContentButton from "@/components/ImportContentButton";
 import { enhanceSortingExercises } from "@/lib/interactive-content";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const RichTextEditor = dynamic(
   () => import("@/components/RichTextEditor"),
@@ -33,7 +34,7 @@ function ReadingContent({ html, className }: { html: string; className: string }
     if (!ref.current) return;
     return enhanceSortingExercises(ref.current);
   }, [html]);
-  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -1957,7 +1958,7 @@ function StudentCertView({ modules, cert }: { modules: Module[]; cert: any }) {
               <div className="p-5 bg-amber-50 border border-amber-100 rounded-xl">
                 <p className="font-semibold text-amber-800 text-sm mb-2">Instructions</p>
                 {(lesson.content_body as string).trim().startsWith("<") ? (
-                  <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: lesson.content_body }} />
+                  <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content_body) }} />
                 ) : (
                   <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{lesson.content_body}</p>
                 )}

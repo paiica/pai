@@ -14,6 +14,7 @@
     "@stripe/react-stripe-js": "^6.7.0",
     "@stripe/stripe-js": "^9.9.0",
     "clsx": "^2.1.1",
+    "isomorphic-dompurify": "^2.36.0",
     "lucide-react": "^0.469.0",
     "next": "15.5.29",
     "next-intl": "^4.13.6",

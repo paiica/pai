@@ -13,6 +13,7 @@ import { enhanceSortingExercises, enableImageLightbox } from "@/lib/interactive-
 import TableOfContents from "@/components/TableOfContents";
 import LabPanel from "@/components/LabPanel";
 import SublessonOverlay from "@/components/SublessonOverlay";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -41,7 +42,7 @@ function VideoLesson({ lesson }: { lesson: any }) {
         </div>
         {lesson.content_body && (
           isHTML(lesson.content_body)
-            ? <div className="prose prose-slate prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(lesson.content_body) }} />
+            ? <div className="prose prose-slate prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(lesson.content_body)) }} />
             : <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">{lesson.content_body}</p>
         )}
       </div>
@@ -60,7 +61,7 @@ function VideoLesson({ lesson }: { lesson: any }) {
       )}
       {lesson.content_body && (
         isHTML(lesson.content_body)
-          ? <div className="prose prose-slate prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(lesson.content_body) }} />
+          ? <div className="prose prose-slate prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(lesson.content_body)) }} />
           : <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap">{lesson.content_body}</p>
       )}
     </div>
@@ -167,7 +168,7 @@ function ReadingLesson({
                   handleSublessonClick(e, (id) => onOpenSublesson?.(id));
                   if (enrollmentId) handleInternalLessonClick(e, (lessonId) => router.push(`/learn/course/${enrollmentId}/lesson/${lessonId}`));
                 }}
-                dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(lesson.content_body) }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(lesson.content_body)) }}
               />
             </>
           )
@@ -477,7 +478,7 @@ function AssignmentLesson({
               <div
                 className="text-sm text-slate-700 leading-relaxed"
                 onClick={(e) => handleInternalLessonClick(e, (lessonId) => router.push(`/learn/course/${enrollmentId}/lesson/${lessonId}`))}
-                dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(body) }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(body)) }}
               />
             ) : (
               <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{body}</div>
@@ -647,7 +648,7 @@ function DownloadLesson({ lesson }: { lesson: any }) {
       {lesson.content_body && (
         <div className="p-5 bg-slate-50 rounded-xl text-sm text-slate-700 leading-relaxed">
           {isHTML(lesson.content_body)
-            ? <div dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(lesson.content_body) }} />
+            ? <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(lesson.content_body)) }} />
             : lesson.content_body}
         </div>
       )}
@@ -777,7 +778,7 @@ export default function CoursePrepLessonPage() {
                     handleSublessonClick(e, (id) => openSublesson(id));
                     handleInternalLessonClick(e, (targetLessonId) => router.push(`/learn/course/${enrollmentId}/lesson/${targetLessonId}`));
                   }}
-                  dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(lesson.content_body) }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(lesson.content_body)) }}
                 />
               )
               : <p className="text-slate-700 leading-relaxed whitespace-pre-wrap">{lesson.content_body}</p>

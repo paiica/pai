@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, X, Loader2, AlertTriangle } from "lucide-react";
 import { addTargetBlankToLinks } from "@/lib/utils";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const SUBLESSON_KIND_LABEL: Record<string, string> = {
   explanation: "Explanation", instructions: "Instructions", example: "Example", tip: "Tip",
@@ -112,7 +113,7 @@ export default function SublessonOverlay({
               {sublesson.content_body && (
                 <div
                   className="prose prose-slate prose-sm max-w-none"
-                  dangerouslySetInnerHTML={{ __html: addTargetBlankToLinks(sublesson.content_body) }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(sublesson.content_body)) }}
                 />
               )}
             </>

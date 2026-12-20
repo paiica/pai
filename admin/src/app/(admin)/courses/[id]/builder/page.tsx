@@ -23,6 +23,7 @@ import ImportContentButton from "@/components/ImportContentButton";
 import ClearBuildButton from "@/components/ClearBuildButton";
 import { enhanceSortingExercises } from "@/lib/interactive-content";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 // Wraps a dangerouslySetInnerHTML render with the click-to-categorize sorting
 // enhancer (accordion/tabs/flashcards need no JS — this is only for sorting).
@@ -32,7 +33,7 @@ function ReadingContent({ html }: { html: string }) {
     if (!ref.current) return;
     return enhanceSortingExercises(ref.current);
   }, [html]);
-  return <div ref={ref} className="prose prose-sm max-w-none text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className="prose prose-sm max-w-none text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 const MonacoEditor = dynamic(
@@ -689,7 +690,7 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
                 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3
                 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-3 [&_li]:mb-1
                 [&_strong]:font-semibold [&_a]:text-navy-600 [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(content) }}
             />
           ) : (
             <div className="rounded-xl overflow-hidden border border-slate-200">
@@ -2017,7 +2018,7 @@ function AssignmentEditor({ lesson, courseId, moduleId, token, onSaved }: { less
                 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3
                 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-3 [&_li]:mb-1
                 [&_strong]:font-semibold [&_a]:text-navy-600 [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: desc }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(desc) }}
             />
           ) : (
             <div className="rounded-xl overflow-hidden border border-slate-200">
@@ -2540,7 +2541,7 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
             )}
             {lesson.type === "video" && lesson.content && (
               (lesson.content as string).trim().startsWith("<") ? (
-                <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed mb-6" dangerouslySetInnerHTML={{ __html: lesson.content }} />
+                <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed mb-6" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content) }} />
               ) : (
                 <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap mb-6">{lesson.content}</p>
               )
@@ -2645,7 +2646,7 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
                     {(lesson.content as string).trim().startsWith("<") ? (
                       <div
                         className="text-sm text-slate-700 leading-relaxed [&_h1]:text-lg [&_h1]:font-bold [&_h1]:mb-2 [&_h1]:mt-1 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mb-2 [&_h2]:mt-3 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2 [&_li]:mb-0.5 [&_strong]:font-semibold"
-                        dangerouslySetInnerHTML={{ __html: lesson.content as string }}
+                        dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content as string) }}
                       />
                     ) : (
                       <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{lesson.content}</p>

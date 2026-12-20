@@ -35,26 +35,43 @@ function ensureFontLinkCrossOrigin(html: string): string {
   );
 }
 
+// Values put into the certificate template are text, never markup: a name
+// like <img onerror=...> must show as typed, not run inside the certificate
+// frame (which runs scripts with this page's origin). Function form of
+// replace() also stops "$&"-style patterns in a value from being expanded.
+function escUrl(value: unknown): string {
+  return String(value ?? "").replace(/"/g, "%22").replace(/'/g, "%27").replace(/</g, "%3C").replace(/>/g, "%3E");
+}
+
+function escHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function renderTemplate(html: string, cert: any, studentName: string, design: CertDesignSettings): string {
   const verifyUrl = cert.verification_url || `https://paii.ca/verify?id=${cert.certificate_number}`;
   const qrUrl     = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(verifyUrl)}`;
 
   return ensureFontLinkCrossOrigin(html)
-    .replace(/\{\{\s*STUDENT_NAME\s*\}\}/gi,    studentName)
-    .replace(/\{\{\s*PROGRAM_TITLE\s*\}\}/gi,    cert.program?.title ?? "")
-    .replace(/\{\{\s*CERT_TITLE\s*\}\}/gi,       cert.program?.title ?? "")
-    .replace(/\{\{\s*CERT_ACRONYM\s*\}\}/gi,     "")
-    .replace(/\{\{\s*CERT_NUMBER\s*\}\}/gi,      cert.certificate_number ?? "")
-    .replace(/\{\{\s*ISSUE_DATE\s*\}\}/gi,       cert.issued_at ? formatDate(cert.issued_at) : "—")
-    .replace(/\{\{\s*EXPIRY_DATE\s*\}\}/gi,      cert.expires_at ? formatDate(cert.expires_at) : "—")
-    .replace(/\{\{\s*EXAM_SCORE\s*\}\}/gi,       "")
-    .replace(/\{\{\s*VERIFICATION_URL\s*\}\}/gi, verifyUrl)
-    .replace(/\{\{\s*QR_CODE_URL\s*\}\}/gi,      qrUrl)
-    .replace(/\{\{\s*SIGNATORY_NAME\s*\}\}/gi,       design.certificate_signatory_name ?? "")
-    .replace(/\{\{\s*SIGNATORY_FULL_TITLE\s*\}\}/gi, design.certificate_signatory_full_title ?? "")
-    .replace(/\{\{\s*SIGNATORY_ROLE\s*\}\}/gi,       design.certificate_signatory_role ?? "")
-    .replace(/\{\{\s*LOGO_URL\s*\}\}/gi,         design.certificate_logo_url || "/paii-icon.png")
-    .replace(/\{\{\s*SEAL_URL\s*\}\}/gi,         design.certificate_seal_url || "/paii-seal.png");
+    .replace(/\{\{\s*STUDENT_NAME\s*\}\}/gi,    () => escHtml(studentName))
+    .replace(/\{\{\s*PROGRAM_TITLE\s*\}\}/gi,    () => escHtml(cert.program?.title ?? ""))
+    .replace(/\{\{\s*CERT_TITLE\s*\}\}/gi,       () => escHtml(cert.program?.title ?? ""))
+    .replace(/\{\{\s*CERT_ACRONYM\s*\}\}/gi,     () => escHtml(""))
+    .replace(/\{\{\s*CERT_NUMBER\s*\}\}/gi,      () => escHtml(cert.certificate_number ?? ""))
+    .replace(/\{\{\s*ISSUE_DATE\s*\}\}/gi,       () => escHtml(cert.issued_at ? formatDate(cert.issued_at) : "—"))
+    .replace(/\{\{\s*EXPIRY_DATE\s*\}\}/gi,      () => escHtml(cert.expires_at ? formatDate(cert.expires_at) : "—"))
+    .replace(/\{\{\s*EXAM_SCORE\s*\}\}/gi,       () => escHtml(""))
+    .replace(/\{\{\s*VERIFICATION_URL\s*\}\}/gi, () => escUrl(verifyUrl))
+    .replace(/\{\{\s*QR_CODE_URL\s*\}\}/gi,      () => escUrl(qrUrl))
+    .replace(/\{\{\s*SIGNATORY_NAME\s*\}\}/gi,       () => escHtml(design.certificate_signatory_name ?? ""))
+    .replace(/\{\{\s*SIGNATORY_FULL_TITLE\s*\}\}/gi, () => escHtml(design.certificate_signatory_full_title ?? ""))
+    .replace(/\{\{\s*SIGNATORY_ROLE\s*\}\}/gi,       () => escHtml(design.certificate_signatory_role ?? ""))
+    .replace(/\{\{\s*LOGO_URL\s*\}\}/gi,         () => escUrl(design.certificate_logo_url || "/paii-icon.png"))
+    .replace(/\{\{\s*SEAL_URL\s*\}\}/gi,         () => escUrl(design.certificate_seal_url || "/paii-seal.png"));
 }
 
 export default function ProgramCertificatePage() {
