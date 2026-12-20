@@ -5,6 +5,9 @@ import { extname, join } from "path";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { Role } from "@prisma/client";
 import { ExamsService } from "./exams.service";
+import {
+  UploadsService, PURPOSE_FOLDERS, isLocalDiskAllowed, storageNotConfiguredError,
+} from "../uploads/uploads.service";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { ExamAnswerAccessGuard } from "../../common/guards/exam-answer-access.guard";
@@ -26,7 +29,10 @@ const RAM_STORAGE: any = {
 @UseGuards(JwtAuthGuard)
 @Controller("exams")
 export class ExamsController {
-  constructor(private examsService: ExamsService) {}
+  constructor(
+    private examsService: ExamsService,
+    private uploadsService: UploadsService,
+  ) {}
 
   @Post("enrollments/:enrollmentId/start")
   @ApiOperation({ summary: "Start exam for an enrollment" })
@@ -356,11 +362,22 @@ export class ExamsController {
   @Roles(Role.admin, Role.super_admin)
   @UseInterceptors(FileInterceptor("file", { storage: RAM_STORAGE, limits: { fileSize: 15 * 1024 * 1024 } }))
   @ApiOperation({ summary: "Admin: upload exam question image" })
-  adminUploadExamImage(@UploadedFile() file: Express.Multer.File) {
+  async adminUploadExamImage(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException("No file received");
     if (!/\.(jpg|jpeg|png|svg|gif|webp)$/i.test(file.originalname)) {
       throw new BadRequestException("Only PNG, JPG, SVG, GIF, or WEBP files are allowed");
     }
+    // Exam question images go to object storage (S3/R2). They used to be written
+    // to the container's disk, which Render wipes on every deploy, so the image
+    // links in existing questions broke after each release.
+    if (await this.uploadsService.isS3Configured()) {
+      const url = await this.uploadsService.uploadBufferServerSide(
+        file.buffer, file.originalname, file.mimetype, PURPOSE_FOLDERS.exam_image,
+      );
+      return { url };
+    }
+    if (!isLocalDiskAllowed()) throw storageNotConfiguredError();
+    // Development only: save to local disk, served by main.ts under /uploads.
     const dir = join(process.cwd(), "uploads", "exam-images");
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
     const filename = `${Date.now()}-${Math.round(Math.random() * 1e9)}${extname(file.originalname)}`;
