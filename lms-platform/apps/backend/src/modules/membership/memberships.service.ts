@@ -331,10 +331,9 @@ export class MembershipsService {
   // the given domain, instead of a pasted/uploaded list. Optionally also
   // affiliates each matched student with an institution (a real
   // InstitutionMembership row, reusing InstitutionsService.inviteStudent's
-  // "existing account" branch exactly) or an organization (sets
-  // last_organization_id — there's no lightweight student-to-organization
-  // join independent of an actual course enrollment in this schema, so this
-  // is the same field the "Previously: X" affiliation badge already reads).
+  // "existing account" branch exactly) or an organization (a real
+  // OrganizationMembership row — same "standalone affiliation, independent
+  // of any course enrollment" shape as InstitutionMembership).
 
   private async findStudentsByDomain(domain: string) {
     const normalized = domain.trim().toLowerCase().replace(/^@/, "");
@@ -396,6 +395,11 @@ export class MembershipsService {
             grant_reason: dto.reason,
             amount_paid: dto.complimentary ? 0 : plan.price,
             currency: plan.currency,
+            // Forward-compat field for corporate/bulk-seat reporting —
+            // ties this specific membership grant to the org, distinct
+            // from the OrganizationMembership affiliation row below (which
+            // drives the "currently affiliated" badge elsewhere).
+            organization_id: dto.organization_id,
           },
         });
         succeeded.push(user.email);
@@ -404,7 +408,11 @@ export class MembershipsService {
           await this.institutions.inviteStudent(dto.institution_id, actorId, { email: user.email }).catch(() => {});
           affiliated++;
         } else if (dto.organization_id) {
-          await this.prisma.user.update({ where: { id: user.id }, data: { last_organization_id: dto.organization_id } });
+          await this.prisma.organizationMembership.upsert({
+            where: { user_id_organization_id: { user_id: user.id, organization_id: dto.organization_id } },
+            create: { user_id: user.id, organization_id: dto.organization_id },
+            update: {},
+          });
           affiliated++;
         }
 

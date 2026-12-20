@@ -108,10 +108,15 @@ export class UsersService {
       // own institution/org membership, most recent, name only.
       this.prisma.$queryRawUnsafe<any[]>(`
         SELECT
-          (SELECT o.name FROM lms.enrollments e2
-           JOIN lms.organizations o ON o.id = e2.organization_id
-           WHERE e2.user_id = $1 AND e2.organization_id IS NOT NULL
-           ORDER BY e2.enrolled_at DESC LIMIT 1) AS organization_name,
+          (SELECT name FROM (
+             SELECT o.name, e2.enrolled_at AS ts FROM lms.enrollments e2
+             JOIN lms.organizations o ON o.id = e2.organization_id
+             WHERE e2.user_id = $1 AND e2.organization_id IS NOT NULL
+             UNION ALL
+             SELECT o2.name, om.created_at AS ts FROM lms.organization_memberships om
+             JOIN lms.organizations o2 ON o2.id = om.organization_id
+             WHERE om.user_id = $1
+           ) combined ORDER BY ts DESC LIMIT 1) AS organization_name,
           (SELECT i.name FROM lms.institution_memberships im
            JOIN lms.institutions i ON i.id = im.institution_id
            WHERE im.user_id = $1 AND im.role = 'student' AND im.status = 'active'
@@ -349,10 +354,15 @@ export class UsersService {
                p.addresses, p.education_entries, p.experience_entries,
                EXISTS (SELECT 1 FROM lms.affiliate_profiles ap WHERE ap.user_id = u.id) AS has_affiliate,
                oa.organization_id AS organization_admin_org_id,
-               (SELECT o.name FROM lms.enrollments e2
-                JOIN lms.organizations o ON o.id = e2.organization_id
-                WHERE e2.user_id = u.id AND e2.organization_id IS NOT NULL
-                ORDER BY e2.enrolled_at DESC LIMIT 1) AS enrolled_via_organization,
+               (SELECT name FROM (
+                  SELECT o.name, e2.enrolled_at AS ts FROM lms.enrollments e2
+                  JOIN lms.organizations o ON o.id = e2.organization_id
+                  WHERE e2.user_id = u.id AND e2.organization_id IS NOT NULL
+                  UNION ALL
+                  SELECT o2.name, om.created_at AS ts FROM lms.organization_memberships om
+                  JOIN lms.organizations o2 ON o2.id = om.organization_id
+                  WHERE om.user_id = u.id
+                ) combined ORDER BY ts DESC LIMIT 1) AS enrolled_via_organization,
                lo.id AS previously_organization_id,
                lo.name AS previously_organization_name,
                -- A student's own membership (not staff roles) at an institution —
