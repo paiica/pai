@@ -166,4 +166,27 @@ export class MembershipsController {
   adminBulkAssign(@CurrentUser("id") actorId: string, @Body() dto: { emails: string[]; plan_id: string; complimentary?: boolean; reason?: string; started_at?: string; expires_at?: string; send_emails?: boolean }) {
     return this.service.adminBulkAssign(dto.emails ?? [], dto.plan_id, dto, actorId);
   }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("membership_management")
+  @Post("admin/memberships/bulk-assign-by-domain/preview")
+  @ApiOperation({ summary: "Admin: preview a domain-based bulk membership assignment before confirming" })
+  adminBulkPreviewByDomain(@Body() dto: { domain: string; plan_id: string }) {
+    return this.service.adminBulkPreviewByDomain(dto.domain ?? "", dto.plan_id);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("membership_management")
+  @Post("admin/memberships/bulk-assign-by-domain")
+  @ApiOperation({ summary: "Admin: execute a domain-based bulk membership assignment, optionally affiliating matched students with an institution or organization" })
+  adminBulkAssignByDomain(@CurrentUser("id") actorId: string, @Body() dto: {
+    domain: string; plan_id: string; complimentary?: boolean; reason?: string; started_at?: string; expires_at?: string;
+    send_emails?: boolean; institution_id?: string; organization_id?: string;
+  }) {
+    return this.service.adminBulkAssignByDomain(dto.domain ?? "", dto.plan_id, dto, actorId);
+  }
 }

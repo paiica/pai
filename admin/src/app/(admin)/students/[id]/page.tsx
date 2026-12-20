@@ -798,7 +798,13 @@ function SupportTicketRow({ ticket, token, onUpdated }: { ticket: any; token: st
 function PaiiMembershipTab({ userId, token }: { userId: string; token: string }) {
   const { data: membership, isLoading, mutate } = useSWR(
     [`/admin/users/${userId}/membership`, token],
-    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+    // Every backend response is wrapped as { success, data } by
+    // TransformInterceptor, even when data is legitimately null (no
+    // membership) — `r.data ?? r` falls through to the wrapper itself in
+    // that case since `??` treats null as nullish, making an empty result
+    // look like a truthy membership object. Check for the wrapper shape
+    // explicitly instead of relying on data's own truthiness.
+    ([url, t]) => api.get<any>(url, t).then((r) => (r && typeof r === "object" && "data" in r ? r.data : r)),
   );
   const { data: plansData } = useSWR(["/admin/membership-plans", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
   const plans: any[] = (plansData ?? []).filter((p: any) => p.status === "active");
@@ -869,7 +875,7 @@ function PaiiMembershipTab({ userId, token }: { userId: string; token: string })
   return (
     <div className="card p-6 space-y-4 max-w-md">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-display font-bold text-navy-900 flex items-center gap-1.5"><Crown size={14} className="text-amber-400" /> {membership.plan.name}</p>
+        <p className="text-sm font-display font-bold text-navy-900 flex items-center gap-1.5"><Crown size={14} className="text-amber-400" /> {membership.plan?.name ?? "Unknown plan"}</p>
         <span className={cn("badge", membership.status === "active" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : membership.status === "suspended" ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-slate-100 text-slate-500")}>
           {membership.status}
         </span>

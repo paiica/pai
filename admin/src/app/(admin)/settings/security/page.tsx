@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import toast from "react-hot-toast";
-import { ShieldCheck, ShieldOff, Loader2, Copy, Check, KeyRound } from "lucide-react";
+import { ShieldCheck, ShieldOff, Loader2, Copy, Check, KeyRound, Lock, Eye, EyeOff } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 
@@ -43,6 +43,12 @@ export default function SecuritySettingsPage() {
   const [disablePassword, setDisablePassword] = useState("");
   const [disabling, setDisabling] = useState(false);
   const [showDisableForm, setShowDisableForm] = useState(false);
+
+  const [currentPw, setCurrentPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [showPw, setShowPw] = useState(false);
+  const [savingPw, setSavingPw] = useState(false);
 
   async function startSetup() {
     setStarting(true);
@@ -96,6 +102,22 @@ export default function SecuritySettingsPage() {
     }
   }
 
+  async function changePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (newPw !== confirmPw) { toast.error("Passwords do not match"); return; }
+    if (newPw.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    setSavingPw(true);
+    try {
+      await callWithRefresh((token) => api.patch("/users/me/password", { current_password: currentPw, new_password: newPw }, token));
+      toast.success("Password changed successfully");
+      setCurrentPw(""); setNewPw(""); setConfirmPw("");
+    } catch (err: any) {
+      toast.error(err.message ?? "Failed to change password");
+    } finally {
+      setSavingPw(false);
+    }
+  }
+
   function copyBackupCodes() {
     navigator.clipboard.writeText(backupCodes.join("\n"));
     setCopied(true);
@@ -118,7 +140,65 @@ export default function SecuritySettingsPage() {
           <ShieldCheck size={20} className="text-navy-600" />
           <h1 className="text-2xl font-display font-black text-navy-900">Security</h1>
         </div>
-        <p className="text-slate-500 text-sm">Manage two-factor authentication for your admin account.</p>
+        <p className="text-slate-500 text-sm">Manage your password and two-factor authentication for your admin account.</p>
+      </div>
+
+      <div className="card p-6 mb-6">
+        <div className="flex items-center gap-2 mb-1">
+          <Lock size={16} className="text-navy-600" />
+          <h2 className="font-semibold text-navy-900">Password</h2>
+        </div>
+        <p className="text-xs text-slate-400 mb-5">Change the password you use to sign in to the admin dashboard.</p>
+
+        <form onSubmit={changePassword} className="space-y-3 max-w-sm">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Current Password</label>
+            <div className="relative">
+              <input
+                type={showPw ? "text" : "password"}
+                value={currentPw}
+                onChange={(e) => setCurrentPw(e.target.value)}
+                className="input-base pr-10"
+                required
+                autoComplete="current-password"
+              />
+              <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
+            <input
+              type={showPw ? "text" : "password"}
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              className="input-base"
+              required
+              autoComplete="new-password"
+              minLength={8}
+            />
+            <p className="text-[11px] text-slate-400 mt-1">At least 8 characters.</p>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
+            <input
+              type={showPw ? "text" : "password"}
+              value={confirmPw}
+              onChange={(e) => setConfirmPw(e.target.value)}
+              className={`input-base ${confirmPw && newPw !== confirmPw ? "border-red-300 focus:ring-red-200" : ""}`}
+              required
+              autoComplete="new-password"
+            />
+            {confirmPw && newPw !== confirmPw && <p className="text-xs text-red-500 mt-1">Passwords do not match</p>}
+          </div>
+          <div className="flex justify-end pt-1">
+            <button type="submit" disabled={savingPw || !currentPw || !newPw || newPw !== confirmPw} className="btn-primary !py-2 !px-5 !text-sm disabled:opacity-60">
+              {savingPw ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />}
+              Change Password
+            </button>
+          </div>
+        </form>
       </div>
 
       <div className="card p-6">

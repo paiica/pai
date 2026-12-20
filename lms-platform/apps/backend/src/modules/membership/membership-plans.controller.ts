@@ -95,6 +95,16 @@ export class MembershipPlansController {
   @UseGuards(RolesGuard, AdminPermissionGuard)
   @Roles(Role.admin, Role.super_admin)
   @RequireAdminPermission("membership_management")
+  @Patch("admin/membership-plans/:id/free-certifications")
+  @ApiOperation({ summary: "Admin: set which certifications are free for this plan" })
+  setFreeCertifications(@CurrentUser("id") actorId: string, @Param("id") id: string, @Body("certification_ids") certificationIds: string[]) {
+    return this.service.setFreeCertifications(id, certificationIds ?? [], actorId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(RolesGuard, AdminPermissionGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @RequireAdminPermission("membership_management")
   @Patch("admin/membership-plans/:id/discount-rules")
   @ApiOperation({ summary: "Admin: set this plan's course/certification discount rules" })
   setDiscountRules(@CurrentUser("id") actorId: string, @Param("id") id: string, @Body("rules") rules: any[]) {

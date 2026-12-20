@@ -65,7 +65,9 @@
     "arabic": "Arabic",
     "french": "French",
     "currency": "Currency",
-    "remove": "Remove"
+    "remove": "Remove",
+    "becomeMember": "Become a Member",
+    "member": "Member"
   },
   "Dashboard": {
     "goodMorning": "Good Morning",

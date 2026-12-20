@@ -15,6 +15,7 @@ export class MembershipPlansService {
       include: {
         benefits: { include: { benefit: true } },
         free_courses: { include: { course: { select: { id: true, title: true, slug: true } } } },
+        free_certifications: { include: { certification: { select: { id: true, title: true, acronym: true, slug: true } } } },
         discount_rules: true,
       },
       orderBy: { sort_order: "asc" },
@@ -26,6 +27,7 @@ export class MembershipPlansService {
       include: {
         benefits: { include: { benefit: true } },
         free_courses: true,
+        free_certifications: true,
         discount_rules: true,
         _count: { select: { memberships: true } },
       },
@@ -39,6 +41,7 @@ export class MembershipPlansService {
       include: {
         benefits: { include: { benefit: true } },
         free_courses: { include: { course: { select: { id: true, title: true, slug: true } } } },
+        free_certifications: { include: { certification: { select: { id: true, title: true, acronym: true } } } },
         discount_rules: { include: { course: { select: { id: true, title: true } }, certification: { select: { id: true, title: true, acronym: true } } } },
       },
     });
@@ -117,6 +120,7 @@ export class MembershipPlansService {
         terms_and_conditions: source.terms_and_conditions,
         benefits: { create: source.benefits.map((b) => ({ benefit_id: b.benefit_id, limitation_text: b.limitation_text })) },
         free_courses: { create: source.free_courses.map((fc) => ({ course_id: fc.course_id, category: fc.category })) },
+        free_certifications: { create: source.free_certifications.map((fc) => ({ certification_id: fc.certification_id })) },
         discount_rules: { create: source.discount_rules.map((d) => ({ scope: d.scope, course_id: d.course_id, certification_id: d.certification_id, category: d.category, discount_type: d.discount_type, discount_value: d.discount_value })) },
       },
     });
@@ -140,6 +144,21 @@ export class MembershipPlansService {
       this.prisma.membershipFreeCourse.createMany({ data: courseIds.map((course_id) => ({ plan_id: planId, course_id })) }),
     ]);
     await this.auditLog.log({ userId: actorId, action: "membership_plan.free_courses_updated", entityType: "MembershipPlan", entityId: planId, newValue: { course_ids: courseIds } });
+    return this.adminGetOne(planId);
+  }
+
+  // ── Free certifications ─────────────────────────────────────────────────
+  // Distinct from a discount rule: these certifications cost $0 outright for
+  // a member, same as a free course. The student still has to meet the
+  // certification's own academic/assessment requirements — membership only
+  // waives the fee, matching the discount-rule comment above it.
+
+  async setFreeCertifications(planId: string, certificationIds: string[], actorId: string) {
+    await this.prisma.$transaction([
+      this.prisma.membershipFreeCertification.deleteMany({ where: { plan_id: planId } }),
+      this.prisma.membershipFreeCertification.createMany({ data: certificationIds.map((certification_id) => ({ plan_id: planId, certification_id })) }),
+    ]);
+    await this.auditLog.log({ userId: actorId, action: "membership_plan.free_certifications_updated", entityType: "MembershipPlan", entityId: planId, newValue: { certification_ids: certificationIds } });
     return this.adminGetOne(planId);
   }
 

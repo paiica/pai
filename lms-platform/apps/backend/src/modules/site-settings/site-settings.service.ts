@@ -58,12 +58,24 @@ export class SiteSettingsService {
   // Used internally by MailService/PaymentsService/AiService/LabsService/
   // RevenueService to resolve the REAL working credentials needed to
   // actually send mail, charge cards, etc. — must never mask anything.
+  //
+  // Every caller here (resolveStripe() etc.) is written to treat a falsy
+  // value as "not configured in the DB" and fall back to its own env-var
+  // default — that's the whole point of keeping those env vars around. A
+  // key that's encrypted but undecryptable in this environment (e.g. local
+  // dev without SETTINGS_ENCRYPTION_KEY) must degrade to that same falsy
+  // "not configured" signal for *that one key*, not throw and take down
+  // every other setting/caller in the same map with it.
   async getAll(): Promise<Record<string, string>> {
     const settings = await this.prisma.siteSetting.findMany();
-    return Object.fromEntries(settings.map((s) => [
-      s.key,
-      SENSITIVE_SETTING_KEYS.includes(s.key) ? decryptSettingValue(s.value) : s.value,
-    ]));
+    return Object.fromEntries(settings.map((s) => {
+      if (!SENSITIVE_SETTING_KEYS.includes(s.key)) return [s.key, s.value];
+      try {
+        return [s.key, decryptSettingValue(s.value)];
+      } catch {
+        return [s.key, ""];
+      }
+    }));
   }
 
   // What the admin `GET /site-settings` controller route actually returns —

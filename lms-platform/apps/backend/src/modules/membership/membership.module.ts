@@ -11,9 +11,10 @@ import { MemberOffersService } from "./member-offers.service";
 import { MemberOffersController } from "./member-offers.controller";
 import { AuditLogModule } from "../audit-log/audit-log.module";
 import { MailModule } from "../mail/mail.module";
+import { InstitutionsModule } from "../institutions/institutions.module";
 
 @Module({
-  imports: [AuditLogModule, MailModule],
+  imports: [AuditLogModule, MailModule, InstitutionsModule],
   providers: [MembershipPlansService, MembershipBenefitsService, MembershipsService, MemberResourcesService, MemberOffersService],
   controllers: [MembershipPlansController, MembershipBenefitsController, MembershipsController, MemberResourcesController, MemberOffersController],
   exports: [MembershipPlansService, MembershipBenefitsService, MembershipsService, MemberResourcesService, MemberOffersService],

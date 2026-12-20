@@ -58,4 +58,10 @@ export class UpdatePromoCodeDto {
   @IsArray()
   @IsString({ each: true })
   certification_ids?: string[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  membership_plan_ids?: string[];
 }
