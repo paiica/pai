@@ -3,8 +3,9 @@
 import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { PlusCircle, Copy, Trash2, Loader2, Star } from "lucide-react";
+import { PlusCircle, Copy, Trash2, Loader2, Star, X } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -12,8 +13,15 @@ import { useConfirm } from "@/components/ConfirmDialog";
 
 const BILLING_FREQUENCIES = ["monthly", "annual", "lifetime", "one_time", "custom"] as const;
 
+const EMPTY_FORM = {
+  name: "", price: "", currency: "USD", billing_frequency: "monthly" as typeof BILLING_FREQUENCIES[number],
+  duration_days: "", promotional_price: "", description: "", terms_and_conditions: "",
+  visibility: "public" as "public" | "hidden", status: "active" as "active" | "inactive", is_recommended: false,
+};
+
 export default function MembershipPlansPage() {
   const { accessToken } = useAuthStore();
+  const router = useRouter();
   const confirm = useConfirm();
   const { data, isLoading, mutate } = useSWR(
     accessToken ? ["/admin/membership-plans", accessToken] : null,
@@ -23,9 +31,9 @@ export default function MembershipPlansPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", price: "", currency: "USD", billing_frequency: "monthly" as typeof BILLING_FREQUENCIES[number], description: "" });
+  const [form, setForm] = useState(EMPTY_FORM);
 
-  function set(key: string, value: string) {
+  function set(key: string, value: any) {
     setForm((p) => ({ ...p, [key]: value }));
   }
 
@@ -37,11 +45,22 @@ export default function MembershipPlansPage() {
     }
     setSaving(true);
     try {
-      await api.post("/admin/membership-plans", { ...form, price: parseFloat(form.price) || 0 }, accessToken!);
-      toast.success("Membership plan created!");
-      setForm({ name: "", price: "", currency: "USD", billing_frequency: "monthly", description: "" });
+      const res = await api.post<any>("/admin/membership-plans", {
+        ...form,
+        price: parseFloat(form.price) || 0,
+        promotional_price: form.promotional_price ? parseFloat(form.promotional_price) : undefined,
+        duration_days: form.billing_frequency === "custom" ? parseInt(form.duration_days) || undefined : undefined,
+      }, accessToken!);
+      const created = res.data ?? res;
+      toast.success("Plan created — continue setting it up below");
+      setForm(EMPTY_FORM);
       setCreateOpen(false);
-      mutate();
+      // Benefits, free courses, and discount rules all require an existing
+      // plan ID (separate endpoints scoped to :id), so they can't be set in
+      // this same creation request — landing straight in the full editor
+      // keeps this feeling like one continuous flow instead of a dead end
+      // where the admin has to go find an "Edit" button themselves.
+      router.push(`/membership/plans/${created.id}`);
     } catch (err: any) {
       toast.error(err.message ?? "Failed to create plan");
     } finally {
@@ -93,7 +112,10 @@ export default function MembershipPlansPage() {
 
       {createOpen && (
         <form onSubmit={handleSubmit} className="card p-6 border-navy-200 bg-navy-50/30 space-y-4">
-          <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">New Membership Plan</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">New Membership Plan</p>
+            <p className="text-[11px] text-slate-400">Benefits, free courses, and discounts are set on the next screen</p>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="col-span-2">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Name *</label>
@@ -107,22 +129,54 @@ export default function MembershipPlansPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Currency</label>
               <input className="input-base" value={form.currency} onChange={(e) => set("currency", e.target.value.toUpperCase())} maxLength={3} />
             </div>
-            <div className="col-span-2">
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Billing Frequency</label>
               <select className="input-base" value={form.billing_frequency} onChange={(e) => set("billing_frequency", e.target.value)}>
                 {BILLING_FREQUENCIES.map((f) => <option key={f} value={f}>{f.replace("_", " ")}</option>)}
               </select>
             </div>
-            <div className="col-span-2">
+            {form.billing_frequency === "custom" && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (days)</label>
+                <input className="input-base" type="number" min="1" value={form.duration_days} onChange={(e) => set("duration_days", e.target.value)} />
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Promotional Price</label>
+              <input className="input-base" type="number" step="0.01" min="0" value={form.promotional_price} onChange={(e) => set("promotional_price", e.target.value)} placeholder="None" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Visibility</label>
+              <select className="input-base" value={form.visibility} onChange={(e) => set("visibility", e.target.value)}>
+                <option value="public">Public</option>
+                <option value="hidden">Hidden</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+              <select className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+            <div className="col-span-2 flex items-center gap-2 pt-6">
+              <input type="checkbox" id="new-recommended" checked={form.is_recommended} onChange={(e) => set("is_recommended", e.target.checked)} />
+              <label htmlFor="new-recommended" className="text-xs font-semibold text-slate-700">Highlight as recommended plan</label>
+            </div>
+            <div className="col-span-4">
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
-              <input className="input-base" value={form.description} onChange={(e) => set("description", e.target.value)} />
+              <textarea className="input-base h-16 resize-none" value={form.description} onChange={(e) => set("description", e.target.value)} />
+            </div>
+            <div className="col-span-4">
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Terms & Conditions</label>
+              <textarea className="input-base h-16 resize-none" value={form.terms_and_conditions} onChange={(e) => set("terms_and_conditions", e.target.value)} />
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button type="submit" disabled={saving} className="btn-primary !py-2 !px-4 !text-xs">
-              {saving ? <Loader2 size={12} className="animate-spin" /> : null} Create Plan
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <PlusCircle size={12} />} Create & Continue Setup
             </button>
-            <button type="button" onClick={() => setCreateOpen(false)} className="btn-outline !py-2 !px-4 !text-xs">Cancel</button>
+            <button type="button" onClick={() => { setCreateOpen(false); setForm(EMPTY_FORM); }} className="btn-outline !py-2 !px-4 !text-xs"><X size={12} /> Cancel</button>
           </div>
         </form>
       )}
