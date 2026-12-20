@@ -78,7 +78,12 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
         },
       ],
     }),
-    ScheduleModule.forRoot(),
+    // Nightly jobs (certificate and enrollment expiry, reminders, photo and
+    // token cleanup, lab sandbox reaper) run inside the API. With more than
+    // one API instance each would run every job. Set RUN_SCHEDULED_JOBS=false
+    // on the web service and run one copy of this image with it unset (for
+    // example a Render background worker) to keep exactly one runner.
+    ...(process.env.RUN_SCHEDULED_JOBS === "false" ? [] : [ScheduleModule.forRoot()]),
     PrismaModule,
     AuthModule,
     UsersModule,
