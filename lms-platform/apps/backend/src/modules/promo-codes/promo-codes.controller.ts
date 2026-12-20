@@ -22,8 +22,9 @@ export class PromoCodesController {
     @Query("subtotal") subtotal = "0",
     @Query("courseId") courseId?: string,
     @Query("certificationId") certificationId?: string,
+    @Query("membershipPlanId") membershipPlanId?: string,
   ) {
-    return this.service.validate(code, parseFloat(subtotal), { courseId, certificationId });
+    return this.service.validate(code, parseFloat(subtotal), { courseId, certificationId, membershipPlanId });
   }
 
   @ApiBearerAuth()

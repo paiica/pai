@@ -3189,6 +3189,7 @@ model PromoCode {
   // related_slugs, skills, tags).
   course_ids        String[] @default([])
   certification_ids String[] @default([])
+  membership_plan_ids String[] @default([])
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 

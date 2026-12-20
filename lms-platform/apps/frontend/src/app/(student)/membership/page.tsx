@@ -6,7 +6,7 @@ import useSWR from "swr";
 import toast from "react-hot-toast";
 import { loadStripe } from "@stripe/stripe-js";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
-import { Crown, CheckCircle2, Download, Star, Loader2, XCircle } from "lucide-react";
+import { Crown, CheckCircle2, Download, Star, Loader2, XCircle, Tag } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -40,11 +40,12 @@ export default function MembershipPage() {
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [promoCode, setPromoCode] = useState("");
 
   async function becomeMember(planId: string) {
     setPurchasing(planId);
     try {
-      const res: any = await api.post("/payments/membership-checkout", { plan_id: planId }, accessToken!);
+      const res: any = await api.post("/payments/membership-checkout", { plan_id: planId, promo_code: promoCode.trim() || undefined }, accessToken!);
       const data = res.data ?? res;
       if (data?.client_secret && data?.publishable_key) {
         setCheckout({ clientSecret: data.client_secret, publishableKey: data.publishable_key });
@@ -171,6 +172,18 @@ export default function MembershipPage() {
           <>
             <h1 className="font-display font-black text-navy-900 text-2xl mb-1">Take Your AI Journey Further</h1>
             <p className="text-slate-500 text-sm mb-8 max-w-2xl">Become a PAII Member and unlock exclusive learning opportunities, professional benefits, special discounts, and access to a growing community of artificial intelligence professionals.</p>
+
+            {plans && plans.length > 0 && (
+              <div className="flex items-center gap-2 mb-6 max-w-xs">
+                <Tag size={13} className="text-slate-400 flex-shrink-0" />
+                <input
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                  placeholder="Promo code (optional)"
+                  className="input-base !py-2 !text-sm"
+                />
+              </div>
+            )}
 
             {!plans || plans.length === 0 ? (
               <div className="card p-12 text-center text-slate-400">No membership plans are available right now — check back soon.</div>

@@ -8,7 +8,7 @@ export class PromoCodesService {
   async validate(
     code: string,
     subtotal: number,
-    context?: { courseId?: string; certificationId?: string; userId?: string },
+    context?: { courseId?: string; certificationId?: string; membershipPlanId?: string; userId?: string },
   ): Promise<{ valid: boolean; discount_amount: number; message: string; promo_id?: string }> {
     const rows = await this.prisma.$queryRawUnsafe<any[]>(
       `SELECT * FROM lms.promo_codes WHERE code = $1`,
@@ -32,16 +32,19 @@ export class PromoCodesService {
       }
     }
 
-    // Enforce item restriction if the code is scoped to specific courses/certs.
-    // A code can be scoped to a set of courses, a set of certifications, both,
-    // or neither (unrestricted). When both are set, the order needs to match
-    // ANY listed course OR ANY listed certification — not both at once.
+    // Enforce item restriction if the code is scoped to specific courses/
+    // certs/membership plans. A code can be scoped to any combination of the
+    // three, or none (unrestricted). When more than one dimension is set, the
+    // order needs to match ANY listed item across ANY of them — not all at
+    // once (same OR semantics as the course/cert pair already had).
     const restrictedCourseIds: string[] = promo.course_ids ?? [];
     const restrictedCertIds: string[] = promo.certification_ids ?? [];
-    if (restrictedCourseIds.length > 0 || restrictedCertIds.length > 0) {
+    const restrictedPlanIds: string[] = promo.membership_plan_ids ?? [];
+    if (restrictedCourseIds.length > 0 || restrictedCertIds.length > 0 || restrictedPlanIds.length > 0) {
       const matchesCourse = restrictedCourseIds.length > 0 && !!context?.courseId && restrictedCourseIds.includes(context.courseId);
       const matchesCert = restrictedCertIds.length > 0 && !!context?.certificationId && restrictedCertIds.includes(context.certificationId);
-      if (!matchesCourse && !matchesCert) {
+      const matchesPlan = restrictedPlanIds.length > 0 && !!context?.membershipPlanId && restrictedPlanIds.includes(context.membershipPlanId);
+      if (!matchesCourse && !matchesCert && !matchesPlan) {
         return { valid: false, discount_amount: 0, message: "This promo code is not valid for this item" };
       }
     }
@@ -132,17 +135,17 @@ export class PromoCodesService {
   async adminCreate(dto: {
     code: string; description?: string; discount_type: string; discount_value: number;
     max_uses?: number; expires_at?: string; is_active?: boolean;
-    course_ids?: string[]; certification_ids?: string[];
+    course_ids?: string[]; certification_ids?: string[]; membership_plan_ids?: string[];
   }) {
-    const { code, description, discount_type, discount_value, max_uses, expires_at, is_active = true, course_ids, certification_ids } = dto;
+    const { code, description, discount_type, discount_value, max_uses, expires_at, is_active = true, course_ids, certification_ids, membership_plan_ids } = dto;
     if (!["percentage", "fixed"].includes(discount_type)) throw new BadRequestException("discount_type must be percentage or fixed");
     this.assertValidDiscountValue(discount_type, discount_value);
     const rows = await this.prisma.$queryRawUnsafe<any[]>(
-      `INSERT INTO lms.promo_codes (id, code, description, discount_type, discount_value, max_uses, expires_at, is_active, used_count, course_ids, certification_ids, created_at, updated_at)
-       VALUES (gen_random_uuid(), $1, $2, $3, $4::numeric, $5, $6, $7, 0, $8::text[], $9::text[], now(), now()) RETURNING *`,
+      `INSERT INTO lms.promo_codes (id, code, description, discount_type, discount_value, max_uses, expires_at, is_active, used_count, course_ids, certification_ids, membership_plan_ids, created_at, updated_at)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4::numeric, $5, $6, $7, 0, $8::text[], $9::text[], $10::text[], now(), now()) RETURNING *`,
       code.toUpperCase(), description ?? null, discount_type, discount_value, max_uses ?? null,
       expires_at ? new Date(expires_at) : null, is_active,
-      course_ids ?? [], certification_ids ?? []
+      course_ids ?? [], certification_ids ?? [], membership_plan_ids ?? []
     );
     return rows[0];
   }
@@ -150,9 +153,9 @@ export class PromoCodesService {
   async adminUpdate(id: string, dto: Partial<{
     description: string; discount_type: string; discount_value: number;
     max_uses: number; expires_at: string; is_active: boolean;
-    course_ids: string[]; certification_ids: string[];
+    course_ids: string[]; certification_ids: string[]; membership_plan_ids: string[];
   }>) {
-    const { description, discount_type, discount_value, max_uses, expires_at, is_active, course_ids, certification_ids } = dto;
+    const { description, discount_type, discount_value, max_uses, expires_at, is_active, course_ids, certification_ids, membership_plan_ids } = dto;
     if (discount_type !== undefined || discount_value !== undefined) {
       if (discount_type !== undefined && !["percentage", "fixed"].includes(discount_type)) {
         throw new BadRequestException("discount_type must be percentage or fixed");
@@ -178,11 +181,12 @@ export class PromoCodesService {
         is_active = COALESCE($6, is_active),
         course_ids = $7::text[],
         certification_ids = $8::text[],
+        membership_plan_ids = $9::text[],
         updated_at = now()
-       WHERE id = $9`,
+       WHERE id = $10`,
       description ?? null, discount_type ?? null, discount_value ?? null, max_uses ?? null,
       expires_at ? new Date(expires_at) : null, is_active ?? null,
-      course_ids ?? [], certification_ids ?? [], id
+      course_ids ?? [], certification_ids ?? [], membership_plan_ids ?? [], id
     );
     const rows = await this.prisma.$queryRawUnsafe<any[]>(`SELECT * FROM lms.promo_codes WHERE id = $1`, id);
     return rows[0];

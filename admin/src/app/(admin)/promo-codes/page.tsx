@@ -18,7 +18,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 const EMPTY_GENERAL = {
   code: "", description: "", discount_type: "percentage", discount_value: "",
   max_uses: "", expires_at: "", is_active: true,
-  course_ids: [] as string[], certification_ids: [] as string[],
+  course_ids: [] as string[], certification_ids: [] as string[], membership_plan_ids: [] as string[],
 };
 
 // Mirrors the checkbox-grid pattern already used for admin tab permissions
@@ -95,10 +95,15 @@ function GeneralCodesTab() {
     accessToken ? ["/admin/certifications", accessToken] : null,
     ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r)
   );
+  const { data: plansRaw } = useSWR(
+    accessToken ? ["/admin/membership-plans", accessToken] : null,
+    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r)
+  );
 
   const codes: any[] = Array.isArray(raw) ? raw : [];
   const courses: any[] = Array.isArray(coursesRaw) ? coursesRaw : (coursesRaw?.data ?? []);
   const certs: any[] = Array.isArray(certsRaw) ? certsRaw : (certsRaw?.data ?? []);
+  const plans: any[] = Array.isArray(plansRaw) ? plansRaw : (plansRaw?.data ?? []);
 
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -117,6 +122,7 @@ function GeneralCodesTab() {
       is_active: c.is_active,
       course_ids: Array.isArray(c.course_ids) ? c.course_ids : [],
       certification_ids: Array.isArray(c.certification_ids) ? c.certification_ids : [],
+      membership_plan_ids: Array.isArray(c.membership_plan_ids) ? c.membership_plan_ids : [],
     });
     setEditId(c.id); setShowForm(true);
   }
@@ -135,6 +141,7 @@ function GeneralCodesTab() {
         is_active: form.is_active,
         course_ids: form.course_ids,
         certification_ids: form.certification_ids,
+        membership_plan_ids: form.membership_plan_ids,
       };
       if (editId) {
         await api.patch(`/promo-codes/${editId}`, payload, accessToken!);
@@ -169,6 +176,7 @@ function GeneralCodesTab() {
   function scopeLabel(c: any) {
     const courseIds: string[] = Array.isArray(c.course_ids) ? c.course_ids : [];
     const certIds: string[] = Array.isArray(c.certification_ids) ? c.certification_ids : [];
+    const planIds: string[] = Array.isArray(c.membership_plan_ids) ? c.membership_plan_ids : [];
     const parts: string[] = [];
     if (courseIds.length === 1) {
       parts.push(`Course: ${courses.find((x) => x.id === courseIds[0])?.title ?? "Unknown"}`);
@@ -179,6 +187,11 @@ function GeneralCodesTab() {
       parts.push(`Cert: ${certs.find((x) => x.id === certIds[0])?.acronym ?? "Unknown"}`);
     } else if (certIds.length > 1) {
       parts.push(`${certIds.length} Certs`);
+    }
+    if (planIds.length === 1) {
+      parts.push(`Plan: ${plans.find((x) => x.id === planIds[0])?.name ?? "Unknown"}`);
+    } else if (planIds.length > 1) {
+      parts.push(`${planIds.length} Plans`);
     }
     return parts.length > 0 ? parts.join(" + ") : "All items";
   }
@@ -248,6 +261,13 @@ function GeneralCodesTab() {
               onChange={(ids) => setForm((p) => ({ ...p, certification_ids: ids }))}
               getLabel={(c) => `${c.acronym} — ${c.title}`}
             />
+            <MultiSelectPicker
+              label="Restrict to Membership Plans"
+              items={plans}
+              selected={form.membership_plan_ids}
+              onChange={(ids) => setForm((p) => ({ ...p, membership_plan_ids: ids }))}
+              getLabel={(p) => p.name}
+            />
           </div>
           <label className="flex items-center gap-2 cursor-pointer mb-4">
             <input type="checkbox" checked={form.is_active}
@@ -299,6 +319,7 @@ function GeneralCodesTab() {
                       "text-xs font-medium px-2 py-0.5 rounded-full",
                       (c.course_ids?.length > 0) ? "bg-blue-50 text-blue-700" :
                       (c.certification_ids?.length > 0) ? "bg-purple-50 text-purple-700" :
+                      (c.membership_plan_ids?.length > 0) ? "bg-amber-50 text-amber-700" :
                       "bg-slate-100 text-slate-500"
                     )}>
                       {scopeLabel(c)}
@@ -706,7 +727,7 @@ export default function PromoCodesPage() {
   const [tab, setTab] = useState<Tab>("general");
 
   const TABS: { key: Tab; label: string; description: string }[] = [
-    { key: "general",   label: "General Codes",   description: "Discount codes for any student — can be scoped to one or more courses and/or certifications" },
+    { key: "general",   label: "General Codes",   description: "Discount codes for any student — can be scoped to one or more courses, certifications, and/or membership plans" },
     { key: "affiliate", label: "Affiliate Codes",  description: "Codes assigned to sales reps that track referral commissions" },
   ];
 

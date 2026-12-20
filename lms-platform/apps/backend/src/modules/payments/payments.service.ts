@@ -1069,7 +1069,7 @@ export class PaymentsService {
     let price = basePrice;
     let promoId: string | undefined;
     if (promoCode && price > 0) {
-      const result = await this.promoCodes.validate(promoCode, price, { userId });
+      const result = await this.promoCodes.validate(promoCode, price, { userId, membershipPlanId: planId });
       if (!result.valid) throw new BadRequestException(result.message);
       price = Math.max(0, price - result.discount_amount);
       promoId = result.promo_id;
