@@ -79,6 +79,40 @@ function groqReasoningParams(model: string): Record<string, any> {
   return {};
 }
 
+// Some Groq models also cap output tokens per minute (OTPM) on the free /
+// on-demand tier, and refuse up front any request whose expected output is
+// over that cap — confirmed live Dec 17 2026: qwen/qwen3.8-27b has a 1,000
+// OTPM cap and refused every certification chunk (expected output
+// 1,086-1,352). For those models, max_tokens is lowered to fit; if a chunk
+// then needs more output than that, translateChunk splits it in half.
+const GROQ_MAX_OUTPUT_TOKENS: Record<string, number> = {
+  "qwen/qwen3.8-27b": 900,
+};
+
+function groqModelParams(model: string, params: Record<string, any>): Record<string, any> {
+  const extra: Record<string, any> = { ...groqReasoningParams(model) };
+  const cap = GROQ_MAX_OUTPUT_TOKENS[model];
+  if (cap && typeof params.max_tokens === "number" && params.max_tokens > cap) extra.max_tokens = cap;
+  return extra;
+}
+
+// A 413, or a 429 that says "Request too large", means this one request can
+// never fit that model's limits — waiting won't help, but a smaller request
+// might.
+function isTooLargeForModel(err: any): boolean {
+  const status = err?.status ?? err?.response?.status;
+  return status === 413 || (status === 429 && /request too large/i.test(String(err?.message ?? "")));
+}
+
+// Worth retrying as two smaller requests: too large for the model, or the
+// model's JSON broke (on long outputs this is usually a cut-off answer).
+function isWorthSplitting(err: any): boolean {
+  if (isTooLargeForModel(err)) return true;
+  const status = err?.status ?? err?.response?.status;
+  const code = err?.code ?? err?.error?.code;
+  return status === 400 && code === "json_validate_failed";
+}
+
 // Certification badge icons are Lucide icon keys, not emoji — keeps every
 // cert badge on the same stroke-icon visual language as the rest of the UI.
 const CERT_ICON_KEYS = [
@@ -138,7 +172,7 @@ export class AiService {
       let shortestWaitMs: number | null = null;
       for (const model of candidates) {
         try {
-          const extra = provider === "groq" ? groqReasoningParams(model) : {};
+          const extra = provider === "groq" ? groqModelParams(model, params) : {};
           const res = await client.chat.completions.create({ ...params, ...extra, model } as any);
           return { res, modelUsed: model };
         } catch (err: any) {
@@ -146,7 +180,7 @@ export class AiService {
           if (provider !== "groq" || !isRetryableOnAnotherModel(err)) throw err;
           const status = err?.status ?? err?.response?.status;
           this.logger.warn(`Model ${model} failed with ${status} (${err?.message ?? "error"}), trying next fallback…`);
-          const waitMs = status === 429 ? retryAfterMs(err) : null;
+          const waitMs = status === 429 && !isTooLargeForModel(err) ? retryAfterMs(err) : null;
           if (waitMs !== null && waitMs <= 60_000) shortestWaitMs = Math.min(shortestWaitMs ?? waitMs, waitMs);
         }
       }
@@ -293,7 +327,112 @@ export class AiService {
     return result;
   }
 
+  // Translates one chunk. If every model refuses it as too large, or the
+  // answer comes back cut off, the chunk is split in half and each half is
+  // translated on its own (down to a single field), then put back together.
   private async translateChunk(
+    client: OpenAI, model: string, provider: string,
+    payload: Record<string, any>, targetLocale: string, languageName: string,
+  ): Promise<Record<string, any>> {
+    try {
+      return await this.translateChunkOnce(client, model, provider, payload, targetLocale, languageName);
+    } catch (err: any) {
+      if (!err?.splittable) throw err;
+      const halves = this.splitPayload(payload);
+      if (!halves) throw err;
+      this.logger.warn(`Translation chunk to ${targetLocale} too large for the available model, splitting in two`);
+      const out: Record<string, any> = {};
+      for (const half of halves) {
+        const part = await this.translateChunk(client, model, provider, half.payload, targetLocale, languageName);
+        half.merge(out, part);
+      }
+      return out;
+    }
+  }
+
+  // Splits a chunk into two smaller ones, with a function that puts each
+  // translated half back. Returns null when there is nothing left to split
+  // (one string field).
+  private splitPayload(payload: Record<string, any>): { payload: Record<string, any>; merge: (out: Record<string, any>, part: Record<string, any>) => void }[] | null {
+    const keys = Object.keys(payload);
+    if (keys.length > 1) {
+      const mid = Math.ceil(keys.length / 2);
+      const pick = (ks: string[]) => Object.fromEntries(ks.map((k) => [k, payload[k]]));
+      const merge = (out: Record<string, any>, part: Record<string, any>) => Object.assign(out, part);
+      return [{ payload: pick(keys.slice(0, mid)), merge }, { payload: pick(keys.slice(mid)), merge }];
+    }
+    if (keys.length !== 1) return null;
+    const key = keys[0];
+    const value = payload[key];
+    if (Array.isArray(value) && value.length > 1) {
+      const mid = Math.ceil(value.length / 2);
+      const merge = (out: Record<string, any>, part: Record<string, any>) => {
+        const items = part?.[key];
+        if (!Array.isArray(items)) throw new BadRequestException("AI returned an unexpected format. Please try again.");
+        out[key] = [...(out[key] ?? []), ...items];
+      };
+      return [{ payload: { [key]: value.slice(0, mid) }, merge }, { payload: { [key]: value.slice(mid) }, merge }];
+    }
+    if (Array.isArray(value) && value.length === 1 && value[0] && typeof value[0] === "object") {
+      const inner = this.splitPayload(value[0]);
+      if (!inner) return null;
+      return inner.map((h) => ({
+        payload: { [key]: [h.payload] },
+        merge: (out: Record<string, any>, part: Record<string, any>) => {
+          const item = Array.isArray(part?.[key]) ? part[key][0] : undefined;
+          const acc = Array.isArray(out[key]) ? out[key][0] ?? {} : {};
+          h.merge(acc, item ?? {});
+          out[key] = [acc];
+        },
+      }));
+    }
+    if (typeof value === "string") {
+      // One long text field: cut it at a paragraph / list-item / sentence
+      // boundary near the middle, so no HTML tag is broken, and join the two
+      // translated parts back together.
+      const cut = this.findTextSplitPoint(value);
+      if (cut === null) return null;
+      const merge = (out: Record<string, any>, part: Record<string, any>) => {
+        const text = part?.[key];
+        if (typeof text !== "string") throw new BadRequestException("AI returned an unexpected format. Please try again.");
+        out[key] = (out[key] ?? "") + text;
+      };
+      return [{ payload: { [key]: value.slice(0, cut) }, merge }, { payload: { [key]: value.slice(cut) }, merge }];
+    }
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const inner = this.splitPayload(value);
+      if (!inner) return null;
+      return inner.map((h) => ({
+        payload: { [key]: h.payload },
+        merge: (out: Record<string, any>, part: Record<string, any>) => {
+          out[key] = out[key] ?? {};
+          h.merge(out[key], part?.[key] ?? {});
+        },
+      }));
+    }
+    return null;
+  }
+
+  // Index to cut a long string at, preferring the end of an HTML block, then a
+  // blank line, then a sentence end, whichever is closest to the middle.
+  // Null for short strings or ones with no safe place to cut.
+  private findTextSplitPoint(text: string): number | null {
+    if (text.length < 400) return null;
+    const mid = text.length / 2;
+    const patterns = [/<\/(p|li|ul|ol|h[1-6]|div|section|blockquote|table|tr)>/gi, /\n\s*\n/g, /[.!?]\s+(?=[A-Z<])/g];
+    for (const re of patterns) {
+      let best: number | null = null;
+      for (const m of text.matchAll(re)) {
+        const end = (m.index ?? 0) + m[0].length;
+        if (end <= 0 || end >= text.length) continue;
+        if (best === null || Math.abs(end - mid) < Math.abs(best - mid)) best = end;
+      }
+      if (best !== null && best > text.length * 0.2 && best < text.length * 0.8) return best;
+    }
+    return null;
+  }
+
+  private async translateChunkOnce(
     client: OpenAI, model: string, provider: string,
     payload: Record<string, any>, targetLocale: string, languageName: string,
   ): Promise<Record<string, any>> {
@@ -318,20 +457,27 @@ export class AiService {
     if (useJsonMode) createParams.response_format = { type: "json_object" };
 
     let raw = "";
+    let truncated = false;
     try {
       const { res, modelUsed } = await this.createChatCompletion(client, provider, model, createParams);
       raw = res.choices[0]?.message?.content ?? "";
+      truncated = res.choices[0]?.finish_reason === "length";
       if (modelUsed !== model) this.logger.log(`Translation to ${targetLocale} used fallback model ${modelUsed} (${model} failed)`);
     } catch (err: any) {
-      throw new BadRequestException(`Translation to ${targetLocale} failed: ${err?.message ?? "AI request failed"}`);
+      const wrapped: any = new BadRequestException(`Translation to ${targetLocale} failed: ${err?.message ?? "AI request failed"}`);
+      wrapped.splittable = isWorthSplitting(err);
+      throw wrapped;
     }
 
     try {
+      if (truncated) throw new Error("truncated");
       const cleaned = raw.replace(/^```json?\s*/i, "").replace(/\s*```$/, "").trim();
       return JSON.parse(cleaned);
     } catch {
-      this.logger.error(`translateFields(${targetLocale}) raw response:`, raw);
-      throw new BadRequestException("AI returned an unexpected format. Please try again.");
+      this.logger.error(`translateFields(${targetLocale}) raw response${truncated ? " (cut off at max_tokens)" : ""}:`, raw);
+      const wrapped: any = new BadRequestException("AI returned an unexpected format. Please try again.");
+      wrapped.splittable = truncated;
+      throw wrapped;
     }
   }
 

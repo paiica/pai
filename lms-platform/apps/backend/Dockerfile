@@ -2,9 +2,13 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 
-COPY package.json ./
+# Install exactly the versions in this folder's own package-lock.json.
+# A plain `npm install` resolved fresh versions on every deploy, which broke
+# two builds on Dec 19, 2026. If you change package.json, refresh the lockfile
+# (see the comment in .github/workflows/ci.yml); CI fails when they drift.
+COPY package.json package-lock.json ./
 COPY prisma ./prisma/
-RUN npm install
+RUN npm ci
 
 COPY . .
 RUN npx prisma generate

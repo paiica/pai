@@ -75,7 +75,7 @@ export class PaymentsService {
 
   private stripeError(err: any): never {
     const msg = err?.raw?.message || err?.message || "Payment processing failed. Please try again.";
-    this.logger.error("Stripe error:", msg);
+    this.logger.error(`Stripe error: ${msg}`);
     throw new BadRequestException(msg);
   }
 

@@ -19,12 +19,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async onModuleInit() {
     await this.$connect();
     this.logger.log("Database connected");
-    await this.$executeRawUnsafe(
-      `ALTER TABLE lms.certifications ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT false`,
-    ).catch((e: any) => this.logger.warn(`cert is_featured column: ${e?.message}`));
-    await this.$executeRawUnsafe(
-      `ALTER TABLE lms.courses ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT false`,
-    ).catch((e: any) => this.logger.warn(`course is_featured column: ${e?.message}`));
+    // Schema changes belong in prisma/migrations, never here: the is_featured
+    // columns these used to add at every start-up are in the migrations now.
   }
 
   async onModuleDestroy() {

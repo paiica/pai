@@ -45,6 +45,13 @@ async function bootstrap() {
     logger: ["error", "warn", "log", "debug"],
   });
 
+  // Render puts one proxy in front of the app. Without this, every request
+  // seems to come from that proxy's address, so the rate limiter (which keys
+  // on req.ip) puts all visitors in one bucket: the 5-a-minute login limit
+  // was shared by everyone. Trusting exactly one hop reads the real client
+  // address from X-Forwarded-For without letting a client spoof it.
+  app.set("trust proxy", 1);
+
   app.useStaticAssets(join(process.cwd(), "uploads"), { prefix: "/uploads" });
 
   // `verify` stashes the raw request body on `req.rawBody` — required by the

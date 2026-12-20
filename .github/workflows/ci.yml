@@ -36,6 +36,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Render builds the backend on its own from lms-platform/apps/backend,
+      # with that folder's package-lock.json (not the root one). This fails if
+      # that lockfile no longer matches package.json. To refresh it, copy
+      # package.json to an empty folder, run
+      # `npm install --package-lock-only --ignore-scripts` there, and copy the
+      # new package-lock.json back.
+      - name: Check the backend's own lockfile matches package.json
+        working-directory: lms-platform/apps/backend
+        run: |
+          tmp="$(mktemp -d)"
+          cp package.json package-lock.json "$tmp"
+          cd "$tmp" && npm ci --dry-run --ignore-scripts --no-audit --no-fund
+
       # Fails if schema.prisma has changes that no migration file covers
       # (for example after a `prisma db push`). Fix by running
       # `npm run db:migrate --workspace lms-platform/apps/backend` locally

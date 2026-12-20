@@ -37,6 +37,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
       this.reportToErrorTracker(exception, request);
     }
 
+    // A handler that already started writing the response (a stream or a
+    // file download) can't get a JSON error body any more; trying to send one
+    // threw a second ERR_HTTP_HEADERS_SENT error on top of the first.
+    if (response.headersSent) {
+      this.logger.warn(`[${(request as any).requestId ?? "-"}] Error after the response was sent: ${(exception as any)?.message ?? exception}`);
+      return;
+    }
+
     response.status(status).json({
       success: false,
       statusCode: status,
