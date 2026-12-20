@@ -798,7 +798,13 @@ function SupportTicketRow({ ticket, token, onUpdated }: { ticket: any; token: st
 function PaiiMembershipTab({ userId, token }: { userId: string; token: string }) {
   const { data: membership, isLoading, mutate } = useSWR(
     [`/admin/users/${userId}/membership`, token],
-    ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
+    // Every backend response is wrapped as { success, data } by
+    // TransformInterceptor, even when data is legitimately null (no
+    // membership) — `r.data ?? r` falls through to the wrapper itself in
+    // that case since `??` treats null as nullish, making an empty result
+    // look like a truthy membership object. Check for the wrapper shape
+    // explicitly instead of relying on data's own truthiness.
+    ([url, t]) => api.get<any>(url, t).then((r) => (r && typeof r === "object" && "data" in r ? r.data : r)),
   );
   const { data: plansData } = useSWR(["/admin/membership-plans", token], ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
   const plans: any[] = (plansData ?? []).filter((p: any) => p.status === "active");

@@ -49,7 +49,7 @@ export default function StudentTopBar() {
 
   const { data: membership } = useSWR(
     token ? ["/memberships/me", token] : null,
-    ([url, t]) => api.get<any>(url, t).then((r: any) => r.data ?? r),
+    ([url, t]) => api.get<any>(url, t).then((r: any) => (r && typeof r === "object" && "data" in r ? r.data : r)),
   );
   const isMember = !!membership?.is_effectively_active;
 

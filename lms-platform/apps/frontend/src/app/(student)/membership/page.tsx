@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function fetcher(url: string, token: string) {
-  return api.get<any>(url, token).then((r: any) => r.data ?? r);
+  return api.get<any>(url, token).then((r: any) => (r && typeof r === "object" && "data" in r ? r.data : r));
 }
 
 const stripePromises = new Map<string, ReturnType<typeof loadStripe>>();
