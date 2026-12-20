@@ -76,8 +76,10 @@ describe("MembershipsService", () => {
       sendMembershipUpgrade: jest.fn().mockResolvedValue(undefined),
     } as any;
 
-    const service = new MembershipsService(prisma, auditLog, mail);
-    return { service, prisma, auditLog, mail, memberships };
+    const institutions = { inviteStudent: jest.fn().mockResolvedValue(undefined) } as any;
+
+    const service = new MembershipsService(prisma, auditLog, mail, institutions);
+    return { service, prisma, auditLog, mail, memberships, institutions };
   }
 
   // 1. Admin grants an individual complimentary membership

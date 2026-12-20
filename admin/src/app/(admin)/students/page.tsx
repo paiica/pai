@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import toast from "react-hot-toast";
-import { GraduationCap, Search, ChevronRight, Loader2, AlertCircle, RefreshCw, Mail, Trash2 } from "lucide-react";
+import { GraduationCap, Search, ChevronRight, Loader2, AlertCircle, RefreshCw, Mail, Trash2, Crown } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { api } from "@/lib/api";
@@ -23,6 +23,7 @@ interface StudentRow {
   enrolled_via_organization: string | null;
   previously_organization_name: string | null;
   enrolled_via_institution: string | null;
+  paii_membership_plan_name: string | null;
 }
 
 const LIMIT = 25;
@@ -143,6 +144,7 @@ export default function StudentsPage() {
               <div className="hidden sm:block text-[10px] font-bold text-slate-400 uppercase tracking-widest w-28">PAI ID</div>
               <div className="hidden md:block text-[10px] font-bold text-slate-400 uppercase tracking-widest w-24">Country</div>
               <div className="hidden md:block text-[10px] font-bold text-slate-400 uppercase tracking-widest w-24">Last Login</div>
+              <div className="hidden lg:block text-[10px] font-bold text-slate-400 uppercase tracking-widest w-28">Membership</div>
               <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest w-20">Status</div>
               <div className="w-4 flex-shrink-0" />
             </div>
@@ -189,6 +191,15 @@ export default function StudentsPage() {
                 <div className="hidden sm:block text-xs text-slate-500 font-mono w-28 flex-shrink-0">{s.pai_id || "—"}</div>
                 <div className="hidden md:block text-xs text-slate-500 w-24 flex-shrink-0">{s.country || "—"}</div>
                 <div className="hidden md:block text-xs text-slate-500 w-24 flex-shrink-0">{fmtDate(s.last_login_at)}</div>
+                <div className="hidden lg:block w-28 flex-shrink-0">
+                  {s.paii_membership_plan_name ? (
+                    <span className="badge bg-amber-50 text-amber-700 !text-[10px] !py-0.5 flex items-center gap-1 w-fit" title={`PAII Member — ${s.paii_membership_plan_name}`}>
+                      <Crown size={10} /> {s.paii_membership_plan_name}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400">Not a member</span>
+                  )}
+                </div>
                 <div className="w-20 flex-shrink-0">
                   <span className={`badge ${s.is_active ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
                     {s.is_active ? "Active" : "Disabled"}

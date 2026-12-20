@@ -2,12 +2,18 @@ import { Injectable, NotFoundException, BadRequestException, ConflictException }
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { MailService } from "../mail/mail.service";
+import { InstitutionsService } from "../institutions/institutions.service";
 import { toCsv } from "../../common/utils/csv";
 import type { MembershipCredentialData } from "./membership-credential-pdf";
 
 @Injectable()
 export class MembershipsService {
-  constructor(private prisma: PrismaService, private auditLog: AuditLogService, private mail: MailService) {}
+  constructor(
+    private prisma: PrismaService,
+    private auditLog: AuditLogService,
+    private mail: MailService,
+    private institutions: InstitutionsService,
+  ) {}
 
   // Same convention as Certificate.certificate_number — no collision-retry
   // loop, matching that exact existing precedent (negligible collision risk
@@ -317,6 +323,105 @@ export class MembershipsService {
     await this.auditLog.log({ userId: actorId, action: "membership.bulk_assigned", entityType: "MembershipPlan", entityId: planId, newValue: { succeeded: succeeded.length, not_found: notFound.length, already_member: alreadyMember.length, invalid: invalid.length, failed: failed.length } });
 
     return { succeeded, not_found: notFound, already_member: alreadyMember, invalid, failed };
+  }
+
+  // ── Admin: bulk assign by email domain ──────────────────────────────────
+  // Same mechanics as the email-list bulk assign above, but the recipient
+  // list is derived from every existing student account whose email ends in
+  // the given domain, instead of a pasted/uploaded list. Optionally also
+  // affiliates each matched student with an institution (a real
+  // InstitutionMembership row, reusing InstitutionsService.inviteStudent's
+  // "existing account" branch exactly) or an organization (sets
+  // last_organization_id — there's no lightweight student-to-organization
+  // join independent of an actual course enrollment in this schema, so this
+  // is the same field the "Previously: X" affiliation badge already reads).
+
+  private async findStudentsByDomain(domain: string) {
+    const normalized = domain.trim().toLowerCase().replace(/^@/, "");
+    if (!normalized || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(normalized)) {
+      throw new BadRequestException("Enter a valid domain, e.g. acme.com");
+    }
+    const users = await this.prisma.user.findMany({
+      where: { role: "student", email: { endsWith: `@${normalized}`, mode: "insensitive" } },
+      select: { id: true, email: true, profile: { select: { first_name: true } } },
+    });
+    return { domain: normalized, users };
+  }
+
+  async adminBulkPreviewByDomain(domain: string, planId: string) {
+    const plan = await this.prisma.membershipPlan.findUnique({ where: { id: planId } });
+    if (!plan) throw new NotFoundException("Membership plan not found");
+    const { users } = await this.findStudentsByDomain(domain);
+
+    const results: { email: string; status: "ok" | "already_member" }[] = [];
+    for (const user of users) {
+      const active = await this.prisma.userMembership.findFirst({ where: { user_id: user.id, status: "active" } });
+      results.push({ email: user.email, status: active ? "already_member" : "ok" });
+    }
+    return { plan_name: plan.name, domain: domain.trim().toLowerCase().replace(/^@/, ""), results };
+  }
+
+  async adminBulkAssignByDomain(domain: string, planId: string, dto: {
+    complimentary?: boolean; reason?: string; started_at?: string; expires_at?: string; send_emails?: boolean;
+    institution_id?: string; organization_id?: string;
+  }, actorId: string) {
+    const plan = await this.prisma.membershipPlan.findUnique({ where: { id: planId } });
+    if (!plan) throw new NotFoundException("Membership plan not found");
+    if (dto.complimentary && !dto.reason?.trim()) throw new BadRequestException("A reason is required for a bulk complimentary assignment");
+    const { users } = await this.findStudentsByDomain(domain);
+
+    const succeeded: string[] = [];
+    const alreadyMember: string[] = [];
+    const failed: { email: string; error: string }[] = [];
+    let affiliated = 0;
+
+    for (const user of users) {
+      try {
+        const activeExisting = await this.prisma.userMembership.findFirst({ where: { user_id: user.id, status: "active" } });
+        if (activeExisting) { alreadyMember.push(user.email); continue; }
+
+        const startedAt = dto.started_at ? new Date(dto.started_at) : new Date();
+        const expiresAt = dto.expires_at ? new Date(dto.expires_at) : this.computeExpiresAt(plan, startedAt);
+        const membership = await this.prisma.userMembership.create({
+          data: {
+            membership_number: this.generateMembershipNumber(),
+            user_id: user.id,
+            plan_id: planId,
+            status: "active",
+            payment_status: dto.complimentary ? "complimentary" : "paid",
+            assignment_source: "admin_bulk",
+            started_at: startedAt,
+            expires_at: expiresAt,
+            granted_by: actorId,
+            grant_reason: dto.reason,
+            amount_paid: dto.complimentary ? 0 : plan.price,
+            currency: plan.currency,
+          },
+        });
+        succeeded.push(user.email);
+
+        if (dto.institution_id) {
+          await this.institutions.inviteStudent(dto.institution_id, actorId, { email: user.email }).catch(() => {});
+          affiliated++;
+        } else if (dto.organization_id) {
+          await this.prisma.user.update({ where: { id: user.id }, data: { last_organization_id: dto.organization_id } });
+          affiliated++;
+        }
+
+        if (dto.send_emails !== false) {
+          await this.mail.sendMembershipComplimentaryGranted({ to: user.email, firstName: user.profile?.first_name ?? "", planName: plan.name, membershipNumber: membership.membership_number }).catch(() => {});
+        }
+      } catch (err: any) {
+        failed.push({ email: user.email, error: err?.message ?? "Unknown error" });
+      }
+    }
+
+    await this.auditLog.log({
+      userId: actorId, action: "membership.bulk_assigned_by_domain", entityType: "MembershipPlan", entityId: planId,
+      newValue: { domain, succeeded: succeeded.length, already_member: alreadyMember.length, failed: failed.length, affiliated },
+    });
+
+    return { succeeded, already_member: alreadyMember, failed, affiliated };
   }
 
   // ── Admin: members list ──────────────────────────────────────────────────

@@ -361,7 +361,16 @@ export class UsersService {
                (SELECT i.name FROM lms.institution_memberships im
                 JOIN lms.institutions i ON i.id = im.institution_id
                 WHERE im.user_id = u.id AND im.role = 'student' AND im.status = 'active'
-                ORDER BY im.created_at DESC LIMIT 1) AS enrolled_via_institution
+                ORDER BY im.created_at DESC LIMIT 1) AS enrolled_via_institution,
+               -- "Effectively active" PAII membership — same derived check
+               -- (status + not-yet-expired) used everywhere else membership
+               -- eligibility is computed, rather than trusting the stored
+               -- status column alone (it's only refreshed by a daily cron).
+               (SELECT mp.name FROM lms.user_memberships um
+                JOIN lms.membership_plans mp ON mp.id = um.plan_id
+                WHERE um.user_id = u.id AND um.status = 'active'
+                  AND (um.expires_at IS NULL OR um.expires_at > now())
+                ORDER BY um.created_at DESC LIMIT 1) AS paii_membership_plan_name
         FROM lms.users u
         LEFT JOIN lms.profiles p ON p.user_id = u.id
         LEFT JOIN lms.organization_admins oa ON oa.user_id = u.id
