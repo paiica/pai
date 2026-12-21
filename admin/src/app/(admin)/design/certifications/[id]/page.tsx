@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { parseIntOrDefault } from "@/lib/utils";
 import { CertIcon, CertIconPicker } from "@/lib/cert-icons";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -402,7 +403,7 @@ export default function CertEditorPage() {
         exam_duration_minutes: parseInt(examMins) || 90,
         exam_questions_count:  parseInt(examQuestions) || 75,
         validity_years:        parseInt(validityYears) || 2,
-        max_retakes_included:  parseInt(maxRetakes) || 2,
+        max_retakes_included:  parseIntOrDefault(maxRetakes, 2),
         retake_fee:            parseFloat(retakeFee) || 99,
       }, accessToken!);
       toast.success("Saved!");

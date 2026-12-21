@@ -261,7 +261,10 @@ export class PaymentsService {
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/tools?checkout=cancelled`;
+    // Was /tools (the catalog) — a cancelled/declined checkout should land
+    // the student back where their cart (and this item, still in it) is
+    // actually visible, not the general course listing.
+    const cancelUrl = `${frontendUrl}/cart?checkout=cancelled`;
 
     // If price is 0 after discount, enroll directly without Stripe
     if (price <= 0) {
@@ -543,10 +546,10 @@ export class PaymentsService {
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}&type=certification`;
-    // Was pointing at /certifications, a page that doesn't exist anywhere in
-    // the frontend app (404) — the student-facing section is actually
-    // called /certificates.
-    const cancelUrl = `${frontendUrl}/certificates?checkout=cancelled`;
+    // Was pointing at /certificates (the catalog) — same reasoning as the
+    // course checkout's cancel_url: land back where the cart (and this
+    // item, still in it) is actually visible, not a catalog listing.
+    const cancelUrl = `${frontendUrl}/cart?checkout=cancelled`;
 
     // Free after promo — treat as payment_submitted so admin still reviews
     if (price <= 0) {
