@@ -2669,6 +2669,10 @@ model MembershipDiscountRule {
   category          String?
   discount_type     String                    // "percentage" | "fixed"
   discount_value    Decimal                   @db.Decimal(10, 2)
+  // "purchase" | "renewal" | "both" — a course has no renewal concept, so
+  // this only has real effect on certification-scoped rules; course rules
+  // stay "both" and it's simply ignored for them.
+  applies_to        String                    @default("both")
   created_at        DateTime                  @default(now())
 
   @@map("membership_discount_rules")
