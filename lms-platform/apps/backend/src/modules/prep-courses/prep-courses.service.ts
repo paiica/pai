@@ -1459,6 +1459,153 @@ export class PrepCoursesService {
     return course;
   }
 
+  private async generateUniqueCourseSlug(fromTitle: string): Promise<string> {
+    const base = fromTitle.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "course";
+    for (let i = 0; ; i++) {
+      const candidate = i === 0 ? base : `${base}-${i}`;
+      const existing = await this.prisma.course.findUnique({ where: { slug: candidate } });
+      if (!existing) return candidate;
+    }
+  }
+
+  // Copies one lesson (and its resources/quiz questions/sublessons) onto an
+  // already-created destination module — shared by adminDuplicateCourse
+  // below and reusable later if a "duplicate just this module" action is
+  // ever added. Deliberately mirrors duplicateLesson()'s own field list so
+  // the two stay in sync as new lesson settings are added.
+  private async copyLessonInto(lesson: any, destModuleId: string, destParentLessonId: string | null) {
+    const [resources, questions] = await Promise.all([
+      this.prisma.lessonResource.findMany({ where: { lesson_id: lesson.id } }),
+      this.prisma.quizQuestion.findMany({ where: { lesson_id: lesson.id } }),
+    ]);
+    const copy = await this.prisma.lesson.create({
+      data: {
+        module_id: destModuleId,
+        parent_lesson_id: destParentLessonId,
+        title: lesson.title,
+        description: lesson.description,
+        type: lesson.type,
+        sort_order: lesson.sort_order,
+        duration_minutes: lesson.duration_minutes,
+        is_published: lesson.is_published,
+        is_free_preview: lesson.is_free_preview,
+        video_url: lesson.video_url,
+        content_body: lesson.content_body,
+        blocks_json: lesson.blocks_json ?? undefined,
+        lab_cells_json: lesson.lab_cells_json ?? undefined,
+        download_url: lesson.download_url,
+        allow_download: lesson.allow_download,
+        external_url: lesson.external_url,
+        passing_score: lesson.passing_score,
+        max_attempts: lesson.max_attempts,
+        time_limit_minutes: lesson.time_limit_minutes,
+        due_date: lesson.due_date,
+        max_score: lesson.max_score,
+        allow_text_response: lesson.allow_text_response,
+        text_word_limit: lesson.text_word_limit,
+        available_from: lesson.available_from,
+        accept_submissions: lesson.accept_submissions,
+        allow_late_submissions: lesson.allow_late_submissions,
+        late_submission_deadline: lesson.late_submission_deadline,
+        late_penalty_type: lesson.late_penalty_type,
+        late_penalty_value: lesson.late_penalty_value,
+        allow_file_upload: lesson.allow_file_upload,
+        max_files: lesson.max_files,
+        accepted_file_types: lesson.accepted_file_types,
+        max_file_size_mb: lesson.max_file_size_mb,
+        rubric_json: lesson.rubric_json ?? undefined,
+        sublesson_kind: lesson.sublesson_kind,
+        visible_in_structure: lesson.visible_in_structure,
+        available_via_link: lesson.available_via_link,
+        sublesson_required: lesson.sublesson_required,
+        track_views: lesson.track_views,
+        open_behavior: lesson.open_behavior,
+      },
+    });
+    if (resources.length) {
+      await this.prisma.lessonResource.createMany({
+        data: resources.map((r) => ({ lesson_id: copy.id, title: r.title, url: r.url, file_name: r.file_name, file_type: r.file_type, sort_order: r.sort_order })),
+      });
+    }
+    if (questions.length) {
+      await this.prisma.quizQuestion.createMany({
+        data: questions.map((q) => ({ lesson_id: copy.id, question_text: q.question_text, question_type: q.question_type, options: q.options as any, correct_index: q.correct_index, explanation: q.explanation, points: q.points, sort_order: q.sort_order })),
+      });
+    }
+    const sublessons = await this.prisma.lesson.findMany({ where: { parent_lesson_id: lesson.id }, orderBy: { sort_order: "asc" } });
+    for (const sub of sublessons) await this.copyLessonInto(sub, destModuleId, copy.id);
+    return copy;
+  }
+
+  // Full structure + content clone (modules, lessons, sublessons, resources,
+  // quiz questions) — deliberately excludes enrollments/progress/
+  // submissions/reviews, and always lands as an unpublished, unattributed
+  // draft regardless of the source course's state, so admins have a safe
+  // starting point for a new variant (or a disposable copy to test on)
+  // without ever risking the live course or double-counting enrollments.
+  async adminDuplicateCourse(courseId: string, actorId?: string) {
+    const course = await this.prisma.course.findUnique({ where: { id: courseId } });
+    if (!course) throw new NotFoundException("Course not found");
+
+    const slug = await this.generateUniqueCourseSlug(`${course.title} copy`);
+    const duplicate = await this.prisma.course.create({
+      data: {
+        slug,
+        title: `${course.title} (Copy)`,
+        subtitle: course.subtitle,
+        description: course.description,
+        title_ar: course.title_ar,
+        subtitle_ar: course.subtitle_ar,
+        description_ar: course.description_ar,
+        content_ar: course.content_ar ?? undefined,
+        translations: course.translations ?? undefined,
+        price: course.price,
+        compare_at_price: course.compare_at_price,
+        regional_prices: course.regional_prices ?? undefined,
+        status: "draft",
+        thumbnail_url: course.thumbnail_url,
+        preview_video_url: course.preview_video_url,
+        level: course.level,
+        duration_hours: course.duration_hours,
+        pdu_value: course.pdu_value,
+        total_lessons: course.total_lessons,
+        passing_score: course.passing_score,
+        content: course.content ?? undefined,
+        certification_id: course.certification_id,
+        is_featured: false,
+        ai_professor_enabled: course.ai_professor_enabled,
+        is_listed: course.is_listed,
+        visibility: course.visibility,
+        certification_fee_included: course.certification_fee_included,
+        // created_by/created_by_role/approval_status/institution_id are
+        // deliberately NOT copied — this admin action always produces a
+        // plain, unattributed admin-owned draft, never a re-submitted
+        // professor course.
+      },
+    });
+
+    const modules = await this.prisma.module.findMany({ where: { course_id: courseId }, orderBy: { sort_order: "asc" } });
+    for (const mod of modules) {
+      const newModule = await this.prisma.module.create({
+        data: {
+          course_id: duplicate.id, title: mod.title, description: mod.description,
+          sort_order: mod.sort_order, duration_hours: mod.duration_hours, is_published: mod.is_published,
+        },
+      });
+      const topLevelLessons = await this.prisma.lesson.findMany({
+        where: { module_id: mod.id, parent_lesson_id: null }, orderBy: { sort_order: "asc" },
+      });
+      for (const lesson of topLevelLessons) await this.copyLessonInto(lesson, newModule.id, null);
+    }
+
+    await this.auditLog.log({
+      userId: actorId, action: "course.duplicated", entityType: "Course", entityId: duplicate.id,
+      newValue: { source_course_id: courseId, title: duplicate.title },
+    });
+
+    return duplicate;
+  }
+
   // Drafts the Overview/Content tab fields (subtitle, description, overview
   // copy, learning outcomes, how-it-works steps, exam-prep copy) from the
   // course's actual built modules/lessons, rather than a free-text prompt —
