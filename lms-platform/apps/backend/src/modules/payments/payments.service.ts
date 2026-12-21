@@ -529,7 +529,7 @@ export class PaymentsService {
       // price wins, never stacked" treatment as the promo code and
       // institution deal above.
       if (price > 0) {
-        const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id);
+        const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id, "purchase");
         if (membershipDiscount) {
           const discountAmount = membershipDiscount.discount_type === "percentage"
             ? basePrice * (membershipDiscount.discount_value / 100)
@@ -663,7 +663,7 @@ export class PaymentsService {
 
   // ─── Certificate renewal checkout ────────────────────────────────────────
 
-  async createRenewalCheckoutSession(userId: string, certificateId: string) {
+  async createRenewalCheckoutSession(userId: string, certificateId: string, currency?: string) {
     const progress = await this.certificatesService.getRenewalProgress(certificateId, userId);
     if (!progress.eligible) {
       throw new BadRequestException(
@@ -679,7 +679,23 @@ export class PaymentsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException("User not found");
 
-    const price = Number(progress.fee);
+    const basePrice = Number(progress.fee);
+    let price = basePrice;
+    // A membership's certification discount applies here too, same as a new
+    // certification purchase — membership never waives the renewal outright,
+    // only discounts its fee, so an admin configuring a 100% rule is the only
+    // way this reaches 0 (same ceiling the initial-purchase checkout has).
+    // Scoped to "renewal" so an admin can configure a different discount (or
+    // none at all) for renewal vs. the initial purchase, via each rule's
+    // "Applies To" setting.
+    const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.certification_id, "renewal");
+    if (membershipDiscount) {
+      const discountAmount = membershipDiscount.discount_type === "percentage"
+        ? basePrice * (membershipDiscount.discount_value / 100)
+        : membershipDiscount.discount_value;
+      price = Math.max(0, basePrice - discountAmount);
+    }
+
     const frontendUrl = this.config.get("frontendUrl");
     // The detail page's [certId] route param is actually the certification_id
     // (it looks up the issued certificate within that program), not the
@@ -689,6 +705,12 @@ export class PaymentsService {
 
     const renewalStripeClient = await this.resolveStripe();
     if (!renewalStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+
+    // Renewal fee has no per-currency override field of its own (unlike
+    // Course/Certification/Program base price) — same scope limit as the
+    // retake fee above it, just a straight FX conversion from the USD fee.
+    const resolvedRenewal = await this.currencyService.resolveForCheckout(price, {}, currency);
+
     try {
       const session = await this.startCheckout(renewalStripeClient.stripe, {
         mode: "payment",
@@ -701,8 +723,8 @@ export class PaymentsService {
         },
         line_items: [{
           price_data: {
-            currency: "usd",
-            unit_amount: Math.round(price * 100),
+            currency: resolvedRenewal.currency_code.toLowerCase(),
+            unit_amount: Math.round(resolvedRenewal.amount * 100),
             product_data: {
               name: `${cert.certification_acronym} — Certificate Renewal`,
               description: `Renews ${cert.certification_title} (${cert.certificate_number})`,

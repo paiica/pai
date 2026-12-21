@@ -75,7 +75,7 @@ export class PaymentsController {
     @CurrentUser("id") userId: string,
     @Body() dto: RenewalCheckoutDto,
   ) {
-    return this.paymentsService.createRenewalCheckoutSession(userId, dto.certificate_id);
+    return this.paymentsService.createRenewalCheckoutSession(userId, dto.certificate_id, dto.currency);
   }
 
   @ApiBearerAuth()

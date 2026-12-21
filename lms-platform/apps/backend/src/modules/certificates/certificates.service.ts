@@ -4,12 +4,18 @@ import { ApplicationStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
+import { MembershipsService } from "../membership/memberships.service";
 
 @Injectable()
 export class CertificatesService {
   private readonly logger = new Logger(CertificatesService.name);
 
-  constructor(private prisma: PrismaService, private mail: MailService, private auditLog: AuditLogService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mail: MailService,
+    private auditLog: AuditLogService,
+    private memberships: MembershipsService,
+  ) {}
 
   // Runs daily — a certificate's `expires_at` alone doesn't make `verify()` report it
   // as invalid; `status` has to actually flip to `expired` for that to happen.
@@ -141,13 +147,22 @@ export class CertificatesService {
       orderBy: { created_at: "desc" },
     });
 
+    const baseFee = Number(cert.certification.renewal_fee);
+    const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.certification_id, "renewal");
+    const discountedFee = membershipDiscount
+      ? Math.max(0, baseFee - (membershipDiscount.discount_type === "percentage"
+          ? baseFee * (membershipDiscount.discount_value / 100)
+          : membershipDiscount.discount_value))
+      : baseFee;
+
     return {
       status: cert.status,
       expires_at: cert.expires_at,
       since: sinceDate,
       pdu_earned: pduEarned,
       pdu_required: pduRequired,
-      fee: cert.certification.renewal_fee,
+      fee: baseFee,
+      discounted_fee: discountedFee,
       window_opens_at: windowOpensAt,
       hard_deadline: hardDeadline,
       eligible,
