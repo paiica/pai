@@ -1113,6 +1113,22 @@ export class AuthService {
     }
   }
 
+  // Expired refresh tokens and password-reset links can never be used again,
+  // but nothing removed them, so the tables only grew (Dec 20, 2026: 2,158 of
+  // 2,484 refresh tokens were expired). Keep a day's grace so a token that
+  // expired moments ago still reads as "expired", not "unknown", in logs.
+  @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  async purgeExpiredTokens() {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [refresh, resets] = await Promise.all([
+      this.prisma.refreshToken.deleteMany({ where: { expires_at: { lt: cutoff } } }),
+      this.prisma.passwordReset.deleteMany({ where: { expires_at: { lt: cutoff } } }),
+    ]);
+    if (refresh.count > 0 || resets.count > 0) {
+      this.logger.log(`Purged ${refresh.count} expired refresh token(s) and ${resets.count} expired password reset(s)`);
+    }
+  }
+
   // ─────────────────────────────────────────────
   // Private helpers
   // ─────────────────────────────────────────────

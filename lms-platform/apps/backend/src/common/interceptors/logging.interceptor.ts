@@ -25,11 +25,26 @@ export class LoggingInterceptor implements NestInterceptor {
     const requestId: string = req.headers["x-request-id"] || randomUUID();
     req.requestId = requestId;
 
+    // Set the header before the handler runs. Setting it afterwards threw
+    // ERR_HTTP_HEADERS_SENT for handlers that write the response themselves
+    // (file downloads, redirects), as seen in production on Dec 19, 2026.
+    const res = context.switchToHttp().getResponse();
+    if (!res.headersSent) res.setHeader("X-Request-Id", requestId);
+
     return next.handle().pipe(
-      tap(() => {
-        const res = context.switchToHttp().getResponse();
-        res.setHeader("X-Request-Id", requestId);
-        this.logger.log(`[${requestId}] ${method} ${url} ${res.statusCode} +${Date.now() - now}ms`);
+      tap({
+        next: () => {
+          this.logger.log(`[${requestId}] ${method} ${url} ${res.statusCode} +${Date.now() - now}ms`);
+        },
+        // Failed requests were never logged here, so 4xx/5xx responses left
+        // no request line to search by. The exception filter sets the final
+        // status; this records which request failed and how long it took.
+        error: (err: any) => {
+          const status = typeof err?.getStatus === "function" ? err.getStatus() : 500;
+          const line = `[${requestId}] ${method} ${url} ${status} +${Date.now() - now}ms`;
+          if (status >= 500) this.logger.error(line);
+          else this.logger.warn(line);
+        },
       })
     );
   }
