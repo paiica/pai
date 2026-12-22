@@ -5,6 +5,16 @@ import { join } from "path";
 import { UploadsController } from "./uploads.controller";
 import { ExamsController } from "../exams/exams.controller";
 
+// file-type is ESM-only and Jest runs this suite as CommonJS, so it can't load
+// the real package. This stand-in recognises PNG's signature, which is all
+// these tests upload. The real package is exercised when the API runs.
+jest.mock("file-type", () => ({
+  fileTypeFromBuffer: async (buffer: Buffer) =>
+    buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      ? { ext: "png", mime: "image/png" }
+      : undefined,
+}), { virtual: true });
+
 // Render wipes the container disk on every deploy, so in production uploads
 // must go to object storage and must never fall back to local disk.
 describe("Uploads — no local disk in production", () => {
@@ -12,11 +22,13 @@ describe("Uploads — no local disk in production", () => {
   const originalCwd = process.cwd();
   let workDir: string;
 
+  // A real PNG signature, so the upload passes the file-content check.
+  const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
   const file = {
     originalname: "photo.png",
     mimetype: "image/png",
-    size: 4,
-    buffer: Buffer.from("test"),
+    size: pngBytes.length,
+    buffer: pngBytes,
   } as Express.Multer.File;
 
   function uploadsService(configured: boolean) {
@@ -68,6 +80,14 @@ describe("Uploads — no local disk in production", () => {
     process.env.NODE_ENV = "production";
     const controller = new ExamsController({} as any, uploadsService(false));
     await expect(controller.adminUploadExamImage(file)).rejects.toThrow(ServiceUnavailableException);
+    expect(existsSync(join(workDir, "uploads"))).toBe(false);
+  });
+
+  it("rejects a file whose contents aren't the image type it claims to be", async () => {
+    process.env.NODE_ENV = "development";
+    const controller = new UploadsController(uploadsService(false));
+    const html = { ...file, buffer: Buffer.from("<html><script></script></html>") } as Express.Multer.File;
+    await expect(controller.uploadContentImage(html, "lesson_content")).rejects.toThrow("Could not verify this file's actual type");
     expect(existsSync(join(workDir, "uploads"))).toBe(false);
   });
 });
