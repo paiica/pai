@@ -121,7 +121,7 @@ export class MembershipPlansService {
         benefits: { create: source.benefits.map((b) => ({ benefit_id: b.benefit_id, limitation_text: b.limitation_text })) },
         free_courses: { create: source.free_courses.map((fc) => ({ course_id: fc.course_id, category: fc.category })) },
         free_certifications: { create: source.free_certifications.map((fc) => ({ certification_id: fc.certification_id })) },
-        discount_rules: { create: source.discount_rules.map((d) => ({ scope: d.scope, course_id: d.course_id, certification_id: d.certification_id, category: d.category, discount_type: d.discount_type, discount_value: d.discount_value })) },
+        discount_rules: { create: source.discount_rules.map((d) => ({ scope: d.scope, course_id: d.course_id, certification_id: d.certification_id, category: d.category, discount_type: d.discount_type, discount_value: d.discount_value, applies_to: d.applies_to })) },
       },
     });
     await this.auditLog.log({ userId: actorId, action: "membership_plan.duplicated", entityType: "MembershipPlan", entityId: duplicate.id, oldValue: { source_plan_id: id } });
@@ -168,6 +168,7 @@ export class MembershipPlansService {
     scope: "all_courses" | "all_certifications" | "specific_course" | "specific_certification" | "category";
     course_id?: string; certification_id?: string; category?: string;
     discount_type: "percentage" | "fixed"; discount_value: number;
+    applies_to?: "purchase" | "renewal" | "both";
   }[], actorId: string) {
     await this.prisma.$transaction([
       this.prisma.membershipDiscountRule.deleteMany({ where: { plan_id: planId } }),

@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { Module, forwardRef } from "@nestjs/common";
 import { MembershipPlansService } from "./membership-plans.service";
 import { MembershipPlansController } from "./membership-plans.controller";
 import { MembershipBenefitsService } from "./membership-benefits.service";
@@ -14,7 +14,7 @@ import { MailModule } from "../mail/mail.module";
 import { InstitutionsModule } from "../institutions/institutions.module";
 
 @Module({
-  imports: [AuditLogModule, MailModule, InstitutionsModule],
+  imports: [AuditLogModule, MailModule, forwardRef(() => InstitutionsModule)],
   providers: [MembershipPlansService, MembershipBenefitsService, MembershipsService, MemberResourcesService, MemberOffersService],
   controllers: [MembershipPlansController, MembershipBenefitsController, MembershipsController, MemberResourcesController, MemberOffersController],
   exports: [MembershipPlansService, MembershipBenefitsService, MembershipsService, MemberResourcesService, MemberOffersService],

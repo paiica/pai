@@ -35,7 +35,7 @@ function basicsFromPlan(plan: any) {
 function discountRulesFromPlan(plan: any) {
   return (plan.discount_rules ?? []).map((r: any) => ({
     scope: r.scope, course_id: r.course_id ?? "", certification_id: r.certification_id ?? "", category: r.category ?? "",
-    discount_type: r.discount_type, discount_value: String(r.discount_value),
+    discount_type: r.discount_type, discount_value: String(r.discount_value), applies_to: r.applies_to ?? "both",
   }));
 }
 
@@ -180,6 +180,7 @@ export default function MembershipPlanEditorPage() {
           course_id: r.scope === "specific_course" ? r.course_id : undefined,
           certification_id: r.scope === "specific_certification" ? r.certification_id : undefined,
           category: r.scope === "category" ? r.category.trim() : undefined,
+          applies_to: r.applies_to,
         })),
       }, accessToken!);
       toast.success("Discount rules updated");
@@ -464,49 +465,64 @@ export default function MembershipPlanEditorPage() {
             {discountRules.length === 0 && (
               <p className="text-sm text-slate-400 py-3 text-center border border-dashed border-slate-200 rounded-xl">No discount rules yet.</p>
             )}
-            {discountRules.map((rule, i) => (
-              <div key={i} className="grid grid-cols-12 gap-2 items-center bg-slate-50/60 rounded-lg p-2.5">
-                <select className="input-base !py-1.5 !text-xs col-span-3" value={rule.scope} onChange={(e) => updateRule(i, { scope: e.target.value })}>
-                  <option value="all_courses">All Courses</option>
-                  <option value="all_certifications">All Certifications</option>
-                  <option value="specific_course">Specific Course</option>
-                  <option value="specific_certification">Specific Certification</option>
-                  <option value="category">Category</option>
-                </select>
+            {discountRules.map((rule, i) => {
+              const isCertScope = rule.scope === "all_certifications" || rule.scope === "specific_certification";
+              return (
+              <div key={i} className="bg-slate-50/60 rounded-lg p-2.5 space-y-2">
+                <div className="grid grid-cols-12 gap-2 items-center">
+                  <select className="input-base !py-1.5 !text-xs col-span-3" value={rule.scope} onChange={(e) => updateRule(i, { scope: e.target.value })}>
+                    <option value="all_courses">All Courses</option>
+                    <option value="all_certifications">All Certifications</option>
+                    <option value="specific_course">Specific Course</option>
+                    <option value="specific_certification">Specific Certification</option>
+                    <option value="category">Category</option>
+                  </select>
 
-                <div className="col-span-4">
-                  {rule.scope === "specific_course" && (
-                    <select className="input-base !py-1.5 !text-xs" value={rule.course_id} onChange={(e) => updateRule(i, { course_id: e.target.value })}>
-                      <option value="">Select course…</option>
-                      {courses.map((c: any) => <option key={c.id} value={c.id}>{c.title}</option>)}
-                    </select>
-                  )}
-                  {rule.scope === "specific_certification" && (
-                    <select className="input-base !py-1.5 !text-xs" value={rule.certification_id} onChange={(e) => updateRule(i, { certification_id: e.target.value })}>
-                      <option value="">Select certification…</option>
-                      {certifications.map((c: any) => <option key={c.id} value={c.id}>{c.acronym} — {c.title}</option>)}
-                    </select>
-                  )}
-                  {rule.scope === "category" && (
-                    <input className="input-base !py-1.5 !text-xs" placeholder="e.g. machine-learning" value={rule.category} onChange={(e) => updateRule(i, { category: e.target.value })} />
-                  )}
-                  {(rule.scope === "all_courses" || rule.scope === "all_certifications") && (
-                    <p className="text-[11px] text-slate-400 italic px-1">Applies to every {rule.scope === "all_courses" ? "course" : "certification"}</p>
-                  )}
+                  <div className="col-span-4">
+                    {rule.scope === "specific_course" && (
+                      <select className="input-base !py-1.5 !text-xs" value={rule.course_id} onChange={(e) => updateRule(i, { course_id: e.target.value })}>
+                        <option value="">Select course…</option>
+                        {courses.map((c: any) => <option key={c.id} value={c.id}>{c.title}</option>)}
+                      </select>
+                    )}
+                    {rule.scope === "specific_certification" && (
+                      <select className="input-base !py-1.5 !text-xs" value={rule.certification_id} onChange={(e) => updateRule(i, { certification_id: e.target.value })}>
+                        <option value="">Select certification…</option>
+                        {certifications.map((c: any) => <option key={c.id} value={c.id}>{c.acronym} — {c.title}</option>)}
+                      </select>
+                    )}
+                    {rule.scope === "category" && (
+                      <input className="input-base !py-1.5 !text-xs" placeholder="e.g. machine-learning" value={rule.category} onChange={(e) => updateRule(i, { category: e.target.value })} />
+                    )}
+                    {(rule.scope === "all_courses" || rule.scope === "all_certifications") && (
+                      <p className="text-[11px] text-slate-400 italic px-1">Applies to every {rule.scope === "all_courses" ? "course" : "certification"}</p>
+                    )}
+                  </div>
+
+                  <select className="input-base !py-1.5 !text-xs col-span-2" value={rule.discount_type} onChange={(e) => updateRule(i, { discount_type: e.target.value })}>
+                    <option value="percentage">% Off</option>
+                    <option value="fixed">$ Off</option>
+                  </select>
+                  <input className="input-base !py-1.5 !text-xs col-span-2" type="number" step="0.01" min="0" value={rule.discount_value} onChange={(e) => updateRule(i, { discount_value: e.target.value })} />
+                  <button onClick={() => setDiscountRules((p) => p.filter((_, j) => j !== i))} className="col-span-1 text-red-400 hover:text-red-600 flex justify-center" title="Remove rule">
+                    <Trash2 size={13} />
+                  </button>
                 </div>
-
-                <select className="input-base !py-1.5 !text-xs col-span-2" value={rule.discount_type} onChange={(e) => updateRule(i, { discount_type: e.target.value })}>
-                  <option value="percentage">% Off</option>
-                  <option value="fixed">$ Off</option>
-                </select>
-                <input className="input-base !py-1.5 !text-xs col-span-2" type="number" step="0.01" min="0" value={rule.discount_value} onChange={(e) => updateRule(i, { discount_value: e.target.value })} />
-                <button onClick={() => setDiscountRules((p) => p.filter((_, j) => j !== i))} className="col-span-1 text-red-400 hover:text-red-600 flex justify-center" title="Remove rule">
-                  <Trash2 size={13} />
-                </button>
+                {isCertScope && (
+                  <div className="flex items-center gap-2 pl-1">
+                    <span className="text-[11px] font-semibold text-slate-500">Applies to:</span>
+                    <select className="input-base !py-1 !px-2 !text-xs !w-auto" value={rule.applies_to ?? "both"} onChange={(e) => updateRule(i, { applies_to: e.target.value })}>
+                      <option value="both">Purchase &amp; Renewal</option>
+                      <option value="purchase">Purchase only</option>
+                      <option value="renewal">Renewal only</option>
+                    </select>
+                  </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
-          <button onClick={() => setDiscountRules((p) => [...p, { scope: "all_courses", course_id: "", certification_id: "", category: "", discount_type: "percentage", discount_value: "10" }])} className="btn-outline !py-1.5 !px-3 !text-xs">
+          <button onClick={() => setDiscountRules((p) => [...p, { scope: "all_courses", course_id: "", certification_id: "", category: "", discount_type: "percentage", discount_value: "10", applies_to: "both" }])} className="btn-outline !py-1.5 !px-3 !text-xs">
             <Plus size={12} /> Add Rule
           </button>
           <SaveCancelBar dirty={discountsDirty} saving={savingDiscounts} onSave={saveDiscountRules} onCancel={() => setDiscountRules(discountRulesFromPlan(plan))} />

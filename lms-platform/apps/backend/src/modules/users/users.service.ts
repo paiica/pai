@@ -620,8 +620,16 @@ export class UsersService {
     return app === "academia" ? "/settings" : "/profile";
   }
 
-  async requestEmailChange(userId: string, newEmail: string, app?: string) {
+  async requestEmailChange(userId: string, newEmail: string, currentPassword: string, app?: string) {
     const normalized = newEmail.toLowerCase().trim();
+
+    // Same confirmation as changePassword — without it, a hijacked session
+    // could redirect the recovery email to an attacker-controlled address
+    // with nothing but a valid access token.
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+    const valid = await bcrypt.compare(currentPassword ?? "", user.password_hash);
+    if (!valid) throw new UnauthorizedException("Current password is incorrect");
 
     const conflict = await this.prisma.user.findFirst({
       where: { email: normalized, NOT: { id: userId } },

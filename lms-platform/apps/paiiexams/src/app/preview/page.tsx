@@ -386,7 +386,7 @@ function QuestionBody({
   onAnswer: (a: Answer) => void;
 }) {
   const type: string = q.type ?? "mcq_single";
-  const options: { id: string; text: string; is_correct: boolean }[] = q.options ?? [];
+  const options: { id: string; text: string }[] = q.options ?? [];
 
   function toggleMulti(id: string) {
     const cur = Array.isArray(answer) ? answer : [];

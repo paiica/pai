@@ -9,6 +9,7 @@ import { PrepCoursesService } from "./prep-courses.service";
 import { SubmitAssignmentDto } from "../learning/dto/submit-assignment.dto";
 import { CompleteLessonDto } from "../learning/dto/complete-lesson.dto";
 import { UpdateProgressDto } from "../learning/dto/update-progress.dto";
+import { SubmitQuizDto } from "../learning/dto/submit-quiz.dto";
 
 @ApiTags("Prep Courses — Public")
 @Controller("prep-courses")
@@ -139,6 +140,20 @@ export class PrepCoursesController {
     @Body() dto: CompleteLessonDto,
   ) {
     return this.service.completeCourseLesson(enrollmentId, lessonId, userId, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post("learn/:enrollmentId/lesson/:lessonId/quiz-submit")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Submit and grade a prep-course quiz lesson server-side" })
+  submitCourseQuiz(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Param("lessonId", ParseUUIDPipe) lessonId: string,
+    @CurrentUser("id") userId: string,
+    @Body() dto: SubmitQuizDto,
+  ) {
+    return this.service.submitCourseQuiz(enrollmentId, lessonId, userId, dto);
   }
 
   @ApiBearerAuth()

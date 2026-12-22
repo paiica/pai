@@ -43,8 +43,6 @@ export class EnrollmentsService {
   }
 
   async markLessonComplete(userId: string, enrollmentId: string, lessonId: string, data: {
-    quiz_score?: number;
-    quiz_passed?: boolean;
     watch_seconds?: number;
   } = {}) {
     const enrollment = await this.prisma.enrollment.findFirst({
@@ -52,6 +50,22 @@ export class EnrollmentsService {
     });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
+    // Same ownership check as learning.service.ts's getLessonContent — a
+    // valid enrollment alone doesn't mean this specific lesson belongs to
+    // it, since a student always has SOME active enrollment.
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { module: { select: { certification_id: true } } },
+    });
+    if (!lesson || lesson.module.certification_id !== enrollment.certification_id) {
+      throw new NotFoundException("Lesson is not part of your enrollment");
+    }
+
+    // quiz_score/quiz_passed used to be accepted straight from the request
+    // body here with no actual grading — a client could report any score it
+    // liked. There's no real quiz-grading logic in this (older, parallel)
+    // module, so only watch_seconds is honored; a real pass/fail only ever
+    // comes from learning.service.ts's submitQuiz.
     const progress = await this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
       create: {
@@ -60,12 +74,12 @@ export class EnrollmentsService {
         lesson_id: lessonId,
         completed: true,
         completed_at: new Date(),
-        ...data,
+        watch_seconds: data.watch_seconds,
       },
       update: {
         completed: true,
         completed_at: new Date(),
-        ...data,
+        watch_seconds: data.watch_seconds,
       },
     });
 

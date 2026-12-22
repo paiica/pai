@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import { DollarSign, Loader2 } from "lucide-react";
+import { DollarSign, Loader2, AlertCircle, RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
@@ -29,13 +29,28 @@ function fetcher(url: string, token: string) {
 export default function EarningsPage() {
   const token = useAuthStore((s) => s.accessToken);
 
-  const { data: earnings, isLoading } = useSWR(
+  const { data: earnings, isLoading, error, mutate } = useSWR(
     token ? ["/prof/revenue", token] : null,
     ([url, t]) => fetcher(url, t) as Promise<Earnings>,
   );
 
-  if (isLoading || !earnings) {
+  if (isLoading) {
     return <div className="p-8 flex justify-center"><Loader2 className="animate-spin text-slate-300" size={28} /></div>;
+  }
+
+  if (error || !earnings) {
+    return (
+      <div className="p-8 max-w-5xl mx-auto">
+        <div className="card p-12 text-center">
+          <AlertCircle size={32} className="text-red-300 mx-auto mb-3" />
+          <p className="text-slate-600 text-sm font-semibold">Could not load your earnings</p>
+          <p className="text-slate-400 text-xs mt-1 mb-4">Make sure you're connected to the internet and try again.</p>
+          <button onClick={() => mutate()} className="btn-outline !py-1.5 !px-4 !text-xs mx-auto">
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

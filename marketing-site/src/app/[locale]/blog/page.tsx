@@ -1,6 +1,7 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { Calendar, Clock, ArrowRight } from "lucide-react";
@@ -102,8 +103,8 @@ export default async function BlogPage() {
                 {featured && (
                   <div className="card-hover p-8 mb-10 flex flex-col sm:flex-row gap-6 items-start">
                     {featured.cover_image_url && (
-                      <div className="w-full sm:w-80 flex-shrink-0 rounded-xl overflow-hidden">
-                        <img src={featured.cover_image_url} alt={featured.title} className="w-full h-48 object-cover" />
+                      <div className="relative w-full sm:w-80 h-48 flex-shrink-0 rounded-xl overflow-hidden">
+                        <Image src={featured.cover_image_url} alt={featured.title} fill sizes="(max-width: 768px) 100vw, 320px" className="object-cover" />
                       </div>
                     )}
                     <div className="flex-1">
@@ -135,8 +136,8 @@ export default async function BlogPage() {
                     {rest.map((post) => (
                       <Link key={post.id} href={`/blog/${post.slug}`} className="card-hover group flex flex-col overflow-hidden">
                         {post.cover_image_url && (
-                          <div className="h-44 overflow-hidden">
-                            <img src={post.cover_image_url} alt={post.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                          <div className="relative h-44 overflow-hidden">
+                            <Image src={post.cover_image_url} alt={post.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover group-hover:scale-105 transition-transform duration-300" />
                           </div>
                         )}
                         <div className="p-6 flex flex-col flex-1">

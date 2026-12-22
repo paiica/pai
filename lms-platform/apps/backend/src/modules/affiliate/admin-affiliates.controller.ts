@@ -73,8 +73,8 @@ export class AdminAffiliatesController {
   }
 
   @Delete("promo-codes/:promoId")
-  deletePromoCode(@Param("promoId", ParseUUIDPipe) promoId: string) {
-    return this.service.adminDeletePromoCode(promoId);
+  deletePromoCode(@Param("promoId", ParseUUIDPipe) promoId: string, @CurrentUser("id") adminId: string) {
+    return this.service.adminDeletePromoCode(promoId, adminId);
   }
 
   @Patch("commissions/:id/approve")
@@ -133,8 +133,9 @@ export class AdminAffiliatesController {
   removeProduct(
     @Param("id", ParseUUIDPipe) id: string,
     @Param("assignmentId", ParseUUIDPipe) assignmentId: string,
+    @CurrentUser("id") adminId: string,
   ) {
-    return this.service.adminRemoveProduct(id, assignmentId);
+    return this.service.adminRemoveProduct(id, assignmentId, adminId);
   }
 
   @Get(":id/leads")

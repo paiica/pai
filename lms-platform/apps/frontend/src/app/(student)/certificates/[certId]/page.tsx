@@ -763,11 +763,16 @@ function BookingPanel({ booking, serverOffsetMs, onStartExam, starting, onCancel
   const retakeStatus: any = retakeData?.data ?? retakeData ?? null;
   const [purchasingRetake, setPurchasingRetake] = useState(false);
 
+  const currency = useCurrencyStore((s) => s.currency);
+  const currencies = useCurrencyStore((s) => s.currencies);
+  const activeCurrency = currencies.find((c) => c.code === currency);
+  const checkoutCurrency = !activeCurrency || activeCurrency.is_default ? undefined : currency;
+
   async function handlePurchaseRetake() {
     if (!token || !enrollmentId) return;
     setPurchasingRetake(true);
     try {
-      const res = await api.post<any>("/payments/retake-checkout", { enrollment_id: enrollmentId }, token);
+      const res = await api.post<any>("/payments/retake-checkout", { enrollment_id: enrollmentId, currency: checkoutCurrency }, token);
       const url = res?.data?.checkout_url ?? res?.checkout_url;
       if (url) window.location.href = url;
       else toast.error(t("toastCheckoutFailed"));
@@ -1387,17 +1392,23 @@ function RenewalSection({ certificateId, token }: { certificateId: string; token
   const [renewing, setRenewing] = useState(false);
   const [showExternalForm, setShowExternalForm] = useState(false);
 
+  const currency = useCurrencyStore((s) => s.currency);
+  const currencies = useCurrencyStore((s) => s.currencies);
+  const activeCurrency = currencies.find((c) => c.code === currency);
+  const checkoutCurrency = !activeCurrency || activeCurrency.is_default ? undefined : currency;
+
   const progress: any = data?.data ?? data ?? null;
   if (!progress || progress.pdu_required <= 0) return null;
 
   const pduPct = Math.min(100, Math.round((progress.pdu_earned / progress.pdu_required) * 100));
   const isLapsed = progress.status === "lapsed";
+  const renewalFee = Number(progress.discounted_fee ?? progress.fee);
 
   async function handleRenew() {
     if (!token) return;
     setRenewing(true);
     try {
-      const res = await api.post<any>("/payments/renewal-checkout", { certificate_id: certificateId }, token);
+      const res = await api.post<any>("/payments/renewal-checkout", { certificate_id: certificateId, currency: checkoutCurrency }, token);
       const url = res?.data?.checkout_url ?? res?.checkout_url;
       if (url) window.location.href = url;
       else toast.error(t("toastCheckoutFailed"));
@@ -1506,10 +1517,15 @@ function RenewalSection({ certificateId, token }: { certificateId: string; token
             </div>
 
             <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
-              <p className="text-xs text-slate-400">
-                {progress.eligible
-                  ? t("renewalFee", { fee: Number(progress.fee).toFixed(2) })
-                  : progress.pdu_earned < progress.pdu_required
+              <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                {progress.eligible ? (
+                  <>
+                    {renewalFee < Number(progress.fee) && (
+                      <span className="line-through text-slate-300">${Number(progress.fee).toFixed(2)}</span>
+                    )}
+                    {t("renewalFee", { fee: renewalFee.toFixed(2) })}
+                  </>
+                ) : progress.pdu_earned < progress.pdu_required
                     ? t("completeMorePdus", { count: progress.pdu_required - progress.pdu_earned })
                     : t("renewalOpensOn", { date: fmt(progress.window_opens_at) })}
               </p>
@@ -1519,7 +1535,7 @@ function RenewalSection({ certificateId, token }: { certificateId: string; token
                 className="inline-flex items-center gap-1.5 bg-navy-900 hover:bg-navy-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {renewing ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
-                {t("renewFor", { fee: Number(progress.fee).toFixed(2) })}
+                {t("renewFor", { fee: renewalFee.toFixed(2) })}
               </button>
             </div>
           </>

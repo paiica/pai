@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { GraduationCap, ChevronRight, ArrowRight, Globe, BookOpen } from "lucide-react";
@@ -76,9 +77,9 @@ export default async function InstitutionDetailPage({ params }: { params: Promis
             </div>
 
             <div className="flex items-center gap-5">
-              <div className="w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center flex-shrink-0 overflow-hidden">
+              <div className="relative w-16 h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center flex-shrink-0 overflow-hidden">
                 {institution.logo_url ? (
-                  <img src={institution.logo_url} alt="" className="w-full h-full object-contain" />
+                  <Image src={institution.logo_url} alt="" fill sizes="64px" className="object-contain" />
                 ) : (
                   <GraduationCap size={26} className="text-white" />
                 )}

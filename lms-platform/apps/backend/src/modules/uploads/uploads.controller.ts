@@ -8,7 +8,7 @@ import { extname, join } from "path";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { Role } from "@prisma/client";
 import {
-  UploadsService, PURPOSE_FOLDERS, DEFAULT_FOLDER, isLocalDiskAllowed, storageNotConfiguredError,
+  UploadsService, PURPOSE_FOLDERS, DEFAULT_FOLDER, isLocalDiskAllowed, storageNotConfiguredError, verifySniffedMimeType,
 } from "./uploads.service";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
@@ -22,8 +22,8 @@ const localUploadLogger = new Logger("LocalUploadFallback");
 // Mirrors PresignDto's ALLOWED_TYPES (presign.dto.ts) for the browser-direct-to-S3 path —
 // kept separate here since these routes buffer the file server-side instead of validating
 // a declared mime_type up front, so the actual multipart file must be checked itself.
-const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-const DOCUMENT_MIME_TYPES = [
+export const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+export const DOCUMENT_MIME_TYPES = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -31,7 +31,7 @@ const DOCUMENT_MIME_TYPES = [
   "application/zip",
 ];
 
-function allowMimeTypes(allowed: string[]) {
+export function allowMimeTypes(allowed: string[]) {
   return (_req: any, file: Express.Multer.File, cb: (error: Error | null, acceptFile: boolean) => void) => {
     if (allowed.includes(file.mimetype)) cb(null, true);
     else cb(new BadRequestException(`Unsupported file type: ${file.mimetype}`), false);
@@ -117,11 +117,12 @@ export class UploadsController {
     @Query("purpose") purpose = "document",
   ) {
     if (!file) throw new BadRequestException("No file received");
+    const sniffedType = await verifySniffedMimeType(file.buffer, [...IMAGE_MIME_TYPES, ...DOCUMENT_MIME_TYPES], file.mimetype);
     const folder = PURPOSE_FOLDERS[purpose] ?? DEFAULT_FOLDER;
 
     if (await this.uploadsService.isS3Configured()) {
-      const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, file.mimetype, folder);
-      return { url, filename: file.originalname, original_name: file.originalname, size: file.size, mime_type: file.mimetype, purpose };
+      const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, sniffedType, folder);
+      return { url, filename: file.originalname, original_name: file.originalname, size: file.size, mime_type: sniffedType, purpose };
     }
 
     const { filename, fileUrl } = saveLocally(file);
@@ -157,8 +158,9 @@ export class UploadsController {
     if (!isLocalDiskAllowed() && !(await this.uploadsService.isS3Configured())) {
       throw storageNotConfiguredError();
     }
+    const sniffedType = await verifySniffedMimeType(file.buffer, IMAGE_MIME_TYPES, file.mimetype);
     const folder = PURPOSE_FOLDERS[purpose] ?? DEFAULT_FOLDER;
-    const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, file.mimetype, folder);
+    const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, sniffedType, folder);
     return { url };
   }
 
@@ -171,16 +173,17 @@ export class UploadsController {
   }))
   async uploadDocument(@UploadedFile() file: Express.Multer.File, @Query("purpose") purpose = "document") {
     if (!file) throw new BadRequestException("No file received");
+    const sniffedType = await verifySniffedMimeType(file.buffer, [...IMAGE_MIME_TYPES, ...DOCUMENT_MIME_TYPES], file.mimetype);
     const folder = PURPOSE_FOLDERS[purpose] ?? DEFAULT_FOLDER;
     try {
       if (await this.uploadsService.isS3Configured()) {
-        const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, file.mimetype, folder);
+        const url = await this.uploadsService.uploadBufferServerSide(file.buffer, file.originalname, sniffedType, folder);
         return {
           file_url: url,
           public_url: url,
           s3_key: url,
           file_name: file.originalname,
-          mime_type: file.mimetype,
+          mime_type: sniffedType,
           file_size: file.size,
         };
       }

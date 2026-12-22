@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ConflictException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { Role, InstitutionRole, InstitutionMembershipStatus, PaymentType } from "@prisma/client";
+import { Role, InstitutionRole, InstitutionMembershipStatus, PaymentType, Prisma } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { resolveTxt } from "dns/promises";
@@ -10,8 +10,13 @@ import { UsersService } from "../users/users.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CertificatesService } from "../certificates/certificates.service";
 import { SiteSettingsService } from "../site-settings/site-settings.service";
-import { UploadsService } from "../uploads/uploads.service";
+import { UploadsService, verifySniffedMimeType } from "../uploads/uploads.service";
 import { toCsv } from "../../common/utils/csv";
+
+// Internal control-flow signal for consumeSeatIfAvailable's transaction —
+// never escapes the method, just distinguishes "no seats left" from a real
+// failure so the transaction can roll back cleanly either way.
+class SeatUnavailableError extends Error {}
 
 @Injectable()
 export class InstitutionsService {
@@ -482,9 +487,9 @@ export class InstitutionsService {
       "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "image/jpeg", "image/png",
     ];
-    if (!allowed.includes(mimetype)) throw new BadRequestException(`Unsupported file type: ${mimetype}`);
     if (buffer.length > 15 * 1024 * 1024) throw new BadRequestException("File too large (max 15MB)");
-    return this.uploads.uploadBufferServerSide(buffer, filename, mimetype, "institution-application-documents");
+    const sniffedType = await verifySniffedMimeType(buffer, allowed, mimetype);
+    return this.uploads.uploadBufferServerSide(buffer, filename, sniffedType, "institution-application-documents");
   }
 
   async adminListApplications(status?: "pending" | "info_requested" | "approved" | "rejected") {
@@ -633,7 +638,17 @@ export class InstitutionsService {
   }
 
   async updateSettings(institutionId: string, dto: Partial<{ name: string; logo_url: string | null; description: string | null; website: string | null }>) {
-    return this.prisma.institution.update({ where: { id: institutionId }, data: dto });
+    // Explicit allowlist — this endpoint is callable by an institution's own
+    // admin/owner, not PAII staff, so it must never let the request body
+    // reach fields like `status`/`has_access_pass` even if the DTO's shape
+    // were ever loosened later.
+    const data = {
+      ...(dto.name !== undefined && { name: dto.name }),
+      ...(dto.logo_url !== undefined && { logo_url: dto.logo_url }),
+      ...(dto.description !== undefined && { description: dto.description }),
+      ...(dto.website !== undefined && { website: dto.website }),
+    };
+    return this.prisma.institution.update({ where: { id: institutionId }, data });
   }
 
   private professorsWhere(institutionId: string, search?: string) {
@@ -1291,10 +1306,23 @@ export class InstitutionsService {
     });
     if (existing) return true;
 
-    const seatsUsed = await this.prisma.seatRedemption.count({ where: { seat_license_id: license.id } });
-    if (seatsUsed >= license.seats_purchased) return false;
-
-    await this.prisma.seatRedemption.create({ data: { seat_license_id: license.id, user_id: userId, added_via: method } });
+    // Serializable so two concurrent redemption requests against the same
+    // license can't both read "seats available" and both insert — Postgres
+    // aborts the loser with a serialization failure instead of letting the
+    // institution oversell its seat count.
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const seatsUsed = await tx.seatRedemption.count({ where: { seat_license_id: license.id } });
+        if (seatsUsed >= license.seats_purchased) throw new SeatUnavailableError();
+        await tx.seatRedemption.create({ data: { seat_license_id: license.id, user_id: userId, added_via: method } });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (err) {
+      if (err instanceof SeatUnavailableError) return false;
+      // P2034 = write conflict / serialization failure — another concurrent
+      // request won the race for the last seat.
+      if ((err as any)?.code === "P2034") return false;
+      throw err;
+    }
 
     const [user, institutionRow] = await Promise.all([
       this.prisma.user.findUnique({ where: { id: userId }, select: { email: true, profile: { select: { first_name: true } } } }),

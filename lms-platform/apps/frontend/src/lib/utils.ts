@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import DOMPurify from "isomorphic-dompurify";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -43,10 +44,29 @@ export function getInitials(name: string): string {
 // and a full-document parse hoists a leading <style> into the auto-created
 // <head>, which then silently vanishes when only `doc.body.innerHTML` is
 // read back out — every interactive block's CSS was being stripped this way.
+// Content here is authored by instructors/admins through the course builder,
+// never by students, so this was never exposed to arbitrary user input — but
+// there was zero defense-in-depth: one phished instructor account, or one
+// course-builder bug letting raw HTML through unreviewed, would become
+// stored XSS against every enrolled student's authenticated session the
+// moment they open the lesson. Sanitizing before render costs nothing for
+// legitimate content and closes that gap. `style`/`data-*` are explicitly
+// kept since block-authored lessons (accordion/flashcards/etc.) rely on a
+// leading <style> tag and on data attributes for their interactive behavior.
+function sanitizeLessonHtml(html: string): string {
+  return DOMPurify.sanitize(html, {
+    ADD_TAGS: ["style"],
+    ADD_ATTR: ["target"],
+    ALLOW_DATA_ATTR: true,
+  });
+}
+
 export function addTargetBlankToLinks(html: string): string {
-  if (typeof window === "undefined" || !html) return html;
+  if (!html) return html;
+  const clean = sanitizeLessonHtml(html);
+  if (typeof window === "undefined") return clean;
   const template = document.createElement("template");
-  template.innerHTML = html;
+  template.innerHTML = clean;
   template.content.querySelectorAll("a").forEach((link) => {
     // Both in-app navigation shapes are skipped here — data-internal-lesson
     // (a real page navigation) and data-sublesson-link (opens the contextual

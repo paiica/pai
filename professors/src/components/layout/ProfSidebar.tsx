@@ -67,6 +67,7 @@ export function ProfSidebar() {
         <button
           onClick={() => setCollapsed(!collapsed)}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           className={cn("text-navy-400 hover:text-white hover:bg-navy-700 transition-colors p-1.5 rounded-lg flex-shrink-0", !collapsed && "ml-auto")}
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -83,6 +84,7 @@ export function ProfSidebar() {
               key={href}
               href={href}
               title={collapsed ? label : undefined}
+              aria-label={collapsed ? label : undefined}
               className={cn(
                 "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors",
                 active
@@ -111,6 +113,7 @@ export function ProfSidebar() {
             href={process.env.NEXT_PUBLIC_ADMIN_URL || "https://admin.paii.ca"}
             className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-navy-400 hover:text-white hover:bg-navy-700 transition-colors"
             title={collapsed ? "Admin Panel" : undefined}
+            aria-label={collapsed ? "Admin Panel" : undefined}
           >
             <Shield size={16} className="flex-shrink-0" />
             {!collapsed && <span>Admin Panel</span>}
@@ -130,6 +133,7 @@ export function ProfSidebar() {
           onClick={handleLogout}
           className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-navy-400 hover:text-red-400 hover:bg-navy-700 transition-colors"
           title={collapsed ? "Sign out" : undefined}
+          aria-label={collapsed ? "Sign out" : undefined}
         >
           <LogOut size={16} className="flex-shrink-0" />
           {!collapsed && "Sign out"}

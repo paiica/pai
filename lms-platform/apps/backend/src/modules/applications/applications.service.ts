@@ -5,13 +5,14 @@ import {
 import { ApplicationStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { CreateApplicationDto } from "./dto/create-application.dto";
 
 @Injectable()
 export class ApplicationsService {
   private readonly logger = new Logger(ApplicationsService.name);
 
-  constructor(private prisma: PrismaService, private mail: MailService) {}
+  constructor(private prisma: PrismaService, private mail: MailService, private auditLog: AuditLogService) {}
 
   async create(userId: string, dto: CreateApplicationDto) {
     const cert = await this.prisma.certification.findUnique({ where: { slug: dto.certification_slug } });
@@ -300,6 +301,14 @@ export class ApplicationsService {
     });
 
     this.logger.log(`Application ${applicationId} approved by ${adminId}`);
+    await this.auditLog.log({
+      userId: adminId,
+      action: "application.approved",
+      entityType: "Application",
+      entityId: applicationId,
+      oldValue: { status: app.status },
+      newValue: { status: ApplicationStatus.approved },
+    });
     const user = (app as any).user;
     this.mail.sendApplicationApproved({
       to: user.email,
@@ -380,6 +389,14 @@ export class ApplicationsService {
     });
 
     this.logger.log(`Application ${applicationId} rejected by ${adminId}`);
+    await this.auditLog.log({
+      userId: adminId,
+      action: "application.rejected",
+      entityType: "Application",
+      entityId: applicationId,
+      oldValue: { status: app.status },
+      newValue: { status: ApplicationStatus.rejected, reason: reason ?? null },
+    });
     const user = (app as any).user;
     const cert = (app as any).certification;
     if (user && cert) {

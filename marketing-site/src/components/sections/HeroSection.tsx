@@ -62,12 +62,25 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
   if (slides.length === 0) return null;
 
   const slide = slides[current];
+  // Slide 0 is what's actually on screen at first paint — almost always the
+  // page's single biggest LCP contributor, but as a CSS background-image it
+  // gets no preload hint the browser's preload scanner can see early. A
+  // <link rel="preload"> rendered anywhere in the tree gets hoisted into
+  // <head> by Next.js, so this works without touching the deliberately
+  // chosen background-image + focal-point/zoom rendering approach below.
+  const firstSlide = slides[0];
 
   return (
     <section
       className="relative min-h-[70vh] flex flex-col overflow-hidden"
       style={{ paddingTop: "var(--header-height, 88px)" }}
     >
+      {firstSlide?.image_url && (
+        <link rel="preload" as="image" href={firstSlide.image_url} media="(min-width: 640px)" />
+      )}
+      {(firstSlide?.image_url_mobile || firstSlide?.image_url) && (
+        <link rel="preload" as="image" href={firstSlide.image_url_mobile || firstSlide.image_url} media="(max-width: 639px)" />
+      )}
 
       {/* Backgrounds — one per slide, cross-fade. Video only mounts for the active slide so
           inactive slides don't download/decode video in the background. */}

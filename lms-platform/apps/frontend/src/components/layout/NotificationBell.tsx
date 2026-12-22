@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
+import { useTranslations } from "next-intl";
+import toast from "react-hot-toast";
 import { Bell, CheckCircle2, XCircle, Mail, Award, ClipboardList } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -32,19 +34,20 @@ const TYPE_LINK: Record<string, string> = {
   certification_recommendation_received: "/invitations",
 };
 
-function timeAgo(iso: string) {
+function timeAgo(iso: string, t: ReturnType<typeof useTranslations>) {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return t("justNow");
+  if (mins < 60) return t("minutesAgo", { count: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
+  if (hrs < 24) return t("hoursAgo", { count: hrs });
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d ago`;
+  if (days < 7) return t("daysAgo", { count: days });
   return new Date(iso).toLocaleDateString("en-CA", { month: "short", day: "numeric" });
 }
 
 export default function NotificationBell() {
+  const t = useTranslations("Notifications");
   const [open, setOpen] = useState(false);
   const token = useAuthStore((s) => s.accessToken);
   const ref = useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ export default function NotificationBell() {
       mutateList();
       mutateCount();
     } catch {
-      // best-effort — a failed mark-read isn't worth surfacing an error toast for
+      toast.error(t("failedToMarkRead"));
     }
   }
 
@@ -96,18 +99,18 @@ export default function NotificationBell() {
       mutateList();
       mutateCount();
     } catch {
-      // best-effort
+      toast.error(t("failedToMarkAllRead"));
     }
   }
 
   async function handleClearAll() {
-    if (!confirm("Clear all notifications? This can't be undone.")) return;
+    if (!confirm(t("confirmClearAll"))) return;
     try {
       await api.delete("/notifications", token!);
       mutateList();
       mutateCount();
     } catch {
-      // best-effort
+      toast.error(t("failedToClearAll"));
     }
   }
 
@@ -117,7 +120,7 @@ export default function NotificationBell() {
     <div className="relative flex-shrink-0" ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Notifications"
+        aria-label={t("heading")}
         className="flex items-center gap-1.5 text-slate-500 hover:text-navy-700 transition-colors text-xs font-medium"
       >
         <div className="relative">
@@ -137,23 +140,23 @@ export default function NotificationBell() {
         // mostly off the left edge of the viewport there.
         <div className="absolute left-0 top-full mt-2 w-[min(20rem,calc(100vw-2rem))] bg-white rounded-2xl shadow-xl border border-slate-200 z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-700">Notifications</span>
+            <span className="text-xs font-bold text-slate-700">{t("heading")}</span>
             <div className="flex items-center gap-3">
               {unreadCount > 0 && (
                 <button onClick={handleMarkAllRead} className="text-[11px] font-medium text-navy-600 hover:underline">
-                  Mark all read
+                  {t("markAllRead")}
                 </button>
               )}
               {recent.length > 0 && (
                 <button onClick={handleClearAll} className="text-[11px] font-medium text-slate-400 hover:text-red-600 hover:underline">
-                  Clear all
+                  {t("clearAll")}
                 </button>
               )}
             </div>
           </div>
 
           {recent.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">No notifications yet</div>
+            <div className="py-8 text-center text-xs text-slate-400">{t("emptyHeading")}</div>
           ) : (
             <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
               {recent.map((n: any) => {
@@ -163,7 +166,7 @@ export default function NotificationBell() {
                     key={n.id}
                     onClick={() => handleNotificationClick(n)}
                     className={cn(
-                      "w-full flex items-start gap-2.5 px-4 py-3 text-left hover:bg-slate-50 transition-colors",
+                      "w-full flex items-start gap-2.5 px-4 py-3 text-start hover:bg-slate-50 transition-colors",
                       !n.read && "bg-navy-50/60"
                     )}
                   >
@@ -171,7 +174,7 @@ export default function NotificationBell() {
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-slate-800 leading-snug">{n.title}</p>
                       <p className="text-[11px] text-slate-500 mt-0.5 leading-snug line-clamp-2">{n.body}</p>
-                      <p className="text-[10px] text-slate-400 mt-1">{timeAgo(n.created_at)}</p>
+                      <p className="text-[10px] text-slate-400 mt-1">{timeAgo(n.created_at, t)}</p>
                     </div>
                     {!n.read && <span className="w-1.5 h-1.5 rounded-full bg-navy-600 flex-shrink-0 mt-1.5" />}
                   </button>
@@ -185,7 +188,7 @@ export default function NotificationBell() {
             onClick={() => setOpen(false)}
             className="block text-center text-xs font-bold text-navy-700 hover:bg-slate-50 px-4 py-2.5 border-t border-slate-100 transition-colors"
           >
-            View All
+            {t("viewAll")}
           </Link>
         </div>
       )}

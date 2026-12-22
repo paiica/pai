@@ -262,6 +262,7 @@ function ExamRoomContent() {
   const [result, setResult] = useState<any>(null);
   const [violation, setViolation] = useState<string | null>(null);
   const [violations, setViolations] = useState<{ type: string; ts: number }[]>([]);
+  const [timeUpNotice, setTimeUpNotice] = useState(false);
   const isFullscreen = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -314,7 +315,14 @@ function ExamRoomContent() {
       setTimeLeft((t) => {
         if (t <= 1) {
           clearInterval(timerRef.current!);
-          handleSubmit();
+          // A brief, non-dismissible notice before the attempt actually
+          // submits — the manual last-question submit already confirms via
+          // a dialog, but running out of time previously fired with zero
+          // warning at all. The real deadline enforcement is still the
+          // server's, not this timeout — delaying the request by two
+          // seconds doesn't grant any extra time toward the score.
+          setTimeUpNotice(true);
+          setTimeout(() => handleSubmit(), 2000);
           return 0;
         }
         return t - 1;
@@ -544,6 +552,16 @@ function ExamRoomContent() {
     <div className="min-h-screen bg-slate-950 flex flex-col select-none">
       {/* Violation banner */}
       {violation && <ViolationBanner message={violation} onDismiss={() => setViolation(null)} />}
+
+      {/* Time's up — brief, non-dismissible notice before the attempt submits */}
+      {timeUpNotice && (
+        <div className="fixed inset-0 z-[60] bg-slate-950/80 flex items-center justify-center">
+          <div className="flex items-center gap-3 px-6 py-4 bg-slate-900 border border-amber-500 rounded-2xl shadow-xl">
+            <Clock size={18} className="text-amber-400 flex-shrink-0" />
+            <p className="text-sm font-semibold text-white">Time&apos;s up — submitting now…</p>
+          </div>
+        </div>
+      )}
 
       {/* Top bar */}
       <div className="flex-shrink-0 flex items-center justify-between px-6 py-3 bg-slate-900 border-b border-slate-800">

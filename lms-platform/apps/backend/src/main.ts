@@ -45,11 +45,12 @@ async function bootstrap() {
     logger: ["error", "warn", "log", "debug"],
   });
 
-  // Render puts one proxy in front of the app. Without this, every request
-  // seems to come from that proxy's address, so the rate limiter (which keys
-  // on req.ip) puts all visitors in one bucket: the 5-a-minute login limit
-  // was shared by everyone. Trusting exactly one hop reads the real client
-  // address from X-Forwarded-For without letting a client spoof it.
+  // Render (and most single-hop PaaS reverse proxies) sits in front of this
+  // app, so without this Express's req.ip either collapses every client
+  // into the proxy's own IP or trusts a spoofable X-Forwarded-For header —
+  // either way, the IP-keyed login/register/password-reset throttles below
+  // stop meaning anything. `1` trusts exactly the immediate proxy hop, not
+  // the whole forwarded-for chain.
   app.set("trust proxy", 1);
 
   app.useStaticAssets(join(process.cwd(), "uploads"), { prefix: "/uploads" });

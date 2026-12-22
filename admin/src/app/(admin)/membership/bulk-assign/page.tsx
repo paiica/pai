@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { UploadCloud, Loader2, CheckCircle2, XCircle, Download, Globe } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function parseEmails(text: string): string[] {
   return text.split(/[\n,;]+/).map((e) => e.trim()).filter(Boolean);
@@ -55,6 +56,7 @@ export default function BulkAssignPage() {
 
 function ByListMode({ plans }: { plans: any[] }) {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const [emailsText, setEmailsText] = useState("");
   const [planId, setPlanId] = useState("");
   const [complimentary, setComplimentary] = useState(true);
@@ -90,6 +92,11 @@ function ByListMode({ plans }: { plans: any[] }) {
   async function confirmAssign() {
     if (complimentary && !reason.trim()) { toast.error("A reason is required for a complimentary assignment"); return; }
     const emails = parseEmails(emailsText);
+    const matched = preview?.results?.filter((r: any) => r.status === "ok").length ?? emails.length;
+    if (!(await confirm({
+      description: `Assign "${preview?.plan_name ?? "this plan"}" to ${matched} student${matched !== 1 ? "s" : ""}? This cannot be undone in bulk.`,
+      danger: true,
+    }))) return;
     setLoading(true);
     try {
       const res = await api.post<any>("/admin/memberships/bulk-assign", { emails, plan_id: planId, complimentary, reason, send_emails: sendEmails }, accessToken!);
@@ -194,6 +201,7 @@ type AffiliationType = "none" | "institution" | "organization";
 
 function ByDomainMode({ plans }: { plans: any[] }) {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
   const { data: institutionsData } = useSWR(accessToken ? ["/admin/institutions", accessToken] : null, ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
   const { data: orgsData } = useSWR(accessToken ? ["/admin/organizations", accessToken] : null, ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
   const institutions: any[] = Array.isArray(institutionsData) ? institutionsData : [];
@@ -229,6 +237,11 @@ function ByDomainMode({ plans }: { plans: any[] }) {
     if (complimentary && !reason.trim()) { toast.error("A reason is required for a complimentary assignment"); return; }
     if (affiliationType !== "none" && !affiliationId) { toast.error(`Select which ${affiliationType} to affiliate these students with`); return; }
     const cleanDomain = domain.trim().toLowerCase().replace(/^@/, "");
+    const matched = preview?.results?.filter((r: any) => r.status === "ok").length ?? 0;
+    if (!(await confirm({
+      description: `Assign "${preview?.plan_name ?? "this plan"}" to ${matched} student${matched !== 1 ? "s" : ""} matching @${cleanDomain}? This cannot be undone in bulk.`,
+      danger: true,
+    }))) return;
     setLoading(true);
     try {
       const res = await api.post<any>("/admin/memberships/bulk-assign-by-domain", {

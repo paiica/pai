@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
+import { v4 as uuidv4 } from "uuid";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
@@ -401,10 +402,21 @@ export class ExamSessionsService {
   }
 
   async adminPreviewLink(sessionId: string, adminId: string) {
-    await this.findSessionOrThrow(sessionId);
+    const session = await this.findSessionOrThrow(sessionId);
+
+    // Capped to the session's own window (plus a small buffer for staff to
+    // actually click through it) rather than a flat 4 hours regardless of
+    // when the real session starts/ends — a link generated for pre-session
+    // QA shouldn't still carry the answer-free preview content long after
+    // that session is over. Floored at 15 minutes so a preview requested
+    // right at/after the session's scheduled time still works at all.
+    const bufferMs = 30 * 60 * 1000;
+    const untilSessionEndMs = new Date(session.scheduled_at).getTime() + session.duration_minutes * 60 * 1000 + bufferMs - Date.now();
+    const expiresInSeconds = Math.max(15 * 60, Math.min(4 * 60 * 60, Math.floor(untilSessionEndMs / 1000)));
+
     const token = this.jwtService.sign(
-      { sub: adminId, type: "admin_exam_preview", session_id: sessionId },
-      { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: "4h" as any },
+      { sub: adminId, type: "admin_exam_preview", session_id: sessionId, jti: uuidv4() },
+      { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: expiresInSeconds },
     );
     const paiiexamsUrl = this.config.get<string>("PAIIEXAMS_URL") || "https://exams.paii.ca";
     return { url: `${paiiexamsUrl}/preview?token=${token}` };

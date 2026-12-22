@@ -786,16 +786,18 @@ export class ExamsService {
     sort_order?: number;
     match_text?: string;
   }>) {
-    await this.prisma.questionOption.deleteMany({ where: { question_id: questionId } });
-    await this.prisma.questionOption.createMany({
-      data: options.map((o, i) => ({
-        question_id: questionId,
-        text: o.text,
-        is_correct: o.is_correct,
-        sort_order: o.sort_order ?? i,
-        match_text: o.match_text,
-      })),
-    });
+    await this.prisma.$transaction([
+      this.prisma.questionOption.deleteMany({ where: { question_id: questionId } }),
+      this.prisma.questionOption.createMany({
+        data: options.map((o, i) => ({
+          question_id: questionId,
+          text: o.text,
+          is_correct: o.is_correct,
+          sort_order: o.sort_order ?? i,
+          match_text: o.match_text,
+        })),
+      }),
+    ]);
     return this.prisma.questionOption.findMany({
       where: { question_id: questionId },
       orderBy: { sort_order: "asc" },

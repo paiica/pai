@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import StickyEnrollBar from "./StickyEnrollBar";
@@ -411,9 +412,8 @@ export default async function CertificationDetailPage({ params }: { params: Prom
             <div className="container-lg text-center">
               <h2 className="text-2xl font-display font-bold text-white mb-2">{t("yourCertificate")}</h2>
               <p className="text-white/60 text-sm mb-8">{t("issuedUponPassing", { acronym: cert.acronym })}</p>
-              <div className="max-w-2xl mx-auto">
-                <img src={certPreviewUrl} alt={`${cert.acronym} certificate preview`}
-                  className="w-full rounded-2xl shadow-2xl border border-white/10" />
+              <div className="relative max-w-2xl mx-auto aspect-[1.414] rounded-2xl shadow-2xl border border-white/10 overflow-hidden">
+                <Image src={certPreviewUrl} alt={`${cert.acronym} certificate preview`} fill sizes="(max-width: 768px) 100vw, 672px" className="object-contain" />
               </div>
               <div className="flex items-center justify-center gap-6 mt-8 text-sm text-white/60">
                 {[t("globallyVerifiable"), t("linkedinIntegration"), t("openBadgeStandard"), t("qrCodeVerification")].map((f) => (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { X, Briefcase, GraduationCap, Calendar } from "lucide-react";
 
@@ -52,7 +53,7 @@ export default function InstructorCard({
         className={`w-full flex items-start gap-4 bg-sand-50 rounded-2xl p-5 border border-sand-200 text-left transition-all ${hasMore ? "hover:border-ink-900/30 hover:shadow-card cursor-pointer" : "cursor-default"}`}
       >
         {avatarUrl ? (
-          <img src={avatarUrl} alt={name} className="w-14 h-14 rounded-full object-cover flex-shrink-0" />
+          <Image src={avatarUrl} alt={name} width={56} height={56} className="w-14 h-14 rounded-full object-cover flex-shrink-0" />
         ) : (
           <div className="w-14 h-14 rounded-full bg-ink-800 text-white flex items-center justify-center text-lg font-bold flex-shrink-0">
             {initials}
@@ -86,7 +87,7 @@ export default function InstructorCard({
             <div className="p-6 pt-2">
               <div className="flex items-start gap-4 mb-6">
                 {avatarUrl ? (
-                  <img src={avatarUrl} alt={name} className="w-20 h-20 rounded-full object-cover flex-shrink-0" />
+                  <Image src={avatarUrl} alt={name} width={80} height={80} className="w-20 h-20 rounded-full object-cover flex-shrink-0" />
                 ) : (
                   <div className="w-20 h-20 rounded-full bg-ink-800 text-white flex items-center justify-center text-2xl font-bold flex-shrink-0">
                     {initials}

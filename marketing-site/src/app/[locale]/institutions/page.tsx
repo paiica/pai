@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero from "@/components/sections/PageHero";
@@ -218,7 +219,7 @@ export default async function InstitutionsListPage() {
               {PROGRAMS.map((p, i) => (
                 <div key={p.title} className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
                   <div className={`relative rounded-2xl overflow-hidden shadow-card-hover h-72 lg:h-96 ${i % 2 === 1 ? "lg:order-2" : ""}`}>
-                    <img src={p.image} alt={p.imageAlt} className="w-full h-full object-cover" loading="lazy" />
+                    <Image src={p.image} alt={p.imageAlt} fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" />
                     <a
                       href={`https://commons.wikimedia.org/wiki/${encodeURIComponent(p.imageCredit.title)}`}
                       target="_blank" rel="noopener noreferrer"
@@ -319,7 +320,7 @@ export default async function InstitutionsListPage() {
         {/* ── Outcomes band ────────────────────────────────────────────────────── */}
         <section className="relative overflow-hidden">
           <div className="absolute inset-0">
-            <img src="/images/institutions/graduation-crowd.jpg" alt="A large commencement ceremony crowd in caps and gowns" className="w-full h-full object-cover" loading="lazy" />
+            <Image src="/images/institutions/graduation-crowd.jpg" alt="A large commencement ceremony crowd in caps and gowns" fill sizes="100vw" className="object-cover" />
             <div className="absolute inset-0 bg-black/65" />
             <a
               href="https://commons.wikimedia.org/wiki/File:Camp_Randall_Stadium_during_graduation_-_graduates_getting_into_seats.jpg"
@@ -393,9 +394,9 @@ export default async function InstitutionsListPage() {
                       href={inst.slug ? `/institutions/${inst.slug}` : "#"}
                       className="bg-white rounded-2xl border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col p-6"
                     >
-                      <div className="w-12 h-12 rounded-xl bg-sand-50 border border-sand-200 flex items-center justify-center mb-4 overflow-hidden">
+                      <div className="relative w-12 h-12 rounded-xl bg-sand-50 border border-sand-200 flex items-center justify-center mb-4 overflow-hidden">
                         {inst.logo_url ? (
-                          <img src={inst.logo_url} alt="" className="w-full h-full object-contain" />
+                          <Image src={inst.logo_url} alt="" fill sizes="48px" className="object-contain" />
                         ) : (
                           <GraduationCap size={20} className="text-teal-600" />
                         )}
@@ -442,7 +443,7 @@ export default async function InstitutionsListPage() {
         {/* ── Final CTA ────────────────────────────────────────────────────────── */}
         <section className="relative overflow-hidden">
           <div className="absolute inset-0">
-            <img src="/images/institutions/hero-campus.jpg" alt="A university building surrounded by cherry blossom trees" className="w-full h-full object-cover" loading="lazy" />
+            <Image src="/images/institutions/hero-campus.jpg" alt="A university building surrounded by cherry blossom trees" fill sizes="100vw" className="object-cover" />
             <div className="absolute inset-0 bg-black/70" />
             <a
               href="https://commons.wikimedia.org/wiki/File:Cherry_Blossoms_at_the_Quad_2026.jpg"

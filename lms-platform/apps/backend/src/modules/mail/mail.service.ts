@@ -1029,8 +1029,13 @@ export class MailService {
   async sendMembershipPaymentConfirmation(opts: { to: string; firstName: string; planName: string; amount: number; currency: string }) {
     const { subject, enabled, html: customHtml } = await this.tpl("membership_payment_confirmation");
     if (!enabled) return { sent: false, reason: "This template is disabled" };
+    // Bakes the currency into {{amount}} itself (same convention every other
+    // amount-bearing template uses) rather than leaving a bare number that
+    // only reads correctly if the template separately also includes
+    // {{currency}} right next to it.
+    const formattedAmount = new Intl.NumberFormat("en-US", { style: "currency", currency: opts.currency.toUpperCase() }).format(opts.amount);
     const html = customHtml
-      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, amount: String(opts.amount), currency: opts.currency })
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, amount: formattedAmount, currency: opts.currency })
       : await this.wrapper(this.genericNotificationBody({
           firstName: opts.firstName, heading: "Payment confirmed", tone: "success",
           message: `we've received your payment for your <strong>${opts.planName}</strong> membership.`,

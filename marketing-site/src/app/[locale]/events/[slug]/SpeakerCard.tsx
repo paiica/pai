@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { ChevronDown } from "lucide-react";
 
 type Speaker = { id: string; name: string; title: string; company: string; bio: string; photo_url: string };
@@ -17,8 +18,8 @@ export default function SpeakerCard({ speaker }: { speaker: Speaker }) {
         hasBio ? "hover:border-teal-300 cursor-pointer" : "cursor-default"
       }`}
     >
-      <div className="w-32 h-32 rounded-full bg-sand-100 overflow-hidden flex-shrink-0">
-        {speaker.photo_url && <img src={speaker.photo_url} alt={speaker.name} className="w-full h-full object-cover" />}
+      <div className="relative w-32 h-32 rounded-full bg-sand-100 overflow-hidden flex-shrink-0">
+        {speaker.photo_url && <Image src={speaker.photo_url} alt={speaker.name} fill sizes="128px" className="object-cover" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">

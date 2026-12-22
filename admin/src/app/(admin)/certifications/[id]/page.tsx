@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, parseIntOrDefault } from "@/lib/utils";
 import { CertIcon, CertIconPicker } from "@/lib/cert-icons";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
@@ -1216,11 +1216,11 @@ export default function CertEditorPage() {
         exam_duration_minutes: parseInt(examMins) || 90,
         exam_questions_count:  parseInt(examQuestions) || 75,
         validity_years:        parseInt(validityYears) || 2,
-        max_retakes_included:  parseInt(maxRetakes) || 2,
+        max_retakes_included:  parseIntOrDefault(maxRetakes, 2),
         retake_fee:            parseFloat(retakeFee) || 99,
         renewal_pdu_required:      parseInt(renewalPduRequired) || 0,
         renewal_window_days:       parseInt(renewalWindowDays) || 90,
-        renewal_grace_period_days: parseInt(renewalGracePeriodDays) || 180,
+        renewal_grace_period_days: parseIntOrDefault(renewalGracePeriodDays, 180),
         renewal_fee:               parseFloat(renewalFee) || 99,
       }, accessToken!);
       if (lastSavedBadgeImageUrlRef.current && lastSavedBadgeImageUrlRef.current !== badgeImageUrl) {
