@@ -34,8 +34,17 @@ const SENSITIVE_SETTING_KEYS = [
   "stripe_secret_key", "stripe_webhook_secret",
 ];
 
+// getAll() is called on most requests (mail, payments, AI, storage, labs).
+// Reading and decrypting all settings from the database each time added a
+// round trip per request (89,703 full reads of a 42-row table by Dec 20,
+// 2026). A short in-memory copy removes that; writes through this service
+// clear it at once, and anything else is picked up within CACHE_MS.
+const CACHE_MS = 30_000;
+
 @Injectable()
 export class SiteSettingsService {
+  private cache: { at: number; value: Record<string, string> } | null = null;
+
   constructor(private prisma: PrismaService) {}
 
   async getPublic(lang?: string): Promise<Record<string, string>> {
@@ -67,6 +76,15 @@ export class SiteSettingsService {
   // "not configured" signal for *that one key*, not throw and take down
   // every other setting/caller in the same map with it.
   async getAll(): Promise<Record<string, string>> {
+    if (this.cache && Date.now() - this.cache.at < CACHE_MS) return { ...this.cache.value };
+    const value = await this.loadAll();
+    this.cache = { at: Date.now(), value };
+    // A copy, so callers that edit the map (getAllForAdmin masks keys) can't
+    // change the cached one.
+    return { ...value };
+  }
+
+  private async loadAll(): Promise<Record<string, string>> {
     const settings = await this.prisma.siteSetting.findMany();
     return Object.fromEntries(settings.map((s) => {
       if (!SENSITIVE_SETTING_KEYS.includes(s.key)) return [s.key, s.value];
@@ -93,11 +111,13 @@ export class SiteSettingsService {
 
   async upsert(key: string, value: string) {
     const stored = SENSITIVE_SETTING_KEYS.includes(key) ? encryptSettingValue(value) : value;
-    return this.prisma.siteSetting.upsert({
+    const result = await this.prisma.siteSetting.upsert({
       where: { key },
       create: { key, value: stored },
       update: { value: stored },
     });
+    this.cache = null;
+    return result;
   }
 
   async upsertMany(data: Record<string, unknown>) {
@@ -113,7 +133,9 @@ export class SiteSettingsService {
         update: { value: stored },
       });
     });
-    return this.prisma.$transaction(ops);
+    const result = await this.prisma.$transaction(ops);
+    this.cache = null;
+    return result;
   }
 
   async getApiSettings() {

@@ -4,6 +4,7 @@ import { Role } from "@prisma/client";
 import type { Response } from "express";
 import { LeadsService } from "./leads.service";
 import { Public } from "../../common/decorators/public.decorator";
+import { Throttle } from "@nestjs/throttler";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
@@ -15,6 +16,7 @@ export class LeadsController {
   constructor(private service: LeadsService) {}
 
   @Public()
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Post()
   @ApiOperation({ summary: "Capture a lead (public — blog subscribe popup)" })
   capture(@Body() dto: CaptureLeadDto) {

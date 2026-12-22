@@ -11,6 +11,7 @@ import { Roles } from "../../common/decorators/roles.decorator";
 import { InstitutionRoles } from "../../common/decorators/institution-roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
+import { Throttle } from "@nestjs/throttler";
 import { JoinViaSeatLinkDto } from "./dto/join-via-seat-link.dto";
 import { UpdateInstitutionSettingsDto } from "./dto/update-institution-settings.dto";
 import { allowMimeTypes, IMAGE_MIME_TYPES, DOCUMENT_MIME_TYPES } from "../uploads/uploads.controller";
@@ -553,6 +554,8 @@ export class InstitutionsController {
   // ── Public storefront (marketing-site) ──────────────────────────────────────
 
   @Public()
+  // Anonymous form: a few submissions a minute per visitor is plenty.
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Post("institutions/apply")
   @ApiOperation({ summary: "Public: submit an Academic Partnerships application — reviewed by PAII staff before anything goes live" })
   submitApplication(@Body() dto: {
@@ -569,6 +572,8 @@ export class InstitutionsController {
   }
 
   @Public()
+  // Anonymous upload into the storage bucket: limit it per visitor.
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post("institutions/apply/upload-document")
   @ApiOperation({ summary: "Public: upload a supporting document for an Academic Partnerships application, ahead of submitting it" })
   @UseInterceptors(FileInterceptor("file", {

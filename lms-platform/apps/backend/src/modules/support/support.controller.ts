@@ -2,6 +2,7 @@ import { Controller, Get, Post, Patch, Body, Param, Query, UseGuards, HttpCode, 
 import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 import { Role } from "@prisma/client";
 import { OptionalAuth } from "../../common/decorators/optional-auth.decorator";
+import { Throttle } from "@nestjs/throttler";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -13,6 +14,7 @@ import { ContactSupportDto } from "./dto/contact-support.dto";
 export class SupportController {
   constructor(private service: SupportService) {}
 
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @OptionalAuth()
   @Post("support")
   @HttpCode(HttpStatus.OK)
