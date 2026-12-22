@@ -5,6 +5,13 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { CertificatesService } from "../certificates/certificates.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
+import { SiteSettingsService } from "../site-settings/site-settings.service";
+import {
+  MANUAL_REVIEW_TYPES,
+  gradeAutoAnswer,
+  seededShuffle,
+} from "./structured-exam-grading";
 
 // Buffer added on top of the stored time limit to absorb network/render latency
 // around the moment a client submits — NOT extra thinking time. The deadline is
@@ -19,6 +26,8 @@ export class ExamsService {
     private mail: MailService,
     private certificates: CertificatesService,
     private prepCourses: PrepCoursesService,
+    private auditLog: AuditLogService,
+    private siteSettings: SiteSettingsService,
   ) {}
 
   async startExam(userId: string, enrollmentId: string) {
@@ -83,6 +92,37 @@ export class ExamsService {
   // two concurrent transactions touching the same enrollment's attempt rows
   // and aborts one with error 40001, regardless of which code path started
   // it, which we catch below and turn into a clean rejection.
+  // Shared by createAttemptSerialized and createStructuredAttempt — both
+  // start brand-new attempts and must enforce the same retake cap/payment/
+  // no-double-start rules inside the same serializable transaction as the
+  // insert, or the two code paths could drift out of sync.
+  private async checkRetakeCapTx(
+    tx: Prisma.TransactionClient,
+    enrollmentId: string,
+    enrollment: { paid_retakes: number; certification: { max_retakes_included: number } },
+  ): Promise<number> {
+    const existingAttempts = await tx.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+
+    const maxAttempts = enrollment.certification.max_retakes_included + 1;
+    if (existingAttempts >= maxAttempts) {
+      throw new BadRequestException("Maximum exam attempts reached. You'll need to register again to continue toward this certification.");
+    }
+    // Attempt 1 is included in the enrollment fee. Every attempt after that
+    // is a retake, and each one requires its own paid retake credit — the
+    // original attempt failing doesn't automatically grant a free retry.
+    if (existingAttempts >= 1 && enrollment.paid_retakes < existingAttempts) {
+      throw new BadRequestException("This retake requires payment. Purchase a retake to continue.");
+    }
+
+    const stillInProgress = await tx.examAttempt.count({
+      where: { enrollment_id: enrollmentId, status: ExamAttemptStatus.in_progress },
+    });
+    if (stillInProgress > 0) {
+      throw new BadRequestException("An exam attempt is already in progress for this enrollment.");
+    }
+    return existingAttempts;
+  }
+
   async createAttemptSerialized(
     userId: string,
     enrollmentId: string,
@@ -92,25 +132,7 @@ export class ExamsService {
   ) {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const existingAttempts = await tx.examAttempt.count({ where: { enrollment_id: enrollmentId } });
-
-        const maxAttempts = enrollment.certification.max_retakes_included + 1;
-        if (existingAttempts >= maxAttempts) {
-          throw new BadRequestException("Maximum exam attempts reached. You'll need to register again to continue toward this certification.");
-        }
-        // Attempt 1 is included in the enrollment fee. Every attempt after that
-        // is a retake, and each one requires its own paid retake credit — the
-        // original attempt failing doesn't automatically grant a free retry.
-        if (existingAttempts >= 1 && enrollment.paid_retakes < existingAttempts) {
-          throw new BadRequestException("This retake requires payment. Purchase a retake to continue.");
-        }
-
-        const stillInProgress = await tx.examAttempt.count({
-          where: { enrollment_id: enrollmentId, status: ExamAttemptStatus.in_progress },
-        });
-        if (stillInProgress > 0) {
-          throw new BadRequestException("An exam attempt is already in progress for this enrollment.");
-        }
+        const existingAttempts = await this.checkRetakeCapTx(tx, enrollmentId, enrollment);
 
         return tx.examAttempt.create({
           data: {
@@ -133,11 +155,52 @@ export class ExamsService {
     }
   }
 
+  // Real student path for a structured exam attached to a booked session
+  // (see AuthService.verifyExamLink / ExamSessionsService.startExamFromBooking).
+  // Stores only a small marker on `answers` — not a frozen question
+  // snapshot — since questions are reconstructed live via
+  // shapeStructuredExamForStudent on every read, seeded by this attempt's
+  // own id so the shuffle stays stable across reloads without duplicating
+  // all question/option content into JSON.
+  async createStructuredAttempt(
+    userId: string,
+    enrollmentId: string,
+    enrollment: { paid_retakes: number; certification: { max_retakes_included: number } },
+    structuredExam: { id: string; passing_score: number; sections: Array<{ questions: Array<{ id: string }> }> },
+    durationSecondsOverride: number,
+  ) {
+    const totalQuestions = structuredExam.sections.reduce((sum, s) => sum + s.questions.length, 0);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const existingAttempts = await this.checkRetakeCapTx(tx, enrollmentId, enrollment);
+
+        return tx.examAttempt.create({
+          data: {
+            user_id: userId,
+            enrollment_id: enrollmentId,
+            attempt_number: existingAttempts + 1,
+            status: ExamAttemptStatus.in_progress,
+            total_questions: totalQuestions,
+            passing_score: structuredExam.passing_score,
+            time_limit_seconds: durationSecondsOverride,
+            answers: { is_structured: true, exam_id: structuredExam.id, timed_out: false },
+          },
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    } catch (e: any) {
+      if (e instanceof BadRequestException) throw e;
+      throw new BadRequestException("Please try again — another request for this exam was already being processed.");
+    }
+  }
+
   // Debounced client-side autosave — lets the exam room restore the
   // student's in-progress picks after a crash/disconnect. Scoped to the
   // owning student and only while the attempt is still in_progress, so a
-  // finished/expired attempt can't be tampered with after the fact.
-  async autosaveAnswers(userId: string, attemptId: string, answers: Record<string, number>) {
+  // finished/expired attempt can't be tampered with after the fact. Body
+  // shape is widened to `unknown` values because a structured attempt's
+  // answers are string/string[]/Record<string,string> depending on question
+  // type, not just a flat MCQ option index.
+  async autosaveAnswers(userId: string, attemptId: string, answers: Record<string, unknown>) {
     const attempt = await this.prisma.examAttempt.findFirst({
       where: { id: attemptId, user_id: userId, status: ExamAttemptStatus.in_progress },
       select: { id: true },
@@ -146,19 +209,23 @@ export class ExamsService {
 
     await this.prisma.examAttempt.update({
       where: { id: attemptId },
-      data: { in_progress_answers: answers },
+      data: { in_progress_answers: answers as Prisma.InputJsonValue },
     });
     return { saved: true };
   }
 
-  async submitExam(userId: string, attemptId: string, answers: Record<string, number>) {
+  async submitExam(userId: string, attemptId: string, answers: Record<string, unknown>) {
     const attempt = await this.prisma.examAttempt.findFirst({
       where: { id: attemptId, user_id: userId, status: ExamAttemptStatus.in_progress },
     });
     if (!attempt) throw new NotFoundException("Active exam attempt not found");
 
-    const attemptData = attempt.answers as any;
-    const questions = attemptData.questions as any[];
+    const attemptMeta = attempt.answers as any;
+    if (attemptMeta?.is_structured) {
+      return this.submitStructuredExam(userId, attempt, attemptMeta.exam_id, answers);
+    }
+
+    const questions = attemptMeta.questions as any[];
 
     // Server-side deadline, derived from the immutable started_at + time_limit_seconds
     // stored at attempt creation — the client's own countdown is never trusted.
@@ -205,7 +272,7 @@ export class ExamsService {
         passed,
         submitted_at: new Date(),
         time_used_seconds: timeUsedSeconds,
-        answers: { questions, submitted_answers: answers, timed_out: timedOut },
+        answers: { questions, submitted_answers: answers, timed_out: timedOut } as Prisma.InputJsonValue,
       },
     });
     if (count === 0) {
@@ -248,6 +315,52 @@ export class ExamsService {
     }
   }
 
+  // Structured-exam-only counterpart to sendExamResultEmail above — used
+  // for the two states a flat exam never has: "submitted, awaiting manual
+  // review" (no score yet) and "a staff member finished reviewing it"
+  // (distinct copy from the instant-result emails, since the student
+  // already knows they submitted a while ago).
+  private async sendExamPendingGradingEmail(enrollmentId: string, attemptId: string) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: {
+        user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } },
+        certification: { select: { title: true } },
+      },
+    });
+    if (!enrollment) return;
+    const { user, certification } = enrollment;
+    await this.mail.sendExamPendingGrading({
+      to: user.email, firstName: user.profile?.first_name ?? "there", certTitle: certification.title,
+    });
+
+    // Opt-in staff alert — only fires if an admin has configured a
+    // notification address in Settings → Operational Notifications.
+    const settings = await this.siteSettings.getAll();
+    const staffEmail = settings["exam_grading_queue_notification_email"]?.trim();
+    if (staffEmail) {
+      const studentName = `${user.profile?.first_name ?? ""} ${user.profile?.last_name ?? ""}`.trim() || user.email;
+      await this.mail.sendGradingQueueAlert({ to: staffEmail, studentName, certTitle: certification.title, attemptId });
+    }
+  }
+
+  private async sendExamGradedEmail(userId: string, enrollmentId: string, score: number, passed: boolean) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: {
+        user: { select: { email: true, profile: { select: { first_name: true } } } },
+        certification: { select: { title: true, max_retakes_included: true } },
+      },
+    });
+    if (!enrollment) return;
+    const { user, certification } = enrollment;
+    const firstName = user.profile?.first_name ?? "there";
+    const totalAttempts = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+    const maxAttempts = certification.max_retakes_included + 1;
+    const attemptsLeft = Math.max(0, maxAttempts - totalAttempts);
+    await this.mail.sendExamGraded({ to: user.email, firstName, certTitle: certification.title, score, passed, attemptsLeft });
+  }
+
   async getMyAttempts(userId: string, enrollmentId: string) {
     return this.prisma.examAttempt.findMany({
       where: { user_id: userId, enrollment_id: enrollmentId },
@@ -283,7 +396,351 @@ export class ExamsService {
       include: { enrollment: { include: { certification: { select: { title: true, acronym: true, passing_score: true } } } } },
     });
     if (!attempt) throw new NotFoundException("Exam attempt not found");
+
+    const meta = attempt.answers as any;
+    if (meta?.is_structured) {
+      return this.getStructuredAttemptView(attempt, meta.exam_id);
+    }
     return attempt;
+  }
+
+  // ── Structured exams: real student submission & grading ──────────────────
+
+  // Shapes a published StructuredExam's sections/questions/options into the
+  // student-safe view used both at attempt-start and on every GET of an
+  // in-progress structured attempt. Deliberately a clean-room
+  // implementation — NOT a reuse of AuthService.verifyPreviewLink's admin-
+  // only shaping, which intentionally keeps `match_text` and `is_correct`
+  // since admins are allowed to see the answer key. Those two fields must
+  // never reach a real student.
+  private shapeStructuredExamForStudent(
+    exam: {
+      sections: Array<{
+        id: string; title: string; description: string | null;
+        time_limit_minutes: number | null; instructions: string | null; sort_order: number;
+        questions: Array<{
+          id: string; type: string; question_text: string; points: number; metadata: any;
+          images: Array<{ id: string; url: string; alt_text: string | null; caption: string | null; sort_order: number }>;
+          options: Array<{ id: string; text: string; sort_order: number; is_correct: boolean; match_text: string | null }>;
+        }>;
+      }>;
+    },
+    attemptId: string,
+  ) {
+    const sections = [...exam.sections]
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((s) => {
+        const shuffledQuestions = seededShuffle(s.questions, `${attemptId}:${s.id}`);
+        return {
+          id: s.id,
+          title: s.title,
+          description: s.description,
+          time_limit_minutes: s.time_limit_minutes,
+          instructions: s.instructions,
+          questions: shuffledQuestions.map((q) => {
+            // `ordering` questions must never be presented already in their
+            // correct order — that would hand the answer away. Every other
+            // type keeps the builder's authored option order.
+            const orderedOptions = q.type === "ordering"
+              ? seededShuffle(q.options, `${attemptId}:${q.id}`)
+              : [...q.options].sort((a, b) => a.sort_order - b.sort_order);
+            // `matching` questions need a pool of right-side values for the
+            // student to pick from, but the pool must not reveal which
+            // value pairs with which left item — so it's a shuffled list of
+            // bare strings, not tied back to any option id.
+            const matchChoices = q.type === "matching"
+              ? seededShuffle(q.options.map((o) => o.match_text).filter((v): v is string => !!v), `${attemptId}:${q.id}:choices`)
+              : undefined;
+            return {
+              id: q.id,
+              type: q.type,
+              question_text: q.question_text,
+              points: q.points,
+              metadata: q.metadata,
+              images: q.images,
+              options: orderedOptions.map((o) => ({ id: o.id, text: o.text, sort_order: o.sort_order })),
+              match_choices: matchChoices,
+            };
+          }),
+        };
+      });
+    return { sections };
+  }
+
+  private async getStructuredAttemptView(attempt: any, examId: string) {
+    const exam = await this.prisma.structuredExam.findUnique({
+      where: { id: examId },
+      include: {
+        sections: {
+          orderBy: { sort_order: "asc" },
+          include: {
+            questions: {
+              orderBy: { sort_order: "asc" },
+              include: {
+                options: { orderBy: { sort_order: "asc" } },
+                images: { orderBy: { sort_order: "asc" } },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!exam) throw new NotFoundException("Structured exam not found");
+
+    const { sections } = this.shapeStructuredExamForStudent(exam, attempt.id);
+
+    // Merge any already-submitted StudentAnswer rows back in, so a reload
+    // (or a post-submit review) restores the student's own picks.
+    const existingAnswers = await this.prisma.studentAnswer.findMany({ where: { attempt_id: attempt.id } });
+    const mergedAnswers: Record<string, unknown> = { ...(attempt.in_progress_answers as any) };
+    for (const a of existingAnswers) {
+      mergedAnswers[a.question_id] = a.selected_option_ids ?? a.answer_json ?? a.answer_text ?? null;
+    }
+
+    return { ...attempt, is_structured: true, sections, in_progress_answers: mergedAnswers };
+  }
+
+  private async submitStructuredExam(
+    userId: string,
+    attempt: { id: string; enrollment_id: string; started_at: Date; time_limit_seconds: number | null },
+    examId: string,
+    answers: Record<string, unknown>,
+  ) {
+    const exam = await this.prisma.structuredExam.findUnique({
+      where: { id: examId },
+      include: { sections: { include: { questions: { include: { options: true } } } } },
+    });
+    if (!exam) throw new NotFoundException("Structured exam not found");
+
+    const allQuestions = exam.sections.flatMap((s) => s.questions);
+
+    // Same server-side deadline pattern as the flat path — only the overall
+    // exam deadline is enforced; per-section timers are client-side pacing.
+    const elapsedSeconds = Math.floor((Date.now() - attempt.started_at.getTime()) / 1000);
+    const limitSeconds = attempt.time_limit_seconds;
+    const timedOut = limitSeconds != null && elapsedSeconds > limitSeconds + EXAM_GRACE_SECONDS;
+    const timeUsedSeconds = elapsedSeconds;
+
+    const studentAnswerRows: Prisma.StudentAnswerCreateManyInput[] = [];
+    let autoEarnedPoints = 0;
+    let hasManualQuestions = false;
+
+    for (const q of allQuestions) {
+      const rawAnswer = (answers as any)[q.id] ?? null;
+      if (MANUAL_REVIEW_TYPES.has(q.type)) {
+        hasManualQuestions = true;
+        studentAnswerRows.push({
+          attempt_id: attempt.id,
+          question_id: q.id,
+          answer_text: typeof rawAnswer === "string" ? rawAnswer : null,
+          answer_json: typeof rawAnswer === "string" || rawAnswer == null ? undefined : rawAnswer,
+          is_correct: null,
+          points_awarded: null,
+        });
+      } else {
+        const grade = gradeAutoAnswer(
+          {
+            id: q.id,
+            type: q.type,
+            points: q.points,
+            options: q.options.map((o) => ({ id: o.id, text: o.text, is_correct: o.is_correct, sort_order: o.sort_order, match_text: o.match_text })),
+          },
+          rawAnswer,
+        );
+        autoEarnedPoints += grade.points_awarded ?? 0;
+        studentAnswerRows.push({
+          attempt_id: attempt.id,
+          question_id: q.id,
+          selected_option_ids: Array.isArray(rawAnswer) ? rawAnswer : undefined,
+          answer_text: typeof rawAnswer === "string" ? rawAnswer : null,
+          answer_json: rawAnswer != null && typeof rawAnswer === "object" && !Array.isArray(rawAnswer) ? rawAnswer : undefined,
+          is_correct: grade.is_correct,
+          points_awarded: grade.points_awarded,
+        });
+      }
+    }
+
+    const totalPoints = allQuestions.reduce((sum, q) => sum + q.points, 0);
+    const correctCount = studentAnswerRows.filter((a) => a.is_correct === true).length;
+
+    try {
+      if (hasManualQuestions) {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.studentAnswer.createMany({ data: studentAnswerRows });
+          const result = await tx.examAttempt.updateMany({
+            where: { id: attempt.id, user_id: userId, status: ExamAttemptStatus.in_progress },
+            data: {
+              status: ExamAttemptStatus.pending_grading,
+              total_questions: allQuestions.length,
+              correct_answers: correctCount,
+              submitted_at: new Date(),
+              time_used_seconds: timeUsedSeconds,
+              answers: { is_structured: true, exam_id: examId, timed_out: timedOut },
+            },
+          });
+          if (result.count === 0) throw new BadRequestException("This exam attempt was already submitted");
+        });
+
+        // No certificate, no result email yet — those fire only once a staff
+        // member finalizes grading via adminSubmitManualGrades.
+        this.sendExamPendingGradingEmail(attempt.enrollment_id, attempt.id).catch(() => {});
+        return { passed: null, score: null, pending_grading: true, total_questions: allQuestions.length };
+      }
+
+      const scorePercentage = totalPoints > 0 ? Math.round((autoEarnedPoints / totalPoints) * 100) : 0;
+      const passed = !timedOut && scorePercentage >= exam.passing_score;
+
+      await this.prisma.$transaction(async (tx) => {
+        await tx.studentAnswer.createMany({ data: studentAnswerRows });
+        const result = await tx.examAttempt.updateMany({
+          where: { id: attempt.id, user_id: userId, status: ExamAttemptStatus.in_progress },
+          data: {
+            status: passed ? ExamAttemptStatus.passed : ExamAttemptStatus.failed,
+            total_questions: allQuestions.length,
+            correct_answers: correctCount,
+            score_percentage: scorePercentage,
+            passed,
+            submitted_at: new Date(),
+            time_used_seconds: timeUsedSeconds,
+            answers: { is_structured: true, exam_id: examId, timed_out: timedOut },
+          },
+        });
+        if (result.count === 0) throw new BadRequestException("This exam attempt was already submitted");
+      });
+
+      if (passed) {
+        await this.certificates.tryAutoIssue(attempt.enrollment_id, scorePercentage).catch(() => {});
+      }
+      this.sendExamResultEmail(userId, attempt.enrollment_id, scorePercentage, passed).catch(() => {});
+
+      return { passed, score: scorePercentage, correct_answers: correctCount, total_questions: allQuestions.length, timed_out: timedOut };
+    } catch (e: any) {
+      if (e instanceof BadRequestException) throw e;
+      // Concurrent double-submit: the winning request's StudentAnswer rows
+      // already exist, so this request's createMany hits the
+      // @@unique([attempt_id, question_id]) constraint (P2002) and the whole
+      // transaction rolls back cleanly.
+      if (e?.code === "P2002") throw new BadRequestException("This exam attempt was already submitted");
+      throw e;
+    }
+  }
+
+  // ── Admin: Manual Grading Queue (admin-exam.paii.ca) ──────────────────────
+
+  async adminListPendingGrading(query: { page?: number; limit?: number; certificationId?: string }) {
+    const page = Math.max(1, query.page ?? 1);
+    const limit = Math.min(100, query.limit ?? 20);
+    const where: Prisma.ExamAttemptWhereInput = {
+      status: ExamAttemptStatus.pending_grading,
+      ...(query.certificationId ? { enrollment: { certification_id: query.certificationId } } : {}),
+    };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.examAttempt.findMany({
+        where,
+        include: {
+          user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } },
+          enrollment: { include: { certification: { select: { title: true, acronym: true } } } },
+        },
+        orderBy: { submitted_at: "asc" },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.examAttempt.count({ where }),
+    ]);
+    return { data: items, meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) } };
+  }
+
+  async adminGetGradingDetail(attemptId: string) {
+    const attempt = await this.prisma.examAttempt.findFirst({
+      where: { id: attemptId, status: ExamAttemptStatus.pending_grading },
+      include: {
+        user: { select: { email: true, profile: { select: { first_name: true, last_name: true } } } },
+        enrollment: { include: { certification: { select: { title: true, acronym: true, passing_score: true } } } },
+        student_answers: {
+          include: { question: { include: { options: { orderBy: { sort_order: "asc" } } } } },
+        },
+      },
+    });
+    if (!attempt) throw new NotFoundException("Pending-grading attempt not found");
+    return attempt;
+  }
+
+  async adminSubmitManualGrades(
+    attemptId: string,
+    adminId: string,
+    dto: { grades: Array<{ student_answer_id: string; points_awarded: number }> },
+  ) {
+    const attempt = await this.prisma.examAttempt.findFirst({
+      where: { id: attemptId, status: ExamAttemptStatus.pending_grading },
+      include: { student_answers: { include: { question: { select: { type: true, points: true } } } } },
+    });
+    if (!attempt) throw new NotFoundException("Pending-grading attempt not found");
+
+    const manualAnswers = attempt.student_answers.filter((a) => MANUAL_REVIEW_TYPES.has(a.question.type));
+    const gradeMap = new Map((dto.grades ?? []).map((g) => [g.student_answer_id, g.points_awarded]));
+
+    // Reject partial grading outright — silently defaulting an ungraded
+    // manual answer to zero would fail a student on a staff oversight, not
+    // on their own performance.
+    for (const a of manualAnswers) {
+      if (!gradeMap.has(a.id)) {
+        throw new BadRequestException("Every manual-review answer must be graded before finalizing this attempt.");
+      }
+      const points = gradeMap.get(a.id);
+      if (typeof points !== "number" || !Number.isFinite(points) || points < 0 || points > a.question.points) {
+        throw new BadRequestException(`points_awarded must be between 0 and ${a.question.points}`);
+      }
+    }
+
+    const meta = attempt.answers as any;
+    const timedOut = meta?.timed_out === true;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      for (const a of manualAnswers) {
+        const points = gradeMap.get(a.id)!;
+        await tx.studentAnswer.update({
+          where: { id: a.id },
+          data: { points_awarded: points, is_correct: points >= a.question.points },
+        });
+      }
+      const allAnswers = await tx.studentAnswer.findMany({
+        where: { attempt_id: attemptId },
+        include: { question: { select: { points: true } } },
+      });
+      const totalPoints = allAnswers.reduce((sum, a) => sum + a.question.points, 0);
+      const earnedPoints = allAnswers.reduce((sum, a) => sum + (a.points_awarded ?? 0), 0);
+      const scorePercentage = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+      // Mirrors the flat path's `passed = !timedOut && score >= passing_score`
+      // exactly — a late submission can't be rescued by generous grading.
+      const passed = !timedOut && scorePercentage >= attempt.passing_score;
+
+      return tx.examAttempt.update({
+        where: { id: attemptId },
+        data: {
+          status: passed ? ExamAttemptStatus.passed : ExamAttemptStatus.failed,
+          passed,
+          score_percentage: scorePercentage,
+          correct_answers: allAnswers.filter((a) => a.is_correct).length,
+          graded_by: adminId,
+          graded_at: new Date(),
+        },
+      });
+    });
+
+    await this.auditLog.log({
+      userId: adminId,
+      action: "exam_attempt.manually_graded",
+      entityType: "ExamAttempt",
+      entityId: attemptId,
+      newValue: { score_percentage: updated.score_percentage, passed: updated.passed },
+    });
+
+    if (updated.passed) {
+      await this.certificates.tryAutoIssue(updated.enrollment_id, Number(updated.score_percentage)).catch(() => {});
+    }
+    this.sendExamGradedEmail(updated.user_id, updated.enrollment_id, Number(updated.score_percentage), updated.passed!).catch(() => {});
+
+    return updated;
   }
 
   // ── Admin: Exam Versions (Exam Bank) ──────────────────────────────────────

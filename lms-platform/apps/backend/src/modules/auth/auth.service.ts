@@ -22,6 +22,7 @@ import {
   UploadsService, PURPOSE_FOLDERS, isLocalDiskAllowed, storageNotConfiguredError,
 } from "../uploads/uploads.service";
 import { InstitutionsService } from "../institutions/institutions.service";
+import { ExamsService } from "../exams/exams.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
@@ -61,6 +62,7 @@ export class AuthService {
     private notifications: NotificationsService,
     private uploads: UploadsService,
     private institutions: InstitutionsService,
+    private exams: ExamsService,
   ) {}
 
   async register(dto: RegisterDto, ipAddress?: string) {
@@ -734,12 +736,34 @@ export class AuthService {
       return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: existing.id };
     }
 
-    // Create new attempt — use session's specific exam if set, else fall back to cert pool
-    const examId: string | null = session.exam_id ?? null;
+    // Create new attempt — if a published structured exam is attached to
+    // this session, build a sectioned attempt for it instead of sampling
+    // the flat certification-wide question bank. Falls back to the flat
+    // pool below if the referenced exam is missing/unpublished, so a
+    // misconfigured session doesn't lock students out entirely.
+    if (session.structured_exam_id) {
+      const structuredExam = await this.prisma.structuredExam.findFirst({
+        where: { id: session.structured_exam_id, status: "published" },
+        include: { sections: { include: { questions: { select: { id: true } } } } },
+      });
+      if (structuredExam) {
+        const attempt = await this.exams.createStructuredAttempt(
+          booking.user.id,
+          enrollment.id,
+          { paid_retakes: enrollment.paid_retakes, certification: { max_retakes_included: cert.max_retakes_included } },
+          structuredExam,
+          session.duration_minutes * 60,
+        );
+        const tokens = await this.generateTokenPair(booking.user.id, booking.user.email, booking.user.role);
+        return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: attempt.id };
+      }
+      this.logger.warn(
+        `ExamSession ${session.id} has structured_exam_id ${session.structured_exam_id} set but it's missing/unpublished — falling back to the flat question bank for this join.`,
+      );
+    }
+
     const bankQuestions = await this.prisma.examBank.findMany({
-      where: examId
-        ? ({ exam_id: examId, is_active: true } as any)
-        : { certification_id: cert.id, is_active: true },
+      where: { certification_id: cert.id, is_active: true },
       take: cert.exam_questions_count,
       orderBy: { created_at: "asc" },
     });

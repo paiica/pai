@@ -25,6 +25,21 @@ export class ExamSessionsService {
 
   // ── Admin: CRUD ────────────────────────────────────────────────────────────
 
+  // Only a published structured exam may ever be attached to a real
+  // session — previously only the admin UI's dropdown filtered to
+  // published exams, nothing stopped a direct API call from attaching a
+  // draft/archived one. `null` is a valid "detach" value and skips this.
+  private async assertStructuredExamPublished(structuredExamId: string) {
+    const exam = await this.prisma.structuredExam.findUnique({
+      where: { id: structuredExamId },
+      select: { status: true },
+    });
+    if (!exam) throw new NotFoundException("Structured exam not found");
+    if (exam.status !== "published") {
+      throw new BadRequestException("Only a published structured exam can be attached to a session");
+    }
+  }
+
   async adminCreate(
     adminId: string,
     dto: {
@@ -39,6 +54,9 @@ export class ExamSessionsService {
       allow_late_cancellation?: boolean;
     },
   ) {
+    if (dto.structured_exam_id) {
+      await this.assertStructuredExamPublished(dto.structured_exam_id);
+    }
     return (this.prisma as any).examSession.create({
       data: {
         certification_id: dto.certification_id,
@@ -82,6 +100,9 @@ export class ExamSessionsService {
       allow_late_cancellation?: boolean;
     },
   ) {
+    if (dto.structured_exam_id) {
+      await this.assertStructuredExamPublished(dto.structured_exam_id);
+    }
     const before = await this.findSessionOrThrow(id);
     const data: any = { ...dto };
     if (dto.scheduled_at) data.scheduled_at = new Date(dto.scheduled_at);
@@ -332,6 +353,27 @@ export class ExamSessionsService {
     const missingRequired = await this.prepCourses.getIncompleteRequiredCourses(userId, cert.id, enrollment.id);
     if (missingRequired.length) {
       throw new BadRequestException(`Complete the following required course(s) before taking the exam: ${missingRequired.join(", ")}`);
+    }
+
+    // Same structured-exam branch as AuthService.verifyExamLink — this route
+    // isn't currently called by any frontend button, but it's live, so it
+    // must not silently hand a structured-exam session the flat question
+    // bank instead.
+    if (session.structured_exam_id) {
+      const structuredExam = await this.prisma.structuredExam.findFirst({
+        where: { id: session.structured_exam_id, status: "published" },
+        include: { sections: { include: { questions: { select: { id: true } } } } },
+      });
+      if (structuredExam) {
+        const attempt = await this.examsService.createStructuredAttempt(
+          userId,
+          enrollment.id,
+          { paid_retakes: enrollment.paid_retakes, certification: { max_retakes_included: cert.max_retakes_included } },
+          structuredExam,
+          session.duration_minutes * 60,
+        );
+        return { attemptId: attempt.id };
+      }
     }
 
     const bankQuestions = await this.prisma.examBank.findMany({

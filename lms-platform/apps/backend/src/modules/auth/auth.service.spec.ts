@@ -62,8 +62,9 @@ describe("AuthService — refresh token uniqueness", () => {
     const notifications = { create: jest.fn().mockResolvedValue(undefined) } as any;
     const uploads = {} as any;
     const institutions = {} as any;
+    const exams = {} as any;
 
-    return new AuthService(prisma, jwtService, config, mail, auditLog, notifications, uploads, institutions);
+    return new AuthService(prisma, jwtService, config, mail, auditLog, notifications, uploads, institutions, exams);
   }
 
   it("gives two same-instant logins distinct refresh tokens instead of colliding", async () => {

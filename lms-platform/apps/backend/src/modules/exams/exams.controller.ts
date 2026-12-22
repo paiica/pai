@@ -44,13 +44,13 @@ export class ExamsController {
   }
 
   @Post("attempts/:attemptId/submit")
-  @ApiOperation({ summary: "Submit exam answers" })
+  @ApiOperation({ summary: "Submit exam answers (flat MCQ or structured — service branches on attempt type)" })
   submit(
     @CurrentUser("id") userId: string,
     @Param("attemptId", ParseUUIDPipe) attemptId: string,
-    @Body("answers") answers: Record<string, number>,
+    @Body("answers") answers: Record<string, unknown>,
   ) {
-    return this.examsService.submitExam(userId, attemptId, answers);
+    return this.examsService.submitExam(userId, attemptId, answers ?? {});
   }
 
   @Patch("attempts/:attemptId/autosave")
@@ -58,7 +58,7 @@ export class ExamsController {
   autosave(
     @CurrentUser("id") userId: string,
     @Param("attemptId", ParseUUIDPipe) attemptId: string,
-    @Body("answers") answers: Record<string, number>,
+    @Body("answers") answers: Record<string, unknown>,
   ) {
     return this.examsService.autosaveAnswers(userId, attemptId, answers ?? {});
   }
@@ -181,6 +181,48 @@ export class ExamsController {
   @ApiOperation({ summary: "Admin: delete exam bank question" })
   adminDeleteQuestion(@Param("id", ParseUUIDPipe) id: string) {
     return this.examsService.adminDeleteExamBankQuestion(id);
+  }
+
+  // ── Admin: Manual Grading Queue (admin-exam.paii.ca) ──────────────────────
+  // Gated the same way as the exam-bank/answer-key endpoints above — grading
+  // essay/open-ended/code/html answers means seeing the question's
+  // explanation field, which doubles as the grading rubric, so it's
+  // privileged content just like a plain answer key.
+
+  @Get("admin/grading-queue")
+  @UseGuards(RolesGuard, ExamAnswerAccessGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: list exam attempts awaiting manual grading" })
+  adminListPendingGrading(
+    @Query("page") page?: string,
+    @Query("limit") limit?: string,
+    @Query("certification_id") certificationId?: string,
+  ) {
+    return this.examsService.adminListPendingGrading({
+      page: page ? Number(page) : undefined,
+      limit: limit ? Number(limit) : undefined,
+      certificationId,
+    });
+  }
+
+  @Get("admin/grading-queue/:attemptId")
+  @UseGuards(RolesGuard, ExamAnswerAccessGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: full detail of one attempt pending manual grading" })
+  adminGetGradingDetail(@Param("attemptId", ParseUUIDPipe) attemptId: string) {
+    return this.examsService.adminGetGradingDetail(attemptId);
+  }
+
+  @Post("admin/grading-queue/:attemptId/grade")
+  @UseGuards(RolesGuard, ExamAnswerAccessGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: submit manual grades and finalize a pending_grading attempt" })
+  adminSubmitManualGrades(
+    @Param("attemptId", ParseUUIDPipe) attemptId: string,
+    @CurrentUser("id") adminId: string,
+    @Body() dto: { grades: Array<{ student_answer_id: string; points_awarded: number }> },
+  ) {
+    return this.examsService.adminSubmitManualGrades(attemptId, adminId, dto);
   }
 
   // ── Admin: Structured Exams ───────────────────────────────────────────────

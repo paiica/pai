@@ -12,6 +12,10 @@ import { api } from "@/lib/api";
 import { formatDate, cn } from "@/lib/utils";
 import toast from "react-hot-toast";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { FieldError } from "@/components/FieldError";
+import { parseFieldErrors } from "@/lib/form-errors";
+import { DataTable } from "@/components/DataTable";
+import { Modal } from "@/components/Modal";
 
 // ─── General promo code form ──────────────────────────────────────────────────
 
@@ -110,10 +114,12 @@ function GeneralCodesTab() {
   const [form, setForm] = useState(EMPTY_GENERAL);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const confirm = useConfirm();
 
-  function startNew() { setForm(EMPTY_GENERAL); setEditId(null); setShowForm(true); }
+  function startNew() { setForm(EMPTY_GENERAL); setEditId(null); setFieldErrors({}); setShowForm(true); }
   function startEdit(c: any) {
+    setFieldErrors({});
     setForm({
       code: c.code, description: c.description ?? "",
       discount_type: c.discount_type, discount_value: String(c.discount_value),
@@ -130,9 +136,9 @@ function GeneralCodesTab() {
   async function save() {
     if (!form.code.trim() || !form.discount_value) { toast.error("Code and discount value are required"); return; }
     setSaving(true);
+    setFieldErrors({});
     try {
-      const payload = {
-        code: form.code.trim().toUpperCase(),
+      const payload: Record<string, unknown> = {
         description: form.description || undefined,
         discount_type: form.discount_type,
         discount_value: Number(form.discount_value),
@@ -143,6 +149,10 @@ function GeneralCodesTab() {
         certification_ids: form.certification_ids,
         membership_plan_ids: form.membership_plan_ids,
       };
+      // code is immutable after creation (UpdatePromoCodeDto omits it, and the
+      // backend's ValidationPipe rejects unknown properties outright) — only
+      // send it on create.
+      if (!editId) payload.code = form.code.trim().toUpperCase();
       if (editId) {
         await api.patch(`/promo-codes/${editId}`, payload, accessToken!);
         toast.success("Promo code updated");
@@ -152,6 +162,8 @@ function GeneralCodesTab() {
       }
       mutate(); setShowForm(false); setEditId(null);
     } catch (e: any) {
+      const parsed = parseFieldErrors(e);
+      if (Object.keys(parsed).length > 0) setFieldErrors(parsed);
       toast.error(e.message ?? "Failed to save");
     } finally { setSaving(false); }
   }
@@ -204,19 +216,26 @@ function GeneralCodesTab() {
         </button>
       </div>
 
-      {showForm && (
-        <div className="card p-5 border-2 border-navy-200">
-          <p className="font-semibold text-navy-900 text-sm mb-4">{editId ? "Edit Promo Code" : "New General Promo Code"}</p>
+      <Modal
+        open={showForm}
+        onClose={() => { setShowForm(false); setEditId(null); }}
+        title={editId ? "Edit Promo Code" : "New General Promo Code"}
+        maxWidth="xl"
+        scrollable
+      >
+        <div>
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
               <input value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
                 className="input-base text-sm font-mono" placeholder="SAVE20" disabled={!!editId} />
+              <FieldError message={fieldErrors.code} />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
               <input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                 className="input-base text-sm" placeholder="Summer sale 20% off" />
+              <FieldError message={fieldErrors.description} />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Discount Type</label>
@@ -232,18 +251,21 @@ function GeneralCodesTab() {
               <input type="number" min={0} max={form.discount_type === "percentage" ? 100 : undefined}
                 value={form.discount_value} onChange={(e) => setForm((p) => ({ ...p, discount_value: e.target.value }))}
                 className="input-base text-sm" placeholder={form.discount_type === "percentage" ? "20" : "50"} />
+              <FieldError message={fieldErrors.discount_value} />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Uses (blank = unlimited)</label>
               <input type="number" min={1} value={form.max_uses}
                 onChange={(e) => setForm((p) => ({ ...p, max_uses: e.target.value }))}
                 className="input-base text-sm" placeholder="100" />
+              <FieldError message={fieldErrors.max_uses} />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Expires At (optional)</label>
               <input type="date" value={form.expires_at}
                 onChange={(e) => setForm((p) => ({ ...p, expires_at: e.target.value }))}
                 className="input-base text-sm" />
+              <FieldError message={fieldErrors.expires_at} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4 mb-4">
@@ -282,77 +304,74 @@ function GeneralCodesTab() {
             <button onClick={() => { setShowForm(false); setEditId(null); }} className="btn-outline !py-2 !px-4 !text-xs">Cancel</button>
           </div>
         </div>
-      )}
+      </Modal>
 
-      {codes.length === 0 ? (
-        <div className="card p-12 text-center">
-          <Tag size={32} className="text-slate-200 mx-auto mb-3" />
-          <p className="font-semibold text-slate-500">No general promo codes yet</p>
-          <p className="text-slate-400 text-sm mt-1">Create a code to offer discounts to students.</p>
-        </div>
-      ) : (
-        <div className="card overflow-hidden overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-100">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Code</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Discount</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Applies To</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Uses</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Expires</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase">Status</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {codes.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3">
-                    <span className="font-mono font-bold text-navy-900">{c.code}</span>
-                    {c.description && <p className="text-xs text-slate-400 mt-0.5">{c.description}</p>}
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-navy-800">
-                    {c.discount_type === "percentage" ? `${c.discount_value}%` : `$${c.discount_value}`}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={cn(
-                      "text-xs font-medium px-2 py-0.5 rounded-full",
-                      (c.course_ids?.length > 0) ? "bg-blue-50 text-blue-700" :
-                      (c.certification_ids?.length > 0) ? "bg-purple-50 text-purple-700" :
-                      (c.membership_plan_ids?.length > 0) ? "bg-amber-50 text-amber-700" :
-                      "bg-slate-100 text-slate-500"
-                    )}>
-                      {scopeLabel(c)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    {c.used_count ?? 0}{c.max_uses ? ` / ${c.max_uses}` : ""}
-                  </td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">
-                    {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <button onClick={() => toggle(c)}>
-                      {c.is_active
-                        ? <span className="inline-flex items-center gap-1 text-emerald-600 text-xs font-semibold"><ToggleRight size={14} /> Active</span>
-                        : <span className="inline-flex items-center gap-1 text-slate-400 text-xs font-semibold"><ToggleLeft size={14} /> Inactive</span>}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1 justify-end">
-                      <button onClick={() => startEdit(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-navy-700"><Edit3 size={13} /></button>
-                      <button onClick={() => del(c.id)} disabled={deletingId === c.id}
-                        className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:opacity-40">
-                        {deletingId === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        columns={[
+          {
+            key: "code", header: "Code",
+            render: (c) => (
+              <>
+                <span className="font-mono font-bold text-navy-900">{c.code}</span>
+                {c.description && <p className="text-xs text-slate-400 mt-0.5">{c.description}</p>}
+              </>
+            ),
+          },
+          {
+            key: "discount", header: "Discount", className: "font-semibold text-navy-800",
+            render: (c) => c.discount_type === "percentage" ? `${c.discount_value}%` : `$${c.discount_value}`,
+          },
+          {
+            key: "applies_to", header: "Applies To",
+            render: (c) => (
+              <span className={cn(
+                "text-xs font-medium px-2 py-0.5 rounded-full",
+                (c.course_ids?.length > 0) ? "bg-blue-50 text-blue-700" :
+                (c.certification_ids?.length > 0) ? "bg-purple-50 text-purple-700" :
+                (c.membership_plan_ids?.length > 0) ? "bg-amber-50 text-amber-700" :
+                "bg-slate-100 text-slate-500"
+              )}>
+                {scopeLabel(c)}
+              </span>
+            ),
+          },
+          {
+            key: "uses", header: "Uses", className: "text-slate-600",
+            render: (c) => `${c.used_count ?? 0}${c.max_uses ? ` / ${c.max_uses}` : ""}`,
+          },
+          {
+            key: "expires", header: "Expires", className: "text-slate-500 text-xs",
+            render: (c) => c.expires_at ? new Date(c.expires_at).toLocaleDateString() : "—",
+          },
+          {
+            key: "status", header: "Status",
+            render: (c) => (
+              <button onClick={() => toggle(c)}>
+                {c.is_active
+                  ? <span className="inline-flex items-center gap-1 text-emerald-600 text-xs font-semibold"><ToggleRight size={14} /> Active</span>
+                  : <span className="inline-flex items-center gap-1 text-slate-400 text-xs font-semibold"><ToggleLeft size={14} /> Inactive</span>}
+              </button>
+            ),
+          },
+          {
+            key: "actions", header: "", align: "right",
+            render: (c) => (
+              <div className="flex items-center gap-1 justify-end">
+                <button onClick={() => startEdit(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-navy-700"><Edit3 size={13} /></button>
+                <button onClick={() => del(c.id)} disabled={deletingId === c.id}
+                  className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:opacity-40">
+                  {deletingId === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                </button>
+              </div>
+            ),
+          },
+        ]}
+        rows={codes}
+        rowKey={(c) => c.id}
+        emptyIcon={Tag}
+        emptyTitle="No general promo codes yet"
+        emptyDescription="Create a code to offer discounts to students."
+      />
     </div>
   );
 }
@@ -597,67 +616,68 @@ function AffiliateCodesTab() {
           <div className="px-5 py-3 border-b border-slate-100">
             <p className="text-sm font-semibold text-slate-700">{total} code{total !== 1 ? "s" : ""}</p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-100">
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Code</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Sales Rep</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Discount</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Uses</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Expires</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Status</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {codes.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-4 py-3">
-                      <span className="font-mono font-bold text-navy-900">{c.code}</span>
-                      {c.description && <p className="text-xs text-slate-400 mt-0.5">{c.description}</p>}
-                    </td>
-                    <td className="px-4 py-3">
-                      {c.affiliate_user_id ? (
-                        <Link href={`/affiliates/${c.affiliate_user_id}`}
-                          className="flex items-center gap-1 text-navy-700 hover:text-navy-900 font-medium text-sm">
-                          {c.affiliate_name || "Unknown"}
-                          <ExternalLink size={11} className="opacity-50" />
-                        </Link>
-                      ) : <span className="text-slate-400">—</span>}
-                    </td>
-                    <td className="px-4 py-3 font-semibold text-navy-800">
-                      {c.discount_type === "percentage" ? `${c.discount_value}%` : `$${c.discount_value}`}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {c.uses_count ?? 0}{c.max_uses ? ` / ${c.max_uses}` : ""}
-                    </td>
-                    <td className="px-4 py-3 text-slate-500 text-xs">
-                      {c.expires_at ? formatDate(c.expires_at) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button onClick={() => handleToggle(c)} className="flex items-center gap-1 text-xs font-semibold">
-                        {c.is_active
-                          ? <span className="flex items-center gap-1 text-emerald-600"><ToggleRight size={15} /> Active</span>
-                          : <span className="flex items-center gap-1 text-slate-400"><ToggleLeft size={15} /> Inactive</span>}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-navy-700">
-                          <Edit3 size={13} />
-                        </button>
-                        <button onClick={() => handleDelete(c.id)} disabled={deletingId === c.id}
-                          className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:opacity-40">
-                          {deletingId === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            bare
+            columns={[
+              {
+                key: "code", header: "Code",
+                render: (c: any) => (
+                  <>
+                    <span className="font-mono font-bold text-navy-900">{c.code}</span>
+                    {c.description && <p className="text-xs text-slate-400 mt-0.5">{c.description}</p>}
+                  </>
+                ),
+              },
+              {
+                key: "rep", header: "Sales Rep",
+                render: (c: any) => c.affiliate_user_id ? (
+                  <Link href={`/affiliates/${c.affiliate_user_id}`}
+                    className="flex items-center gap-1 text-navy-700 hover:text-navy-900 font-medium text-sm">
+                    {c.affiliate_name || "Unknown"}
+                    <ExternalLink size={11} className="opacity-50" />
+                  </Link>
+                ) : <span className="text-slate-400">—</span>,
+              },
+              {
+                key: "discount", header: "Discount", className: "font-semibold text-navy-800",
+                render: (c: any) => c.discount_type === "percentage" ? `${c.discount_value}%` : `$${c.discount_value}`,
+              },
+              {
+                key: "uses", header: "Uses", className: "text-slate-600",
+                render: (c: any) => `${c.uses_count ?? 0}${c.max_uses ? ` / ${c.max_uses}` : ""}`,
+              },
+              {
+                key: "expires", header: "Expires", className: "text-slate-500 text-xs",
+                render: (c: any) => c.expires_at ? formatDate(c.expires_at) : "—",
+              },
+              {
+                key: "status", header: "Status",
+                render: (c: any) => (
+                  <button onClick={() => handleToggle(c)} className="flex items-center gap-1 text-xs font-semibold">
+                    {c.is_active
+                      ? <span className="flex items-center gap-1 text-emerald-600"><ToggleRight size={15} /> Active</span>
+                      : <span className="flex items-center gap-1 text-slate-400"><ToggleLeft size={15} /> Inactive</span>}
+                  </button>
+                ),
+              },
+              {
+                key: "actions", header: "",
+                render: (c: any) => (
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => openEdit(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-navy-700">
+                      <Edit3 size={13} />
+                    </button>
+                    <button onClick={() => handleDelete(c.id)} disabled={deletingId === c.id}
+                      className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600 disabled:opacity-40">
+                      {deletingId === c.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                    </button>
+                  </div>
+                ),
+              },
+            ]}
+            rows={codes}
+            rowKey={(c: any) => c.id}
+          />
           {totalPages > 1 && (
             <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between">
               <p className="text-xs text-slate-400">Page {page} of {totalPages}</p>
@@ -672,49 +692,36 @@ function AffiliateCodesTab() {
         </div>
       )}
 
-      {editing && (
-        <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-          <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h3 className="font-display font-black text-navy-900 text-lg">Edit Code</h3>
-                <p className="font-mono text-sm text-slate-500">{editing.code}</p>
-              </div>
-              <button onClick={() => setEditing(null)} aria-label="Close" className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <select className="input-base !text-sm !w-auto" value={editForm.discount_type}
-                  onChange={(e) => setEditForm((f) => ({ ...f, discount_type: e.target.value }))}>
-                  <option value="percentage">% off</option>
-                  <option value="fixed">$ off</option>
-                </select>
-                <input type="number" min="0" className="input-base !text-sm flex-1" value={editForm.discount_value}
-                  onChange={(e) => setEditForm((f) => ({ ...f, discount_value: e.target.value }))}
-                  placeholder="Discount value" />
-              </div>
-              <input className="input-base !text-sm w-full" value={editForm.description}
-                onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
-                placeholder="Description (optional)" />
-              <div className="flex items-center gap-2">
-                <input type="date" className="input-base !text-sm flex-1" value={editForm.expires_at}
-                  onChange={(e) => setEditForm((f) => ({ ...f, expires_at: e.target.value }))} />
-                <input type="number" min="0" className="input-base !text-sm flex-1" value={editForm.max_uses}
-                  onChange={(e) => setEditForm((f) => ({ ...f, max_uses: e.target.value }))}
-                  placeholder="Max uses" />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-5">
-              <button onClick={() => setEditing(null)} className="btn-outline !py-1.5 !px-4 !text-xs">Cancel</button>
-              <button onClick={handleSaveEdit} disabled={editSaving} className="btn-primary !py-1.5 !px-4 !text-xs disabled:opacity-60">
-                {editSaving ? <Loader2 size={13} className="animate-spin" /> : "Save Changes"}
-              </button>
-            </div>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit Code" subtitle={editing?.code}>
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <select className="input-base !text-sm !w-auto" value={editForm.discount_type}
+              onChange={(e) => setEditForm((f) => ({ ...f, discount_type: e.target.value }))}>
+              <option value="percentage">% off</option>
+              <option value="fixed">$ off</option>
+            </select>
+            <input type="number" min="0" className="input-base !text-sm flex-1" value={editForm.discount_value}
+              onChange={(e) => setEditForm((f) => ({ ...f, discount_value: e.target.value }))}
+              placeholder="Discount value" />
+          </div>
+          <input className="input-base !text-sm w-full" value={editForm.description}
+            onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
+            placeholder="Description (optional)" />
+          <div className="flex items-center gap-2">
+            <input type="date" className="input-base !text-sm flex-1" value={editForm.expires_at}
+              onChange={(e) => setEditForm((f) => ({ ...f, expires_at: e.target.value }))} />
+            <input type="number" min="0" className="input-base !text-sm flex-1" value={editForm.max_uses}
+              onChange={(e) => setEditForm((f) => ({ ...f, max_uses: e.target.value }))}
+              placeholder="Max uses" />
           </div>
         </div>
-      )}
+        <div className="flex justify-end gap-2 mt-5">
+          <button onClick={() => setEditing(null)} className="btn-outline !py-1.5 !px-4 !text-xs">Cancel</button>
+          <button onClick={handleSaveEdit} disabled={editSaving} className="btn-primary !py-1.5 !px-4 !text-xs disabled:opacity-60">
+            {editSaving ? <Loader2 size={13} className="animate-spin" /> : "Save Changes"}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

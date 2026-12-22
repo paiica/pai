@@ -266,6 +266,8 @@ export default function SiteSettingsPage() {
   const [billingAddress, setBillingAddress] = useState("");
   const [billingTaxId,   setBillingTaxId]   = useState("");
 
+  const [gradingQueueEmail, setGradingQueueEmail] = useState("");
+
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [uploadingLogo,    setUploadingLogo]    = useState(false);
   const faviconFileRef = useRef<HTMLInputElement>(null);
@@ -316,6 +318,7 @@ export default function SiteSettingsPage() {
       setBillingEmail(data.billing_support_email      ?? "");
       setBillingAddress(data.billing_company_address  ?? "");
       setBillingTaxId(data.billing_tax_id             ?? "");
+      setGradingQueueEmail(data.exam_grading_queue_notification_email ?? "");
     }
   }, [data]);
 
@@ -333,6 +336,7 @@ export default function SiteSettingsPage() {
       billing_support_email:   billingEmail,
       billing_company_address: billingAddress,
       billing_tax_id:          billingTaxId,
+      exam_grading_queue_notification_email: gradingQueueEmail,
     };
     try {
       let token = accessToken!;
@@ -495,6 +499,25 @@ export default function SiteSettingsPage() {
                 <input type="text" value={billingTaxId} onChange={(e) => setBillingTaxId(e.target.value)}
                   placeholder="e.g. GST/HST 123456789 RT0001" className="input-base" />
               </div>
+            </div>
+          </div>
+
+          {/* Operational Notifications */}
+          <div className="card p-6">
+            <div className="flex items-center gap-2 mb-1.5">
+              <Settings size={16} className="text-navy-600" />
+              <h2 className="font-semibold text-navy-900">Operational Notifications</h2>
+            </div>
+            <p className="text-xs text-slate-400 mb-5">
+              Internal staff alerts — not shown to students. Leave blank to disable.
+            </p>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Grading Queue Alert Email</label>
+              <input type="email" value={gradingQueueEmail} onChange={(e) => setGradingQueueEmail(e.target.value)}
+                placeholder="exams-team@paii.ca" className="input-base" />
+              <p className="text-xs text-slate-400 mt-1.5">
+                Sent whenever a structured exam needs manual grading, so staff don&apos;t have to poll the Grading Queue page.
+              </p>
             </div>
           </div>
 

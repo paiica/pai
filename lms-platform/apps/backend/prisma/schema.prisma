@@ -192,6 +192,7 @@ enum ExamAttemptStatus {
   passed
   failed
   abandoned
+  pending_grading
 
   @@schema("lms")
 }
@@ -1966,6 +1967,14 @@ model ExamAttempt {
   overridden_by   String?
   overridden_at   DateTime?
   override_reason String?   @db.Text
+
+  // First-time manual-grading finalization (structured exams with ≥1
+  // essay/open-ended/code/html question land in status pending_grading
+  // until a staff member scores those answers). Distinct from
+  // overridden_by/overridden_at/override_reason above, which are reserved
+  // for correcting an already-finalized passed/failed attempt.
+  graded_by String?
+  graded_at DateTime?
 
   created_at DateTime @default(now())
 
