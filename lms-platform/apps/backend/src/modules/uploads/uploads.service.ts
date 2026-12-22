@@ -6,6 +6,26 @@ import { PresignDto } from "./dto/presign.dto";
 import { ConfirmUploadDto } from "./dto/confirm-upload.dto";
 import { v4 as uuidv4 } from "uuid";
 
+// A declared mime_type on a multipart upload is just a client-supplied
+// string — nothing stops a request from calling an .html/.svg file
+// "image/png". This sniffs the actual file signature (magic bytes) instead
+// and only trusts that. `file-type` can't derive a signature for plain-text
+// files (there isn't one), so text/plain is allowed through as declared —
+// every binary format in DOCUMENT_MIME_TYPES/IMAGE_MIME_TYPES has a real
+// signature `file-type` can check.
+export async function verifySniffedMimeType(buffer: Buffer, allowed: string[], declaredMimeType: string): Promise<string> {
+  const { fileTypeFromBuffer } = await import("file-type");
+  const detected = await fileTypeFromBuffer(buffer);
+  if (!detected) {
+    if (declaredMimeType === "text/plain" && allowed.includes("text/plain")) return "text/plain";
+    throw new BadRequestException("Could not verify this file's actual type");
+  }
+  if (!allowed.includes(detected.mime)) {
+    throw new BadRequestException(`This file's actual content (${detected.mime}) doesn't match an allowed type`);
+  }
+  return detected.mime;
+}
+
 type S3Config = {
   bucket: string;
   region: string;

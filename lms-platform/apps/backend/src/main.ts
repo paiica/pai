@@ -45,6 +45,14 @@ async function bootstrap() {
     logger: ["error", "warn", "log", "debug"],
   });
 
+  // Render (and most single-hop PaaS reverse proxies) sits in front of this
+  // app, so without this Express's req.ip either collapses every client
+  // into the proxy's own IP or trusts a spoofable X-Forwarded-For header —
+  // either way, the IP-keyed login/register/password-reset throttles below
+  // stop meaning anything. `1` trusts exactly the immediate proxy hop, not
+  // the whole forwarded-for chain.
+  app.set("trust proxy", 1);
+
   app.useStaticAssets(join(process.cwd(), "uploads"), { prefix: "/uploads" });
 
   // `verify` stashes the raw request body on `req.rawBody` — required by the

@@ -11,6 +11,10 @@ import { Roles } from "../../common/decorators/roles.decorator";
 import { InstitutionRoles } from "../../common/decorators/institution-roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
+import { Throttle } from "@nestjs/throttler";
+import { JoinViaSeatLinkDto } from "./dto/join-via-seat-link.dto";
+import { UpdateInstitutionSettingsDto } from "./dto/update-institution-settings.dto";
+import { allowMimeTypes, IMAGE_MIME_TYPES, DOCUMENT_MIME_TYPES } from "../uploads/uploads.controller";
 
 @ApiTags("Institutions")
 @ApiBearerAuth()
@@ -271,7 +275,7 @@ export class InstitutionsController {
   @UseGuards(InstitutionRoleGuard)
   @InstitutionRoles(InstitutionRole.owner, InstitutionRole.admin)
   @ApiOperation({ summary: "Institution admin: update branding/profile" })
-  updateSettings(@Param("institutionId") institutionId: string, @Body() dto: Partial<{ name: string; logo_url: string | null; description: string | null; website: string | null }>) {
+  updateSettings(@Param("institutionId") institutionId: string, @Body() dto: UpdateInstitutionSettingsDto) {
     return this.service.updateSettings(institutionId, dto);
   }
 
@@ -550,6 +554,8 @@ export class InstitutionsController {
   // ── Public storefront (marketing-site) ──────────────────────────────────────
 
   @Public()
+  // Anonymous form: a few submissions a minute per visitor is plenty.
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @Post("institutions/apply")
   @ApiOperation({ summary: "Public: submit an Academic Partnerships application — reviewed by PAII staff before anything goes live" })
   submitApplication(@Body() dto: {
@@ -566,6 +572,8 @@ export class InstitutionsController {
   }
 
   @Public()
+  // Anonymous upload into the storage bucket: limit it per visitor.
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post("institutions/apply/upload-document")
   @ApiOperation({ summary: "Public: upload a supporting document for an Academic Partnerships application, ahead of submitting it" })
   @UseInterceptors(FileInterceptor("file", {
@@ -579,6 +587,7 @@ export class InstitutionsController {
       _removeFile(_req: any, _file: any, cb: any) { cb(null); },
     } as any,
     limits: { fileSize: 15 * 1024 * 1024 },
+    fileFilter: allowMimeTypes([...IMAGE_MIME_TYPES, ...DOCUMENT_MIME_TYPES]),
   }))
   async uploadApplicationDocument(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException("No file received");
@@ -603,7 +612,7 @@ export class InstitutionsController {
   @Public()
   @Post("access-pass/join/:token")
   @ApiOperation({ summary: "Public: redeem an Access Pass seat — creates the student's account directly" })
-  joinViaSeatLink(@Param("token") token: string, @Body() dto: { email: string; password: string; first_name: string; last_name: string }) {
+  joinViaSeatLink(@Param("token") token: string, @Body() dto: JoinViaSeatLinkDto) {
     return this.service.joinViaSeatLink(token, dto);
   }
 

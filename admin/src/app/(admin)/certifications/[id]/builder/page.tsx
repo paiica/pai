@@ -1073,9 +1073,9 @@ function BlockCard({ block, index, total, onChange, onRemove, onMoveUp, onMoveDo
         <button onClick={() => setOpen((o) => !o)} className="text-xs font-semibold text-navy-800 flex-1 text-left">
           {meta?.label ?? block.type}
         </button>
-        <button onClick={onMoveUp} disabled={index === 0} className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronUp size={14} /></button>
-        <button onClick={onMoveDown} disabled={index === total - 1} className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronDown size={14} /></button>
-        <button onClick={onRemove} className="text-slate-400 hover:text-red-500 p-1"><Trash2 size={14} /></button>
+        <button onClick={onMoveUp} disabled={index === 0} aria-label="Move up" className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronUp size={14} /></button>
+        <button onClick={onMoveDown} disabled={index === total - 1} aria-label="Move down" className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronDown size={14} /></button>
+        <button onClick={onRemove} aria-label="Remove block" className="text-slate-400 hover:text-red-500 p-1"><Trash2 size={14} /></button>
       </div>
       {open && <div className="p-3">
         <BlockForm block={block} onChange={onChange} token={token} />
@@ -2194,7 +2194,7 @@ function AiModuleAssistantModal({
               <p className="text-xs text-slate-400">{proposed ? "Review before creating" : "From a prompt, or an uploaded document"}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+          <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
         </div>
 
         <div className="px-6 py-5 overflow-y-auto flex-1">

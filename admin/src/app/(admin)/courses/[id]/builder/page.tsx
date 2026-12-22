@@ -1566,9 +1566,9 @@ function BlockCard({ block, index, total, onChange, onRemove, onMoveUp, onMoveDo
         <button onClick={() => setOpen((o) => !o)} className="text-xs font-semibold text-navy-800 flex-1 text-left">
           {meta?.label ?? block.type}
         </button>
-        <button onClick={onMoveUp} disabled={index === 0} className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronUp size={14} /></button>
-        <button onClick={onMoveDown} disabled={index === total - 1} className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronDown size={14} /></button>
-        <button onClick={onRemove} className="text-slate-400 hover:text-red-500 p-1"><Trash2 size={14} /></button>
+        <button onClick={onMoveUp} disabled={index === 0} aria-label="Move up" className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronUp size={14} /></button>
+        <button onClick={onMoveDown} disabled={index === total - 1} aria-label="Move down" className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronDown size={14} /></button>
+        <button onClick={onRemove} aria-label="Remove block" className="text-slate-400 hover:text-red-500 p-1"><Trash2 size={14} /></button>
       </div>
       {open && <div className="p-3">
         <BlockForm block={block} onChange={onChange} token={token} />
@@ -3009,7 +3009,7 @@ function AiAssistantPanel({
   return (
     <>
       <div className="fixed inset-0 bg-black/20 z-30" onClick={anyBusy ? undefined : onClose} />
-      <div role="dialog" aria-modal="true" className="fixed right-0 top-0 h-full w-[400px] bg-white border-l border-slate-200 shadow-2xl z-40 flex flex-col">
+      <div role="dialog" aria-modal="true" className="fixed right-0 top-0 h-full w-full max-w-[400px] bg-white border-l border-slate-200 shadow-2xl z-40 flex flex-col">
 
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3.5 bg-gradient-to-r from-violet-600 to-indigo-600 flex-shrink-0">
@@ -3017,7 +3017,7 @@ function AiAssistantPanel({
             <Sparkles size={16} className="text-white" />
             <span className="text-white font-bold text-sm">AI Course Assistant</span>
           </div>
-          <button onClick={onClose} disabled={anyBusy} className="text-white/70 hover:text-white transition-colors disabled:opacity-40"><X size={16} /></button>
+          <button onClick={onClose} disabled={anyBusy} aria-label="Close" className="text-white/70 hover:text-white transition-colors disabled:opacity-40"><X size={16} /></button>
         </div>
 
         {/* Tabs */}

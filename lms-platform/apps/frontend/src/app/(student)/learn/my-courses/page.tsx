@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { useTranslations } from "next-intl";
-import { ArrowRight, BookOpen, Clock, GraduationCap, Layers } from "lucide-react";
+import { ArrowRight, BookOpen, Clock, GraduationCap, Layers, AlertCircle, RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -123,7 +123,7 @@ export default function MyCoursesListPage() {
     completed: t("tabCompleted"),
   };
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     token ? ["/prep-courses/my/all-courses", token] : null,
     ([url, t]) => fetcher(url, t)
   );
@@ -174,6 +174,15 @@ export default function MyCoursesListPage() {
         {isLoading ? (
           <div className="space-y-3">
             {[1, 2, 3].map((i) => <div key={i} className="h-[102px] rounded-2xl animate-pulse bg-slate-200" />)}
+          </div>
+        ) : error ? (
+          <div className="py-14 text-center border border-dashed border-slate-200 rounded-2xl bg-white">
+            <AlertCircle size={32} className="mx-auto mb-3 text-red-300" />
+            <p className="font-semibold text-slate-500 text-sm mb-1">{t("couldNotLoadCourses")}</p>
+            <p className="text-xs text-slate-400 mb-4">{t("couldNotLoadBody")}</p>
+            <button onClick={() => mutate()} className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-700 border border-slate-200 rounded-lg px-3 py-1.5 hover:border-slate-300 transition-colors">
+              <RefreshCw size={12} /> {t("retry")}
+            </button>
           </div>
         ) : shown.length === 0 ? (
           <div className="py-14 text-center border border-dashed border-slate-200 rounded-2xl bg-white">

@@ -226,9 +226,21 @@ function DownloadLesson({
 function QuizLesson({
   lesson, enrollmentId, token, progress, onComplete,
 }: { lesson: any; enrollmentId: string; token: string; progress: any; onComplete: () => void }) {
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  // In-progress answers survive a refresh/crash — previously held only in
+  // memory, so losing the tab mid-quiz silently wiped every answer picked
+  // so far with no way to recover them.
+  const autosaveKey = `quiz-autosave:${enrollmentId}:${lesson.id}`;
+  const [answers, setAnswers] = useState<Record<string, number>>(() => {
+    if (typeof window === "undefined") return {};
+    try { return JSON.parse(localStorage.getItem(autosaveKey) ?? "{}"); } catch { return {}; }
+  });
   const [result, setResult] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(autosaveKey, JSON.stringify(answers));
+  }, [answers, autosaveKey]);
 
   const maxAttempts = lesson.max_attempts ?? 3;
   const attemptsUsed = progress?.quiz_attempts ?? 0;
@@ -249,6 +261,7 @@ function QuizLesson({
       );
       const r = (res as any).data ?? res;
       setResult(r);
+      localStorage.removeItem(autosaveKey);
       if (r.passed) onComplete();
     } catch (e: any) {
       toast.error(e.message ?? "Failed to submit quiz");

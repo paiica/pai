@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Clock, Search, X, ArrowRight } from "lucide-react";
 
@@ -114,7 +115,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
               >
                 {course.thumbnail_url ? (
                   <div className="relative h-[140px] overflow-hidden flex-shrink-0">
-                    <img src={course.thumbnail_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+                    <Image src={course.thumbnail_url} alt="" fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
                   </div>
                 ) : modules > 0 && (
                   <div

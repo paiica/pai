@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
@@ -79,6 +79,12 @@ function ApplicationDrawer({
   const isActionable  = app.status !== "withdrawn";
   const docsRequested = app.documents_requested ?? false;
   const docs: any[]   = Array.isArray(app.documents) ? app.documents : [];
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onClose]);
 
   async function handleDocToggle() {
     setTogglingDocs(true);

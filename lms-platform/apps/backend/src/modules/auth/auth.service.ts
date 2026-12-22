@@ -22,6 +22,7 @@ import {
   UploadsService, PURPOSE_FOLDERS, isLocalDiskAllowed, storageNotConfiguredError,
 } from "../uploads/uploads.service";
 import { InstitutionsService } from "../institutions/institutions.service";
+import { ExamsService } from "../exams/exams.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
@@ -29,6 +30,12 @@ import { encryptSettingValue, decryptSettingValue } from "../../common/utils/set
 import { generateTotpSecretBase32, generateTotpUri, verifyTotpCode, generateBackupCodes } from "../../common/utils/totp";
 
 const BCRYPT_ROUNDS = 12;
+
+// Account-level lockout, independent of the IP-based login throttle —
+// credential stuffing spread across many IPs against one target account
+// was never actually stopped without this.
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
 
 const FREE_EMAIL_DOMAINS = new Set([
   "gmail.com", "googlemail.com",
@@ -55,6 +62,7 @@ export class AuthService {
     private notifications: NotificationsService,
     private uploads: UploadsService,
     private institutions: InstitutionsService,
+    private exams: ExamsService,
   ) {}
 
   async register(dto: RegisterDto, ipAddress?: string) {
@@ -234,9 +242,32 @@ export class AuthService {
       throw new UnauthorizedException("Please verify your email before logging in");
     }
 
+    if (user.locked_until && user.locked_until > new Date()) {
+      const minutesLeft = Math.ceil((user.locked_until.getTime() - Date.now()) / 60000);
+      throw new UnauthorizedException(`Too many failed login attempts. Try again in ${minutesLeft} minute${minutesLeft !== 1 ? "s" : ""}.`);
+    }
+
     const passwordValid = await bcrypt.compare(dto.password, user.password_hash);
     if (!passwordValid) {
+      const attempts = user.failed_login_attempts + 1;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          failed_login_attempts: attempts,
+          locked_until: attempts >= MAX_FAILED_LOGIN_ATTEMPTS ? new Date(Date.now() + LOCKOUT_DURATION_MS) : null,
+        },
+      });
       throw new UnauthorizedException("Invalid credentials");
+    }
+
+    // A correct password proves this wasn't an attacker guessing — clear any
+    // accumulated failures so a legitimate user who mistyped a few times
+    // isn't left locked out right after getting in.
+    if (user.failed_login_attempts > 0 || user.locked_until) {
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { failed_login_attempts: 0, locked_until: null },
+      });
     }
 
     // First login after an institution admin's invite (owner/professor
@@ -705,12 +736,34 @@ export class AuthService {
       return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: existing.id };
     }
 
-    // Create new attempt — use session's specific exam if set, else fall back to cert pool
-    const examId: string | null = session.exam_id ?? null;
+    // Create new attempt — if a published structured exam is attached to
+    // this session, build a sectioned attempt for it instead of sampling
+    // the flat certification-wide question bank. Falls back to the flat
+    // pool below if the referenced exam is missing/unpublished, so a
+    // misconfigured session doesn't lock students out entirely.
+    if (session.structured_exam_id) {
+      const structuredExam = await this.prisma.structuredExam.findFirst({
+        where: { id: session.structured_exam_id, status: "published" },
+        include: { sections: { include: { questions: { select: { id: true } } } } },
+      });
+      if (structuredExam) {
+        const attempt = await this.exams.createStructuredAttempt(
+          booking.user.id,
+          enrollment.id,
+          { paid_retakes: enrollment.paid_retakes, certification: { max_retakes_included: cert.max_retakes_included } },
+          structuredExam,
+          session.duration_minutes * 60,
+        );
+        const tokens = await this.generateTokenPair(booking.user.id, booking.user.email, booking.user.role);
+        return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: attempt.id };
+      }
+      this.logger.warn(
+        `ExamSession ${session.id} has structured_exam_id ${session.structured_exam_id} set but it's missing/unpublished — falling back to the flat question bank for this join.`,
+      );
+    }
+
     const bankQuestions = await this.prisma.examBank.findMany({
-      where: examId
-        ? ({ exam_id: examId, is_active: true } as any)
-        : { certification_id: cert.id, is_active: true },
+      where: { certification_id: cert.id, is_active: true },
       take: cert.exam_questions_count,
       orderBy: { created_at: "asc" },
     });
@@ -839,7 +892,7 @@ export class AuthService {
     if (!exam) throw new NotFoundException("Structured exam not found");
 
     const token = this.jwtService.sign(
-      { type: "admin_structured_exam_preview", exam_id: examId },
+      { type: "admin_structured_exam_preview", exam_id: examId, jti: uuidv4() },
       { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: "4h" as any },
     );
 
@@ -856,6 +909,8 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException("Preview link is invalid or has expired");
     }
+    if (!payload.jti) throw new UnauthorizedException("Invalid preview link");
+    await this.consumeTicketOnce(payload.jti, new Date((payload.exp ?? 0) * 1000));
 
     // Direct structured-exam preview (no session required)
     if (payload.type === "admin_structured_exam_preview") {
@@ -883,7 +938,9 @@ export class AuthService {
         description: s.description ?? null,
         time_limit_minutes: s.time_limit_minutes ?? null,
         questions: [...s.questions].sort(() => Math.random() - 0.5).map((q: any) => ({
-          id: q.id, type: q.type, question_text: q.question_text, points: q.points, options: q.options, metadata: q.metadata,
+          id: q.id, type: q.type, question_text: q.question_text, points: q.points,
+          options: q.options.map((o: any) => ({ id: o.id, text: o.text, sort_order: o.sort_order, match_text: o.match_text })),
+          metadata: q.metadata,
         })),
       }));
 
@@ -941,7 +998,7 @@ export class AuthService {
           type: q.type,
           question_text: q.question_text,
           points: q.points,
-          options: q.options,
+          options: q.options.map((o: any) => ({ id: o.id, text: o.text, sort_order: o.sort_order, match_text: o.match_text })),
           metadata: q.metadata,
         }));
       return {

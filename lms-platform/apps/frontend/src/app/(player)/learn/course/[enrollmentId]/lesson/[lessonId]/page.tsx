@@ -203,10 +203,22 @@ function ReadingLesson({
   );
 }
 
-function QuizLesson({ lesson }: { lesson: any }) {
+function QuizLesson({ lesson, enrollmentId, token, onComplete }: { lesson: any; enrollmentId?: string; token?: string; onComplete?: () => void }) {
   const questions: any[] = lesson.questions ?? [];
-  const [selected, setSelected] = useState<Record<number, number>>({});
-  const [submitted, setSubmitted] = useState(false);
+  // Survives a refresh/crash mid-quiz — previously held only in memory.
+  const autosaveKey = `quiz-autosave:${enrollmentId}:${lesson.id}`;
+  const [selected, setSelected] = useState<Record<number, number>>(() => {
+    if (typeof window === "undefined") return {};
+    try { return JSON.parse(localStorage.getItem(autosaveKey) ?? "{}"); } catch { return {}; }
+  });
+  const [result, setResult] = useState<any>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submitted = !!result;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(autosaveKey, JSON.stringify(selected));
+  }, [selected, autosaveKey]);
 
   if (!questions.length) {
     return (
@@ -216,17 +228,35 @@ function QuizLesson({ lesson }: { lesson: any }) {
     );
   }
 
-  const score = submitted
-    ? questions.reduce((acc, q, i) => acc + (selected[i] === q.correct_index ? (q.points ?? 1) : 0), 0)
-    : 0;
-  const total = questions.reduce((acc, q) => acc + (q.points ?? 1), 0);
-  const passing = lesson.passing_score ?? 70;
-  const pct = total > 0 ? Math.round((score / total) * 100) : 0;
-  const passed = pct >= passing;
+  const passing = result?.passing_score ?? lesson.passing_score ?? 70;
+  const pct = result?.score ?? 0;
+  const passed = !!result?.passed;
+  const correctAnswers: Record<string, number> = result?.correct_answers ?? {};
 
   function reset() {
     setSelected({});
-    setSubmitted(false);
+    setResult(null);
+  }
+
+  async function submitQuiz() {
+    if (!enrollmentId || !token || submitting) return;
+    setSubmitting(true);
+    try {
+      const answers = Object.fromEntries(questions.map((q, qi) => [q.id, selected[qi]]));
+      const res = await api.post<any>(
+        `/prep-courses/learn/${enrollmentId}/lesson/${lesson.id}/quiz-submit`,
+        { answers },
+        token,
+      );
+      const data = res?.data ?? res;
+      setResult(data);
+      localStorage.removeItem(autosaveKey);
+      if (data.passed) onComplete?.();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Failed to submit the quiz");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -245,7 +275,7 @@ function QuizLesson({ lesson }: { lesson: any }) {
                 {passed ? "Quiz Passed!" : "Quiz Failed"}
               </p>
               <p className="text-xs text-slate-500 mt-0.5">
-                {score}/{total} points · {pct}% · passing score {passing}%
+                {result.earned_points}/{result.total_points} points · {pct}% · passing score {passing}%
               </p>
             </div>
           </div>
@@ -258,7 +288,7 @@ function QuizLesson({ lesson }: { lesson: any }) {
       {questions.map((q, qi) => {
         const options: string[] = Array.isArray(q.options) ? q.options : JSON.parse(q.options ?? "[]");
         const answered = selected[qi] !== undefined;
-        const isCorrect = answered && selected[qi] === q.correct_index;
+        const isCorrect = answered && selected[qi] === correctAnswers[q.id];
 
         return (
           <div key={q.id} className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
@@ -277,7 +307,7 @@ function QuizLesson({ lesson }: { lesson: any }) {
             <div className="space-y-2 pl-9">
               {options.map((opt, oi) => {
                 const isSelected = selected[qi] === oi;
-                const isRight = oi === q.correct_index;
+                const isRight = submitted && oi === correctAnswers[q.id];
                 let optStyle = "border-slate-200 text-slate-700 hover:border-navy-400 hover:bg-slate-50";
                 if (submitted) {
                   if (isRight) optStyle = "border-emerald-400 bg-emerald-50 text-emerald-800";
@@ -323,11 +353,11 @@ function QuizLesson({ lesson }: { lesson: any }) {
 
       {!submitted && (
         <button
-          disabled={Object.keys(selected).length < questions.length}
-          onClick={() => setSubmitted(true)}
+          disabled={Object.keys(selected).length < questions.length || submitting}
+          onClick={submitQuiz}
           className="w-full py-3.5 bg-navy-900 hover:bg-navy-700 disabled:opacity-40 text-white font-bold text-sm rounded-2xl transition-all"
         >
-          Submit Quiz ({Object.keys(selected).length}/{questions.length} answered)
+          {submitting ? "Submitting…" : `Submit Quiz (${Object.keys(selected).length}/${questions.length} answered)`}
         </button>
       )}
     </div>
@@ -767,7 +797,9 @@ export default function CoursePrepLessonPage() {
         {lesson.type === "assignment" && (
           <AssignmentLesson lesson={lesson} enrollmentId={enrollmentId} token={token} onComplete={() => mutate()} />
         )}
-        {lesson.type === "quiz" && <QuizLesson lesson={lesson} />}
+        {lesson.type === "quiz" && (
+          <QuizLesson lesson={lesson} enrollmentId={enrollmentId} token={token} onComplete={() => mutate()} />
+        )}
         {!["video", "reading", "html", "download", "assignment", "quiz"].includes(lesson.type) && (
           lesson.content_body ? (
             isHTML(lesson.content_body)

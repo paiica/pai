@@ -127,6 +127,11 @@ export class EventCheckoutDto {
 export class RenewalCheckoutDto {
   @IsUUID()
   certificate_id: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(3)
+  currency?: string;
 }
 
 export class RetakeCheckoutDto {

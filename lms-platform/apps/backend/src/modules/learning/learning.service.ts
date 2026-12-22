@@ -43,6 +43,34 @@ export class LearningService {
     return enrollment;
   }
 
+  // Same ownership check as getLessonContent/chatWithAiProfessor — a valid
+  // enrollment alone isn't enough, since a student always has SOME active
+  // enrollment; without also confirming the lesson's module belongs to that
+  // enrollment's certification (or one of its free required courses), any
+  // enrollment ID could be paired with any lesson ID to record progress on
+  // content never purchased.
+  private async assertLessonBelongsToCertification(lessonId: string, certificationId: string) {
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { module: { select: { certification_id: true, course_id: true } } },
+    });
+    if (!lesson) throw new NotFoundException("Lesson not found");
+
+    const belongsToCert = lesson.module.certification_id === certificationId;
+    let belongsToFreeLinkedCourse = false;
+    if (!belongsToCert && lesson.module.course_id) {
+      const rec = await this.prisma.courseCertRecommendation.findUnique({
+        where: {
+          course_id_certification_id: { course_id: lesson.module.course_id, certification_id: certificationId },
+        },
+      });
+      belongsToFreeLinkedCourse = !!rec && rec.is_required && rec.is_free;
+    }
+    if (!belongsToCert && !belongsToFreeLinkedCourse) {
+      throw new ForbiddenException("Lesson is not part of your enrollment");
+    }
+  }
+
   async getCourseOutline(enrollmentId: string, userId: string, currency?: string) {
     const enrollment = await this.prisma.enrollment.findFirst({
       where: { id: enrollmentId, user_id: userId },
@@ -422,7 +450,8 @@ export class LearningService {
   // ─── Progress ─────────────────────────────────────────────────────────
 
   async updateLessonProgress(enrollmentId: string, lessonId: string, userId: string, dto: UpdateProgressDto) {
-    await this.assertEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCertification(lessonId, enrollment.certification_id);
     return this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
       create: {
@@ -441,7 +470,8 @@ export class LearningService {
   }
 
   async completeLesson(enrollmentId: string, lessonId: string, userId: string, dto: CompleteLessonDto) {
-    await this.assertEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCertification(lessonId, enrollment.certification_id);
     await this.assertRequiredSublessonsViewed(lessonId, userId);
 
     const progress = await this.prisma.lessonProgress.upsert({
@@ -500,7 +530,8 @@ export class LearningService {
     userId: string,
     dto: { completed: boolean; score?: number; cmi_snapshot: any },
   ) {
-    await this.assertEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCertification(lessonId, enrollment.certification_id);
 
     const progress = await this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
@@ -612,7 +643,8 @@ export class LearningService {
   // ─── Quiz Submission ──────────────────────────────────────────────────
 
   async submitQuiz(enrollmentId: string, lessonId: string, userId: string, dto: SubmitQuizDto) {
-    await this.assertEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCertification(lessonId, enrollment.certification_id);
 
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: lessonId },

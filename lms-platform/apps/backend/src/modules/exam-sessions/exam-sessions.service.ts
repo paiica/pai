@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
+import { v4 as uuidv4 } from "uuid";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
@@ -24,6 +25,21 @@ export class ExamSessionsService {
 
   // ── Admin: CRUD ────────────────────────────────────────────────────────────
 
+  // Only a published structured exam may ever be attached to a real
+  // session — previously only the admin UI's dropdown filtered to
+  // published exams, nothing stopped a direct API call from attaching a
+  // draft/archived one. `null` is a valid "detach" value and skips this.
+  private async assertStructuredExamPublished(structuredExamId: string) {
+    const exam = await this.prisma.structuredExam.findUnique({
+      where: { id: structuredExamId },
+      select: { status: true },
+    });
+    if (!exam) throw new NotFoundException("Structured exam not found");
+    if (exam.status !== "published") {
+      throw new BadRequestException("Only a published structured exam can be attached to a session");
+    }
+  }
+
   async adminCreate(
     adminId: string,
     dto: {
@@ -38,6 +54,9 @@ export class ExamSessionsService {
       allow_late_cancellation?: boolean;
     },
   ) {
+    if (dto.structured_exam_id) {
+      await this.assertStructuredExamPublished(dto.structured_exam_id);
+    }
     return (this.prisma as any).examSession.create({
       data: {
         certification_id: dto.certification_id,
@@ -81,6 +100,9 @@ export class ExamSessionsService {
       allow_late_cancellation?: boolean;
     },
   ) {
+    if (dto.structured_exam_id) {
+      await this.assertStructuredExamPublished(dto.structured_exam_id);
+    }
     const before = await this.findSessionOrThrow(id);
     const data: any = { ...dto };
     if (dto.scheduled_at) data.scheduled_at = new Date(dto.scheduled_at);
@@ -333,6 +355,27 @@ export class ExamSessionsService {
       throw new BadRequestException(`Complete the following required course(s) before taking the exam: ${missingRequired.join(", ")}`);
     }
 
+    // Same structured-exam branch as AuthService.verifyExamLink — this route
+    // isn't currently called by any frontend button, but it's live, so it
+    // must not silently hand a structured-exam session the flat question
+    // bank instead.
+    if (session.structured_exam_id) {
+      const structuredExam = await this.prisma.structuredExam.findFirst({
+        where: { id: session.structured_exam_id, status: "published" },
+        include: { sections: { include: { questions: { select: { id: true } } } } },
+      });
+      if (structuredExam) {
+        const attempt = await this.examsService.createStructuredAttempt(
+          userId,
+          enrollment.id,
+          { paid_retakes: enrollment.paid_retakes, certification: { max_retakes_included: cert.max_retakes_included } },
+          structuredExam,
+          session.duration_minutes * 60,
+        );
+        return { attemptId: attempt.id };
+      }
+    }
+
     const bankQuestions = await this.prisma.examBank.findMany({
       where: { certification_id: cert.id, is_active: true },
       take: cert.exam_questions_count,
@@ -401,10 +444,21 @@ export class ExamSessionsService {
   }
 
   async adminPreviewLink(sessionId: string, adminId: string) {
-    await this.findSessionOrThrow(sessionId);
+    const session = await this.findSessionOrThrow(sessionId);
+
+    // Capped to the session's own window (plus a small buffer for staff to
+    // actually click through it) rather than a flat 4 hours regardless of
+    // when the real session starts/ends — a link generated for pre-session
+    // QA shouldn't still carry the answer-free preview content long after
+    // that session is over. Floored at 15 minutes so a preview requested
+    // right at/after the session's scheduled time still works at all.
+    const bufferMs = 30 * 60 * 1000;
+    const untilSessionEndMs = new Date(session.scheduled_at).getTime() + session.duration_minutes * 60 * 1000 + bufferMs - Date.now();
+    const expiresInSeconds = Math.max(15 * 60, Math.min(4 * 60 * 60, Math.floor(untilSessionEndMs / 1000)));
+
     const token = this.jwtService.sign(
-      { sub: adminId, type: "admin_exam_preview", session_id: sessionId },
-      { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: "4h" as any },
+      { sub: adminId, type: "admin_exam_preview", session_id: sessionId, jti: uuidv4() },
+      { secret: this.config.get<string>("jwt.accessSecret"), expiresIn: expiresInSeconds },
     );
     const paiiexamsUrl = this.config.get<string>("PAIIEXAMS_URL") || "https://exams.paii.ca";
     return { url: `${paiiexamsUrl}/preview?token=${token}` };

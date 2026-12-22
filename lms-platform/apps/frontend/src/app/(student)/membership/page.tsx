@@ -6,7 +6,7 @@ import useSWR from "swr";
 import toast from "react-hot-toast";
 import { loadStripe } from "@stripe/stripe-js";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
-import { Crown, CheckCircle2, Download, Star, Loader2, XCircle, Tag } from "lucide-react";
+import { Crown, CheckCircle2, Download, Star, Loader2, XCircle, Ticket, X } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,22 @@ function fmtDate(iso: string | null) {
   return new Date(iso).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
 }
 
+function billingStamp(freq: string) {
+  switch (freq) {
+    case "monthly": return "Monthly";
+    case "annual": return "Annual";
+    case "lifetime": return "Lifetime";
+    case "one_time": return "One-time";
+    default: return freq.replace("_", " ");
+  }
+}
+
+function billingSuffix(freq: string) {
+  return freq === "monthly" ? "/mo" : freq === "annual" ? "/yr" : "";
+}
+
+type PromoCheck = { status: "checking" | "valid" | "invalid"; discount_amount?: number; message?: string };
+
 export default function MembershipPage() {
   const { accessToken } = useAuthStore();
   const searchParams = useSearchParams();
@@ -41,6 +57,39 @@ export default function MembershipPage() {
   const [downloading, setDownloading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [promoCode, setPromoCode] = useState("");
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [promoResults, setPromoResults] = useState<Record<string, PromoCheck>>({});
+
+  // Live, per-plan preview — checks the code against every visible plan's
+  // own price/id as it's typed, instead of only finding out it's invalid (or
+  // which plan it actually discounts) after a full checkout attempt fails.
+  useEffect(() => {
+    const code = promoCode.trim();
+    if (!code || !plans?.length) { setPromoResults({}); return; }
+    const handle = setTimeout(async () => {
+      setPromoResults(Object.fromEntries(plans.map((p: any) => [p.id, { status: "checking" } as PromoCheck])));
+      const settled = await Promise.allSettled(
+        plans.map((plan: any) => {
+          const subtotal = Number(plan.promotional_price ?? plan.price);
+          return api
+            .get<any>(`/promo-codes/validate/${encodeURIComponent(code)}?subtotal=${subtotal}&membershipPlanId=${plan.id}`)
+            .then((r: any) => ({ planId: plan.id as string, result: (r.data ?? r) }));
+        }),
+      );
+      setPromoResults((prev) => {
+        const next = { ...prev };
+        for (const s of settled) {
+          if (s.status !== "fulfilled") continue;
+          const { planId, result } = s.value;
+          next[planId] = result.valid
+            ? { status: "valid", discount_amount: result.discount_amount, message: result.message }
+            : { status: "invalid", message: result.message };
+        }
+        return next;
+      });
+    }, 450);
+    return () => clearTimeout(handle);
+  }, [promoCode, plans]);
 
   async function becomeMember(planId: string) {
     setPurchasing(planId);
@@ -108,7 +157,7 @@ export default function MembershipPage() {
 
   if (checkout) {
     return (
-      <div className="min-h-screen bg-[#f7f8fa] px-6 py-10">
+      <div className="min-h-screen bg-sand-50 px-6 py-10">
         <div className="max-w-xl mx-auto">
           <div className="flex items-center gap-2 text-navy-900 font-display font-bold mb-4">
             <Crown size={16} /> Complete Your Membership Purchase
@@ -121,12 +170,12 @@ export default function MembershipPage() {
     );
   }
 
-  if (loadingMine) return <div className="min-h-screen bg-[#f7f8fa] flex items-center justify-center"><Loader2 size={24} className="animate-spin text-slate-300" /></div>;
+  if (loadingMine) return <div className="min-h-screen bg-sand-50 flex items-center justify-center"><Loader2 size={24} className="animate-spin text-slate-300" /></div>;
 
   const hasActiveMembership = myMembership && myMembership.is_effectively_active;
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa] px-6 py-10">
+    <div className="min-h-screen bg-sand-50 px-6 py-10">
       <div className="max-w-4xl mx-auto">
         {hasActiveMembership ? (
           <>
@@ -170,64 +219,141 @@ export default function MembershipPage() {
           </>
         ) : (
           <>
-            <h1 className="font-display font-black text-navy-900 text-2xl mb-1">Take Your AI Journey Further</h1>
-            <p className="text-slate-500 text-sm mb-8 max-w-2xl">Become a PAII Member and unlock exclusive learning opportunities, professional benefits, special discounts, and access to a growing community of artificial intelligence professionals.</p>
+            <div className="mb-10 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-teal-700 bg-teal-50 border border-teal-100 rounded-full px-3 py-1 mb-4">
+                <Crown size={12} className="text-amber-400" /> PAII Membership
+              </div>
+              <h1 className="font-display font-black text-ink-900 text-4xl sm:text-5xl leading-[1.05] mb-3">
+                Take your AI career <span className="italic text-teal-700">further</span>.
+              </h1>
+              <p className="text-ink-500 text-[15px] leading-relaxed">
+                Member-only resources, course and certification discounts, and a direct line to the AI professional community.
+              </p>
+            </div>
 
             {plans && plans.length > 0 && (
-              <div className="flex items-center gap-2 mb-6 max-w-xs">
-                <Tag size={13} className="text-slate-400 flex-shrink-0" />
-                <input
-                  value={promoCode}
-                  onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
-                  placeholder="Promo code (optional)"
-                  className="input-base !py-2 !text-sm"
-                />
+              <div className="mb-8">
+                {!promoOpen ? (
+                  <button
+                    onClick={() => setPromoOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-500 hover:text-teal-700 transition-colors"
+                  >
+                    <Ticket size={14} /> Have a promo code?
+                  </button>
+                ) : (
+                  <div className="inline-flex items-stretch rounded-full border-2 border-ink-200 bg-white overflow-hidden focus-within:border-teal-400 focus-within:ring-4 focus-within:ring-teal-50 transition-all">
+                    <Ticket size={14} className="self-center ml-4 text-ink-400 shrink-0" />
+                    <input
+                      autoFocus
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      placeholder="PROMO CODE"
+                      className="min-w-0 w-44 px-3 py-2.5 text-sm font-mono tracking-wide uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case placeholder:text-ink-300 focus:outline-none"
+                    />
+                    <button
+                      onClick={() => { setPromoOpen(false); setPromoCode(""); setPromoResults({}); }}
+                      aria-label="Clear promo code"
+                      className="px-4 text-ink-300 hover:text-ink-500 transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
             {!plans || plans.length === 0 ? (
               <div className="card p-12 text-center text-slate-400">No membership plans are available right now — check back soon.</div>
             ) : (
-              <div className={cn("grid gap-5", plans.length > 1 ? "sm:grid-cols-2 lg:grid-cols-3" : "max-w-sm")}>
-                {plans.map((plan: any) => (
-                  <div key={plan.id} className={cn("card p-6 relative", plan.is_recommended && "ring-2 ring-teal-400")}>
-                    {plan.is_recommended && (
-                      <span className="absolute -top-2.5 left-5 bg-teal-500 text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Star size={10} className="fill-white" /> Recommended
-                      </span>
-                    )}
-                    <p className="font-display font-bold text-navy-900 text-lg">{plan.name}</p>
-                    {plan.description && <p className="text-xs text-slate-500 mt-1">{plan.description}</p>}
-                    <p className="text-3xl font-black text-navy-900 mt-4">
-                      ${Number(plan.promotional_price ?? plan.price).toFixed(2)}
-                      <span className="text-xs font-normal text-slate-400"> / {plan.billing_frequency.replace("_", " ")}</span>
-                    </p>
-                    {plan.promotional_price && <p className="text-xs text-slate-400 line-through">${Number(plan.price).toFixed(2)}</p>}
+              <div className={cn("grid gap-6", plans.length > 1 ? "sm:grid-cols-2 lg:grid-cols-3" : "max-w-sm")}>
+                {plans.map((plan: any) => {
+                  const basePrice = Number(plan.promotional_price ?? plan.price);
+                  const promo = promoResults[plan.id];
+                  const discountedPrice = promo?.status === "valid" ? Math.max(0, basePrice - (promo.discount_amount ?? 0)) : null;
+                  return (
+                    <div
+                      key={plan.id}
+                      className={cn(
+                        "rounded-2xl",
+                        plan.is_recommended ? "p-[1.5px] bg-gradient-to-br from-teal-400 via-teal-500 to-navy-700" : "p-[1.5px] bg-ink-100",
+                      )}
+                    >
+                      <div className="rounded-[15px] bg-white overflow-hidden h-full flex flex-col">
+                        <div className="p-6 pb-5">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-display font-bold text-ink-900 text-xl">{plan.name}</p>
+                            <span className="shrink-0 text-[10px] font-bold uppercase tracking-widest text-teal-700 bg-teal-50 border border-teal-100 rounded-full px-2.5 py-1 flex items-center gap-1">
+                              {plan.is_recommended && <Star size={9} className="fill-teal-700" />}
+                              {billingStamp(plan.billing_frequency)}
+                            </span>
+                          </div>
+                          {plan.description && <p className="text-sm text-ink-500 mt-2">{plan.description}</p>}
 
-                    <div className="space-y-1.5 my-5">
-                      {plan.benefits?.map((pb: any) => (
-                        <div key={pb.id} className="flex items-start gap-1.5 text-xs text-slate-600">
-                          <CheckCircle2 size={12} className="text-teal-500 flex-shrink-0 mt-0.5" /> {pb.benefit.title}
+                          <div className="mt-6">
+                            {discountedPrice !== null ? (
+                              <>
+                                <p className="font-mono tabular-nums text-sm text-ink-400 line-through">${basePrice.toFixed(2)}</p>
+                                <p className="font-mono tabular-nums text-4xl font-black text-teal-700 leading-none mt-0.5">
+                                  ${discountedPrice.toFixed(2)}
+                                  <span className="text-xs font-sans font-normal text-ink-400 ml-1 tracking-normal align-top">{billingSuffix(plan.billing_frequency)}</span>
+                                </p>
+                                <p className="text-xs font-semibold text-teal-600 mt-1.5">{promo?.message}</p>
+                              </>
+                            ) : (
+                              <>
+                                <p className="font-mono tabular-nums text-4xl font-black text-ink-900 leading-none">
+                                  ${basePrice.toFixed(2)}
+                                  <span className="text-xs font-sans font-normal text-ink-400 ml-1 tracking-normal align-top">{billingSuffix(plan.billing_frequency)}</span>
+                                </p>
+                                {plan.promotional_price && <p className="font-mono tabular-nums text-xs text-ink-400 line-through mt-1">${Number(plan.price).toFixed(2)}</p>}
+                                {promo?.status === "checking" && (
+                                  <p className="text-xs text-ink-400 mt-1.5 flex items-center gap-1"><Loader2 size={11} className="animate-spin" /> Checking code…</p>
+                                )}
+                                {promo?.status === "invalid" && <p className="text-xs text-rose-500 mt-1.5">{promo.message}</p>}
+                              </>
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5 mt-6">
+                            {plan.benefits?.map((pb: any) => (
+                              <div key={pb.id} className="flex items-start gap-1.5 text-xs text-ink-600">
+                                <CheckCircle2 size={12} className="text-teal-500 flex-shrink-0 mt-0.5" /> {pb.benefit.title}
+                              </div>
+                            ))}
+                            {plan.free_courses?.length > 0 && (
+                              <div className="flex items-start gap-1.5 text-xs text-ink-600">
+                                <CheckCircle2 size={12} className="text-teal-500 flex-shrink-0 mt-0.5" /> {plan.free_courses.length} free course(s)
+                              </div>
+                            )}
+                            {plan.discount_rules?.length > 0 && (
+                              <div className="flex items-start gap-1.5 text-xs text-ink-600">
+                                <CheckCircle2 size={12} className="text-teal-500 flex-shrink-0 mt-0.5" /> Course & certification discounts
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      ))}
-                      {plan.free_courses?.length > 0 && (
-                        <div className="flex items-start gap-1.5 text-xs text-slate-600">
-                          <CheckCircle2 size={12} className="text-teal-500 flex-shrink-0 mt-0.5" /> {plan.free_courses.length} free course(s)
+
+                        {/* Ticket-stub perforation separating the benefits manifest from price/CTA */}
+                        <div className="relative mt-auto mx-6">
+                          <div className="border-t border-dashed border-ink-200" />
+                          <span className="absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-sand-50" />
+                          <span className="absolute right-0 top-1/2 translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-sand-50" />
                         </div>
-                      )}
-                      {plan.discount_rules?.length > 0 && (
-                        <div className="flex items-start gap-1.5 text-xs text-slate-600">
-                          <CheckCircle2 size={12} className="text-teal-500 flex-shrink-0 mt-0.5" /> Course & certification discounts
+
+                        <div className="p-6 pt-5">
+                          <button
+                            onClick={() => becomeMember(plan.id)}
+                            disabled={purchasing === plan.id}
+                            className={cn("w-full justify-center !py-2.5", plan.is_recommended ? "btn-gold" : "btn-primary")}
+                          >
+                            {purchasing === plan.id ? <Loader2 size={14} className="animate-spin" /> : "Become a Member"}
+                          </button>
+                          {plan.terms_and_conditions && <p className="text-[10px] text-ink-400 mt-2">{plan.terms_and_conditions}</p>}
                         </div>
-                      )}
+                      </div>
                     </div>
-
-                    <button onClick={() => becomeMember(plan.id)} disabled={purchasing === plan.id} className="btn-primary w-full justify-center !py-2.5">
-                      {purchasing === plan.id ? <Loader2 size={14} className="animate-spin" /> : "Become a Member"}
-                    </button>
-                    {plan.terms_and_conditions && <p className="text-[10px] text-slate-400 mt-2">{plan.terms_and_conditions}</p>}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>

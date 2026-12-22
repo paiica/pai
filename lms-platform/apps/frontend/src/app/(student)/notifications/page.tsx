@@ -3,6 +3,7 @@
 import useSWR from "swr";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import toast from "react-hot-toast";
 import { Bell, CheckCircle2, XCircle, Mail, Award, ClipboardList } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -49,7 +50,7 @@ export default function NotificationsPage() {
       await api.patch(`/notifications/${id}/read`, {}, accessToken!);
       mutate();
     } catch {
-      // best-effort
+      toast.error(t("failedToMarkRead"));
     }
   }
 
@@ -64,7 +65,7 @@ export default function NotificationsPage() {
       await api.patch("/notifications/read-all", {}, accessToken!);
       mutate();
     } catch {
-      // best-effort
+      toast.error(t("failedToMarkAllRead"));
     }
   }
 
@@ -74,7 +75,7 @@ export default function NotificationsPage() {
       await api.delete("/notifications", accessToken!);
       mutate();
     } catch {
-      // best-effort
+      toast.error(t("failedToClearAll"));
     }
   }
 

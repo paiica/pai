@@ -18,6 +18,7 @@ export class MailService {
   private readonly envFrom: string;
   private readonly frontendUrl: string;
   private readonly professorUrl: string;
+  private readonly examAdminUrl: string;
   private readonly supportEmail: string;
 
   constructor(private config: ConfigService, private settings: SiteSettingsService) {
@@ -31,6 +32,7 @@ export class MailService {
     }
     this.frontendUrl = config.get<string>("FRONTEND_URL", "http://localhost:3001");
     this.professorUrl = config.get<string>("PROFESSOR_URL", "https://professors.paii.ca");
+    this.examAdminUrl = config.get<string>("EXAM_ADMIN_URL", "https://exam-admin.paii.ca");
     this.supportEmail = config.get<string>("SUPPORT_EMAIL", "support@paii.ca");
   }
 
@@ -348,6 +350,50 @@ export class MailService {
           score: `${opts.score}%`, attemptsLeft: `${opts.attemptsLeft}`,
         })
       : await this.wrapper(this.examFailedBody(opts));
+    return this.send({ to: opts.to, subject: resolvedSubject, html });
+  }
+
+  async sendExamPendingGrading(opts: {
+    to: string; firstName: string; certTitle: string;
+  }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_pending_grading");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const resolvedSubject = (subject ?? "Exam submitted — {certTitle}").replace("{certTitle}", opts.certTitle);
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: opts.firstName, certTitle: opts.certTitle })
+      : await this.wrapper(this.examPendingGradingBody(opts));
+    return this.send({ to: opts.to, subject: resolvedSubject, html });
+  }
+
+  async sendExamGraded(opts: {
+    to: string; firstName: string; certTitle: string; score: number; passed: boolean; attemptsLeft: number;
+  }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_graded");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const resolvedSubject = (subject ?? "Your {certTitle} exam has been graded").replace("{certTitle}", opts.certTitle);
+    const html = customHtml
+      ? this.applyVars(customHtml, {
+          firstName: opts.firstName, certTitle: opts.certTitle,
+          score: `${opts.score}%`, attemptsLeft: `${opts.attemptsLeft}`,
+        })
+      : await this.wrapper(this.examGradedBody(opts));
+    return this.send({ to: opts.to, subject: resolvedSubject, html });
+  }
+
+  // Internal/operational alert, not a student-facing email — sent to a
+  // staff-configured address (site_settings key
+  // `exam_grading_queue_notification_email`) whenever a structured exam
+  // attempt lands in the manual-grading queue, so staff don't have to poll
+  // the Grading Queue page to notice new work.
+  async sendGradingQueueAlert(opts: {
+    to: string; studentName: string; certTitle: string; attemptId: string;
+  }) {
+    const { subject, enabled, html: customHtml } = await this.tpl("exam_grading_queue_alert");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const resolvedSubject = (subject ?? "New exam awaiting grading — {certTitle}").replace("{certTitle}", opts.certTitle);
+    const html = customHtml
+      ? this.applyVars(customHtml, { studentName: opts.studentName, certTitle: opts.certTitle })
+      : await this.wrapper(this.gradingQueueAlertBody(opts));
     return this.send({ to: opts.to, subject: resolvedSubject, html });
   }
 
@@ -1029,8 +1075,13 @@ export class MailService {
   async sendMembershipPaymentConfirmation(opts: { to: string; firstName: string; planName: string; amount: number; currency: string }) {
     const { subject, enabled, html: customHtml } = await this.tpl("membership_payment_confirmation");
     if (!enabled) return { sent: false, reason: "This template is disabled" };
+    // Bakes the currency into {{amount}} itself (same convention every other
+    // amount-bearing template uses) rather than leaving a bare number that
+    // only reads correctly if the template separately also includes
+    // {{currency}} right next to it.
+    const formattedAmount = new Intl.NumberFormat("en-US", { style: "currency", currency: opts.currency.toUpperCase() }).format(opts.amount);
     const html = customHtml
-      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, amount: String(opts.amount), currency: opts.currency })
+      ? this.applyVars(customHtml, { firstName: opts.firstName, planName: opts.planName, amount: formattedAmount, currency: opts.currency })
       : await this.wrapper(this.genericNotificationBody({
           firstName: opts.firstName, heading: "Payment confirmed", tone: "success",
           message: `we've received your payment for your <strong>${opts.planName}</strong> membership.`,
@@ -1146,6 +1197,12 @@ export class MailService {
         return this.sendExamPassed({ to, firstName: "John", certTitle: sampleCert.certTitle, score: 85 });
       case "exam_failed":
         return this.sendExamFailed({ to, firstName: "John", certTitle: sampleCert.certTitle, score: 58, attemptsLeft: 1 });
+      case "exam_pending_grading":
+        return this.sendExamPendingGrading({ to, firstName: "John", certTitle: sampleCert.certTitle });
+      case "exam_graded":
+        return this.sendExamGraded({ to, firstName: "John", certTitle: sampleCert.certTitle, score: 85, passed: true, attemptsLeft: 1 });
+      case "exam_grading_queue_alert":
+        return this.sendGradingQueueAlert({ to, studentName: "John Doe", certTitle: sampleCert.certTitle, attemptId: "sample-attempt-id" });
       case "payment_failed":
         return this.sendPaymentFailed({ to, firstName: "John", itemName: sampleCert.certTitle });
       case "refund":
@@ -1311,6 +1368,24 @@ export class MailService {
         defaultSubject: "Exam result — {certTitle}",
         variables: ["{{firstName}}", "{{certTitle}}", "{{score}}", "{{attemptsLeft}}"],
         defaultBody: this.examFailedBody({ firstName: "John", certTitle: sampleCert.certTitle, score: 58, attemptsLeft: 1 }),
+      },
+      {
+        key: "exam_pending_grading", name: "Exam Pending Grading",
+        defaultSubject: "Exam submitted — {certTitle}",
+        variables: ["{{firstName}}", "{{certTitle}}"],
+        defaultBody: this.examPendingGradingBody({ firstName: "John", certTitle: sampleCert.certTitle }),
+      },
+      {
+        key: "exam_graded", name: "Exam Graded (After Manual Review)",
+        defaultSubject: "Your {certTitle} exam has been graded",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{score}}", "{{attemptsLeft}}"],
+        defaultBody: this.examGradedBody({ firstName: "John", certTitle: sampleCert.certTitle, score: 85, passed: true, attemptsLeft: 1 }),
+      },
+      {
+        key: "exam_grading_queue_alert", name: "Grading Queue Alert (Staff)",
+        defaultSubject: "New exam awaiting grading — {certTitle}",
+        variables: ["{{studentName}}", "{{certTitle}}"],
+        defaultBody: this.gradingQueueAlertBody({ studentName: "John Doe", certTitle: sampleCert.certTitle, attemptId: "sample-attempt-id" }),
       },
       {
         key: "payment_failed", name: "Payment Failed",
@@ -1915,6 +1990,43 @@ export class MailService {
       <p style="margin:0 0 16px;font-size:13px;color:#64748b;line-height:1.6">${attemptsMsg}</p>
       <div style="text-align:center;margin:24px 0">
         <a href="${this.frontendUrl}/learn" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Go to My Portal →</a>
+      </div>
+    `;
+  }
+
+  private examPendingGradingBody(opts: { firstName: string; certTitle: string }): string {
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Exam Received, ${opts.firstName}</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">We've received your <strong>${opts.certTitle}</strong> exam submission.</p>
+      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:24px;margin:0 0 24px">
+        <p style="margin:0;font-size:13px;color:#92400e;line-height:1.6">Some of your answers (essay, open-ended, or interactive questions) need to be reviewed by a staff member before your final result is ready. You'll receive another email with your score as soon as grading is complete.</p>
+      </div>
+    `;
+  }
+
+  private examGradedBody(opts: { firstName: string; certTitle: string; score: number; passed: boolean; attemptsLeft: number }): string {
+    const attemptsMsg = !opts.passed && opts.attemptsLeft > 0
+      ? `You have <strong>${opts.attemptsLeft}</strong> retake attempt${opts.attemptsLeft !== 1 ? "s" : ""} remaining. You can book a new exam session from your portal.`
+      : !opts.passed
+        ? "You have no retake attempts remaining. Please contact <a href=\"mailto:support@paii.ca\" style=\"color:#3b82f6\">support@paii.ca</a> if you believe this is an error."
+        : "Your certificate will be reviewed and issued by the PAII team. You'll receive a separate email once it's ready.";
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">${opts.passed ? "You Passed" : "Exam Result"}, ${opts.firstName}${opts.passed ? "!" : ""}</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6">A staff member has finished reviewing your <strong>${opts.certTitle}</strong> exam${opts.passed ? " — congratulations!" : "."}</p>
+      <div style="background:${opts.passed ? "#f0fdf4" : "#fff7ed"};border:1px solid ${opts.passed ? "#bbf7d0" : "#fed7aa"};border-radius:12px;padding:24px;margin:0 0 24px;text-align:center">
+        <p style="margin:0 0 4px;font-size:48px;font-weight:900;color:${opts.passed ? "#15803d" : "#c2410c"}">${opts.score}%</p>
+        <p style="margin:0;font-size:14px;color:${opts.passed ? "#16a34a" : "#ea580c"};font-weight:600;text-transform:uppercase;letter-spacing:1px">${opts.passed ? "Passing Score" : "Score — Did Not Pass"}</p>
+      </div>
+      <p style="margin:0;font-size:13px;color:#64748b;line-height:1.6">${attemptsMsg}</p>
+    `;
+  }
+
+  private gradingQueueAlertBody(opts: { studentName: string; certTitle: string; attemptId: string }): string {
+    return `
+      <p style="margin:0 0 8px;font-size:22px;font-weight:900;color:#0f172a">New Exam Awaiting Grading</p>
+      <p style="margin:0 0 24px;font-size:15px;color:#64748b;line-height:1.6"><strong>${opts.studentName}</strong> submitted a <strong>${opts.certTitle}</strong> exam that includes answers needing manual review.</p>
+      <div style="text-align:center;margin:24px 0">
+        <a href="${this.examAdminUrl}/grading/${opts.attemptId}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Review & Grade →</a>
       </div>
     `;
   }

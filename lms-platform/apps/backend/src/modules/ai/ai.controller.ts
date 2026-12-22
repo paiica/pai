@@ -27,6 +27,8 @@ export class AiController {
 
   @Post("extract-document-text")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   @UseInterceptors(FileInterceptor("file", { storage: RAM_STORAGE, limits: { fileSize: 20 * 1024 * 1024 } }))
   async extractDocumentText(@UploadedFile() file: Express.Multer.File) {
     if (!file) throw new BadRequestException("No file received");
@@ -87,6 +89,8 @@ export class AiController {
 
   @Post("generate-exam-questions")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateExamQuestions(
     @Body() body: {
       topic: string;
@@ -104,6 +108,8 @@ export class AiController {
 
   @Post("generate-course-content")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateCourseContent(
     @Body() body: {
       lesson_title: string;
@@ -123,6 +129,8 @@ export class AiController {
 
   @Post("generate-module-structure")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateModuleStructure(
     @Body() body: {
       course_title?: string;
@@ -138,6 +146,8 @@ export class AiController {
 
   @Post("generate-course-structure")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateCourseStructure(
     @Body() body: {
       course_title: string;
@@ -151,18 +161,24 @@ export class AiController {
 
   @Post("generate-certification")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateCertification(@Body() body: { prompt: string }) {
     return this.aiService.generateCertification(body);
   }
 
   @Post("generate-program")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateProgram(@Body() body: { prompt: string }) {
     return this.aiService.generateProgram(body);
   }
 
   @Post("generate-lab-exercise")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateLabExercise(
     @Body() body: {
       topic: string;
@@ -179,6 +195,8 @@ export class AiController {
 
   @Post("improve-question")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   improveQuestion(
     @Body() body: {
       question: object;
@@ -191,6 +209,8 @@ export class AiController {
 
   @Post("generate-exam-structure")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateExamStructure(
     @Body() body: {
       exam_title: string;
@@ -209,6 +229,8 @@ export class AiController {
 
   @Post("generate-section")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.admin, Role.super_admin, Role.professor)
   generateSection(
     @Body() body: {
       topic: string;

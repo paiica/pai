@@ -80,6 +80,12 @@ export class AdminPrepCoursesController {
     return this.service.generateOverviewFromBuild(id);
   }
 
+  @Post(":id/duplicate")
+  @ApiOperation({ summary: "Duplicate a course — structure and content, no enrollments, always lands as a draft" })
+  duplicate(@Param("id", ParseUUIDPipe) id: string, @CurrentUser("id") actorId: string) {
+    return this.service.adminDuplicateCourse(id, actorId);
+  }
+
   @Post()
   @ApiOperation({ summary: "Create a new course" })
   create(@Body() dto: any) {

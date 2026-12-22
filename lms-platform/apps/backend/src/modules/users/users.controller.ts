@@ -23,6 +23,7 @@ import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 
 @ApiTags("Users")
 @ApiBearerAuth()
@@ -39,14 +40,19 @@ export class UsersController {
 
   @Patch("me/profile")
   @ApiOperation({ summary: "Update own profile" })
-  updateMyProfile(@CurrentUser("id") userId: string, @Body() dto: any) {
+  updateMyProfile(@CurrentUser("id") userId: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(userId, dto);
   }
 
   @Post("me/email-change")
   @ApiOperation({ summary: "Request email address change (sends verification email)" })
-  requestEmailChange(@CurrentUser("id") userId: string, @Body("new_email") newEmail: string, @Body("app") app?: string) {
-    return this.usersService.requestEmailChange(userId, newEmail, app);
+  requestEmailChange(
+    @CurrentUser("id") userId: string,
+    @Body("new_email") newEmail: string,
+    @Body("current_password") currentPassword: string,
+    @Body("app") app?: string,
+  ) {
+    return this.usersService.requestEmailChange(userId, newEmail, currentPassword, app);
   }
 
   @Get("email-change/verify")
@@ -169,7 +175,7 @@ export class UsersController {
   @Patch(":id/profile")
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Update a user's profile fields (admin)" })
-  adminUpdateProfile(@Param("id", ParseUUIDPipe) id: string, @Body() dto: any) {
+  adminUpdateProfile(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateProfile(id, dto);
   }
 

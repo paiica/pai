@@ -1,33 +1,20 @@
-"use client";
+﻿"use client";
 
 import { Suspense, useEffect, useRef, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import {
-  Shield, Camera, CameraOff, Mic, MicOff, Maximize, AlertTriangle,
+  Shield, CameraOff, Mic, MicOff, Maximize, AlertTriangle,
   ChevronLeft, ChevronRight, Clock, CheckCircle, Loader2,
-  XCircle, Flag, Eye,
+  Flag, Eye,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { cn, fmtTimer, Q_TYPE_LABELS, Q_TYPE_COLORS } from "@/lib/exam-ui/question-types";
+import type { Answer } from "@/lib/exam-ui/question-types";
+import { QuestionBody } from "@/lib/exam-ui/QuestionBody";
+import { useNoiseDetector } from "@/lib/exam-ui/useNoiseDetector";
+import { ViolationBanner } from "@/lib/exam-ui/ViolationBanner";
+import { useSectionTimer } from "@/lib/exam-ui/useSectionTimer";
 import { sanitizeHtml } from "@/lib/sanitize-html";
-
-const AUDIO_CHECK_INTERVAL_MS = 5_000;
-const NOISE_THRESHOLD = 0.15;
-
-function cn(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(" "); }
-function fmtTimer(s: number) {
-  const m = Math.floor(s / 60);
-  return `${m}:${String(s % 60).padStart(2, "0")}`;
-}
-
-function ViolationBanner({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-5 py-3 bg-red-600 border border-red-400 rounded-2xl shadow-xl">
-      <AlertTriangle size={16} className="text-red-100 shrink-0" />
-      <p className="text-sm font-semibold text-white">{message}</p>
-      <button onClick={onDismiss} className="text-red-200 hover:text-white ml-2"><XCircle size={16} /></button>
-    </div>
-  );
-}
 
 const MODEL_URL = "https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights";
 const FACE_CHECK_INTERVAL_MS = 400;          // run detection 2.5× per second
@@ -242,319 +229,6 @@ function ProctorCamera({
       {modelsReady && <GazeCompass dir={gazeDir} faceDetected={faceDetected} />}
     </div>
   );
-}
-
-function useNoiseDetector(onNoise: () => void) {
-  const [micActive, setMicActive] = useState(false);
-  const [level, setLevel] = useState(0);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const noiseCountRef = useRef(0);
-
-  useEffect(() => {
-    navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-      .then((stream) => {
-        streamRef.current = stream;
-        const ctx = new AudioContext();
-        const src = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        src.connect(analyser);
-        analyserRef.current = analyser;
-        setMicActive(true);
-      })
-      .catch(() => {});
-    return () => { streamRef.current?.getTracks().forEach(t => t.stop()); };
-  }, []);
-
-  useEffect(() => {
-    if (!micActive) return;
-    const id = setInterval(() => {
-      const analyser = analyserRef.current;
-      if (!analyser) return;
-      const buf = new Uint8Array(analyser.fftSize);
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (const v of buf) sum += (v / 128 - 1) ** 2;
-      const rms = Math.sqrt(sum / buf.length);
-      setLevel(rms);
-      if (rms > NOISE_THRESHOLD) {
-        noiseCountRef.current++;
-        if (noiseCountRef.current >= 3) { onNoise(); noiseCountRef.current = 0; }
-      } else { noiseCountRef.current = 0; }
-    }, AUDIO_CHECK_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [micActive, onNoise]);
-
-  return { micActive, level };
-}
-
-// ─── HTML inline question ─────────────────────────────────────────────────────
-
-function HtmlInlineQuestion({ htmlContent, answer, onAnswer }: {
-  htmlContent: string;
-  answer: Answer;
-  onAnswer: (a: Answer) => void;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const onAnswerRef = useRef(onAnswer);
-  useEffect(() => { onAnswerRef.current = onAnswer; }, [onAnswer]);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    // Clear previous content
-    while (container.firstChild) container.removeChild(container.firstChild);
-
-    // Use createContextualFragment so <script> tags inside the HTML actually execute
-    try {
-      const fragment = document.createRange().createContextualFragment(htmlContent);
-      container.appendChild(fragment);
-    } catch {
-      container.innerHTML = htmlContent;
-    }
-
-    // Restore previously saved answer (handles both old plain-fields format and new snapshot format)
-    if (typeof answer === "string" && answer) {
-      try {
-        const saved = JSON.parse(answer);
-        const fields: Record<string, string> = saved.fields ?? saved;
-        const inputs = container.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input, select, textarea");
-        inputs.forEach((el) => {
-          const val = fields[el.name];
-          if (!el.name || val === undefined) return;
-          if ((el as HTMLInputElement).type === "checkbox") {
-            (el as HTMLInputElement).checked = val === "true";
-          } else if ((el as HTMLInputElement).type === "radio") {
-            (el as HTMLInputElement).checked = el.value === val;
-          } else {
-            el.value = val;
-          }
-        });
-      } catch {}
-    }
-
-    function collect() {
-      if (!container) return;
-      // Collect named field values
-      const fields: Record<string, string> = {};
-      const inputs = container.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input, select, textarea");
-      inputs.forEach((el) => {
-        if (!el.name) return;
-        if ((el as HTMLInputElement).type === "checkbox") {
-          fields[el.name] = (el as HTMLInputElement).checked ? "true" : "false";
-        } else if ((el as HTMLInputElement).type === "radio") {
-          if ((el as HTMLInputElement).checked) fields[el.name] = el.value;
-        } else {
-          fields[el.name] = el.value;
-        }
-      });
-      // Full DOM snapshot so the admin can re-render exactly what the student saw
-      const snapshot = container.innerHTML;
-      onAnswerRef.current(JSON.stringify({ type: "html_snapshot", snapshot, fields }));
-    }
-
-    container.addEventListener("input", collect);
-    container.addEventListener("change", collect);
-    return () => {
-      container.removeEventListener("input", collect);
-      container.removeEventListener("change", collect);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [htmlContent]);
-
-  return (
-    <div className="space-y-2">
-      <div
-        ref={containerRef}
-        className="bg-white text-slate-900 rounded-xl p-5 text-sm leading-relaxed"
-      />
-      <p className="text-xs text-slate-500">Fill in the fields above — your responses are captured automatically.</p>
-    </div>
-  );
-}
-
-// ─── Question renderer ────────────────────────────────────────────────────────
-
-type Answer = string | string[] | null;
-
-function QuestionBody({
-  q, answer, onAnswer,
-}: {
-  q: any;
-  answer: Answer;
-  onAnswer: (a: Answer) => void;
-}) {
-  const type: string = q.type ?? "mcq_single";
-  const options: { id: string; text: string; is_correct: boolean }[] = q.options ?? [];
-
-  function toggleMulti(id: string) {
-    const cur = Array.isArray(answer) ? answer : [];
-    onAnswer(cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
-  }
-
-  // MCQ single / true-false / dropdown
-  if (["mcq_single", "true_false", "dropdown"].includes(type)) {
-    return (
-      <div className="space-y-3">
-        {options.map((opt) => {
-          const selected = answer === opt.id;
-          return (
-            <button key={opt.id} onClick={() => onAnswer(opt.id)}
-              className={cn("w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
-                selected ? "border-blue-500 bg-blue-900/30 text-white" : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800")}>
-              <span className={cn("w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0",
-                selected ? "bg-blue-500 text-white" : "bg-slate-800 text-slate-400")}>
-                {String.fromCharCode(65 + options.indexOf(opt))}
-              </span>
-              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt.text) }} />
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
-  // MCQ multiple
-  if (type === "mcq_multiple") {
-    return (
-      <div className="space-y-3">
-        <p className="text-xs text-slate-500 mb-1">Select all that apply</p>
-        {options.map((opt) => {
-          const selected = Array.isArray(answer) && answer.includes(opt.id);
-          return (
-            <button key={opt.id} onClick={() => toggleMulti(opt.id)}
-              className={cn("w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
-                selected ? "border-blue-500 bg-blue-900/30 text-white" : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800")}>
-              <span className={cn("w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 border-2",
-                selected ? "bg-blue-500 border-blue-400 text-white" : "bg-slate-800 border-slate-600 text-slate-400")}>
-                {selected ? "✓" : ""}
-              </span>
-              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt.text) }} />
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
-  // Ordering
-  if (type === "ordering") {
-    const order: string[] = Array.isArray(answer) ? answer : options.map(o => o.id);
-    return (
-      <div className="space-y-2">
-        <p className="text-xs text-slate-500 mb-1">Drag to reorder (preview — static)</p>
-        {order.map((id, i) => {
-          const opt = options.find(o => o.id === id);
-          return (
-            <div key={id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 text-sm">
-              <span className="w-6 h-6 rounded-md bg-slate-700 text-slate-400 text-xs flex items-center justify-center font-bold shrink-0">{i + 1}</span>
-              {opt?.text ?? id}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  // Matching
-  if (type === "matching") {
-    return (
-      <div className="space-y-2">
-        <p className="text-xs text-slate-500 mb-2">Match each item on the left to the correct answer on the right (preview — static)</p>
-        {options.map((opt) => (
-          <div key={opt.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-700 bg-slate-900 text-sm">
-            <span className="flex-1 text-slate-300">{opt.text}</span>
-            <span className="text-slate-500">→</span>
-            <span className="flex-1 text-slate-400 italic">{(opt as any).match_text ?? "—"}</span>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // Fill in the blank / short / long / essay
-  if (["fill_blank", "open_short", "open_long", "essay"].includes(type)) {
-    const isLong = ["open_long", "essay"].includes(type);
-    return isLong ? (
-      <textarea
-        className="w-full bg-slate-900 border border-slate-700 rounded-xl text-slate-200 text-sm p-4 focus:outline-none focus:border-blue-500 resize-none"
-        rows={6}
-        placeholder="Type your answer here…"
-        value={typeof answer === "string" ? answer : ""}
-        onChange={(e) => onAnswer(e.target.value)}
-      />
-    ) : (
-      <input
-        className="w-full bg-slate-900 border border-slate-700 rounded-xl text-slate-200 text-sm px-4 py-3 focus:outline-none focus:border-blue-500"
-        placeholder="Type your answer here…"
-        value={typeof answer === "string" ? answer : ""}
-        onChange={(e) => onAnswer(e.target.value)}
-      />
-    );
-  }
-
-  // HTML / Interactive
-  if (type === "html") {
-    const htmlContent: string = q.metadata?.html_content ?? "";
-    const answerMode: string = q.metadata?.answer_mode ?? "box";
-    const boxType: string = q.metadata?.box_type ?? "textarea";
-
-    return (
-      <div className="space-y-4">
-        {answerMode === "inline" ? (
-          <HtmlInlineQuestion htmlContent={htmlContent} answer={answer} onAnswer={onAnswer} />
-        ) : (
-          <>
-            <div
-              className="bg-white text-slate-900 rounded-xl p-5 text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }}
-            />
-            {boxType === "textarea" ? (
-              <textarea
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl text-slate-200 text-sm p-4 focus:outline-none focus:border-blue-500 resize-none"
-                rows={5}
-                placeholder="Type your answer here…"
-                value={typeof answer === "string" ? answer : ""}
-                onChange={(e) => onAnswer(e.target.value)}
-              />
-            ) : (
-              <input
-                className="w-full bg-slate-900 border border-slate-700 rounded-xl text-slate-200 text-sm px-4 py-3 focus:outline-none focus:border-blue-500"
-                placeholder="Type your answer here…"
-                value={typeof answer === "string" ? answer : ""}
-                onChange={(e) => onAnswer(e.target.value)}
-              />
-            )}
-          </>
-        )}
-      </div>
-    );
-  }
-
-  // Code
-  if (type === "code") {
-    const lang = q.metadata?.language ?? "code";
-    const starter = q.metadata?.starter_code ?? "";
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">{lang}</span>
-          <span className="text-xs text-slate-600">Write your solution below</span>
-        </div>
-        <textarea
-          className="w-full bg-slate-950 border border-slate-700 rounded-xl text-emerald-300 text-sm p-4 font-mono focus:outline-none focus:border-blue-500 resize-y"
-          rows={10}
-          value={typeof answer === "string" ? answer : starter}
-          onChange={(e) => onAnswer(e.target.value)}
-          spellCheck={false}
-        />
-      </div>
-    );
-  }
-
-  return <p className="text-slate-500 text-sm italic">Question type "{type}" — no renderer in preview.</p>;
 }
 
 // ─── Instructions screen ──────────────────────────────────────────────────────
@@ -944,28 +618,6 @@ function InstructionsScreen({
 
 // ─── Answer review helpers ────────────────────────────────────────────────────
 
-const Q_TYPE_LABELS: Record<string, string> = {
-  mcq_single: "MCQ", mcq_multiple: "MCQ Multiple", true_false: "True / False",
-  open_short: "Short Answer", open_long: "Long Answer", essay: "Essay",
-  fill_blank: "Fill in Blank", matching: "Matching", ordering: "Ordering",
-  dropdown: "Dropdown", code: "Code", html: "HTML / Interactive",
-};
-
-const Q_TYPE_COLORS: Record<string, string> = {
-  mcq_single: "bg-indigo-950/60 text-indigo-300 border-indigo-800/50",
-  mcq_multiple: "bg-blue-950/60 text-blue-300 border-blue-800/50",
-  true_false: "bg-violet-950/60 text-violet-300 border-violet-800/50",
-  open_short: "bg-emerald-950/60 text-emerald-300 border-emerald-800/50",
-  open_long: "bg-emerald-950/60 text-emerald-300 border-emerald-800/50",
-  essay: "bg-teal-950/60 text-teal-300 border-teal-800/50",
-  fill_blank: "bg-amber-950/60 text-amber-300 border-amber-800/50",
-  matching: "bg-orange-950/60 text-orange-300 border-orange-800/50",
-  ordering: "bg-orange-950/60 text-orange-300 border-orange-800/50",
-  dropdown: "bg-amber-950/60 text-amber-300 border-amber-800/50",
-  code: "bg-slate-800/80 text-slate-300 border-slate-700/60",
-  html: "bg-pink-950/60 text-pink-300 border-pink-800/50",
-};
-
 function AnswerPreview({ q, answer }: { q: any; answer: Answer }) {
   const type: string = q.type ?? "";
   const options: { id: string; text: string }[] = q.options ?? [];
@@ -1135,36 +787,22 @@ function PreviewExam({ questions, sections, sessionTitle, durationMinutes }: {
   const currentBoundary = sectionBoundaries.find(b => currentIdx >= b.start && currentIdx < b.end);
   const currentSection = currentBoundary?.section ?? null;
 
-  // Per-section countdown (only when section has a time limit)
-  const [sectionTimeLeft, setSectionTimeLeft] = useState<number | null>(
-    currentSection?.time_limit_minutes ? currentSection.time_limit_minutes * 60 : null
+  // Per-section countdown (only when section has a time limit) — client-
+  // side pacing only, same as the real exam room; auto-advances and logs a
+  // violation when a section's time runs out, but never blocks submission.
+  const { sectionTimeLeft } = useSectionTimer(
+    currentSection?.id ?? null,
+    currentSection?.time_limit_minutes ?? null,
+    () => {
+      if (!currentBoundary) return;
+      const nextStart = currentBoundary.end;
+      if (nextStart < questions.length) {
+        setCurrentIdx(nextStart);
+        logViolation("section_timeout", `Time expired for "${currentSection?.title}" — moved to next section.`);
+      }
+    },
+    submitted,
   );
-  const activeSectionRef = useRef(currentSection?.id ?? null);
-
-  useEffect(() => {
-    if (!currentSection) return;
-    // Reset section timer when entering a new section
-    if (currentSection.id !== activeSectionRef.current) {
-      activeSectionRef.current = currentSection.id;
-      setSectionTimeLeft(currentSection.time_limit_minutes ? currentSection.time_limit_minutes * 60 : null);
-    }
-  }, [currentSection]);
-
-  useEffect(() => {
-    if (submitted || sectionTimeLeft === null || sectionTimeLeft <= 0) return;
-    const id = setInterval(() => setSectionTimeLeft(t => (t !== null ? Math.max(0, t - 1) : null)), 1000);
-    return () => clearInterval(id);
-  }, [submitted, sectionTimeLeft]);
-
-  // Auto-advance to next section when section timer hits 0
-  useEffect(() => {
-    if (sectionTimeLeft !== 0 || !currentBoundary) return;
-    const nextStart = currentBoundary.end;
-    if (nextStart < questions.length) {
-      setCurrentIdx(nextStart);
-      logViolation("section_timeout", `Time expired for "${currentSection?.title}" — moved to next section.`);
-    }
-  }, [sectionTimeLeft]);
 
   function logViolation(type: string, message: string) {
     setViolations(v => [...v, { type }]);

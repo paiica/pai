@@ -40,8 +40,10 @@ describe("ExamsService — server-side exam integrity", () => {
     const certificates = { tryAutoIssue: jest.fn().mockResolvedValue({}) } as any;
     const mail = {} as any;
     const prepCourses = {} as any;
+    const auditLog = { log: jest.fn().mockResolvedValue(undefined) } as any;
+    const siteSettings = { getAll: jest.fn().mockResolvedValue({}) } as any;
 
-    const service = new ExamsService(prisma, mail, certificates, prepCourses);
+    const service = new ExamsService(prisma, mail, certificates, prepCourses, auditLog, siteSettings);
     return { service, prisma, certificates, updateMock, updateManyMock, attempt };
   }
 

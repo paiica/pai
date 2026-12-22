@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -131,7 +131,7 @@ const DESIGN_NAV = [
 
 // ── Sidebar ───────────────────────────────────────────────────────────────────
 
-export default function AdminSidebar() {
+export default function AdminSidebar({ mobileOpen = false, onCloseMobile }: { mobileOpen?: boolean; onCloseMobile?: () => void } = {}) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -161,6 +161,13 @@ export default function AdminSidebar() {
   const [paymentsOpen, setPaymentsOpen] = useState(pathname.startsWith("/payments"));
   const [salesOpen,    setSalesOpen]    = useState(pathname.startsWith("/affiliates") || pathname.startsWith("/commissions") || pathname.startsWith("/promo-codes") || pathname.startsWith("/organizations") || pathname.startsWith("/institutions") || pathname.startsWith("/institution-applications") || pathname.startsWith("/seat-pricing") || pathname.startsWith("/revenue") || pathname.startsWith("/audit-log"));
   const [membershipOpen, setMembershipOpen] = useState(pathname.startsWith("/membership"));
+
+  // Navigating should close the mobile drawer the same way clicking outside
+  // it does — otherwise every link tap leaves it open over the new page.
+  useEffect(() => {
+    onCloseMobile?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
   function toggleCollapsed() {
     const next = !collapsed;
@@ -210,10 +217,21 @@ export default function AdminSidebar() {
   );
 
   return (
-    <aside className={cn(
-      "flex flex-col h-screen bg-navy-900 sticky top-0 flex-shrink-0 transition-all duration-200 overflow-hidden",
-      collapsed ? "w-[64px]" : "w-[240px]"
-    )}>
+    <>
+      {/* Mobile backdrop — tapping it closes the drawer, same as navigating */}
+      {mobileOpen && (
+        <div
+          onClick={onCloseMobile}
+          className="fixed inset-0 bg-black/40 z-30 md:hidden"
+          aria-hidden="true"
+        />
+      )}
+      <aside className={cn(
+        "flex flex-col h-screen bg-navy-900 flex-shrink-0 transition-all duration-200 overflow-hidden",
+        "fixed inset-y-0 left-0 z-40 md:static md:sticky md:top-0",
+        mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+        collapsed ? "md:w-[64px] w-[240px]" : "w-[240px]"
+      )}>
       {/* Header */}
       <div className={cn(
         "h-16 flex items-center border-b border-navy-700/50 flex-shrink-0",
@@ -479,6 +497,7 @@ export default function AdminSidebar() {
           {!collapsed && "Sign Out"}
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

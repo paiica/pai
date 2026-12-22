@@ -138,6 +138,7 @@ export default function LeadsPage() {
                           onClick={() => setDeletingId(lead.id)}
                           className="text-slate-400 hover:text-red-500 transition-colors p-1"
                           title="Delete lead"
+                          aria-label="Delete lead"
                         >
                           <Trash2 size={14} />
                         </button>
