@@ -86,9 +86,10 @@ describe("CertificatesService — centralized certification eligibility engine",
       sendCourseWaiverGranted: jest.fn().mockResolvedValue(undefined),
     } as any;
     const auditLog = { log: jest.fn().mockResolvedValue(undefined) } as any;
+    const memberships = { getDiscountForCertification: jest.fn().mockResolvedValue(null) } as any;
 
-    const service = new CertificatesService(prisma, mail, auditLog);
-    return { service, prisma, mail, auditLog, enrollment: currentEnrollment, certificateCreateMock };
+    const service = new CertificatesService(prisma, mail, auditLog, memberships);
+    return { service, prisma, mail, auditLog, memberships, enrollment: currentEnrollment, certificateCreateMock };
   }
 
   // 1. Paid course + paid/included certification

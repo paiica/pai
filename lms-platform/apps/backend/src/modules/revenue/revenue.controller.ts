@@ -6,8 +6,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-
-type SplitDto = { professor_percentage: number; paii_percentage: number };
+import { SplitDto } from "./dto/split.dto";
 
 @ApiTags("Revenue Sharing")
 @ApiBearerAuth()

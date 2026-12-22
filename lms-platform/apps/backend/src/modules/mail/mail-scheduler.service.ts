@@ -50,17 +50,34 @@ export class MailSchedulerService {
     }
   }
 
-  private async computePduEarned(userId: string, certificationId: string): Promise<number> {
-    const rows = await this.prisma.$queryRawUnsafe<any[]>(`
+  // Mirrors certificates.service.ts's computePduEarned exactly (same
+  // sinceDate-filtered course query + approved external PDU submissions) —
+  // this used to be a separate, undated copy that silently overcounted by
+  // including PDUs earned before the certificate's last renewal and never
+  // counting approved external submissions at all.
+  private async computePduEarned(userId: string, certificationId: string, sinceDate: Date): Promise<number> {
+    const courseRows = await this.prisma.$queryRawUnsafe<any[]>(`
       SELECT COALESCE(SUM(c.pdu_value), 0)::float AS total
       FROM lms.course_enrollments ce
       JOIN lms.courses c ON c.id = ce.course_id
       WHERE ce.user_id = $1
         AND ce.completed_at IS NOT NULL
+        AND ce.completed_at > $3
         AND (c.certification_id = $2
              OR c.id IN (SELECT course_id FROM lms.course_cert_recommendations WHERE certification_id = $2))
-    `, userId, certificationId);
-    return rows[0]?.total ?? 0;
+    `, userId, certificationId, sinceDate);
+    const coursePdu = courseRows[0]?.total ?? 0;
+
+    const externalAgg = await this.prisma.externalPduSubmission.aggregate({
+      where: {
+        user_id: userId, certification_id: certificationId,
+        status: "approved", activity_date: { gt: sinceDate },
+      },
+      _sum: { awarded_pdu_value: true },
+    });
+    const externalPdu = Number(externalAgg._sum.awarded_pdu_value ?? 0);
+
+    return coursePdu + externalPdu;
   }
 
   // Runs daily at 9 AM UTC (staggered from the 8 AM exam-reminder job) —
@@ -74,7 +91,7 @@ export class MailSchedulerService {
   async sendRenewalReminders() {
     const rows = await this.prisma.$queryRawUnsafe<any[]>(`
       SELECT c.id, c.user_id, c.certificate_number, c.certification_title, c.certification_acronym,
-             c.expires_at, c.last_renewal_reminder_days_out,
+             c.expires_at, c.last_renewal_reminder_days_out, c.renewed_at, c.issued_at,
              cert.id AS certification_id, cert.renewal_pdu_required, cert.renewal_grace_period_days,
              cert.renewal_fee::float AS renewal_fee,
              u.email, p.first_name
@@ -90,19 +107,36 @@ export class MailSchedulerService {
     const dayMs = 24 * 60 * 60 * 1000;
     const now = Date.now();
 
-    for (const row of rows) {
-      const expiresAt = new Date(row.expires_at);
-      const daysUntilExpiry = Math.ceil((expiresAt.getTime() - now) / dayMs);
-      const hardDeadline = new Date(expiresAt);
-      hardDeadline.setDate(hardDeadline.getDate() + row.renewal_grace_period_days);
-      const daysUntilDeadline = Math.ceil((hardDeadline.getTime() - now) / dayMs);
+    // Figure out which rows actually need a send BEFORE doing any PDU
+    // computation, then run those lookups in parallel — this cron's rows
+    // are independent, so there's no reason to pay one round-trip's
+    // latency per certificate when only a handful typically qualify on any
+    // given day.
+    const due = rows
+      .map((row) => {
+        const expiresAt = new Date(row.expires_at);
+        const daysUntilExpiry = Math.ceil((expiresAt.getTime() - now) / dayMs);
+        const hardDeadline = new Date(expiresAt);
+        hardDeadline.setDate(hardDeadline.getDate() + row.renewal_grace_period_days);
+        const daysUntilDeadline = Math.ceil((hardDeadline.getTime() - now) / dayMs);
+        const shouldSend = [30, 14, 1].includes(daysUntilExpiry) || daysUntilDeadline === 14;
+        return { row, expiresAt, daysUntilExpiry, shouldSend };
+      })
+      .filter(({ row, shouldSend, daysUntilExpiry }) => shouldSend && row.last_renewal_reminder_days_out !== daysUntilExpiry);
 
-      const shouldSend =
-        [30, 14, 1].includes(daysUntilExpiry) || daysUntilDeadline === 14;
-      if (!shouldSend || row.last_renewal_reminder_days_out === daysUntilExpiry) continue;
+    const pduByRowId = new Map<string, number>(
+      await Promise.all(
+        due.map(async ({ row }) => {
+          const sinceDate = row.renewed_at ?? row.issued_at;
+          return [row.id, await this.computePduEarned(row.user_id, row.certification_id, sinceDate)] as const;
+        }),
+      ),
+    );
 
-      const pduEarned = await this.computePduEarned(row.user_id, row.certification_id);
-      const frontendUrl = this.config.get<string>("FRONTEND_URL", "http://localhost:3001");
+    const frontendUrl = this.config.get<string>("FRONTEND_URL", "http://localhost:3001");
+
+    for (const { row, expiresAt, daysUntilExpiry } of due) {
+      const pduEarned = pduByRowId.get(row.id) ?? 0;
 
       await this.mail.sendCertificateExpiringReminder({
         to: row.email,

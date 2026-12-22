@@ -252,6 +252,7 @@ function PersonalSubsection({ token, profile, email, mutate, fetchMe, onNext }: 
   // Email change state
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [newEmail,      setNewEmail]      = useState("");
+  const [emailChangePassword, setEmailChangePassword] = useState("");
   const [emailSending,  setEmailSending]  = useState(false);
   const [emailSent,     setEmailSent]     = useState(false);
 
@@ -291,15 +292,15 @@ function PersonalSubsection({ token, profile, email, mutate, fetchMe, onNext }: 
   }
 
   async function sendEmailVerification() {
-    if (!newEmail.trim()) return;
+    if (!newEmail.trim() || !emailChangePassword) return;
     setEmailSending(true);
     try {
-      await api.post<any>("/users/me/email-change", { new_email: newEmail.trim() }, token);
+      await api.post<any>("/users/me/email-change", { new_email: newEmail.trim(), current_password: emailChangePassword }, token);
       setEmailSent(true);
       toast.success(t("verificationEmailSentTo", { email: newEmail.trim() }));
     } catch (err: any) {
       toast.error(err.message ?? t("failedToSendVerification"));
-    } finally { setEmailSending(false); }
+    } finally { setEmailSending(false); setEmailChangePassword(""); }
   }
 
   return (
@@ -328,24 +329,35 @@ function PersonalSubsection({ token, profile, email, mutate, fetchMe, onNext }: 
           </button>
         )}
         {showEmailForm && !emailSent && (
-          <div className="mt-2 flex gap-2">
-            <input
-              className="input-base flex-1 text-sm"
-              type="email"
-              placeholder={t("newEmailAddress")}
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && sendEmailVerification()}
-            />
-            <button
-              type="button"
-              onClick={sendEmailVerification}
-              disabled={emailSending || !newEmail.trim()}
-              className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 whitespace-nowrap"
-            >
-              {emailSending ? <Loader2 size={12} className="animate-spin" /> : t("sendVerification")}
-            </button>
-            <button type="button" onClick={() => { setShowEmailForm(false); setNewEmail(""); }} className="text-xs text-slate-400 hover:text-slate-600 px-2">{t("cancel")}</button>
+          <div className="mt-2 space-y-2">
+            <div className="flex gap-2">
+              <input
+                className="input-base flex-1 text-sm"
+                type="email"
+                placeholder={t("newEmailAddress")}
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+              />
+              <input
+                className="input-base flex-1 text-sm"
+                type="password"
+                placeholder={t("currentPassword")}
+                value={emailChangePassword}
+                onChange={(e) => setEmailChangePassword(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && sendEmailVerification()}
+              />
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={sendEmailVerification}
+                disabled={emailSending || !newEmail.trim() || !emailChangePassword}
+                className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 whitespace-nowrap"
+              >
+                {emailSending ? <Loader2 size={12} className="animate-spin" /> : t("sendVerification")}
+              </button>
+              <button type="button" onClick={() => { setShowEmailForm(false); setNewEmail(""); setEmailChangePassword(""); }} className="text-xs text-slate-400 hover:text-slate-600 px-2">{t("cancel")}</button>
+            </div>
           </div>
         )}
         {emailSent && (

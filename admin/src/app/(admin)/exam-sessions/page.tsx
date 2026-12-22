@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useSWR from "swr";
 import {
   CalendarDays, Plus, Trash2, Edit3, Users, ExternalLink,
@@ -63,6 +63,17 @@ export default function ExamSessionsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [viewBookings, setViewBookings] = useState<any | null>(null);
   const [bookings, setBookings] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!showForm && !viewBookings) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (showForm) setShowForm(false);
+      if (viewBookings) setViewBookings(null);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [showForm, viewBookings]);
   const [loadingBookings, setLoadingBookings] = useState(false);
 
   function startNew() { setForm(EMPTY_FORM); setEditId(null); setShowForm(true); }
@@ -274,7 +285,7 @@ export default function ExamSessionsPage() {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
             <div className="flex items-center justify-between p-6 border-b border-navy-100">
               <h2 className="text-lg font-bold text-navy-900">{editId ? "Edit Session" : "New Exam Session"}</h2>
-              <button onClick={() => setShowForm(false)} className="p-1.5 rounded-lg hover:bg-navy-100 transition-colors">
+              <button onClick={() => setShowForm(false)} aria-label="Close" className="p-1.5 rounded-lg hover:bg-navy-100 transition-colors">
                 <X size={18} />
               </button>
             </div>
@@ -403,7 +414,7 @@ export default function ExamSessionsPage() {
                 <h2 className="text-lg font-bold text-navy-900">Bookings</h2>
                 <p className="text-xs text-navy-500">{viewBookings.title || "Exam Session"} — {fmt(viewBookings.scheduled_at)}</p>
               </div>
-              <button onClick={() => setViewBookings(null)} className="p-1.5 rounded-lg hover:bg-navy-100 transition-colors">
+              <button onClick={() => setViewBookings(null)} aria-label="Close" className="p-1.5 rounded-lg hover:bg-navy-100 transition-colors">
                 <X size={18} />
               </button>
             </div>

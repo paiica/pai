@@ -9,6 +9,7 @@ import {
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Organization {
   id: string;
@@ -50,6 +51,7 @@ function toDateInputValue(iso: string | null): string {
 
 export default function OrganizationsPage() {
   const { accessToken } = useAuthStore();
+  const confirm = useConfirm();
 
   const { data: raw, isLoading, error, mutate } = useSWR(
     accessToken ? ["/admin/organizations", accessToken] : null,
@@ -93,6 +95,12 @@ export default function OrganizationsPage() {
   }
 
   async function updateSeats(org: Organization, seats: number) {
+    if (!(await confirm({
+      description: seats < org.seats_purchased
+        ? `Reduce ${org.name}'s seats from ${org.seats_purchased} to ${seats}? Students over the new limit keep access, but no new seats can be redeemed until usage drops below it.`
+        : `Update ${org.name}'s seats from ${org.seats_purchased} to ${seats}?`,
+      danger: seats < org.seats_purchased,
+    }))) return;
     try {
       await api.patch(`/admin/organizations/${org.id}`, { seats_purchased: seats }, accessToken!);
       toast.success("Seats updated");
@@ -103,6 +111,9 @@ export default function OrganizationsPage() {
   }
 
   async function updatePricePerSeat(org: Organization, price: number | null) {
+    if (!(await confirm({
+      description: `Update ${org.name}'s price per seat to ${price === null ? "—" : `$${price}`}?`,
+    }))) return;
     try {
       await api.patch(`/admin/organizations/${org.id}`, { price_per_seat: price }, accessToken!);
       toast.success("Price per seat updated");
@@ -113,6 +124,12 @@ export default function OrganizationsPage() {
   }
 
   async function updateExpiry(org: Organization, expiresAt: string | null) {
+    if (!(await confirm({
+      description: expiresAt
+        ? `Set ${org.name}'s subscription expiration to ${new Date(expiresAt).toLocaleDateString()}?`
+        : `Clear ${org.name}'s expiration date — no expiration will be enforced?`,
+      danger: !expiresAt,
+    }))) return;
     try {
       await api.patch(`/admin/organizations/${org.id}`, { subscription_expires_at: expiresAt }, accessToken!);
       toast.success(expiresAt ? "Expiration date updated" : "Expiration cleared — no expiration enforced");
@@ -248,6 +265,7 @@ export default function OrganizationsPage() {
                   </td>
                   <td className="px-4 py-3">
                     <input
+                      key={org.seats_purchased}
                       type="number"
                       min={0}
                       defaultValue={org.seats_purchased}
@@ -262,6 +280,7 @@ export default function OrganizationsPage() {
                     <div className="flex items-center gap-1 text-slate-500 text-xs">
                       $
                       <input
+                        key={org.price_per_seat ?? "none"}
                         type="number"
                         min={0}
                         step="0.01"

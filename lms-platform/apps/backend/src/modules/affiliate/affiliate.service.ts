@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from "@nestjs/comm
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
 import { AffiliateStatus, AffiliateCommissionStatus } from "@prisma/client";
 import { randomBytes } from "crypto";
 import * as bcrypt from "bcryptjs";
@@ -12,6 +13,7 @@ export class AffiliateService {
     private prisma: PrismaService,
     private mail: MailService,
     private config: ConfigService,
+    private auditLog: AuditLogService,
   ) {}
 
   // ── helpers ──────────────────────────────────────────────────────────────────
@@ -275,11 +277,15 @@ export class AffiliateService {
 
   // ── admin: remove product assignment ─────────────────────────────────────────
 
-  async adminRemoveProduct(affiliateUserId: string, assignmentId: string) {
+  async adminRemoveProduct(affiliateUserId: string, assignmentId: string, actorUserId?: string) {
     const ap = await this.prisma.affiliateProfile.findUnique({ where: { user_id: affiliateUserId } });
     if (!ap) throw new NotFoundException("Affiliate profile not found");
     await this.prisma.affiliateProductAssignment.deleteMany({
       where: { id: assignmentId, affiliate_id: ap.id },
+    });
+    await this.auditLog.log({
+      userId: actorUserId, action: "affiliate.product_removed", entityType: "AffiliateProfile", entityId: ap.id,
+      oldValue: { assignment_id: assignmentId },
     });
     return { message: "Product removed" };
   }
@@ -554,8 +560,12 @@ export class AffiliateService {
     });
   }
 
-  async adminDeletePromoCode(promoCodeId: string) {
-    await this.prisma.affiliatePromoCode.delete({ where: { id: promoCodeId } });
+  async adminDeletePromoCode(promoCodeId: string, actorUserId?: string) {
+    const deleted = await this.prisma.affiliatePromoCode.delete({ where: { id: promoCodeId } });
+    await this.auditLog.log({
+      userId: actorUserId, action: "affiliate.promo_code_deleted", entityType: "AffiliatePromoCode", entityId: promoCodeId,
+      oldValue: { code: (deleted as any).code },
+    });
     return { message: "Promo code deleted" };
   }
 

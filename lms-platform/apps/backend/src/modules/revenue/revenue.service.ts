@@ -170,14 +170,28 @@ export class RevenueService {
   // ── Professor (professors app) ──────────────────────────────────────────────
 
   async getProfessorEarnings(professorUserId: string) {
-    const transactions = await this.prisma.revenueTransaction.findMany({
-      where: { professor_user_id: professorUserId },
-      include: { course: { select: { title: true } } },
-      orderBy: { created_at: "desc" },
-      take: 100,
-    });
-    const totalEarned = transactions.reduce((sum, t) => sum + Number(t.professor_amount), 0);
-    const totalPaid = transactions.filter((t) => t.professor_status === "paid").reduce((sum, t) => sum + Number(t.professor_amount), 0);
+    // Totals come from an unbounded aggregate — the transaction list itself
+    // is still capped at 100 (a reasonable recent-activity view), but a
+    // professor with more sales than that was previously seeing an
+    // understated "Total earned" computed from only the page they could see.
+    const [transactions, earnedAgg, paidAgg] = await Promise.all([
+      this.prisma.revenueTransaction.findMany({
+        where: { professor_user_id: professorUserId },
+        include: { course: { select: { title: true } } },
+        orderBy: { created_at: "desc" },
+        take: 100,
+      }),
+      this.prisma.revenueTransaction.aggregate({
+        where: { professor_user_id: professorUserId },
+        _sum: { professor_amount: true },
+      }),
+      this.prisma.revenueTransaction.aggregate({
+        where: { professor_user_id: professorUserId, professor_status: "paid" },
+        _sum: { professor_amount: true },
+      }),
+    ]);
+    const totalEarned = Number(earnedAgg._sum.professor_amount ?? 0);
+    const totalPaid = Number(paidAgg._sum.professor_amount ?? 0);
     return { transactions, totalEarned, totalPending: totalEarned - totalPaid, totalPaid };
   }
 }

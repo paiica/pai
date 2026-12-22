@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ConflictException } from "@nestjs/common";
+import { Injectable, Inject, forwardRef, NotFoundException, BadRequestException, ConflictException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { MailService } from "../mail/mail.service";
@@ -12,7 +12,7 @@ export class MembershipsService {
     private prisma: PrismaService,
     private auditLog: AuditLogService,
     private mail: MailService,
-    private institutions: InstitutionsService,
+    @Inject(forwardRef(() => InstitutionsService)) private institutions: InstitutionsService,
   ) {}
 
   // Same convention as Certificate.certificate_number — no collision-retry
@@ -98,11 +98,16 @@ export class MembershipsService {
     return rule ? { discount_type: rule.discount_type, discount_value: Number(rule.discount_value) } : null;
   }
 
-  async getDiscountForCertification(userId: string, certificationId: string): Promise<{ discount_type: string; discount_value: number } | null> {
+  async getDiscountForCertification(
+    userId: string,
+    certificationId: string,
+    context: "purchase" | "renewal" = "purchase",
+  ): Promise<{ discount_type: string; discount_value: number } | null> {
     const membership = await this.getActiveMembershipForUser(userId);
     if (!membership) return null;
     const rule = membership.plan.discount_rules.find((r) =>
-      r.scope === "all_certifications" || (r.scope === "specific_certification" && r.certification_id === certificationId),
+      (r.scope === "all_certifications" || (r.scope === "specific_certification" && r.certification_id === certificationId))
+      && (r.applies_to === "both" || r.applies_to === context),
     );
     return rule ? { discount_type: rule.discount_type, discount_value: Number(rule.discount_value) } : null;
   }

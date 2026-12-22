@@ -9,7 +9,7 @@ import toast from "react-hot-toast";
 import {
   BookOpen, Plus, PlusCircle, Loader2, AlertCircle, RefreshCw,
   Users, Layers, Edit3, Archive, Globe, Trash2, DollarSign, Clock, ExternalLink, Search, X,
-  CheckCircle2, XCircle, ShieldAlert, Calendar, Star,
+  CheckCircle2, XCircle, ShieldAlert, Calendar, Star, Copy,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -61,12 +61,23 @@ function slugify(str: string) {
   return str.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+// Used while the admin is actively typing directly into the slug field —
+// unlike slugify() above, this never strips a trailing hyphen, since doing
+// that on every keystroke permanently loses any hyphen typed mid-word (the
+// character right after it then gets appended to the already-stripped
+// value instead of reinserting the hyphen). Collapsing/trimming happens
+// once, on submit, via slugify() instead.
+function sanitizeSlugInput(str: string) {
+  return str.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+}
+
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token);
 }
 
 export default function AdminCoursesPage() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const token = useAuthStore((s) => s.accessToken)!;
   const confirm = useConfirm();
   const activeTab = (searchParams.get("tab") as "manage" | "enrollments") || "manage";
@@ -304,7 +315,7 @@ export default function AdminCoursesPage() {
     try {
       await api.post("/admin/courses", {
         title: form.title,
-        slug: form.slug,
+        slug: slugify(form.slug),
         subtitle: form.subtitle || undefined,
         description: form.description || undefined,
         price: parseFloat(form.price) || 0,
@@ -354,6 +365,22 @@ export default function AdminCoursesPage() {
       api.delete(`/admin/courses/${course.id}`, token).then(mutate),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
     );
+  }
+
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
+  async function duplicateCourse(course: Course) {
+    setDuplicatingId(course.id);
+    try {
+      const res: any = await api.post(`/admin/courses/${course.id}/duplicate`, {}, token);
+      const created = res?.data ?? res;
+      toast.success("Course duplicated as a draft");
+      mutate();
+      if (created?.id) router.push(`/courses/${created.id}`);
+    } catch (err: any) {
+      toast.error(err.message ?? "Failed to duplicate course");
+    } finally {
+      setDuplicatingId(null);
+    }
   }
 
   return (
@@ -408,7 +435,8 @@ export default function AdminCoursesPage() {
                   className="input-base font-mono text-sm"
                   placeholder="ai-fundamentals"
                   value={form.slug}
-                  onChange={(e) => setField("slug", slugify(e.target.value))}
+                  onChange={(e) => setField("slug", sanitizeSlugInput(e.target.value))}
+                  onBlur={(e) => setField("slug", slugify(e.target.value))}
                   required
                 />
               </div>
@@ -700,6 +728,8 @@ export default function AdminCoursesPage() {
               onToggleFeatured={() => toggleFeatured(course)}
               togglingFeatured={togglingFeatured === course.id}
               onDelete={() => deleteCourse(course)}
+              onDuplicate={() => duplicateCourse(course)}
+              duplicating={duplicatingId === course.id}
               onMutate={mutate}
               onApprove={() => approveCourse(course)}
               onReject={() => rejectCourse(course)}
@@ -819,7 +849,7 @@ function EnrollmentsTab({ token, courses }: { token: string; courses: Course[] }
 
 function CourseCard({
   course, certs, professors, token,
-  onToggleStatus, onToggleFeatured, togglingFeatured, onDelete, onMutate,
+  onToggleStatus, onToggleFeatured, togglingFeatured, onDelete, onDuplicate, duplicating, onMutate,
   onApprove, onReject, approving, selected, onToggleSelect,
 }: {
   course: Course;
@@ -830,6 +860,8 @@ function CourseCard({
   onToggleFeatured: () => void;
   togglingFeatured: boolean;
   onDelete: () => void;
+  onDuplicate: () => void;
+  duplicating: boolean;
   onMutate: () => void;
   onApprove: () => void;
   onReject: () => void;
@@ -982,6 +1014,15 @@ function CourseCard({
             aria-label={course.status === "active" ? "Archive course" : "Activate course"}
           >
             {course.status === "active" ? <Archive size={12} /> : <Globe size={12} />}
+          </button>
+          <button
+            onClick={onDuplicate}
+            disabled={duplicating}
+            className="btn-outline !py-1.5 !px-2.5 !text-xs disabled:opacity-50"
+            title="Duplicate — structure and content, no enrollments"
+            aria-label="Duplicate course"
+          >
+            {duplicating ? <Loader2 size={12} className="animate-spin" /> : <Copy size={12} />}
           </button>
           <button
             onClick={onDelete}

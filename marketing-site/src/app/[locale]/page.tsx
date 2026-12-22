@@ -1,4 +1,6 @@
+import type { Metadata } from "next";
 import { getLocale } from "next-intl/server";
+import { localizedAlternates } from "@/lib/seo";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import HeroSection from "@/components/sections/HeroSection";
@@ -42,6 +44,17 @@ async function getBlocks(locale: string): Promise<PageBlock[]> {
     // Return all visible by default if API is unreachable
     return Object.keys(SECTION_MAP).map((key, i) => ({ key, is_visible: true, sort_order: i + 1, content: {} }));
   }
+}
+
+// The root layout's own generateMetadata already supplies a well-crafted
+// title/description for the whole site (which, for the homepage, is
+// exactly the right content too) — this only adds what was actually
+// missing: an explicit canonical URL + hreflang alternates for "/", instead
+// of the homepage being the one page on the site with no page-level
+// metadata call at all.
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return { alternates: localizedAlternates("/", locale) };
 }
 
 export default async function HomePage() {

@@ -302,10 +302,14 @@ export default function ApiSettingsPage() {
   }
 
   // ── Connection status, derived from persisted data (not in-progress edits) ────
-  const dbStatus: ConnStatus = !data ? "loading"
-    : data.supabase_project_url && data.supabase_anon_key ? "connected"
-    : data.supabase_project_url || data.supabase_anon_key ? "attention"
-    : "disconnected";
+  // The database itself is always connected if this page loaded at all —
+  // every admin request depends on it, and that connection is governed
+  // entirely by DATABASE_URL on Render, not by anything editable here.
+  // supabase_project_url/supabase_anon_key (below) are optional, unused by
+  // any backend code path today; this used to read connected/disconnected
+  // off those two fields, which made "Database" falsely show "Not
+  // connected" on a perfectly healthy platform.
+  const dbStatus: ConnStatus = !data ? "loading" : "connected";
 
   const emailStatus: ConnStatus = !data ? "loading"
     : data.resend_key_set && data.email_from ? "connected"
@@ -571,7 +575,7 @@ export default function ApiSettingsPage() {
         <div className="card p-6">
           <SectionHeader
             id="database" icon={Database} tile="bg-navy-800"
-            title="Database — Supabase" blurb="Backs every table in the platform." status={dbStatus}
+            title="Database — Supabase" blurb="Backs every table in the platform — always connected via DATABASE_URL, set directly on Render." status={dbStatus}
           />
           <div className="flex items-center justify-end -mt-3 mb-4">
             <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer"

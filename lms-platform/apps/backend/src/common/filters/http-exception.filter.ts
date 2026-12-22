@@ -7,6 +7,30 @@ import {
   Logger,
 } from "@nestjs/common";
 import { Request, Response } from "express";
+import { Prisma } from "@prisma/client";
+
+// Maps the Prisma error codes that actually reach an HTTP boundary in this
+// app (constraint/relation violations from a service that didn't pre-check)
+// to a clean 4xx instead of the generic 500 they'd otherwise fall through
+// to — these are client-caused conditions (duplicate value, missing related
+// row), not server bugs, and shouldn't look like one in the response or in
+// Sentry.
+function mapPrismaError(exception: Prisma.PrismaClientKnownRequestError): { status: number; message: string } | null {
+  switch (exception.code) {
+    case "P2002": {
+      const target = (exception.meta?.target as string[] | undefined)?.join(", ");
+      return { status: HttpStatus.CONFLICT, message: target ? `A record with this ${target} already exists` : "A record with these values already exists" };
+    }
+    case "P2025":
+      return { status: HttpStatus.NOT_FOUND, message: "Record not found" };
+    case "P2003":
+      return { status: HttpStatus.BAD_REQUEST, message: "This action references a record that doesn't exist" };
+    case "P2014":
+      return { status: HttpStatus.BAD_REQUEST, message: "This change would violate a required relationship" };
+    default:
+      return null;
+  }
+}
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -31,6 +55,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = (res.message as string) || message;
         errors = res.errors;
       }
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError && mapPrismaError(exception)) {
+      const mapped = mapPrismaError(exception)!;
+      status = mapped.status;
+      message = mapped.message;
     } else if (exception instanceof Error) {
       const requestId = (request as any).requestId;
       this.logger.error(`[${requestId ?? "-"}] Unhandled error: ${exception.message}`, exception.stack);

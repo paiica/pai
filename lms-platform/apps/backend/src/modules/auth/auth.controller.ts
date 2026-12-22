@@ -23,6 +23,7 @@ import { MfaConfirmSetupDto } from "./dto/mfa-confirm-setup.dto";
 import { MfaDisableDto } from "./dto/mfa-disable.dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
+import { ExamAnswerAccessGuard } from "../../common/guards/exam-answer-access.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
@@ -183,7 +184,7 @@ export class AuthController {
     return this.authService.issueSsoTicket(userId);
   }
 
-  @UseGuards(JwtAuthGuard, RolesGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard, ExamAnswerAccessGuard)
   @Roles(Role.admin, Role.super_admin)
   @Post("structured-exam-preview-link")
   @HttpCode(HttpStatus.OK)

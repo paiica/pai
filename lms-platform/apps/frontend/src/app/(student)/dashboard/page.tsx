@@ -7,7 +7,7 @@ import useSWR from "swr";
 import { useTranslations } from "next-intl";
 import {
   ArrowRight, Play, ChevronRight,
-  Clock, CheckCircle2, GraduationCap, LayoutDashboard, Mail, Crown,
+  Clock, CheckCircle2, GraduationCap, LayoutDashboard, Mail, Crown, AlertCircle, RefreshCw,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -208,7 +208,7 @@ export default function StudentDashboard() {
     if (!accessToken) router.push("/login");
   }, [_hasHydrated, accessToken, router]);
 
-  const { data: enrollments, isLoading } = useSWR(
+  const { data: enrollments, isLoading, error: enrollmentsError, mutate: mutateEnrollments } = useSWR(
     accessToken ? ["/enrollments/my", accessToken] : null,
     ([url, t]) => fetcher(url, t)
   );
@@ -381,6 +381,18 @@ export default function StudentDashboard() {
           {isLoading ? (
             <div className="space-y-3">
               {[1, 2].map(i => <div key={i} className="h-20 rounded-2xl animate-pulse bg-slate-200" />)}
+            </div>
+          ) : enrollmentsError ? (
+            <div className="rounded-2xl bg-navy-900 p-8 text-center">
+              <AlertCircle size={36} className="mx-auto mb-3 text-red-400" />
+              <p className="text-white font-semibold mb-1">{t("couldNotLoadCertifications")}</p>
+              <p className="text-white/40 text-sm mb-5">{t("couldNotLoadBody")}</p>
+              <button
+                onClick={() => mutateEnrollments()}
+                className="inline-flex items-center gap-2 bg-gold-500 hover:bg-gold-400 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors"
+              >
+                <RefreshCw size={14} /> {t("retry")}
+              </button>
             </div>
           ) : allEnrollments.length === 0 ? (
             <div className="rounded-2xl bg-navy-900 p-8 text-center">

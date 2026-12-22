@@ -111,7 +111,7 @@ function FaqRow({
               {item.is_published ? "Published" : "Hidden"}
             </button>
             <button onClick={() => setEditing(true)} className="p-1.5 text-slate-400 hover:text-navy-700 hover:bg-slate-50 rounded-lg text-xs font-medium flex-shrink-0">Edit</button>
-            <button onClick={remove} className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={13} /></button>
+            <button onClick={remove} aria-label="Delete" className="p-1.5 text-red-400 hover:bg-red-50 rounded-lg flex-shrink-0"><Trash2 size={13} /></button>
           </div>
         )}
       </div>

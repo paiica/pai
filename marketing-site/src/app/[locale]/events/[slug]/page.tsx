@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -138,7 +139,9 @@ export default async function EventDetailPage({
 
         {event.cover_image_url && (
           <div className="container-md -mt-6 mb-0 relative z-10">
-            <img src={event.cover_image_url} alt={event.title} className="w-full h-64 sm:h-80 object-cover rounded-2xl shadow-lg" />
+            <div className="relative w-full h-64 sm:h-80 rounded-2xl shadow-lg overflow-hidden">
+              <Image src={event.cover_image_url} alt={event.title} fill priority sizes="(max-width: 768px) 100vw, 768px" className="object-cover" />
+            </div>
           </div>
         )}
 

@@ -45,8 +45,13 @@ export class UsersController {
 
   @Post("me/email-change")
   @ApiOperation({ summary: "Request email address change (sends verification email)" })
-  requestEmailChange(@CurrentUser("id") userId: string, @Body("new_email") newEmail: string, @Body("app") app?: string) {
-    return this.usersService.requestEmailChange(userId, newEmail, app);
+  requestEmailChange(
+    @CurrentUser("id") userId: string,
+    @Body("new_email") newEmail: string,
+    @Body("current_password") currentPassword: string,
+    @Body("app") app?: string,
+  ) {
+    return this.usersService.requestEmailChange(userId, newEmail, currentPassword, app);
   }
 
   @Get("email-change/verify")

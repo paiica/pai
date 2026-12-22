@@ -342,7 +342,7 @@ export default function StudentGradesPage() {
       ? c.certifications.map((x: any) => ({ key: x.id, label: x.acronym, tone: "cert" as const }))
       : [{ key: STANDALONE, label: t("standalone"), tone: "standalone" as const }],
     meta: [
-      c.module_count === 1 ? `${c.module_count} ${t("moduleSingular")}` : `${c.module_count} ${t("modulePlural")}`,
+      t("moduleCount", { count: c.module_count }),
       c.completed_at ? t("completedOn", { date: formatDate(c.completed_at) }) : t("inProgress"),
     ],
     gradePercentage: c.grade_percentage,
@@ -361,7 +361,7 @@ export default function StudentGradesPage() {
       kind: "general" as const,
       title: `${c.certification.title} — General`,
       badges: [{ key: c.certification.id, label: c.certification.acronym, tone: "general" as const }],
-      meta: [c.native_items.length === 1 ? `${c.native_items.length} ${t("itemSingular")}` : `${c.native_items.length} ${t("itemPlural")}`],
+      meta: [t("itemCount", { count: c.native_items.length })],
       gradePercentage: (() => {
         const scored = c.native_items.map((i: any) => pctOf(i)).filter((v: any): v is number => v != null);
         return scored.length ? Math.round(scored.reduce((a: number, b: number) => a + b, 0) / scored.length) : null;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 type LogoItem = { image_url: string; alt: string; href: string; highlighted: boolean };
@@ -13,10 +14,12 @@ function LogoBadge({ item }: { item: LogoItem }) {
           : "border border-sand-300 hover:border-teal-300"
       )}
     >
-      <img
+      <Image
         src={item.image_url}
         alt={item.alt || "Recognized credential mark"}
-        className="h-16 max-w-[180px] object-contain"
+        width={180}
+        height={64}
+        className="h-16 w-auto max-w-[180px] object-contain"
       />
     </div>
   );

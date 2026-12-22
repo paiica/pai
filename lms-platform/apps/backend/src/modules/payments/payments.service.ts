@@ -114,6 +114,17 @@ export class PaymentsService {
     } as unknown as Stripe.Checkout.SessionCreateParams);
   }
 
+  // Promo/member discounts are computed as a ratio of the USD base price —
+  // currency-agnostic by construction — so converting currency happens
+  // last: resolve what the UNDISCOUNTED price would be in the requested
+  // currency, then apply that same discount ratio to it. This is what keeps
+  // "10% off" actually meaning 10% off whatever the student was shown, in
+  // whichever currency they're paying in. Guards basePrice === 0 (a free
+  // item) so the ratio can't come out NaN/Infinity.
+  private discountRatio(price: number, basePrice: number): number {
+    return basePrice > 0 ? price / basePrice : 1;
+  }
+
   // ─── Existing certification checkout (via application) ──────────────────────
 
   async createCheckoutSession(userId: string, certificationSlug: string, applicationId?: string, currency?: string) {
@@ -261,7 +272,10 @@ export class PaymentsService {
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = `${frontendUrl}/tools?checkout=cancelled`;
+    // Was /tools (the catalog) — a cancelled/declined checkout should land
+    // the student back where their cart (and this item, still in it) is
+    // actually visible, not the general course listing.
+    const cancelUrl = `${frontendUrl}/cart?checkout=cancelled`;
 
     // If price is 0 after discount, enroll directly without Stripe
     if (price <= 0) {
@@ -291,16 +305,8 @@ export class PaymentsService {
     const courseStripeClient = await this.resolveStripe();
     if (!courseStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    // Promo/member discounts above are computed as a ratio of the USD base
-    // price — currency-agnostic by construction — so converting currency
-    // happens last: resolve what the UNDISCOUNTED price would be in the
-    // requested currency (an explicit regional override if the admin set
-    // one, else a live FX conversion), then apply that same discount ratio
-    // to it. This is what keeps "10% off" actually meaning 10% off whatever
-    // the student was shown, in whichever currency they're paying in.
-    const discountRatio = price / basePrice;
     const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, course.regional_prices, currency);
-    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
+    const finalAmount = Math.round(resolvedBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     try {
       const session = await this.startCheckout(courseStripeClient.stripe, {
@@ -412,9 +418,8 @@ export class PaymentsService {
     const programStripeClient = await this.resolveStripe();
     if (!programStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    const discountRatio = price / basePrice;
     const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, program.regional_prices, currency);
-    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
+    const finalAmount = Math.round(resolvedBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     try {
       const session = await this.startCheckout(programStripeClient.stripe, {
@@ -526,7 +531,7 @@ export class PaymentsService {
       // price wins, never stacked" treatment as the promo code and
       // institution deal above.
       if (price > 0) {
-        const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id);
+        const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.id, "purchase");
         if (membershipDiscount) {
           const discountAmount = membershipDiscount.discount_type === "percentage"
             ? basePrice * (membershipDiscount.discount_value / 100)
@@ -543,10 +548,10 @@ export class PaymentsService {
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}&type=certification`;
-    // Was pointing at /certifications, a page that doesn't exist anywhere in
-    // the frontend app (404) — the student-facing section is actually
-    // called /certificates.
-    const cancelUrl = `${frontendUrl}/certificates?checkout=cancelled`;
+    // Was pointing at /certificates (the catalog) — same reasoning as the
+    // course checkout's cancel_url: land back where the cart (and this
+    // item, still in it) is actually visible, not a catalog listing.
+    const cancelUrl = `${frontendUrl}/cart?checkout=cancelled`;
 
     // Free after promo — treat as payment_submitted so admin still reviews
     if (price <= 0) {
@@ -621,9 +626,8 @@ export class PaymentsService {
     const certStripeClient = await this.resolveStripe();
     if (!certStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    const certDiscountRatio = price / basePrice;
     const resolvedCertBase = await this.currencyService.resolveForCheckout(basePrice, cert.regional_prices, currency);
-    const certFinalAmount = Math.round(resolvedCertBase.amount * certDiscountRatio * 100) / 100;
+    const certFinalAmount = Math.round(resolvedCertBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     try {
       const session = await this.startCheckout(certStripeClient.stripe, {
@@ -660,7 +664,7 @@ export class PaymentsService {
 
   // ─── Certificate renewal checkout ────────────────────────────────────────
 
-  async createRenewalCheckoutSession(userId: string, certificateId: string) {
+  async createRenewalCheckoutSession(userId: string, certificateId: string, currency?: string) {
     const progress = await this.certificatesService.getRenewalProgress(certificateId, userId);
     if (!progress.eligible) {
       throw new BadRequestException(
@@ -676,7 +680,23 @@ export class PaymentsService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException("User not found");
 
-    const price = Number(progress.fee);
+    const basePrice = Number(progress.fee);
+    let price = basePrice;
+    // A membership's certification discount applies here too, same as a new
+    // certification purchase — membership never waives the renewal outright,
+    // only discounts its fee, so an admin configuring a 100% rule is the only
+    // way this reaches 0 (same ceiling the initial-purchase checkout has).
+    // Scoped to "renewal" so an admin can configure a different discount (or
+    // none at all) for renewal vs. the initial purchase, via each rule's
+    // "Applies To" setting.
+    const membershipDiscount = await this.memberships.getDiscountForCertification(userId, cert.certification_id, "renewal");
+    if (membershipDiscount) {
+      const discountAmount = membershipDiscount.discount_type === "percentage"
+        ? basePrice * (membershipDiscount.discount_value / 100)
+        : membershipDiscount.discount_value;
+      price = Math.max(0, basePrice - discountAmount);
+    }
+
     const frontendUrl = this.config.get("frontendUrl");
     // The detail page's [certId] route param is actually the certification_id
     // (it looks up the issued certificate within that program), not the
@@ -686,6 +706,12 @@ export class PaymentsService {
 
     const renewalStripeClient = await this.resolveStripe();
     if (!renewalStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+
+    // Renewal fee has no per-currency override field of its own (unlike
+    // Course/Certification/Program base price) — same scope limit as the
+    // retake fee above it, just a straight FX conversion from the USD fee.
+    const resolvedRenewal = await this.currencyService.resolveForCheckout(price, {}, currency);
+
     try {
       const session = await this.startCheckout(renewalStripeClient.stripe, {
         mode: "payment",
@@ -698,8 +724,8 @@ export class PaymentsService {
         },
         line_items: [{
           price_data: {
-            currency: "usd",
-            unit_amount: Math.round(price * 100),
+            currency: resolvedRenewal.currency_code.toLowerCase(),
+            unit_amount: Math.round(resolvedRenewal.amount * 100),
             product_data: {
               name: `${cert.certification_acronym} — Certificate Renewal`,
               description: `Renews ${cert.certification_title} (${cert.certificate_number})`,
@@ -1500,16 +1526,11 @@ export class PaymentsService {
       promoId = result.promo_id;
     }
 
-    // Discount is computed as a ratio of the base price (currency-agnostic),
-    // then applied to the base price resolved in whatever currency the
-    // visitor selected — same pattern as createCourseCheckoutSession, so a
-    // promo code means the same % off regardless of currency. Events have
-    // no regional_prices override column, so this is always a live FX
-    // conversion when a non-default currency is requested, never a manual
-    // override.
-    const discountRatio = basePrice > 0 ? price / basePrice : 1;
+    // Events have no regional_prices override column, so this is always a
+    // live FX conversion when a non-default currency is requested, never a
+    // manual override.
     const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, undefined, dto.currency);
-    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
+    const finalAmount = Math.round(resolvedBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
     const returnUrl = `${marketingUrl}/events/${event.slug}?registered=1&session_id={CHECKOUT_SESSION_ID}`;

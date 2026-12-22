@@ -237,8 +237,8 @@ export class CertificatesController {
   @Roles(Role.admin, Role.super_admin)
   @Patch("reset-enrollment/:enrollmentId")
   @ApiOperation({ summary: "Reset enrollment to active so student can rebook the exam (admin)" })
-  resetToEnrolled(@Param("enrollmentId", ParseUUIDPipe) enrollmentId: string) {
-    return this.certificatesService.resetToEnrolled(enrollmentId);
+  resetToEnrolled(@Param("enrollmentId", ParseUUIDPipe) enrollmentId: string, @CurrentUser("id") adminId: string) {
+    return this.certificatesService.resetToEnrolled(enrollmentId, adminId);
   }
 
   @ApiBearerAuth()
@@ -314,8 +314,9 @@ export class CertificatesController {
   removeCourseWaiver(
     @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
     @Param("courseId", ParseUUIDPipe) courseId: string,
+    @CurrentUser("id") adminId: string,
   ) {
-    return this.certificatesService.removeCourseWaiver(enrollmentId, courseId);
+    return this.certificatesService.removeCourseWaiver(enrollmentId, courseId, adminId);
   }
 
   @ApiBearerAuth()

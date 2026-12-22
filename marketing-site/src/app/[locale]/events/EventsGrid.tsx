@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Globe, MapPin } from "lucide-react";
 
@@ -105,7 +106,7 @@ export default function EventsGrid({ events }: { events: EventListItem[] }) {
               <Link key={event.id} href={`/events/${event.slug}`} className="card-hover flex flex-col overflow-hidden group">
                 <div className="relative h-60 bg-gradient-to-br from-teal-500 to-ink-900 flex-shrink-0">
                   {event.cover_image_url && (
-                    <img src={event.cover_image_url} alt={event.title} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                    <Image src={event.cover_image_url} alt={event.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition-transform duration-300 group-hover:scale-105" />
                   )}
                   <div className="absolute top-4 left-4 flex flex-col items-start gap-2">
                     {event.event_nature && (

@@ -433,6 +433,14 @@ model User {
   mfa_backup_codes   String[]  @default([])
 
   last_login_at      DateTime?
+  // Account-level lockout, independent of the IP-based login throttle —
+  // without this, credential stuffing spread across many IPs against one
+  // target account was never actually stopped. Reset to 0/null on any
+  // successful login; failed_login_attempts increments on a bad password
+  // and locked_until is set once it crosses the threshold (see
+  // AuthService.login).
+  failed_login_attempts Int     @default(0)
+  locked_until       DateTime?
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
@@ -2669,6 +2677,10 @@ model MembershipDiscountRule {
   category          String?
   discount_type     String                    // "percentage" | "fixed"
   discount_value    Decimal                   @db.Decimal(10, 2)
+  // "purchase" | "renewal" | "both" — a course has no renewal concept, so
+  // this only has real effect on certification-scoped rules; course rules
+  // stay "both" and it's simply ignored for them.
+  applies_to        String                    @default("both")
   created_at        DateTime                  @default(now())
 
   @@map("membership_discount_rules")

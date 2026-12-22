@@ -8,6 +8,7 @@ import { OrganizationAdminGuard } from "../../common/guards/organization-admin.g
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
+import { JoinViaLinkDto } from "./dto/join-via-link.dto";
 
 @ApiTags("Organizations")
 @ApiBearerAuth()
@@ -104,7 +105,7 @@ export class OrganizationsController {
   @ApiOperation({ summary: "Public: self-service employee sign-up via an org's invite link" })
   joinViaLink(
     @Param("token") token: string,
-    @Body() dto: { email: string; password: string; first_name: string; last_name: string; certification_ids: string[] },
+    @Body() dto: JoinViaLinkDto,
   ) {
     return this.service.joinViaLink(token, dto);
   }

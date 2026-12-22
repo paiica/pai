@@ -87,6 +87,46 @@ ${body}
 </html>`;
 }
 
+// ─── Preview sample data ──────────────────────────────────────────────────────
+// Every placeholder name that appears in any template's `variables` list,
+// mapped to a realistic sample value — used only to render the Preview tab
+// so an admin sees what a real email looks like instead of raw {{tokens}}.
+// Code/Visual modes still show (and save) the literal placeholder text.
+const PREVIEW_SAMPLE_VALUES: Record<string, string> = {
+  firstName: "John", name: "John", senderName: "Jane Smith", leadName: "Alex Rivera",
+  itemName: "AI Practitioner Certification (CAIP)", certTitle: "AI Practitioner Certification",
+  certAcronym: "CAIP", certNumber: "PAII-CERT-2026-A1B2C3", programTitle: "AI Leadership Program",
+  planName: "Professional Membership", membershipNumber: "PAII-MEM-2026-X7Y8Z9",
+  oldPlanName: "Starter Membership", newPlanName: "Professional Membership",
+  amount: "$299.00", amountPaid: "$299.00", renewalFee: "$99.00", currency: "USD",
+  receiptLink: "https://paii.ca/orders/sample/receipt", link: "https://paii.ca",
+  verificationUrl: "https://paii.ca/verify/PAII-CERT-2026-A1B2C3", renewLink: "https://paii.ca/certificates/renew",
+  inviteLink: "https://paii.ca/invite/sample", dashboardLink: "https://paii.ca/dashboard",
+  registerUrl: "https://paii.ca/events/sample/register", contactUrl: "https://paii.ca/support",
+  meetingLink: "https://paii.ca/meet/sample",
+  expiresAt: "December 31, 2027", newExpiresAt: "December 31, 2028", expiredAt: "December 31, 2026",
+  scheduledAt: "January 15, 2027, 10:00 AM EST", oldDate: "January 15, 2027", newDate: "January 22, 2027",
+  examDate: "January 15, 2027", eventDate: "January 15, 2027",
+  daysRemaining: "30", pduEarned: "32", pduRequired: "40",
+  score: "82%", attemptsLeft: "2",
+  reason: "Administrative review", roleLabel: "Professor", role: "Instructor",
+  courseTitle: "Introduction to Machine Learning", sessionTitle: "Live Proctored Exam Session",
+  orgName: "Acme Corporation", institutionName: "Example University",
+  eventTitle: "AI in Practice: Live Workshop", eventSummary: "A hands-on session covering real-world AI deployment.",
+  location: "Toronto, ON", referralCode: "JOHN2026",
+};
+
+function fillPreviewSamples(html: string, variables?: string[]): string {
+  if (!variables?.length) return html;
+  let out = html;
+  for (const token of variables) {
+    const key = token.replace(/\{\{|\}\}/g, "");
+    const sample = PREVIEW_SAMPLE_VALUES[key];
+    if (sample) out = out.split(token).join(sample);
+  }
+  return out;
+}
+
 // ─── Template definitions ─────────────────────────────────────────────────────
 
 interface TemplateDef {
@@ -1122,7 +1162,7 @@ function TemplateCard({ tpl, subject, enabled, customHtml, expanded, onToggleExp
                     Full email preview — header, body &amp; footer all editable in Code view
                   </div>
                   <iframe
-                    srcDoc={editorValue}
+                    srcDoc={fillPreviewSamples(editorValue, tpl.variables)}
                     title={`Preview: ${tpl.name}`}
                     className="w-full border-0 block"
                     style={{ height: 560, background: "#f7f8fa" }}
