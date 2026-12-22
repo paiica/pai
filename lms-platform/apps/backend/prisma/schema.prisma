@@ -522,6 +522,7 @@ model User {
   seat_redemptions   SeatRedemption[]
 
   @@index([email])
+  @@index([last_organization_id])
   @@map("users")
   @@schema("lms")
 }
@@ -610,6 +611,7 @@ model PasswordReset {
   created_at DateTime  @default(now())
 
   @@index([token_hash])
+  @@index([user_id])
   @@map("password_resets")
   @@schema("lms")
 }
@@ -885,6 +887,7 @@ model LessonResource {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
+  @@index([lesson_id])
   @@map("lesson_resources")
   @@schema("lms")
 }
@@ -933,6 +936,7 @@ model LabSession {
 
   @@index([user_id, status])
   @@index([status, last_active_at])
+  @@index([lesson_id])
   @@map("lab_sessions")
   @@schema("lms")
 }
@@ -971,6 +975,7 @@ model LabProgress {
 
   @@unique([user_id, lesson_id])
   @@index([user_id])
+  @@index([lesson_id])
   @@map("lab_progress")
   @@schema("lms")
 }
@@ -1035,6 +1040,7 @@ model CourseInstructor {
   assigned_at      DateTime @default(now())
 
   @@unique([certification_id, user_id])
+  @@index([user_id])
   @@map("course_instructors")
   @@schema("lms")
 }
@@ -1048,6 +1054,7 @@ model CourseFAQ {
   sort_order       Int      @default(0)
   created_at       DateTime @default(now())
 
+  @@index([certification_id])
   @@map("course_faqs")
   @@schema("lms")
 }
@@ -1279,6 +1286,9 @@ model Course {
   @@index([slug])
   @@index([status])
   @@index([institution_id])
+  @@index([certification_id])
+  @@index([created_by])
+  @@index([reviewed_by])
   @@map("courses")
   @@schema("lms")
 }
@@ -1313,6 +1323,7 @@ model CourseTeacher {
   assigned_at DateTime @default(now())
 
   @@unique([course_id, user_id])
+  @@index([user_id])
   @@map("course_teachers")
   @@schema("lms")
 }
@@ -1334,6 +1345,7 @@ model ProfessorStudent {
   created_at   DateTime               @default(now())
 
   @@unique([professor_id, student_id])
+  @@index([student_id])
   @@map("professor_students")
   @@schema("lms")
 }
@@ -1380,6 +1392,7 @@ model CourseInvitation {
 
   @@index([student_id, status])
   @@index([professor_id, course_id])
+  @@index([course_id])
   @@map("course_invitations")
   @@schema("lms")
 }
@@ -1404,6 +1417,7 @@ model CertificationRecommendation {
 
   @@unique([professor_id, student_id, certification_id])
   @@index([student_id])
+  @@index([certification_id])
   @@map("certification_recommendations")
   @@schema("lms")
 }
@@ -1443,6 +1457,7 @@ model CourseEnrollment {
   @@unique([user_id, course_id])
   @@index([user_id])
   @@index([course_id])
+  @@index([granted_via_membership_id])
   @@map("course_enrollments")
   @@schema("lms")
 }
@@ -1465,6 +1480,7 @@ model CourseCertRecommendation {
   is_free          Boolean       @default(false)
 
   @@id([course_id, certification_id])
+  @@index([certification_id])
   @@map("course_cert_recommendations")
   @@schema("lms")
 }
@@ -1486,6 +1502,8 @@ model CartItem {
   @@unique([user_id, course_id])
   @@unique([user_id, certification_id])
   @@index([user_id])
+  @@index([certification_id])
+  @@index([course_id])
   @@map("cart_items")
   @@schema("lms")
 }
@@ -1511,6 +1529,7 @@ model CoursePrerequisite {
   created_at             DateTime               @default(now())
 
   @@id([course_id, prerequisite_course_id])
+  @@index([prerequisite_course_id])
   @@map("course_prerequisites")
   @@schema("lms")
 }
@@ -1614,6 +1633,8 @@ model Application {
   @@unique([user_id, certification_id])
   @@index([status])
   @@index([user_id])
+  @@index([certification_id])
+  @@index([institution_deal_id])
   @@map("applications")
   @@schema("lms")
 }
@@ -1633,6 +1654,7 @@ model ApplicationDocument {
   uploaded_at   DateTime @default(now())
 
   @@index([application_id])
+  @@index([user_id])
   @@map("application_documents")
   @@schema("lms")
 }
@@ -1713,6 +1735,10 @@ model Enrollment {
   @@index([user_id])
   @@index([certification_id])
   @@index([organization_id])
+  @@index([certification_fee_waived_by])
+  @@index([certification_marked_paid_by])
+  @@index([exam_exempt_by])
+  @@index([institution_deal_id])
   @@map("enrollments")
   @@schema("lms")
 }
@@ -1734,6 +1760,8 @@ model EnrollmentCourseWaiver {
   waived_at      DateTime   @default(now())
 
   @@unique([enrollment_id, course_id])
+  @@index([course_id])
+  @@index([waived_by])
   @@map("enrollment_course_waivers")
   @@schema("lms")
 }
@@ -1764,6 +1792,7 @@ model InstitutionCertificationDeal {
   applications Application[]
 
   @@unique([institution_id, certification_id])
+  @@index([certification_id])
   @@map("institution_certification_deals")
   @@schema("lms")
 }
@@ -1797,6 +1826,8 @@ model EnrollmentInstitutionCompletion {
   reviewed_at      DateTime?
   rejection_reason String?   @db.Text
 
+  @@index([confirmed_by])
+  @@index([reviewed_by])
   @@map("enrollment_institution_completions")
   @@schema("lms")
 }
@@ -1833,6 +1864,7 @@ model LessonProgress {
   @@unique([user_id, lesson_id])
   @@index([enrollment_id])
   @@index([course_enrollment_id])
+  @@index([lesson_id])
   @@map("lesson_progress")
   @@schema("lms")
 }
@@ -1851,6 +1883,7 @@ model LessonNote {
   updated_at DateTime @updatedAt
 
   @@unique([user_id, lesson_id])
+  @@index([lesson_id])
   @@map("lesson_notes")
   @@schema("lms")
 }
@@ -1906,6 +1939,8 @@ model AssignmentSubmission {
   @@index([enrollment_id])
   @@index([course_enrollment_id])
   @@index([lesson_id])
+  @@index([graded_by])
+  @@index([user_id])
   @@map("assignment_submissions")
   @@schema("lms")
 }
@@ -1922,6 +1957,7 @@ model AssignmentSubmissionFile {
   file_size     Int?
   created_at    DateTime             @default(now())
 
+  @@index([submission_id])
   @@map("assignment_submission_files")
   @@schema("lms")
 }
@@ -2009,6 +2045,7 @@ model ExamSession {
 
   @@index([certification_id])
   @@index([scheduled_at])
+  @@index([structured_exam_id])
   @@map("exam_sessions")
   @@schema("lms")
 }
@@ -2028,6 +2065,7 @@ model ExamBooking {
   @@unique([user_id, exam_session_id])
   @@index([user_id])
   @@index([exam_session_id])
+  @@index([enrollment_id])
   @@map("exam_bookings")
   @@schema("lms")
 }
@@ -2160,6 +2198,7 @@ model ExamAttemptSection {
 
   @@unique([attempt_id, section_id])
   @@index([attempt_id])
+  @@index([section_id])
   @@map("attempt_sections")
   @@schema("lms")
 }
@@ -2179,6 +2218,7 @@ model StudentAnswer {
 
   @@unique([attempt_id, question_id])
   @@index([attempt_id])
+  @@index([question_id])
   @@map("student_answers")
   @@schema("lms")
 }
@@ -2285,6 +2325,7 @@ model Certificate {
 
   @@index([certificate_number])
   @@index([user_id])
+  @@index([certification_id])
   @@map("certificates")
   @@schema("lms")
 }
@@ -2324,6 +2365,7 @@ model ExternalPduSubmission {
   @@index([user_id])
   @@index([certificate_id])
   @@index([status])
+  @@index([reviewed_by])
   @@map("external_pdu_submissions")
   @@schema("lms")
 }
@@ -2386,6 +2428,9 @@ model Payment {
 
   @@index([user_id])
   @@index([status])
+  @@index([institution_id])
+  @@index([membership_id])
+  @@index([organization_id])
   @@map("payments")
   @@schema("lms")
 }
@@ -2453,6 +2498,7 @@ model UserReportExport {
   generated_at      DateTime @default(now())
 
   @@index([subject_user_id])
+  @@index([generated_by])
   @@map("user_report_exports")
   @@schema("lms")
 }
@@ -2471,6 +2517,7 @@ model UserAdminNote {
   created_at      DateTime @default(now())
 
   @@index([subject_user_id])
+  @@index([author_id])
   @@map("user_admin_notes")
   @@schema("lms")
 }
@@ -2503,6 +2550,7 @@ model SupportTicket {
 
   @@index([user_id])
   @@index([status])
+  @@index([resolved_by])
   @@map("support_tickets")
   @@schema("lms")
 }
@@ -2641,6 +2689,7 @@ model MembershipPlanBenefit {
   limitation_text  String?
 
   @@unique([plan_id, benefit_id])
+  @@index([benefit_id])
   @@map("membership_plan_benefits")
   @@schema("lms")
 }
@@ -2657,6 +2706,7 @@ model MembershipFreeCourse {
   created_at DateTime       @default(now())
 
   @@unique([plan_id, course_id])
+  @@index([course_id])
   @@map("membership_free_courses")
   @@schema("lms")
 }
@@ -2670,6 +2720,7 @@ model MembershipFreeCertification {
   created_at       DateTime        @default(now())
 
   @@unique([plan_id, certification_id])
+  @@index([certification_id])
   @@map("membership_free_certifications")
   @@schema("lms")
 }
@@ -2692,6 +2743,9 @@ model MembershipDiscountRule {
   applies_to        String                    @default("both")
   created_at        DateTime                  @default(now())
 
+  @@index([certification_id])
+  @@index([course_id])
+  @@index([plan_id])
   @@map("membership_discount_rules")
   @@schema("lms")
 }
@@ -2741,6 +2795,8 @@ model UserMembership {
   @@index([user_id])
   @@index([status])
   @@index([plan_id])
+  @@index([granted_by])
+  @@index([organization_id])
   @@map("user_memberships")
   @@schema("lms")
 }
@@ -2765,6 +2821,7 @@ model MemberResource {
   updated_at      DateTime            @updatedAt
 
   @@index([resource_type, is_published])
+  @@index([min_plan_id])
   @@map("member_resources")
   @@schema("lms")
 }
@@ -3151,6 +3208,7 @@ model EventRegistration {
 
   @@unique([event_id, email])
   @@index([event_id])
+  @@index([user_id])
   @@map("event_registrations")
   @@schema("lms")
 }
@@ -3355,6 +3413,7 @@ model SeatRedemption {
   redeemed_at DateTime @default(now())
 
   @@unique([seat_license_id, user_id])
+  @@index([user_id])
   @@map("seat_redemptions")
   @@schema("lms")
 }
@@ -3491,6 +3550,7 @@ model RevenueTransaction {
   created_at DateTime @default(now())
 
   @@index([course_id])
+  @@index([professor_user_id])
   @@map("revenue_transactions")
   @@schema("lms")
 }
@@ -3628,6 +3688,7 @@ model OrganizationMembership {
   created_at      DateTime     @default(now())
 
   @@unique([user_id, organization_id])
+  @@index([organization_id])
   @@map("organization_memberships")
   @@schema("lms")
 }
@@ -3663,6 +3724,7 @@ model OrganizationAdmin {
   organization    Organization @relation(fields: [organization_id], references: [id], onDelete: Cascade)
   created_at      DateTime     @default(now())
 
+  @@index([organization_id])
   @@map("organization_admins")
   @@schema("lms")
 }
@@ -3708,6 +3770,8 @@ model AffiliateProductAssignment {
   assigned_at         DateTime         @default(now())
 
   @@index([affiliate_id])
+  @@index([certification_id])
+  @@index([course_id])
   @@map("affiliate_product_assignments")
   @@schema("lms")
 }
@@ -3762,6 +3826,8 @@ model AffiliateLead {
 
   @@index([affiliate_id])
   @@index([user_id])
+  @@index([certification_id])
+  @@index([course_id])
   @@map("affiliate_leads")
   @@schema("lms")
 }
@@ -3797,6 +3863,9 @@ model AffiliateCommission {
 
   @@index([affiliate_id, status])
   @@index([user_id, certification_id])
+  @@index([certification_id])
+  @@index([course_id])
+  @@index([lead_id])
   @@map("affiliate_commissions")
   @@schema("lms")
 }
@@ -3906,6 +3975,8 @@ model Program {
 
   @@index([slug])
   @@index([status])
+  @@index([created_by])
+  @@index([director_user_id])
   @@map("programs")
   @@schema("lms")
 }
@@ -3923,6 +3994,7 @@ model ProgramInstructor {
   assigned_at DateTime @default(now())
 
   @@unique([program_id, user_id])
+  @@index([user_id])
   @@map("program_instructors")
   @@schema("lms")
 }
@@ -3959,6 +4031,7 @@ model ProgramCourse {
 
   @@unique([program_id, course_id])
   @@index([program_id, sort_order])
+  @@index([course_id])
   @@map("program_courses")
   @@schema("lms")
 }
@@ -3999,6 +4072,7 @@ model ProgramEnrollment {
 
   @@unique([user_id, program_id])
   @@index([program_id, status])
+  @@index([organization_id])
   @@map("program_enrollments")
   @@schema("lms")
 }
@@ -4020,6 +4094,8 @@ model ProgramCourseWaiver {
   waived_at              DateTime          @default(now())
 
   @@unique([program_enrollment_id, course_id])
+  @@index([course_id])
+  @@index([waived_by])
   @@map("program_course_waivers")
   @@schema("lms")
 }
@@ -4038,6 +4114,8 @@ model ProgramRecommendation {
   updated_at   DateTime @updatedAt
 
   @@unique([professor_id, student_id, program_id])
+  @@index([program_id])
+  @@index([student_id])
   @@map("program_recommendations")
   @@schema("lms")
 }
@@ -4069,6 +4147,8 @@ model ProgramCertificate {
   revoked_at         DateTime?
   revocation_reason  String?
 
+  @@index([program_id])
+  @@index([user_id])
   @@map("program_certificates")
   @@schema("lms")
 }
@@ -4095,6 +4175,8 @@ model Transcript {
   shares TranscriptShare[]
 
   @@unique([user_id, program_id])
+  @@index([program_enrollment_id])
+  @@index([program_id])
   @@map("transcripts")
   @@schema("lms")
 }
@@ -4122,6 +4204,7 @@ model TranscriptShare {
   revoked_at        DateTime?
   revocation_reason String?
 
+  @@index([transcript_id])
   @@map("transcript_shares")
   @@schema("lms")
 }
