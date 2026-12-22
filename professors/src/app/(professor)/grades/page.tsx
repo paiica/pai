@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -110,7 +110,19 @@ function ProfGradesPageContent() {
     ([url, t]) => fetcher(url, t)
   );
 
-  const activeCertId = selectedCertId || certFromQuery || certs?.[0]?.id;
+  // A bookmarked/shared ?cert= link can point at a certification the
+  // professor no longer teaches (reassigned, removed) — silently falling
+  // back to a different certification's grades with no indication was a
+  // real "grading the wrong course" risk, not just a cosmetic quirk.
+  const certFromQueryIsValid = !certFromQuery || !certs || certs.some((c: any) => c.id === certFromQuery);
+  const activeCertId = selectedCertId || (certFromQueryIsValid ? certFromQuery : undefined) || certs?.[0]?.id;
+
+  useEffect(() => {
+    if (certFromQuery && certs && !certFromQueryIsValid) {
+      toast.error("That certification link is no longer valid — showing your grades for a different certification instead.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [certFromQuery, certs, certFromQueryIsValid]);
 
   const { data: submissions, mutate } = useSWR(
     activeCertId && token ? [`/prof/certifications/${activeCertId}/submissions`, token] : null,

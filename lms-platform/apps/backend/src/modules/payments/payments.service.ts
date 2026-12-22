@@ -114,6 +114,17 @@ export class PaymentsService {
     } as unknown as Stripe.Checkout.SessionCreateParams);
   }
 
+  // Promo/member discounts are computed as a ratio of the USD base price —
+  // currency-agnostic by construction — so converting currency happens
+  // last: resolve what the UNDISCOUNTED price would be in the requested
+  // currency, then apply that same discount ratio to it. This is what keeps
+  // "10% off" actually meaning 10% off whatever the student was shown, in
+  // whichever currency they're paying in. Guards basePrice === 0 (a free
+  // item) so the ratio can't come out NaN/Infinity.
+  private discountRatio(price: number, basePrice: number): number {
+    return basePrice > 0 ? price / basePrice : 1;
+  }
+
   // ─── Existing certification checkout (via application) ──────────────────────
 
   async createCheckoutSession(userId: string, certificationSlug: string, applicationId?: string, currency?: string) {
@@ -294,16 +305,8 @@ export class PaymentsService {
     const courseStripeClient = await this.resolveStripe();
     if (!courseStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    // Promo/member discounts above are computed as a ratio of the USD base
-    // price — currency-agnostic by construction — so converting currency
-    // happens last: resolve what the UNDISCOUNTED price would be in the
-    // requested currency (an explicit regional override if the admin set
-    // one, else a live FX conversion), then apply that same discount ratio
-    // to it. This is what keeps "10% off" actually meaning 10% off whatever
-    // the student was shown, in whichever currency they're paying in.
-    const discountRatio = price / basePrice;
     const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, course.regional_prices, currency);
-    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
+    const finalAmount = Math.round(resolvedBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     try {
       const session = await this.startCheckout(courseStripeClient.stripe, {
@@ -415,9 +418,8 @@ export class PaymentsService {
     const programStripeClient = await this.resolveStripe();
     if (!programStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    const discountRatio = price / basePrice;
     const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, program.regional_prices, currency);
-    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
+    const finalAmount = Math.round(resolvedBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     try {
       const session = await this.startCheckout(programStripeClient.stripe, {
@@ -624,9 +626,8 @@ export class PaymentsService {
     const certStripeClient = await this.resolveStripe();
     if (!certStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
 
-    const certDiscountRatio = price / basePrice;
     const resolvedCertBase = await this.currencyService.resolveForCheckout(basePrice, cert.regional_prices, currency);
-    const certFinalAmount = Math.round(resolvedCertBase.amount * certDiscountRatio * 100) / 100;
+    const certFinalAmount = Math.round(resolvedCertBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     try {
       const session = await this.startCheckout(certStripeClient.stripe, {
@@ -1525,16 +1526,11 @@ export class PaymentsService {
       promoId = result.promo_id;
     }
 
-    // Discount is computed as a ratio of the base price (currency-agnostic),
-    // then applied to the base price resolved in whatever currency the
-    // visitor selected — same pattern as createCourseCheckoutSession, so a
-    // promo code means the same % off regardless of currency. Events have
-    // no regional_prices override column, so this is always a live FX
-    // conversion when a non-default currency is requested, never a manual
-    // override.
-    const discountRatio = basePrice > 0 ? price / basePrice : 1;
+    // Events have no regional_prices override column, so this is always a
+    // live FX conversion when a non-default currency is requested, never a
+    // manual override.
     const resolvedBase = await this.currencyService.resolveForCheckout(basePrice, undefined, dto.currency);
-    const finalAmount = Math.round(resolvedBase.amount * discountRatio * 100) / 100;
+    const finalAmount = Math.round(resolvedBase.amount * this.discountRatio(price, basePrice) * 100) / 100;
 
     const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
     const returnUrl = `${marketingUrl}/events/${event.slug}?registered=1&session_id={CHECKOUT_SESSION_ID}`;

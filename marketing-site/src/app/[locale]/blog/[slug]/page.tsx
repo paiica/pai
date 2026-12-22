@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ShareButtons from "./ShareButtons";
@@ -123,7 +124,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
         {post.cover_image_url && (
           <div className="container-md -mt-6 mb-0 relative z-10">
-            <img src={post.cover_image_url} alt={post.title} className="w-full h-64 sm:h-80 object-cover rounded-2xl shadow-lg" />
+            <div className="relative w-full h-64 sm:h-80 rounded-2xl shadow-lg overflow-hidden">
+              <Image src={post.cover_image_url} alt={post.title} fill priority sizes="(max-width: 768px) 100vw, 768px" className="object-cover" />
+            </div>
           </div>
         )}
 

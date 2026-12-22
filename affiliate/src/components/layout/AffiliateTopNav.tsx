@@ -7,7 +7,7 @@ import { useState, useEffect } from "react";
 import useSWR from "swr";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
-import { cn, copyToClipboard } from "@/lib/utils";
+import { cn, copyToClipboard, buildReferralLink } from "@/lib/utils";
 import type { Notification } from "@/types";
 
 const PAGE_TITLES: Record<string, string> = {
@@ -38,8 +38,7 @@ export default function AffiliateTopNav() {
   );
   const unreadCount = notifications?.length ?? 0;
 
-  const marketingUrl = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
-  const referralLink = user?.referral_code ? `${marketingUrl}?ref=${user.referral_code}` : "";
+  const referralLink = user?.referral_code ? buildReferralLink("", user.referral_code) : "";
 
   async function handleCopyLink() {
     if (!referralLink) return;
@@ -80,7 +79,7 @@ export default function AffiliateTopNav() {
       <Link href="/profile" className="flex items-center gap-2.5">
         {user?.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={user.avatar_url} alt="" className="w-8 h-8 rounded-full object-cover border-2 border-slate-200" />
+          <img src={user.avatar_url} alt={`${user.first_name ?? ""} ${user.last_name ?? ""}`.trim()} className="w-8 h-8 rounded-full object-cover border-2 border-slate-200" />
         ) : (
           <div className="w-8 h-8 rounded-full bg-navy-700 flex items-center justify-center text-xs font-bold text-white">
             {user?.first_name?.[0]}{user?.last_name?.[0]}

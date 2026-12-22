@@ -92,19 +92,21 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       languages: { en: "/", ar: "/ar", fr: "/fr" },
     },
     openGraph: {
+      // No explicit `images` here — the sibling opengraph-image.tsx
+      // convention file generates it automatically, and used to be
+      // overridden by a reference to a /og-image.png that never actually
+      // existed in public/, silently breaking every shared link's preview.
       type: "website",
       locale: locale === "ar" ? "ar_SA" : locale === "fr" ? "fr_CA" : "en_CA",
       url: "https://paii.ca",
       siteName,
       title: `${siteName} — AI Certifications for Modern Professionals`,
       description: siteDesc,
-      images: [{ url: "/og-image.png", width: 1200, height: 630, alt: siteName }],
     },
     twitter: {
       card: "summary_large_image",
       title: siteName,
       description: siteDesc,
-      images: ["/og-image.png"],
     },
   };
 }

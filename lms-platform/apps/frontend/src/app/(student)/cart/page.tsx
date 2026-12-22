@@ -44,7 +44,7 @@ function AcronymBadge({ acronym }: { acronym: string }) {
 
   return (
     <div className={cn(
-      "w-12 h-12 rounded-xl flex-shrink-0 flex flex-col items-center justify-center ring-[3px] gap-0.5 relative overflow-hidden shadow-md self-center ml-4",
+      "w-12 h-12 rounded-xl flex-shrink-0 flex flex-col items-center justify-center ring-[3px] gap-0.5 relative overflow-hidden shadow-md self-center ms-4",
       `bg-gradient-to-br ${accent.badge}`, accent.ring
     )}>
       <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-white/5 to-transparent pointer-events-none" />
@@ -274,13 +274,13 @@ export default function CartPage() {
                   <img
                     src={item.thumbnail_url}
                     alt={item.title}
-                    className="w-16 h-16 object-cover flex-shrink-0 self-center ml-4 rounded-xl"
+                    className="w-16 h-16 object-cover flex-shrink-0 self-center ms-4 rounded-xl"
                   />
                 ) : item.cert_acronym ? (
                   <AcronymBadge acronym={item.cert_acronym} />
                 ) : (
                   <div className={cn(
-                    "w-12 h-12 rounded-xl bg-gradient-to-br flex items-center justify-center flex-shrink-0 self-center ml-4 text-white font-black text-lg",
+                    "w-12 h-12 rounded-xl bg-gradient-to-br flex items-center justify-center flex-shrink-0 self-center ms-4 text-white font-black text-lg",
                     ITEM_GRADIENTS[i % ITEM_GRADIENTS.length]
                   )}>
                     {item.title.charAt(0).toUpperCase()}
@@ -379,7 +379,7 @@ export default function CartPage() {
                     </span>
                     <button
                       onClick={() => { setPromoResult(null); setPromoCode(""); }}
-                      className="text-emerald-500 hover:text-emerald-700 ml-2 flex-shrink-0"
+                      className="text-emerald-500 hover:text-emerald-700 ms-2 flex-shrink-0"
                     >
                       <X size={14} />
                     </button>
@@ -464,7 +464,7 @@ export default function CartPage() {
                   {checkingOut ? (
                     <><Loader2 size={15} className="animate-spin" /> {t("processing")}</>
                   ) : (
-                    <>{total === 0 ? t("completeEnrollment") : t("proceedToCheckout")} <ArrowRight size={15} /></>
+                    <>{total === 0 ? t("completeEnrollment") : t("proceedToCheckout")} <ArrowRight size={15} className="rtl:rotate-180" /></>
                   )}
                 </button>
 

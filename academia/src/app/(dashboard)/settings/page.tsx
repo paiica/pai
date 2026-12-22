@@ -162,6 +162,7 @@ function MyAccountSection() {
 
   const [emailOpen, setEmailOpen] = useState(false);
   const [newEmail, setNewEmail] = useState("");
+  const [emailChangePassword, setEmailChangePassword] = useState("");
   const [sendingEmailChange, setSendingEmailChange] = useState(false);
 
   const [form, setForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
@@ -185,12 +186,14 @@ function MyAccountSection() {
 
   async function requestEmailChange() {
     if (!newEmail.trim()) { toast.error("Enter a new email address"); return; }
+    if (!emailChangePassword) { toast.error("Enter your current password"); return; }
     setSendingEmailChange(true);
     try {
-      const res: any = await api.post("/users/me/email-change", { new_email: newEmail.trim(), app: "academia" }, accessToken!);
+      const res: any = await api.post("/users/me/email-change", { new_email: newEmail.trim(), current_password: emailChangePassword, app: "academia" }, accessToken!);
       toast.success(res.message ?? `Verification email sent to ${newEmail.trim()}`, { duration: 6000 });
       setEmailOpen(false);
       setNewEmail("");
+      setEmailChangePassword("");
     } catch (e: any) {
       toast.error(e.message ?? "Failed to request email change");
     } finally { setSendingEmailChange(false); }
@@ -236,11 +239,12 @@ function MyAccountSection() {
         {emailOpen ? (
           <div className="space-y-2">
             <input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="input-base text-sm" placeholder="new@email.com" />
+            <input type="password" value={emailChangePassword} onChange={(e) => setEmailChangePassword(e.target.value)} className="input-base text-sm" placeholder="Current password" />
             <div className="flex items-center gap-2">
               <button onClick={requestEmailChange} disabled={sendingEmailChange} className="btn-primary !py-1.5 !px-3 !text-xs disabled:opacity-60 flex items-center gap-1.5">
                 {sendingEmailChange ? <Loader2 size={12} className="animate-spin" /> : null} Send verification email
               </button>
-              <button onClick={() => { setEmailOpen(false); setNewEmail(""); }} className="btn-outline !py-1.5 !px-3 !text-xs">Cancel</button>
+              <button onClick={() => { setEmailOpen(false); setNewEmail(""); setEmailChangePassword(""); }} className="btn-outline !py-1.5 !px-3 !text-xs">Cancel</button>
             </div>
             <p className="text-[11px] text-slate-400">We'll email a confirmation link to the new address — your login stays {user?.email} until you click it.</p>
           </div>

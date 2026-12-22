@@ -7,6 +7,7 @@ import { Role } from "@prisma/client";
 import { ExamSessionsService } from "./exam-sessions.service";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RolesGuard } from "../../common/guards/roles.guard";
+import { ExamAnswerAccessGuard } from "../../common/guards/exam-answer-access.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 
@@ -95,7 +96,7 @@ export class ExamSessionsController {
   }
 
   @Post("admin/:id/preview-link")
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, ExamAnswerAccessGuard)
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Admin: generate a preview link to experience the exam as a student" })
   adminPreviewLink(

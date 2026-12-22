@@ -433,6 +433,14 @@ model User {
   mfa_backup_codes   String[]  @default([])
 
   last_login_at      DateTime?
+  // Account-level lockout, independent of the IP-based login throttle —
+  // without this, credential stuffing spread across many IPs against one
+  // target account was never actually stopped. Reset to 0/null on any
+  // successful login; failed_login_attempts increments on a bad password
+  // and locked_until is set once it crosses the threshold (see
+  // AuthService.login).
+  failed_login_attempts Int     @default(0)
+  locked_until       DateTime?
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 

@@ -32,7 +32,7 @@ export class EnrollmentsController {
     @CurrentUser("id") userId: string,
     @Param("id", ParseUUIDPipe) enrollmentId: string,
     @Param("lessonId", ParseUUIDPipe) lessonId: string,
-    @Body() body: { quiz_score?: number; quiz_passed?: boolean; watch_seconds?: number },
+    @Body() body: { watch_seconds?: number },
   ) {
     return this.enrollmentsService.markLessonComplete(userId, enrollmentId, lessonId, body);
   }

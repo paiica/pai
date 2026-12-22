@@ -4,7 +4,7 @@ import Link from "next/link";
 import useSWR from "swr";
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
-import { ShoppingCart, ChevronDown } from "lucide-react";
+import { ShoppingCart, ChevronDown, AlertCircle, RefreshCw } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
 import { useCurrencyStore } from "@/store/currency.store";
@@ -259,7 +259,7 @@ export default function CertificatesPage() {
 
   useEffect(() => { initCurrencies(); }, [initCurrencies]);
 
-  const { data: certsRaw }       = useSWR(token ? ["/certificates/my", token] : null, ([u, t]) => fetcher(u, t));
+  const { data: certsRaw, error: certsError, mutate: mutateCerts } = useSWR(token ? ["/certificates/my", token] : null, ([u, t]) => fetcher(u, t));
   const { data: catalogRaw }     = useSWR(`/courses?currency=${currency}`, publicFetcher);
   const { data: enrollmentsRaw } = useSWR(token ? ["/enrollments/my", token] : null, ([u, t]) => fetcher(u, t));
 
@@ -269,7 +269,7 @@ export default function CertificatesPage() {
 
   const enrolledCertIds = new Set(
     enrollments
-      .filter((e: any) => e.status === "active" || e.status === "completed")
+      .filter((e: any) => e.status === "active" || e.status === "completed" || e.status === "suspended")
       .map((e: any) => e.certification_id)
   );
 
@@ -286,7 +286,16 @@ export default function CertificatesPage() {
             </div>
           </div>
 
-          {certificates.length === 0 ? (
+          {certsError ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center">
+              <AlertCircle size={32} className="mx-auto mb-4 text-red-300" />
+              <p className="font-display font-bold text-navy-900 text-base mb-1">{t("couldNotLoadCerts")}</p>
+              <p className="text-slate-400 text-sm max-w-xs mx-auto mb-4">{t("couldNotLoadBody")}</p>
+              <button onClick={() => mutateCerts()} className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-700 border border-slate-200 rounded-lg px-3 py-1.5 hover:border-slate-300 transition-colors mx-auto">
+                <RefreshCw size={12} /> {t("retry")}
+              </button>
+            </div>
+          ) : certificates.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center">
               <p className="text-4xl mb-4">🎓</p>
               <p className="font-display font-bold text-navy-900 text-base mb-1">{t("noCertsHeading")}</p>

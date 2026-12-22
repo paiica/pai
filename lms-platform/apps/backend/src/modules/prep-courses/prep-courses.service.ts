@@ -10,6 +10,7 @@ import { SubmitAssignmentDto } from "../learning/dto/submit-assignment.dto";
 import { GradeSubmissionDto } from "../courses/dto/grade-submission.dto";
 import { CompleteLessonDto } from "../learning/dto/complete-lesson.dto";
 import { UpdateProgressDto } from "../learning/dto/update-progress.dto";
+import { SubmitQuizDto } from "../learning/dto/submit-quiz.dto";
 import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
@@ -163,9 +164,13 @@ export class PrepCoursesService {
     });
 
     if (lesson.type === 'quiz') {
+      // Do NOT expose correct_index/explanation here — this is the
+      // in-progress quiz-taking view. The answer key is only revealed in
+      // submitCourseQuiz()'s response, after the server has already graded
+      // the attempt (see that method's comment for the history here).
       lesson.questions = await this.prisma.$queryRawUnsafe<any[]>(`
         SELECT id, question_text, question_type::text, options,
-               correct_index::int, explanation, points::int, sort_order::int
+               points::int, sort_order::int
         FROM lms.quiz_questions
         WHERE lesson_id = $1
         ORDER BY sort_order ASC
@@ -243,8 +248,24 @@ export class PrepCoursesService {
     return enrollment;
   }
 
+  // A valid enrollment alone isn't enough — a student always has SOME active
+  // enrollment, so without also confirming the lesson's module belongs to
+  // THAT enrollment's course, any enrollment ID could be paired with any
+  // lesson ID to record progress on a course never purchased.
+  private async assertLessonBelongsToCourse(lessonId: string, courseId: string) {
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { module: { select: { course_id: true } } },
+    });
+    if (!lesson) throw new NotFoundException("Lesson not found");
+    if (lesson.module.course_id !== courseId) {
+      throw new ForbiddenException("Lesson is not part of your enrollment");
+    }
+  }
+
   async updateCourseLessonProgress(enrollmentId: string, lessonId: string, userId: string, dto: UpdateProgressDto) {
-    await this.assertCourseEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertCourseEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCourse(lessonId, enrollment.course_id);
     return this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
       create: {
@@ -288,7 +309,8 @@ export class PrepCoursesService {
   }
 
   async completeCourseLesson(enrollmentId: string, lessonId: string, userId: string, dto: CompleteLessonDto) {
-    await this.assertCourseEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertCourseEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCourse(lessonId, enrollment.course_id);
     await this.assertRequiredSublessonsViewed(lessonId, userId);
 
     const progress = await this.prisma.lessonProgress.upsert({
@@ -315,13 +337,97 @@ export class PrepCoursesService {
     return progress;
   }
 
+  // Server-side grading for a standalone course's quiz lesson — mirrors
+  // learning.service.ts's submitQuiz() (certification track) exactly.
+  // Previously this course track had NO submit/grade endpoint at all: the
+  // quiz-taking page fetched questions via getCourseLessonContent (which
+  // necessarily includes each question's correct_index so the lesson can be
+  // reviewed after a certification exam is passed) and graded itself
+  // client-side. That meant the answer key was visible in the browser
+  // before the student even answered, and nothing stopped a crafted request
+  // from reporting any score. This endpoint grades server-side instead;
+  // the frontend is updated alongside it to call this rather than compare
+  // against the options it already has.
+  async submitCourseQuiz(enrollmentId: string, lessonId: string, userId: string, dto: SubmitQuizDto) {
+    const enrollment = await this.assertCourseEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCourse(lessonId, enrollment.course_id);
+
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      include: { quiz_questions: { orderBy: { sort_order: "asc" } } },
+    });
+    if (!lesson || lesson.type !== "quiz") throw new BadRequestException("Lesson is not a quiz");
+
+    const existingProgress = await this.prisma.lessonProgress.findUnique({
+      where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+    });
+    const attempts = existingProgress?.quiz_attempts ?? 0;
+    const maxAttempts = lesson.max_attempts ?? 3;
+    if (attempts >= maxAttempts) {
+      throw new BadRequestException(`Maximum attempts (${maxAttempts}) reached`);
+    }
+
+    let totalPoints = 0;
+    let earnedPoints = 0;
+    for (const q of lesson.quiz_questions) {
+      totalPoints += q.points;
+      if (q.question_type === "short_answer") continue; // manual grade
+      const studentAnswer = dto.answers[q.id];
+      if (studentAnswer !== undefined && Number(studentAnswer) === q.correct_index) {
+        earnedPoints += q.points;
+      }
+    }
+
+    const scorePercent = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 0;
+    const passingScore = lesson.passing_score ?? 70;
+    const passed = scorePercent >= passingScore;
+
+    await this.prisma.lessonProgress.upsert({
+      where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+      create: {
+        user_id: userId,
+        course_enrollment_id: enrollmentId,
+        lesson_id: lessonId,
+        completed: passed,
+        completed_at: passed ? new Date() : null,
+        quiz_score: scorePercent,
+        quiz_passed: passed,
+        quiz_attempts: 1,
+      },
+      update: {
+        quiz_score: scorePercent,
+        quiz_passed: passed,
+        quiz_attempts: { increment: 1 },
+        completed: passed,
+        completed_at: passed ? new Date() : existingProgress?.completed_at,
+        updated_at: new Date(),
+      },
+    });
+
+    if (passed) await this.recalculateCourseProgress(enrollmentId);
+
+    // Correct answers are only revealed now, after grading — safe to send
+    // back since the attempt has already been scored server-side.
+    return {
+      score: scorePercent,
+      passed,
+      passing_score: passingScore,
+      earned_points: earnedPoints,
+      total_points: totalPoints,
+      attempts_used: attempts + 1,
+      max_attempts: maxAttempts,
+      correct_answers: Object.fromEntries(lesson.quiz_questions.map((q) => [q.id, q.correct_index])),
+    };
+  }
+
   async updateCourseScormProgress(
     enrollmentId: string,
     lessonId: string,
     userId: string,
     dto: { completed: boolean; score?: number; cmi_snapshot: any },
   ) {
-    await this.assertCourseEnrollment(enrollmentId, userId);
+    const enrollment = await this.assertCourseEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCourse(lessonId, enrollment.course_id);
 
     const progress = await this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
@@ -897,14 +1003,14 @@ export class PrepCoursesService {
   }
 
   async adminSetPrerequisites(courseId: string, items: { course_id: string; type: "prerequisite" | "corequisite" }[]) {
-    await this.prisma.coursePrerequisite.deleteMany({ where: { course_id: courseId } });
     const filtered = items.filter((i) => i.course_id !== courseId);
-    if (filtered.length) {
-      await this.prisma.coursePrerequisite.createMany({
+    await this.prisma.$transaction([
+      this.prisma.coursePrerequisite.deleteMany({ where: { course_id: courseId } }),
+      this.prisma.coursePrerequisite.createMany({
         data: filtered.map((i) => ({ course_id: courseId, prerequisite_course_id: i.course_id, type: i.type })),
         skipDuplicates: true,
-      });
-    }
+      }),
+    ]);
     return this.adminGetPrerequisites(courseId);
   }
 

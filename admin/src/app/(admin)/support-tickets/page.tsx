@@ -4,7 +4,7 @@ import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import { Mail, ChevronLeft, ChevronRight, CheckCircle2, RefreshCw, Loader2 } from "lucide-react";
+import { Mail, ChevronLeft, ChevronRight, CheckCircle2, RefreshCw, Loader2, AlertCircle } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ export default function SupportTicketsPage() {
   const params = new URLSearchParams({ page: String(page), limit: "30" });
   if (status) params.set("status", status);
 
-  const { data, isLoading, mutate } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     accessToken ? [`/admin/support-tickets?${params.toString()}`, accessToken] : null,
     ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r),
   );
@@ -73,6 +73,15 @@ export default function SupportTicketsPage() {
 
       {isLoading ? (
         <div className="card p-12 text-center text-slate-400">Loading…</div>
+      ) : error ? (
+        <div className="card p-12 text-center">
+          <AlertCircle size={32} className="text-red-300 mx-auto mb-3" />
+          <p className="text-slate-600 text-sm font-semibold">Could not load support tickets</p>
+          <p className="text-slate-400 text-xs mt-1 mb-4">Make sure the API server is running.</p>
+          <button onClick={() => mutate()} className="btn-outline !py-1.5 !px-4 !text-xs mx-auto">
+            <RefreshCw size={12} /> Retry
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <div className="card p-12 text-center">
           <Mail size={32} className="text-slate-200 mx-auto mb-3" />

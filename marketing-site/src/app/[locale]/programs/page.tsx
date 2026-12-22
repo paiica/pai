@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ArrowRight, ChevronRight, BookOpen } from "lucide-react";
@@ -68,7 +69,7 @@ function ProgramCard({ program, idx, t }: { program: any; idx: number; t: Progra
       <div className="relative h-[120px] overflow-hidden">
         {program.thumbnail_url ? (
           <>
-            <img src={program.thumbnail_url} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            <Image src={program.thumbnail_url} alt="" fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
             {/* Legibility gradient behind the badges — a photo's brightness
                 varies, unlike the fixed-contrast theme colors it replaces. */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/10 to-transparent" />

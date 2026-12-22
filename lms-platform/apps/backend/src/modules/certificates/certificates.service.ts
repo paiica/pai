@@ -758,7 +758,7 @@ export class CertificatesService {
     return updated;
   }
 
-  async resetToEnrolled(enrollmentId: string) {
+  async resetToEnrolled(enrollmentId: string, actorUserId?: string) {
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
       include: { certificate: true },
@@ -777,6 +777,12 @@ export class CertificatesService {
           data: { status: "revoked" },
         });
       }
+    });
+
+    await this.auditLog.log({
+      userId: actorUserId, action: "certificate.reset_to_enrolled", entityType: "User", entityId: enrollment.user_id,
+      oldValue: { enrollment_id: enrollmentId, status: enrollment.status, certificate_id: (enrollment as any).certificate?.id ?? null },
+      newValue: { status: "active" },
     });
 
     return { message: "Enrollment reset to active — student can rebook the exam" };
@@ -1021,10 +1027,20 @@ export class CertificatesService {
     return waiver;
   }
 
-  async removeCourseWaiver(enrollmentId: string, courseId: string) {
+  async removeCourseWaiver(enrollmentId: string, courseId: string, actorUserId?: string) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      select: { user_id: true },
+    });
     await this.prisma.enrollmentCourseWaiver.deleteMany({
       where: { enrollment_id: enrollmentId, course_id: courseId },
     });
+    if (enrollment) {
+      await this.auditLog.log({
+        userId: actorUserId, action: "certificate.course_waiver_removed", entityType: "User", entityId: enrollment.user_id,
+        oldValue: { enrollment_id: enrollmentId, course_id: courseId },
+      });
+    }
     return { message: "Exemption removed" };
   }
 

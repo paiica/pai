@@ -1,12 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
 
 @Injectable()
 export class DataSubjectRequestsService {
   constructor(
     private prisma: PrismaService,
     private mail: MailService,
+    private auditLog: AuditLogService,
   ) {}
 
   // Public submission — anyone can file a rights request without an
@@ -39,13 +41,23 @@ export class DataSubjectRequestsService {
   }
 
   async update(id: string, resolvedByUserId: string, dto: { status?: string; internal_notes?: string }) {
+    const before = await this.prisma.dataSubjectRequest.findUnique({ where: { id } });
     const isResolving = dto.status === "completed" || dto.status === "rejected";
-    return this.prisma.dataSubjectRequest.update({
+    const updated = await this.prisma.dataSubjectRequest.update({
       where: { id },
       data: {
         ...dto,
         ...(isResolving ? { resolved_by_user_id: resolvedByUserId, resolved_at: new Date() } : {}),
       },
     });
+    await this.auditLog.log({
+      userId: resolvedByUserId,
+      action: "data_subject_request.updated",
+      entityType: "DataSubjectRequest",
+      entityId: id,
+      oldValue: { status: before?.status },
+      newValue: { status: updated.status },
+    });
+    return updated;
   }
 }

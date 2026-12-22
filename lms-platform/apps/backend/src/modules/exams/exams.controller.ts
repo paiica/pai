@@ -176,7 +176,7 @@ export class ExamsController {
   }
 
   @Delete("admin/exam-bank/:id")
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, ExamAnswerAccessGuard)
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Admin: delete exam bank question" })
   adminDeleteQuestion(@Param("id", ParseUUIDPipe) id: string) {
@@ -296,7 +296,7 @@ export class ExamsController {
   }
 
   @Delete("admin/questions/:questionId")
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, ExamAnswerAccessGuard)
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Admin: delete question" })
   adminDeleteSectionQuestion(@Param("questionId", ParseUUIDPipe) questionId: string) {

@@ -3,7 +3,7 @@
 import {
   DollarSign, Users, TrendingUp, MousePointerClick,
   ShoppingBag, Mail, BarChart3, Percent,
-  Award,
+  Award, AlertCircle, RefreshCw,
 } from "lucide-react";
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid,
@@ -57,7 +57,20 @@ function ChartCard({ title, data, dataKey, color = CHART_COLOR, formatter }: {
 }
 
 export default function DashboardPage() {
-  const { stats, charts, isLoading } = useAffiliateDashboard();
+  const { stats, charts, isLoading, error, refresh } = useAffiliateDashboard();
+
+  if (!isLoading && error) {
+    return (
+      <div className="card p-12 text-center">
+        <AlertCircle size={32} className="text-red-300 mx-auto mb-3" />
+        <p className="text-slate-600 text-sm font-semibold">Could not load your dashboard</p>
+        <p className="text-slate-400 text-xs mt-1 mb-4">Make sure you're connected to the internet and try again.</p>
+        <button onClick={() => refresh()} className="btn-outline !py-1.5 !px-4 !text-xs mx-auto inline-flex items-center gap-1.5">
+          <RefreshCw size={12} /> Retry
+        </button>
+      </div>
+    );
+  }
 
   const kpis = stats ? [
     { title: "Total Earnings",      value: formatCurrency(stats.total_earnings),        change: stats.earnings_change,     icon: DollarSign,       accent: "gold"    as const },

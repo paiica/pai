@@ -1,7 +1,8 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { Menu } from "lucide-react";
 import AdminSidebar from "@/components/layout/AdminSidebar";
 import { useAuthStore } from "@/store/auth.store";
 import { type AdminTabKey } from "@/components/layout/AdminSidebar";
@@ -37,6 +38,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const pathname = usePathname();
   const { accessToken, _hasHydrated, fetchMe, user } = useAuthStore();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   useEffect(() => {
     if (!_hasHydrated) return;
@@ -79,10 +81,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <ConfirmDialogProvider>
       <div className="flex min-h-screen">
         <Suspense fallback={<div className="w-56 flex-shrink-0 bg-navy-900" />}>
-          <AdminSidebar />
+          <AdminSidebar mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
         </Suspense>
         <div className="flex-1 min-w-0 overflow-x-hidden flex flex-col">
-          <div className="h-9 bg-navy-900 border-b border-navy-700/50 flex items-center justify-end px-5 flex-shrink-0">
+          <div className="h-9 bg-navy-900 border-b border-navy-700/50 flex items-center justify-between px-5 flex-shrink-0">
+            <button
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open menu"
+              className="md:hidden text-gold-400 hover:text-gold-300 transition-colors -ml-1 p-1"
+            >
+              <Menu size={16} />
+            </button>
             <a
               href="https://webmail.public.paii.ca"
               target="_blank"

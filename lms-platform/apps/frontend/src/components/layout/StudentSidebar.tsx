@@ -63,7 +63,7 @@ function ProgramsNavItem({ collapsed, token }: { collapsed: boolean; token: stri
       className={cn(
         "sidebar-link",
         pathname === href || pathname.startsWith(href + "/") ? "sidebar-link-active" : "",
-        collapsed ? "justify-center !px-2" : "pl-5"
+        collapsed ? "justify-center !px-2" : "ps-5"
       )}
       title={collapsed ? t("programs") : undefined}
     >
@@ -94,7 +94,7 @@ function UniversityNavItem({ collapsed, token }: { collapsed: boolean; token: st
       className={cn(
         "sidebar-link",
         pathname === href || pathname.startsWith(href + "/") ? "sidebar-link-active" : "",
-        collapsed ? "justify-center !px-2" : "pl-5"
+        collapsed ? "justify-center !px-2" : "ps-5"
       )}
       title={collapsed ? t("university") : undefined}
     >
@@ -140,11 +140,11 @@ function MemberResourcesSection({ collapsed, token }: { collapsed: boolean; toke
     <div>
       <button onClick={() => setOpen((v) => !v)} className="sidebar-link w-full text-slate-500 hover:text-teal-700">
         <Crown size={16} className="flex-shrink-0 text-amber-400" />
-        <span className="flex-1 text-left">{t("memberResources")}</span>
+        <span className="flex-1 text-start">{t("memberResources")}</span>
         <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="ml-3 space-y-0.5 pl-3 border-l border-slate-200">
+        <div className="ms-3 space-y-0.5 ps-3 border-s border-slate-200">
           {MEMBER_RESOURCES_SUB_ITEMS.map(({ href, labelKey, icon: Icon }) => (
             <Link key={href} href={href} className={cn("sidebar-link !py-1.5 !text-xs", pathname === href || pathname.startsWith(href + "/") ? "sidebar-link-active" : "")}>
               <Icon size={13} />{t(labelKey)}
@@ -374,7 +374,7 @@ export default function StudentSidebar() {
       <button
         onClick={() => setMobileOpen(true)}
         aria-label={t("openMenu")}
-        className="lg:hidden fixed top-3 left-3 z-40 p-2 rounded-lg bg-white border border-slate-200 shadow-lg text-slate-600"
+        className="lg:hidden fixed top-3 start-3 z-40 p-2 rounded-lg bg-white border border-slate-200 shadow-lg text-slate-600"
       >
         <Menu size={20} />
       </button>
@@ -389,10 +389,10 @@ export default function StudentSidebar() {
 
       <aside
         className={cn(
-          "flex flex-col h-screen bg-white border-r border-slate-100 transition-all duration-300",
-          "fixed inset-y-0 left-0 z-50 w-[260px]",
+          "flex flex-col h-screen bg-white border-e border-slate-100 transition-all duration-300",
+          "fixed inset-y-0 start-0 z-50 w-[260px]",
           "lg:sticky lg:top-0 lg:translate-x-0 lg:z-auto",
-          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full",
           collapsed && "lg:w-[68px]"
         )}
       >
@@ -409,7 +409,7 @@ export default function StudentSidebar() {
             aria-label={collapsed ? t("expandSidebar") : t("collapseSidebar")}
             className="hidden lg:block ms-auto text-slate-400 hover:text-slate-600 transition-colors flex-shrink-0"
           >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            {collapsed ? <ChevronRight size={16} className="rtl:rotate-180" /> : <ChevronLeft size={16} className="rtl:rotate-180" />}
           </button>
           <button
             onClick={() => setMobileOpen(false)}
