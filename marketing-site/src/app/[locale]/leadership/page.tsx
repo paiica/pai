@@ -7,6 +7,7 @@ import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import LeadershipProfileCard from "@/components/sections/LeadershipProfileCard";
 import { getRoster, toMember } from "@/data/leadership";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -69,7 +70,7 @@ export default async function LeadershipPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: cms.content }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
         ) : (
           <>
             {/* Founder & President — highest institutional leadership position */}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
 import { cn } from "./question-types";
 import type { Answer } from "./question-types";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 // ─── HTML inline question ─────────────────────────────────────────────────
 
@@ -129,7 +130,7 @@ export function QuestionBody({
                 selected ? "bg-blue-500 text-white" : "bg-slate-800 text-slate-400")}>
                 {String.fromCharCode(65 + i)}
               </span>
-              <span dangerouslySetInnerHTML={{ __html: opt.text }} />
+              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt.text) }} />
             </button>
           );
         })}
@@ -152,7 +153,7 @@ export function QuestionBody({
                 selected ? "bg-blue-500 border-blue-400 text-white" : "bg-slate-800 border-slate-600 text-slate-400")}>
                 {selected ? "✓" : ""}
               </span>
-              <span dangerouslySetInnerHTML={{ __html: opt.text }} />
+              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(opt.text) }} />
             </button>
           );
         })}
@@ -264,7 +265,7 @@ export function QuestionBody({
           <HtmlInlineQuestion htmlContent={htmlContent} answer={answer} onAnswer={onAnswer} />
         ) : (
           <>
-            <div className="bg-white text-slate-900 rounded-xl p-5 text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: htmlContent }} />
+            <div className="bg-white text-slate-900 rounded-xl p-5 text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(htmlContent) }} />
             {boxType === "textarea" ? (
               <textarea
                 className="w-full bg-slate-900 border border-slate-700 rounded-xl text-slate-200 text-sm p-4 focus:outline-none focus:border-blue-500 resize-none"

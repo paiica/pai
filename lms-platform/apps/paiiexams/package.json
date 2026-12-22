@@ -19,7 +19,8 @@
     "zustand": "^5.0.3",
     "swr": "^2.3.0",
     "react-hot-toast": "^2.5.0",
-    "face-api.js": "^0.22.2"
+    "face-api.js": "^0.22.2",
+    "isomorphic-dompurify": "^2.36.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

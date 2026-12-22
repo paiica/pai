@@ -20,6 +20,7 @@ import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import ImportContentButton from "@/components/ImportContentButton";
 import { enhanceSortingExercises } from "@/lib/interactive-content";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const RichTextEditor = dynamic(
   () => import("@/components/RichTextEditor"),
@@ -36,7 +37,7 @@ function ReadingContent({ html, className }: { html: string; className: string }
     if (!ref.current) return;
     return enhanceSortingExercises(ref.current);
   }, [html]);
-  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 function fetcher(url: string, token: string) {
@@ -2186,7 +2187,7 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
                 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3
                 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-3 [&_li]:mb-1
                 [&_strong]:font-semibold [&_a]:text-navy-600 [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: desc }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(desc) }}
             />
           ) : (
             <textarea
@@ -2725,7 +2726,7 @@ function StudentCourseView({ modules, course, token }: { modules: Module[]; cour
               <div className="p-5 bg-amber-50 border border-amber-100 rounded-xl">
                 <p className="font-semibold text-amber-800 text-sm mb-2">Instructions</p>
                 {(lesson.content as string).trim().startsWith("<") ? (
-                  <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: lesson.content }} />
+                  <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content) }} />
                 ) : (
                   <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{lesson.content}</p>
                 )}

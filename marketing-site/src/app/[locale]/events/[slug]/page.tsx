@@ -9,6 +9,7 @@ import EventRegisterForm from "./EventRegisterForm";
 import SpeakerCard from "./SpeakerCard";
 import { Calendar, Globe, MapPin } from "lucide-react";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 type Speaker = { id: string; name: string; title: string; company: string; bio: string; photo_url: string };
 type AgendaItem = { id: string; day_label: string; time: string; title: string; description: string };
@@ -155,7 +156,7 @@ export default async function EventDetailPage({
             )}
 
             {event.description && (
-              <div className="prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: event.description }} />
+              <div className="prose prose-slate max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(event.description) }} />
             )}
 
             {event.promo_video_url && (

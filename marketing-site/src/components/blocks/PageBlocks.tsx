@@ -19,6 +19,7 @@ import InquiryForm from "@/components/InquiryForm";
 import AiToolsLiveSection from "@/components/ai-tools/AiToolsLiveSection";
 import CommunityEventsLiveSection from "@/components/community/CommunityEventsLiveSection";
 import CareerProfilesLiveSection from "@/components/careers/CareerProfilesLiveSection";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 type StatItem = { value: string; label: string };
 type CardItem = { id: string; icon: string; title: string; description: string; href: string };
@@ -132,7 +133,7 @@ function RichTextBlock({ html }: { html: string }) {
   if (!html) return null;
   return (
     <div className="container-md py-6">
-      <div className="prose prose-slate max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="prose prose-slate max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />
     </div>
   );
 }

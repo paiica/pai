@@ -6,6 +6,7 @@ import Footer from "@/components/layout/Footer";
 import { ShieldCheck, ClipboardList, Gauge, RefreshCw, ArrowRight, CheckCircle2 } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -72,7 +73,7 @@ export default async function AccreditationPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: cms.content }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
         ) : (
           <>
             <section className="section-padding bg-white">

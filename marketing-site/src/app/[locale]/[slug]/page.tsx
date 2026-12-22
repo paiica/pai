@@ -6,6 +6,7 @@ import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PageBlocks from "@/components/blocks/PageBlocks";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 type CMSPage = PageHeroProps & {
   id: string;
@@ -68,7 +69,7 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
           {page.content ? (
             <div
               className="prose prose-slate max-w-none text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: page.content }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtml(page.content) }}
             />
           ) : !page.blocks?.length ? (
             <p className="text-slate-400 text-sm">This page has no content yet.</p>

@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Play, Square, Loader2, Terminal, Globe, Cloud, CheckCircle2, XCircle, Lightbulb, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { detectLabRuntime, createPyodideInterpreter, runPyodideCell, type CellOutput } from "@/lib/lab-runtime";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -268,7 +269,7 @@ export default function LabPanel({
               <div
                 key={i}
                 className="prose prose-slate prose-sm max-w-none px-1"
-                dangerouslySetInnerHTML={{ __html: renderMarkdownLite(cell.content) }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderMarkdownLite(cell.content)) }}
               />
             );
           }

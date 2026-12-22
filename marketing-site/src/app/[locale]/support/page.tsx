@@ -7,6 +7,7 @@ import { Mail, Clock, HelpCircle, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
+import { sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -62,7 +63,7 @@ export default async function SupportPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: cms.content }} />
+          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
         ) : (
           <section className="section-padding bg-white">
             <div className="container-md">
