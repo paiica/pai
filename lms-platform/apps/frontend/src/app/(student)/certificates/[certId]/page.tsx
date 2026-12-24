@@ -627,9 +627,15 @@ function DocumentUploadSection({
 }
 
 /* ── Prep course card ────────────────────────────────────────────────── */
-function RequiredCourseRow({ course }: { course: any }) {
+function RequiredCourseRow({ course, enrollmentId }: { course: any; enrollmentId: string | null }) {
   const t = useTranslations("CertificateDetail");
   const done = course.completed || course.waived;
+  // A free required course is bundled into the certification's own player —
+  // there's no separate purchase, so link there rather than the course's
+  // public sales page (which would show its price and a Buy button).
+  const href = course.is_free && enrollmentId
+    ? `/learn/${enrollmentId}`
+    : `/tools/course/${course.course_slug}`;
   return (
     <div className={cn(
       "flex items-center justify-between gap-4 rounded-2xl border p-4",
@@ -646,12 +652,15 @@ function RequiredCourseRow({ course }: { course: any }) {
           <p className="font-semibold text-navy-900 text-sm truncate">{course.course_title}</p>
           <p className="text-xs text-slate-400">
             {course.waived ? t("courseWaived") : course.completed ? t("courseCompleted") : course.purchased ? t("courseInProgress") : t("courseNotStarted")}
+            {course.is_free && !done && (
+              <span className="ms-1.5 text-emerald-600 font-medium">· {t("includedWithCert")}</span>
+            )}
           </p>
         </div>
       </div>
       {!done && course.course_slug && (
         <Link
-          href={`/tools/course/${course.course_slug}`}
+          href={href}
           className="flex-shrink-0 inline-flex items-center gap-1.5 bg-navy-900 hover:bg-navy-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors"
         >
           {course.purchased ? t("continueCourse") : t("enrollInCourse")} <ChevronRight size={12} />
@@ -661,7 +670,7 @@ function RequiredCourseRow({ course }: { course: any }) {
   );
 }
 
-function PrepCourseCard({ course }: { course: any }) {
+function PrepCourseCard({ course, includedFree }: { course: any; includedFree?: boolean }) {
   const resolved: ResolvedPrice | undefined = course.resolved_price;
   const price = resolved ? resolved.price : Number(course.price);
   const t = useTranslations("CertificateDetail");
@@ -689,9 +698,13 @@ function PrepCourseCard({ course }: { course: any }) {
           <p className="text-sm text-slate-500 leading-relaxed flex-1 line-clamp-3 mb-4">{course.description}</p>
         )}
         <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-          <span className="font-black text-navy-900 text-sm">
-            {price === 0 ? t("free") : formatResolvedPrice(resolved, price)}
-          </span>
+          {includedFree ? (
+            <span className="font-bold text-emerald-600 text-xs">{t("includedWithCert")}</span>
+          ) : (
+            <span className="font-black text-navy-900 text-sm">
+              {price === 0 ? t("free") : formatResolvedPrice(resolved, price)}
+            </span>
+          )}
           <Link
             href={`/tools/course/${course.slug}`}
             className="inline-flex items-center gap-1.5 bg-navy-900 hover:bg-navy-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors"
@@ -1618,6 +1631,17 @@ export default function CertDetailPage() {
     { revalidateOnFocus: false },
   );
 
+  // The admin's "free with this certification" flags (Prep Courses tab) —
+  // those courses are bundled into the certification, so they must never be
+  // shown with a price on this page.
+  const { data: certCoursesData } = useSWR(
+    `/prep-courses/recommended-by-cert/${certId}?currency=${currency}`,
+    (url) => api.get<any>(url),
+    { revalidateOnFocus: false },
+  );
+  const certCourses: any[] = Array.isArray(certCoursesData?.data) ? certCoursesData.data : Array.isArray(certCoursesData) ? certCoursesData : [];
+  const freeWithCertIds = new Set(certCourses.filter((c) => c.is_free).map((c) => c.id));
+
   const { data: certsData } = useSWR(
     token ? ["/certificates/my", token] : null,
     ([url, t]) => api.get<any>(url, t),
@@ -1967,7 +1991,7 @@ export default function CertDetailPage() {
           <p className="text-slate-500 text-sm mb-5">{t("requiredCoursesBody")}</p>
           <div className="space-y-3">
             {requiredCourses.map((c) => (
-              <RequiredCourseRow key={c.course_id} course={c} />
+              <RequiredCourseRow key={c.course_id} course={c} enrollmentId={enrollmentId} />
             ))}
           </div>
           {!requiredCoursesDone && (
@@ -2129,7 +2153,7 @@ export default function CertDetailPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {prepCourses.map((course) => (
-              <PrepCourseCard key={course.id} course={course} />
+              <PrepCourseCard key={course.id} course={course} includedFree={freeWithCertIds.has(course.id)} />
             ))}
           </div>
         )}
