@@ -139,9 +139,22 @@ export default function CartPage() {
     if (!promoCode.trim()) return;
     setValidatingPromo(true);
     try {
-      const res  = await fetch(`${API_BASE}/promo-codes/validate/${promoCode.trim()}?subtotal=${subtotal}`);
-      const data = await res.json();
-      const result = data?.data ?? data;
+      // Validate per item with its course/certification id — checkout does the
+      // same, so an item-scoped code must be checked against each item rather
+      // than against an anonymous subtotal (which always fails the scope check).
+      const code = encodeURIComponent(promoCode.trim());
+      const results = await Promise.all(paidItems.map(async (item) => {
+        const params = new URLSearchParams({ subtotal: String(effectivePrice(item)) });
+        if (item.type === "course" && item.course_id) params.set("courseId", item.course_id);
+        if (item.type === "certification") params.set("certificationId", item.certification_id ?? item.id);
+        const res  = await fetch(`${API_BASE}/promo-codes/validate/${code}?${params}`);
+        const data = await res.json();
+        return (data?.data ?? data) as { valid: boolean; discount_amount: number; message: string; promo_id?: string };
+      }));
+      const valid = results.filter((r) => r?.valid);
+      const result = valid.length > 0
+        ? { ...valid[0], discount_amount: valid.reduce((s, r) => s + Number(r.discount_amount || 0), 0) }
+        : (results[0] ?? { valid: false, discount_amount: 0, message: t("toastPromoFailed") });
       setPromoResult(result);
       if (result.valid) toast.success(result.message);
     } catch {
