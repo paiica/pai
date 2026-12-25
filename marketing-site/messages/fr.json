@@ -14,7 +14,8 @@
     "certSpecialized": "Spécialisé",
     "certExecutive": "Direction",
     "certOther": "Autres",
-    "certResources": "Ressources de certification"
+    "certResources": "Ressources de certification",
+    "skipToContent": "Aller au contenu"
   },
   "TopBar": {
     "tagline": "Professional Artificial Intelligence Institute — Programmes de Certification en IA",
@@ -103,7 +104,8 @@
     "heroHeading": "Apprenez à votre rythme.",
     "heroHeadingHighlight": "Réussissez en toute confiance.",
     "heroBody": "Des cours à votre rythme conçus pour développer des compétences pratiques en IA et vous préparer aux examens de certification.",
-    "noCoursesAvailable": "Aucun cours disponible pour le moment — revenez bientôt."
+    "noCoursesAvailable": "Aucun cours disponible pour le moment — revenez bientôt.",
+    "clearSearch": "Effacer la recherche"
   },
   "CoursesSection": {
     "courseBadge": "Cours",
@@ -374,7 +376,7 @@
     "moreCoursesToAdvance": "Plus de cours pour faire progresser vos compétences en IA",
     "learnMore": "En savoir plus",
     "readyToStart": "Prêt à commencer ?",
-    "joinThousands": "Rejoignez des milliers de professionnels qui font progresser leurs compétences en IA",
+    "joinThousands": "Étudiez en ligne à votre rythme, avec une attestation de réussite vérifiable",
     "enrollFree": "S'inscrire gratuitement",
     "getStartedPrice": "Commencer — {price}",
     "viewAllCourses": "Voir tous les cours",

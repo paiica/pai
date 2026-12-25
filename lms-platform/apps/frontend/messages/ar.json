@@ -428,7 +428,7 @@
     "lastNamePlaceholder": "سميث",
     "emailPlaceholder": "jane@example.com",
     "passwordLabel": "كلمة المرور",
-    "passwordHint": "8 أحرف كحد أدنى — ستكون هذه كلمة مرور حسابك.",
+    "passwordHint": "8 أحرف على الأقل، تتضمن حرفًا كبيرًا وحرفًا صغيرًا ورقمًا. ستكون هذه كلمة مرور حسابك.",
     "passwordPlaceholder": "أنشئ كلمة مرور",
     "haveAccount": "لديك حساب بالفعل؟",
     "logInInstead": "تسجيل الدخول بدلاً من ذلك",
@@ -570,7 +570,13 @@
     "accountExistsError": "يوجد حساب بهذا البريد الإلكتروني بالفعل. يرجى تسجيل الدخول أولاً.",
     "duplicateApplicationError": "لديك بالفعل طلب لهذه الشهادة.",
     "submitFailedError": "فشل الإرسال. يرجى المحاولة مرة أخرى.",
-    "addedToCart": "تمت الإضافة إلى السلة!"
+    "addedToCart": "تمت الإضافة إلى السلة!",
+    "passwordRuleError": "استخدم 8 أحرف على الأقل، منها حرف كبير وحرف صغير ورقم.",
+    "fieldRequired": "يرجى تعبئة هذا الحقل.",
+    "emailInvalid": "أدخل بريدًا إلكترونيًا مثل name@example.com.",
+    "showPassword": "إظهار كلمة المرور",
+    "hidePassword": "إخفاء كلمة المرور",
+    "optional": "اختياري"
   },
   "ApplySuccess": {
     "heading": "تم استلام الدفع!",

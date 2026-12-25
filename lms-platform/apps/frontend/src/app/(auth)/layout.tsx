@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Award, BookOpen, Users, BadgeCheck, Star } from "lucide-react";
+import { Award, BookOpen, Users, BadgeCheck } from "lucide-react";
 
 const BENEFITS = [
-  { icon: Award,      title: "Globally Recognized Certifications", desc: "CAIP, CAIM, CAIE, and CAIDA credentials respected by employers worldwide." },
+  { icon: Award,      title: "Professional AI Certifications",     desc: "CAIP for professionals, CAIM for managers and CAIE for educators, each with a proctored exam." },
   { icon: BookOpen,   title: "Self-Paced Learning",               desc: "Study on your schedule — content is always available 24/7."              },
   { icon: Users,      title: "Expert-Led Programs",               desc: "Curriculum designed by working AI professionals and academics."            },
   { icon: BadgeCheck, title: "Verified Digital Credentials",      desc: "Share your certificate on LinkedIn and with employers instantly."          },
@@ -107,9 +107,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 <span style={{ color: "#2dd4bf" }}>With AI Expertise</span>
               </h1>
 
-              <p style={{ fontSize: "15px", lineHeight: "1.7", color: "rgba(255,255,255,0.55)" }}>
-                Earn globally recognized AI credentials from Canada&rsquo;s leading certification body.
-                Designed for professionals who want to lead in the age of artificial intelligence.
+              <p style={{ fontSize: "15px", lineHeight: "1.7", color: "rgba(255,255,255,0.75)" }}>
+                Earn a professional AI credential from the Professional Artificial Intelligence Institute
+                in Toronto. Designed for professionals who want to lead in the age of artificial intelligence.
               </p>
             </div>
 
@@ -146,13 +146,14 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                   </div>
                   <div>
                     <p style={{ fontSize: "13.5px", fontWeight: 600, color: "rgba(255,255,255,0.92)", marginBottom: "2px" }}>{title}</p>
-                    <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.45)" }}>{desc}</p>
+                    <p style={{ fontSize: "12px", color: "rgba(255,255,255,0.7)" }}>{desc}</p>
                   </div>
                 </div>
               ))}
             </div>
 
-            {/* Testimonial */}
+            {/* Verification — a fact any visitor can check, in place of an
+                unattributed testimonial. */}
             <div
               style={{
                 padding: "20px",
@@ -161,38 +162,12 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
                 border: "1px solid rgba(255,255,255,0.08)",
               }}
             >
-              <div style={{ display: "flex", gap: "3px", marginBottom: "12px" }}>
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={13} fill="#2dd4bf" color="#2dd4bf" />
-                ))}
-              </div>
-              <p style={{ fontSize: "13.5px", fontStyle: "italic", color: "rgba(255,255,255,0.65)", marginBottom: "14px", lineHeight: "1.6" }}>
-                &ldquo;Getting my CAIP certification opened doors I didn&rsquo;t think possible. My salary
-                increased 30% within six months of earning the credential.&rdquo;
+              <p style={{ fontSize: "13.5px", fontWeight: 600, color: "rgba(255,255,255,0.92)", marginBottom: "6px" }}>
+                Every credential is publicly verifiable
               </p>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <div
-                  style={{
-                    width: "32px",
-                    height: "32px",
-                    borderRadius: "50%",
-                    background: "#0d9488",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "12px",
-                    fontWeight: 800,
-                    color: "white",
-                    flexShrink: 0,
-                  }}
-                >
-                  S
-                </div>
-                <div>
-                  <p style={{ fontSize: "12px", fontWeight: 600, color: "rgba(255,255,255,0.9)" }}>Sarah K.</p>
-                  <p style={{ fontSize: "10px", color: "rgba(255,255,255,0.35)" }}>CAIP Certified — Toronto, Canada</p>
-                </div>
-              </div>
+              <p style={{ fontSize: "12.5px", color: "rgba(255,255,255,0.7)", lineHeight: "1.6" }}>
+                Employers can confirm a PAII certificate in seconds at paii.ca/verify or by scanning the QR code on it.
+              </p>
             </div>
           </div>
 

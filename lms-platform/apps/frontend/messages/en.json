@@ -428,7 +428,7 @@
     "lastNamePlaceholder": "Smith",
     "emailPlaceholder": "jane@example.com",
     "passwordLabel": "Password",
-    "passwordHint": "Minimum 8 characters — this will be your account password.",
+    "passwordHint": "At least 8 characters, with an uppercase letter, a lowercase letter and a number. This will be your account password.",
     "passwordPlaceholder": "Create a password",
     "haveAccount": "Already have an account?",
     "logInInstead": "Log in instead",
@@ -570,7 +570,13 @@
     "accountExistsError": "An account with this email already exists. Please log in first.",
     "duplicateApplicationError": "You already have an application for this certification.",
     "submitFailedError": "Failed to submit. Please try again.",
-    "addedToCart": "Added to cart!"
+    "addedToCart": "Added to cart!",
+    "passwordRuleError": "Use at least 8 characters, including an uppercase letter, a lowercase letter and a number.",
+    "fieldRequired": "Please fill this in.",
+    "emailInvalid": "Enter an email address like name@example.com.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "optional": "optional"
   },
   "ApplySuccess": {
     "heading": "Payment Received!",

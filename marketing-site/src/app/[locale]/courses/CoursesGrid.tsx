@@ -24,6 +24,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={`text-sm font-semibold px-4 py-2 rounded-full border-2 transition-colors ${
         active ? "border-teal-500 bg-teal-500 text-white" : "border-sand-300 bg-white text-ink-700 hover:border-teal-300"
       }`}
@@ -39,10 +40,21 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
   const [level, setLevel] = useState<string | "all">("all");
   const [price, setPrice] = useState<"all" | "free" | "paid">("all");
 
+  // Beginner → Advanced, not alphabetical; unknown levels go last.
+  const LEVEL_ORDER = ["foundation", "beginner", "intermediate", "advanced", "expert"];
   const availableLevels = useMemo(
-    () => Array.from(new Set(courses.map((c) => c.level).filter((l): l is string => !!l))),
+    () =>
+      Array.from(new Set(courses.map((c) => c.level).filter((l): l is string => !!l))).sort((a, b) => {
+        const ia = LEVEL_ORDER.indexOf(a.toLowerCase());
+        const ib = LEVEL_ORDER.indexOf(b.toLowerCase());
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      }),
     [courses],
   );
+  // Only offer Free / Paid when the catalogue actually has both.
+  const hasFree = courses.some((c) => Number(c.price) === 0);
+  const hasPaid = courses.some((c) => Number(c.price) > 0);
+  const showPriceFilter = hasFree && hasPaid;
 
   const filtered = courses.filter((course) => {
     if (level !== "all" && course.level !== level) return false;
@@ -66,10 +78,13 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("searchPlaceholder")}
+            aria-label={t("searchPlaceholder")}
             className="w-full pl-11 pr-9 py-3 text-sm rounded-full border-2 border-sand-300 bg-white focus:outline-none focus:border-teal-400"
           />
           {search && (
             <button
+              type="button"
+              aria-label={t("clearSearch")}
               onClick={() => setSearch("")}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-sand-400 hover:text-ink-700"
             >
@@ -86,12 +101,16 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
                   {LEVEL_LABEL_KEYS[l] ? t(LEVEL_LABEL_KEYS[l]) : l}
                 </FilterChip>
               ))}
-              <div className="w-px h-6 bg-sand-300 mx-1" />
+              {showPriceFilter && <div className="w-px h-6 bg-sand-300 mx-1" />}
             </>
           )}
-          <FilterChip active={price === "all"} onClick={() => setPrice("all")}>{t("allPrices")}</FilterChip>
-          <FilterChip active={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>{t("free")}</FilterChip>
-          <FilterChip active={price === "paid"} onClick={() => setPrice(price === "paid" ? "all" : "paid")}>{t("paid")}</FilterChip>
+          {showPriceFilter && (
+            <>
+              <FilterChip active={price === "all"} onClick={() => setPrice("all")}>{t("allPrices")}</FilterChip>
+              <FilterChip active={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>{t("free")}</FilterChip>
+              <FilterChip active={price === "paid"} onClick={() => setPrice(price === "paid" ? "all" : "paid")}>{t("paid")}</FilterChip>
+            </>
+          )}
         </div>
       </div>
 

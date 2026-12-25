@@ -428,7 +428,7 @@
     "lastNamePlaceholder": "Dupont",
     "emailPlaceholder": "jeanne@exemple.com",
     "passwordLabel": "Mot de passe",
-    "passwordHint": "Minimum 8 caractères — ce sera le mot de passe de votre compte.",
+    "passwordHint": "Au moins 8 caractères, avec une majuscule, une minuscule et un chiffre. Ce sera le mot de passe de votre compte.",
     "passwordPlaceholder": "Créer un mot de passe",
     "haveAccount": "Vous avez déjà un compte ?",
     "logInInstead": "Se connecter à la place",
@@ -570,7 +570,13 @@
     "accountExistsError": "Un compte avec cet e-mail existe déjà. Veuillez vous connecter d'abord.",
     "duplicateApplicationError": "Vous avez déjà une candidature pour cette certification.",
     "submitFailedError": "Échec de la soumission. Veuillez réessayer.",
-    "addedToCart": "Ajouté au panier !"
+    "addedToCart": "Ajouté au panier !",
+    "passwordRuleError": "Utilisez au moins 8 caractères, dont une majuscule, une minuscule et un chiffre.",
+    "fieldRequired": "Veuillez remplir ce champ.",
+    "emailInvalid": "Saisissez une adresse e-mail comme nom@exemple.com.",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
+    "optional": "facultatif"
   },
   "ApplySuccess": {
     "heading": "Paiement reçu !",

@@ -18,7 +18,7 @@ export default async function AccessPassJoinPage({ params }: { params: Promise<{
   return (
     <>
       <Navbar />
-      <main className="bg-sand-50 min-h-screen flex items-center justify-center py-20" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
+      <main id="main-content" tabIndex={-1} className="bg-sand-50 min-h-screen flex items-center justify-center py-20" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
         <div className="container-md w-full max-w-md">
           <div className="rounded-2xl border border-sand-300 bg-white p-6 sm:p-8">
             <JoinForm token={token} />

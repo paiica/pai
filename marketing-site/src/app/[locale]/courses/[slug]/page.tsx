@@ -104,7 +104,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const course = await getCourse(slug, locale);
   if (!course) return { title: "Not Found" };
   return {
-    title: `${course.title} | Professional Artificial Intelligence Institute`,
+    // The root layout's title template already appends the institute name.
+    title: course.title,
     description: course.subtitle || course.description,
     alternates: localizedAlternates(`/courses/${slug}`, locale),
     openGraph: {
@@ -174,7 +175,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(courseJsonLd) }} />
       <Navbar />
       <CourseStickyEnrollBar title={course.title} price={price} lmsEnrollUrl={lmsEnrollUrl} currencySymbol={currencySymbol} />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* ── HERO ── */}
         <section
           className="pb-20 relative overflow-hidden"
