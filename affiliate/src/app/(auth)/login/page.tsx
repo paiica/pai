@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useId } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, ArrowRight, MailCheck } from "lucide-react";
@@ -12,6 +12,7 @@ const inputCls =
   "w-full h-12 px-4 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder:text-sand-500 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition-all text-sm";
 
 function LoginContent() {
+  const fieldId = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") || "/dashboard";
@@ -71,10 +72,11 @@ function LoginContent() {
       <form onSubmit={handleSubmit} className="space-y-5">
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
+          <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
             Email Address
           </label>
           <input
+            id={`${fieldId}-email-address`}
             className={inputCls}
             type="email"
             placeholder="you@example.com"
@@ -87,7 +89,7 @@ function LoginContent() {
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
+            <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
               Password
             </label>
             <Link
@@ -99,6 +101,7 @@ function LoginContent() {
           </div>
           <div className="relative">
             <input
+              id={`${fieldId}-password`}
               className={`${inputCls} pr-12`}
               type={showPw ? "text" : "password"}
               placeholder="••••••••••"

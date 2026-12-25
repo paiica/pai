@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import {
@@ -23,6 +23,7 @@ interface Currency {
 // ── Currencies section ──────────────────────────────────────────────────────────
 
 function CurrenciesSection() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const { data: currencies, mutate, isLoading } = useSWR<Currency[]>(
     accessToken ? ["/admin/currencies", accessToken] : null,
@@ -213,22 +214,22 @@ function CurrenciesSection() {
             </div>
             <div className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">Code (ISO 4217)</label>
-                <input value={newCode} onChange={(e) => setNewCode(e.target.value.toUpperCase())} maxLength={3} placeholder="CAD" className="input-base text-sm font-mono" />
+                <label htmlFor={`${fieldId}-code-iso-4217`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">Code (ISO 4217)</label>
+                <input id={`${fieldId}-code-iso-4217`} value={newCode} onChange={(e) => setNewCode(e.target.value.toUpperCase())} maxLength={3} placeholder="CAD" className="input-base text-sm font-mono" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">Symbol</label>
-                  <input value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} placeholder="CA$" className="input-base text-sm" />
+                  <label htmlFor={`${fieldId}-symbol`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">Symbol</label>
+                  <input id={`${fieldId}-symbol`} value={newSymbol} onChange={(e) => setNewSymbol(e.target.value)} placeholder="CA$" className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">FX Rate (optional)</label>
-                  <input value={newRate} onChange={(e) => setNewRate(e.target.value)} placeholder="Use Refresh after" className="input-base text-sm" />
+                  <label htmlFor={`${fieldId}-fx-rate-optional`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">FX Rate (optional)</label>
+                  <input id={`${fieldId}-fx-rate-optional`} value={newRate} onChange={(e) => setNewRate(e.target.value)} placeholder="Use Refresh after" className="input-base text-sm" />
                 </div>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">Name</label>
-                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Canadian Dollar" className="input-base text-sm" />
+                <label htmlFor={`${fieldId}-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1 block">Name</label>
+                <input id={`${fieldId}-name`} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Canadian Dollar" className="input-base text-sm" />
               </div>
               <p className="text-[11px] text-slate-400">
                 Leave the rate blank and use “Refresh live rates” afterward to pull a real current rate instead of guessing one.

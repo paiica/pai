@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import Link from "@/components/LocaleLink";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion";
 
 const SLIDE_ACCENTS = [
   "from-[#0e1e3d] via-[#152e5e] to-[#1e4080]",
@@ -42,6 +43,8 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
   const tc = useTranslations("Common");
   const [current, setCurrent]     = useState(0);
   const [animating, setAnimating] = useState(false);
+  const reduceMotion = usePrefersReducedMotion();
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const go = useCallback((idx: number) => {
     if (animating) return;
@@ -55,11 +58,28 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
   const prev = () => go((current - 1 + slides.length) % slides.length);
   const next = useCallback(() => go((current + 1) % slides.length), [current, slides.length, go]);
 
+  // No auto-advance under prefers-reduced-motion — visitors move between
+  // slides with the dots/arrows instead.
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length <= 1 || reduceMotion) return;
     const t = setInterval(next, 6000);
     return () => clearInterval(t);
-  }, [next, slides.length]);
+  }, [next, slides.length, reduceMotion]);
+
+  // The background video is started from here rather than with the autoPlay
+  // attribute, so a visitor with prefers-reduced-motion never sees it move:
+  // it stays paused on its poster frame (the slide's image). matchMedia is
+  // read directly too, because the hook's state is still false on the first
+  // pass after mount.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (reduceMotion || prefersReducedMotion()) {
+      v.pause();
+      return;
+    }
+    v.play().catch(() => {});
+  }, [reduceMotion, current]);
 
   if (slides.length === 0) return null;
 
@@ -89,13 +109,14 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
       {slides.map((s, i) => (
         <div
           key={i}
-          className={cn("absolute inset-0 transition-opacity duration-700", i === current ? "opacity-100" : "opacity-0")}
+          className={cn("absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none", i === current ? "opacity-100" : "opacity-0")}
         >
           {s.video_url && i === current ? (
             <>
               <video
                 key={s.video_url}
-                autoPlay muted loop playsInline
+                ref={videoRef}
+                muted loop playsInline
                 poster={s.image_url || undefined}
                 className="absolute inset-0 w-full h-full object-cover"
                 style={{ objectPosition: s.image_position || "50% 50%" }}
@@ -147,7 +168,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
       {/* Content */}
       <div className="relative max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 w-full flex-1 flex flex-col justify-center py-10 lg:py-14">
         <div className={cn(
-          "transition-opacity duration-[220ms] max-w-3xl",
+          "transition-opacity duration-[220ms] motion-reduce:transition-none max-w-3xl",
           animating ? "opacity-0" : "opacity-100",
           slide.align_right && "ml-auto",
         )}>
@@ -238,9 +259,11 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
               </button>
             </div>
 
-            <div className="flex-1 max-w-32 h-0.5 bg-white/10 rounded-full overflow-hidden">
-              <div key={current} className="h-full bg-teal-400 rounded-full animate-hero-progress" />
-            </div>
+            {!reduceMotion && (
+              <div className="flex-1 max-w-32 h-0.5 bg-white/10 rounded-full overflow-hidden">
+                <div key={current} className="h-full bg-teal-400 rounded-full animate-hero-progress" />
+              </div>
+            )}
           </div>
         )}
       </div>

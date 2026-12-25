@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useId } from "react";
 import React from "react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -76,6 +76,7 @@ function fetcher(url: string, token: string) {
 }
 
 export default function AdminCoursesPage() {
+  const fieldId = useId();
   const searchParams = useSearchParams();
   const router = useRouter();
   const token = useAuthStore((s) => s.accessToken)!;
@@ -416,10 +417,11 @@ export default function AdminCoursesPage() {
           <form onSubmit={handleCreate} className="space-y-5">
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Title <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id={`${fieldId}-title`}
                   className="input-base"
                   placeholder="AI Fundamentals for Professionals"
                   value={form.title}
@@ -428,10 +430,11 @@ export default function AdminCoursesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor={`${fieldId}-slug`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Slug <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id={`${fieldId}-slug`}
                   className="input-base font-mono text-sm"
                   placeholder="ai-fundamentals"
                   value={form.slug}
@@ -443,8 +446,9 @@ export default function AdminCoursesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+              <label htmlFor={`${fieldId}-subtitle`} className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
               <input
+                id={`${fieldId}-subtitle`}
                 className="input-base"
                 placeholder="Short tagline for the course card"
                 value={form.subtitle}
@@ -453,8 +457,9 @@ export default function AdminCoursesPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+              <label htmlFor={`${fieldId}-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
               <textarea
+                id={`${fieldId}-description`}
                 className="input-base h-20 resize-none"
                 placeholder="What students will learn in this course…"
                 value={form.description}
@@ -464,20 +469,21 @@ export default function AdminCoursesPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
-                <select className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
+                <label htmlFor={`${fieldId}-level`} className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
+                <select id={`${fieldId}-level`} className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
                   {LEVELS.map((l) => <option key={l} value={l}>{l.charAt(0).toUpperCase() + l.slice(1)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
-                <select className="input-base" value={form.status} onChange={(e) => setField("status", e.target.value)}>
+                <label htmlFor={`${fieldId}-status`} className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+                <select id={`${fieldId}-status`} className="input-base" value={form.status} onChange={(e) => setField("status", e.target.value)}>
                   {STATUSES.map((s) => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
+                <label htmlFor={`${fieldId}-price-usd`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
                 <input
+                  id={`${fieldId}-price-usd`}
                   className="input-base"
                   type="number" min="0" step="0.01" placeholder="99.00"
                   value={form.price}
@@ -485,8 +491,9 @@ export default function AdminCoursesPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (hrs)</label>
+                <label htmlFor={`${fieldId}-duration-hrs`} className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (hrs)</label>
                 <input
+                  id={`${fieldId}-duration-hrs`}
                   className="input-base"
                   type="number" min="0" step="0.5" placeholder="8"
                   value={form.duration_hours}
@@ -497,10 +504,11 @@ export default function AdminCoursesPage() {
 
             {certs.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor={`${fieldId}-linked-certification-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Linked Certification <span className="text-slate-400 font-normal">(optional)</span>
                 </label>
                 <select
+                  id={`${fieldId}-linked-certification-optional`}
                   className="input-base"
                   value={form.certification_id}
                   onChange={(e) => setField("certification_id", e.target.value)}

@@ -1,27 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { Star, Quote } from "lucide-react";
+import { useRevealOnScroll } from "@/lib/motion";
 
 type TestimonialItem = { name: string; title: string; company: string; cert: string; avatar: string; rating: string; quote: string };
-
-function useRevealOnScroll<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } },
-      { threshold: 0.3 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  return { ref, visible };
-}
 
 function Stars({ rating }: { rating: string }) {
   return (

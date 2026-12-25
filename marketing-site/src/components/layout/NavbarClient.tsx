@@ -324,7 +324,7 @@ export default function NavbarClient({
                                 >
                                   <span className="text-sm font-semibold text-ink-900">{cert.title}</span>
                                   {cert.status === "coming_soon" && (
-                                    <span className="flex-shrink-0 text-[8.5px] font-bold px-1.5 py-0.5 rounded-full bg-teal-500 text-white">
+                                    <span className="flex-shrink-0 text-[8.5px] font-bold px-1.5 py-0.5 rounded-full bg-teal-700 text-white">
                                       {t("comingSoon")}
                                     </span>
                                   )}

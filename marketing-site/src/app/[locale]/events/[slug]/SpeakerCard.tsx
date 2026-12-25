@@ -25,12 +25,12 @@ export default function SpeakerCard({ speaker }: { speaker: Speaker }) {
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-display font-bold text-ink-900 text-lg leading-snug">{speaker.name}</p>
-            <p className="text-sm text-sand-500 mb-2">
+            <p className="text-sm text-sand-600 mb-2">
               {[speaker.title, speaker.company].filter(Boolean).join(" · ")}
             </p>
           </div>
           {hasBio && (
-            <ChevronDown size={16} className={`shrink-0 text-sand-400 transition-transform mt-1.5 ${open ? "rotate-180" : ""}`} />
+            <ChevronDown size={16} className={`shrink-0 text-sand-500 transition-transform mt-1.5 ${open ? "rotate-180" : ""}`} />
           )}
         </div>
         {speaker.bio && (

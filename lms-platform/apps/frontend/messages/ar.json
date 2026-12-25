@@ -1,4 +1,9 @@
 {
+  "ConfirmDialog": {
+    "title": "هل أنت متأكد؟",
+    "confirm": "تأكيد",
+    "cancel": "إلغاء"
+  },
   "Sidebar": {
     "dashboard": "لوحة التحكم",
     "certifications": "الشهادات",
@@ -224,6 +229,8 @@
     "courseCount": "{count, plural, one {# دورة} other {# دورات}}"
   },
   "ProgramTranscript": {
+    "close": "إغلاق",
+    "copyLink": "نسخ الرابط",
     "shareLinkCreated": "تم إنشاء رابط المشاركة",
     "failedToCreateLink": "فشل إنشاء الرابط",
     "revokeConfirm": "هل تريد إلغاء رابط المشاركة هذا؟ سيفقد أي شخص يملك الرابط إمكانية الوصول فورًا.",
@@ -428,7 +435,7 @@
     "lastNamePlaceholder": "سميث",
     "emailPlaceholder": "jane@example.com",
     "passwordLabel": "كلمة المرور",
-    "passwordHint": "8 أحرف كحد أدنى — ستكون هذه كلمة مرور حسابك.",
+    "passwordHint": "8 أحرف على الأقل، تتضمن حرفًا كبيرًا وحرفًا صغيرًا ورقمًا. ستكون هذه كلمة مرور حسابك.",
     "passwordPlaceholder": "أنشئ كلمة مرور",
     "haveAccount": "لديك حساب بالفعل؟",
     "logInInstead": "تسجيل الدخول بدلاً من ذلك",
@@ -570,7 +577,13 @@
     "accountExistsError": "يوجد حساب بهذا البريد الإلكتروني بالفعل. يرجى تسجيل الدخول أولاً.",
     "duplicateApplicationError": "لديك بالفعل طلب لهذه الشهادة.",
     "submitFailedError": "فشل الإرسال. يرجى المحاولة مرة أخرى.",
-    "addedToCart": "تمت الإضافة إلى السلة!"
+    "addedToCart": "تمت الإضافة إلى السلة!",
+    "passwordRuleError": "استخدم 8 أحرف على الأقل، منها حرف كبير وحرف صغير ورقم.",
+    "fieldRequired": "يرجى تعبئة هذا الحقل.",
+    "emailInvalid": "أدخل بريدًا إلكترونيًا مثل name@example.com.",
+    "showPassword": "إظهار كلمة المرور",
+    "hidePassword": "إخفاء كلمة المرور",
+    "optional": "اختياري"
   },
   "ApplySuccess": {
     "heading": "تم استلام الدفع!",
@@ -631,8 +644,7 @@
     "processing": "جارٍ المعالجة…",
     "completeEnrollment": "إتمام التسجيل",
     "proceedToCheckout": "المتابعة إلى الدفع",
-    "multipleItemsNote": "تتم معالجة العناصر المدفوعة المتعددة واحدًا تلو الآخر. ستُكمل عملية دفع لكل منها.",
-    "currencyNote": "الأسعار أعلاه معروضة بالدولار الأمريكي للمرجعية فقط — سيتم تحصيل المبلغ بعملة {currency} عند الدفع، وهو المبلغ الموضح بجانب كل سعر.",
+    "currencyNote": "الأسعار أعلاه معروضة بعملة {base} للمرجعية فقط — سيتم تحصيل المبلغ بعملة {currency} عند الدفع، وهو المبلغ الموضح بجانب كل سعر.",
     "trustSsl": "دفع آمن بتشفير SSL",
     "trustVerified": "شهادات PAII موثّقة",
     "trustInstant": "وصول فوري عند التسجيل",
@@ -650,6 +662,8 @@
     "courseHeading": "تم الدفع بنجاح!",
     "certBody": "تم استلام دفعتك وطلبك الآن بانتظار مراجعة الإدارة. ستصلك رسالة بريد إلكتروني فور الموافقة — عادةً خلال 1-3 أيام عمل.",
     "courseBody": "تم تسجيلك. أصبح وصولك إلى الدورة فعّالاً الآن — ابدأ التعلّم على الفور.",
+    "mixedHeading": "تم الدفع بنجاح!",
+    "mixedBody": "دوراتك متاحة الآن — ابدأ التعلّم على الفور. طلب الشهادة بانتظار مراجعة الإدارة، وستصلك رسالة بريد إلكتروني فور الموافقة — عادةً خلال 1-3 أيام عمل.",
     "myCertifications": "شهاداتي",
     "trackApplication": "تتبّع طلبك",
     "browseCourses": "تصفح الدورات",
@@ -658,11 +672,7 @@
     "startLearning": "ابدأ التعلّم",
     "certifications": "الشهادات",
     "trackProgress": "تتبّع التقدم",
-    "browseMoreCourses": "تصفح المزيد من الدورات",
-    "continuingNextItem": "جارٍ بدء الدفع للعنصر التالي...",
-    "continueErrorTitle": "تعذّر بدء الدفع للعنصر التالي",
-    "continueErrorBody": "تم إتمام هذه العملية بنجاح، لكن حدث خطأ عند بدء الدفع لعنصر آخر متبقٍ في سلتك.",
-    "continueErrorCta": "الانتقال إلى السلة"
+    "browseMoreCourses": "تصفح المزيد من الدورات"
   },
   "Certificates": {
     "enrolledBadge": "مسجّل",
@@ -712,6 +722,7 @@
     "noCatalogCerts": "لا توجد شهادات متاحة بعد"
   },
   "CertificateDetail": {
+    "close": "إغلاق",
     "awaitingInstitutionConfirmationTitle": "في انتظار تأكيد جامعتك",
     "awaitingInstitutionConfirmationBody": "لا حاجة لاختبار — ستؤكد {institution} إكمالك لبرنامجها، ثم تراجع PAII هذا التأكيد وتصدر شهادتك.",
     "awaitingInstitutionConfirmationSince": "مسجّل منذ {date}",

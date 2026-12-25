@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -15,6 +15,7 @@ function slugify(s: string) {
 }
 
 export default function CreateProgramPage() {
+  const fieldId = useId();
   const router = useRouter();
   const token = useAuthStore((s) => s.accessToken)!;
   const [saving, setSaving] = useState(false);
@@ -79,10 +80,11 @@ export default function CreateProgramPage() {
 
       <form onSubmit={handleCreate} className="card p-6 space-y-5">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+          <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">
             Title <span className="text-red-500">*</span>
           </label>
           <input
+            id={`${fieldId}-title`}
             className="input-base"
             placeholder="AI Leadership Certificate Program"
             value={form.title}
@@ -92,8 +94,9 @@ export default function CreateProgramPage() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
+          <label htmlFor={`${fieldId}-slug`} className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
           <input
+            id={`${fieldId}-slug`}
             className="input-base"
             placeholder="ai-leadership-certificate-program"
             value={form.slug}
@@ -101,8 +104,9 @@ export default function CreateProgramPage() {
           />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description</label>
+          <label htmlFor={`${fieldId}-short-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description</label>
           <textarea
+            id={`${fieldId}-short-description`}
             className="input-base h-20 resize-none"
             placeholder="One or two sentences for the catalog card…"
             value={form.short_description}
@@ -111,14 +115,15 @@ export default function CreateProgramPage() {
         </div>
         <div className="grid grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
-            <select className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
+            <label htmlFor={`${fieldId}-level`} className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
+            <select id={`${fieldId}-level`} className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
               {LEVELS.map((l) => <option key={l} value={l}>{l.charAt(0).toUpperCase() + l.slice(1)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
+            <label htmlFor={`${fieldId}-price-usd`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
             <input
+              id={`${fieldId}-price-usd`}
               className="input-base"
               type="number"
               min="0"
@@ -129,8 +134,9 @@ export default function CreateProgramPage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (weeks)</label>
+            <label htmlFor={`${fieldId}-duration-weeks`} className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (weeks)</label>
             <input
+              id={`${fieldId}-duration-weeks`}
               className="input-base"
               type="number"
               min="0"

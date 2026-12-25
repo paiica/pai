@@ -5,7 +5,9 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ChevronRight } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
-import { CertCardItem, type CertCard } from "@/components/sections/CertificationsSection";
+import { getCurrencyCookie } from "@/lib/currency";
+import CertificationsBrowser from "./CertificationsBrowser";
+import { COMPARE_PARAM, parseCompareParam, toComparableCert, type ComparableCert } from "./compare-types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -27,87 +29,49 @@ export async function generateMetadata(): Promise<Metadata> {
   const cms = await getCmsPage(locale);
   return {
     title: cms?.title || "AI Certification Programs | Professional Artificial Intelligence Institute",
-    description: cms?.meta_description || "Globally recognized AI certifications for every career stage — from core professional to domain specialist.",
+    description: cms?.meta_description || "Compare PAII's AI certifications side by side — who each is for, prerequisites, hours, exam format and price.",
   };
 }
 
-function getLevelGroups(t: (key: string) => string) {
-  return [
-    { key: "pre_certificate", label: t("groupPreCertificateLabel"), description: t("groupPreCertificateDesc") },
-    { key: "foundation",      label: t("groupFoundationLabel"),     description: t("groupFoundationDesc") },
-    { key: "advanced",        label: t("groupAdvancedLabel"),       description: t("groupAdvancedDesc") },
-    { key: "specialist",      label: t("groupSpecialistLabel"),     description: t("groupSpecialistDesc") },
-    { key: "executive",       label: t("groupExecutiveLabel"),      description: t("groupExecutiveDesc") },
-    { key: "other",           label: t("groupOtherLabel"),          description: t("groupOtherDesc") },
-  ];
-}
-
-// A CertCard whose `level` (used for on-card display, matching the homepage
-// exactly) may be a human label like "Executive Track" — grouping into
-// LEVEL_GROUPS needs the raw enum key underneath that, so it's kept
-// separately rather than overwritten.
-type GroupableCertCard = CertCard & { _rawLevel: string };
-
 // Distinguishes "the backend request failed" from "there are genuinely zero
-// certifications" — collapsing both into an empty array (the previous
-// behavior) made a transient fetch failure on this page indistinguishable
-// from a real empty catalog, with no indication to the visitor that
-// anything went wrong.
-//
-// Maps to the same CertCard shape the homepage's carousel builds from
-// /courses/featured, so both pages render identical cards via CertCardItem.
-async function getCertifications(locale: string): Promise<{ items: GroupableCertCard[]; failed: boolean }> {
+// certifications" so a transient fetch failure isn't shown as an empty
+// catalog. The list comes back from the API already ordered by sort_order,
+// which is the order the grid uses; every field the comparison table shows
+// is read from these same records (see compare-types.ts), so a newly
+// published certification appears and can be compared automatically.
+async function getCertifications(locale: string, currency?: string): Promise<{ items: ComparableCert[]; failed: boolean }> {
   try {
-    const res = await fetch(`${API}/courses?lang=${locale}`, { cache: "no-store" });
+    const res = await fetch(`${API}/courses?lang=${locale}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`, { cache: "no-store" });
     if (!res.ok) return { items: [], failed: true };
     const json = await res.json();
     const raw: any[] = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
-    const items: GroupableCertCard[] = raw
-      .filter((c: any) => c.status !== "archived")
-      .map((c: any) => {
-        const meta = typeof c.marketing_meta === "object" && c.marketing_meta !== null ? c.marketing_meta : {};
-        return {
-          acronym: c.acronym ?? "",
-          title: c.title ?? "",
-          slug: c.slug ?? "",
-          level: meta.audience_label || c.level || "",
-          _rawLevel: c.level || "",
-          description: c.description ?? "",
-          popular: meta.is_most_popular ? "true" : "false",
-          status: c.status ?? "active",
-          flagship: !!c.is_flagship,
-        };
-      });
+    const items = raw
+      .filter((c: any) => c && c.status !== "archived" && c.slug)
+      .map(toComparableCert);
     return { items, failed: false };
   } catch {
     return { items: [], failed: true };
   }
 }
 
-export default async function CertificationsListPage() {
+export default async function CertificationsListPage({
+  searchParams,
+}: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const locale = await getLocale();
   const t = await getTranslations("CertificationsPage");
   const tc = await getTranslations("Common");
-  const { items: certs, failed } = await getCertifications(locale);
-  const cms = await getCmsPage(locale);
-
-  // Assign a stable global theme index before grouping so colours vary across the whole page
-  const certsWithIdx = certs.map((cert, i) => ({ ...cert, _themeIdx: i }));
-
-  // "other" also catches any cert whose level doesn't match a known group (e.g. legacy/unrecognised values)
-  const levelGroups = getLevelGroups(t);
-  const knownKeys = new Set(levelGroups.map((g) => g.key));
-  const groups = levelGroups
-    .map((g) => ({
-      ...g,
-      certs: certsWithIdx.filter((c) => g.key === "other" ? (c._rawLevel === "other" || !knownKeys.has(c._rawLevel)) : c._rawLevel === g.key),
-    }))
-    .filter((g) => g.certs.length > 0);
+  const currency = await getCurrencyCookie();
+  const [{ items: certs, failed }, cms, query] = await Promise.all([
+    getCertifications(locale, currency),
+    getCmsPage(locale),
+    searchParams,
+  ]);
+  const initialCompare = parseCompareParam(query[COMPARE_PARAM], certs.map((c) => c.slug));
 
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} />
@@ -139,9 +103,10 @@ export default async function CertificationsListPage() {
           </section>
         )}
 
-        {/* Grouped sections */}
+        {/* One grid in the catalog's sort order, each card with a Compare
+            checkbox; picking 2+ opens a side-by-side table above it. */}
         <section className="section-padding bg-white">
-          <div className="container-lg space-y-16">
+          <div className="container-lg">
             {failed && (
               <div className="text-center py-20 text-ink-500 text-sm">
                 <p className="font-semibold text-ink-700 mb-1">{t("loadErrorHeading")}</p>
@@ -151,23 +116,7 @@ export default async function CertificationsListPage() {
             {!failed && certs.length === 0 && (
               <div className="text-center py-20 text-ink-500 text-sm">{t("noCertsPublished")}</div>
             )}
-            {groups.map((group) => (
-              <div key={group.key}>
-                {/* Section header */}
-                <div className="mb-8 pb-4 border-b border-sand-200">
-                  <div className="flex items-baseline gap-3">
-                    <h2 className="text-2xl font-display font-black text-ink-900">{group.label}</h2>
-                    <span className="text-sm text-ink-500">{group.description}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                  {group.certs.map((cert) => (
-                    <CertCardItem key={cert.slug} cert={cert} idx={cert._themeIdx} widthClassName="w-full" />
-                  ))}
-                </div>
-              </div>
-            ))}
+            {certs.length > 0 && <CertificationsBrowser certs={certs} initialCompare={initialCompare} />}
           </div>
         </section>
       </main>

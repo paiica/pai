@@ -19,6 +19,8 @@ import { cn, formatDate } from "@/lib/utils";
 import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 import { CertIcon } from "@/lib/cert-icons";
 import toast from "react-hot-toast";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
 
 // Every certification shows the same five steps at every stage. Whether a
 // certification has required courses is only known once the student is
@@ -305,173 +307,165 @@ function ApplicationDrawer({ app, onClose, onWithdraw }: { app: any; onClose: ()
     withdrawn:         "bg-slate-100 text-slate-500",
   };
 
-  useEffect(() => {
-    function onKeydown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeydown);
-    return () => document.removeEventListener("keydown", onKeydown);
-  }, [onClose]);
-
+  // Escape, backdrop click, focus trap and focus return come from Dialog.
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onClose} />
-
-      <div
-        className="relative w-full max-w-md bg-white shadow-2xl flex flex-col h-full overflow-y-auto"
-        role="dialog"
-        aria-modal="true"
-      >
-        {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
-          <div>
-            <h2 className="font-display font-black text-navy-900 text-base">{t("applicationDetails")}</h2>
-            <p className="text-xs text-slate-400">{t("submittedOn", { date: new Date(app.created_at).toLocaleDateString("en-CA", { dateStyle: "long" }) })}</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
-          >
-            <X size={18} />
-          </button>
+    <Dialog
+      open
+      onClose={onClose}
+      overlayClassName="fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-sm"
+      className="relative w-full max-w-md bg-white shadow-2xl flex flex-col h-full overflow-y-auto outline-none"
+    >
+      {/* Header */}
+      <div className="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between z-10">
+        <div>
+          <DialogTitle className="font-display font-black text-navy-900 text-base">{t("applicationDetails")}</DialogTitle>
+          <p className="text-xs text-slate-400">{t("submittedOn", { date: new Date(app.created_at).toLocaleDateString("en-CA", { dateStyle: "long" }) })}</p>
         </div>
-
-        <div className="flex-1 px-6 py-5 space-y-6">
-          {/* Status + cert */}
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="badge bg-ink-100 text-ink-700 font-bold">
-              {app.certification?.acronym ?? "—"}
-            </span>
-            <span className={cn("badge", statusColor[app.status] ?? "bg-slate-100 text-slate-600")}>
-              {STATUS_LABELS[app.status] ?? app.status}
-            </span>
-          </div>
-
-          {/* Personal */}
-          <div>
-            <SectionHead icon={User} title={t("personalInformation")} />
-            <div className="space-y-2 pl-5">
-              <DetailRow label={t("fullName")}     value={app.full_name} />
-              <DetailRow label={t("email")}        value={app.email} />
-              <DetailRow label={t("phone")}        value={app.phone} />
-              <DetailRow label={t("dateOfBirth")}  value={app.date_of_birth ? new Date(app.date_of_birth).toLocaleDateString("en-CA", { dateStyle: "long" }) : null} />
-              <DetailRow label={t("gender")}       value={app.gender} />
-              <DetailRow label={t("country")}      value={app.country} />
-            </div>
-          </div>
-
-          {/* Professional */}
-          <div>
-            <SectionHead icon={Briefcase} title={t("professionalBackground")} />
-            <div className="space-y-2 pl-5">
-              <DetailRow label={t("careerStatus")}     value={app.career_status?.replace(/_/g, " ")} />
-              <DetailRow label={t("jobTitle")}         value={app.job_title} />
-              <DetailRow label={t("company")}          value={app.company} />
-              <DetailRow label={t("yearsExperience")}  value={app.years_experience != null ? t("yearsExperienceValue", { count: app.years_experience }) : null} />
-              <DetailRow label={t("linkedin")}         value={app.linkedin_url} />
-            </div>
-          </div>
-
-          {/* Education */}
-          <div>
-            <SectionHead icon={GraduationCap} title={t("education")} />
-            <div className="space-y-2 pl-5">
-              <DetailRow label={t("university")}      value={app.university} />
-              <DetailRow label={t("degree")}          value={app.degree_program} />
-              <DetailRow label={t("graduationYear")}  value={app.graduation_year} />
-            </div>
-          </div>
-
-          {/* Motivation */}
-          {app.motivation && (
-            <div>
-              <SectionHead icon={MessageSquare} title={t("motivation")} />
-              <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-4 pl-5">
-                {app.motivation}
-              </p>
-            </div>
-          )}
-
-          {/* How heard */}
-          {app.how_heard && (
-            <div>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">{t("howTheyHeard")}</p>
-              <p className="text-sm text-slate-600 pl-5">{app.how_heard}</p>
-            </div>
-          )}
-
-          {/* Payment info — shown when a payment was submitted */}
-          {(app.payment_status === "succeeded" || app.status === "payment_submitted") && (
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <div className="bg-slate-50 px-4 py-2.5">
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t("payment")}</p>
-              </div>
-              <div className="px-4 py-3 space-y-2">
-                <DetailRow
-                  label={t("amount")}
-                  value={app.amount_paid !== null && app.amount_paid !== undefined
-                    ? (Number(app.amount_paid) === 0 ? t("freePromo") : `$${Number(app.amount_paid).toFixed(2)}`)
-                    : undefined}
-                />
-                {app.promo_code && <DetailRow label={t("promoCode")} value={app.promo_code} />}
-                <DetailRow
-                  label={t("paidOn")}
-                  value={app.paid_at ? new Date(app.paid_at).toLocaleDateString("en-CA", { dateStyle: "long" }) : undefined}
-                />
-                <DetailRow
-                  label={t("status")}
-                  value={app.status === "payment_submitted" ? t("paymentProcessingConfirmation") : t("confirmed")}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Rejection reason */}
-          {app.rejection_reason && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-              <p className="text-xs font-bold text-red-500 uppercase tracking-wider mb-1">{t("rejectionReason")}</p>
-              <p className="text-sm text-red-700">{app.rejection_reason}</p>
-            </div>
-          )}
-
-          {/* Submitted documents */}
-          {Array.isArray(app.documents) && app.documents.length > 0 && (
-            <div>
-              <SectionHead icon={FileText} title={t("submittedDocuments")} />
-              <div className="space-y-2 pl-5">
-                {app.documents.map((doc: any) => (
-                  <div key={doc.id} className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
-                    <FileText size={13} className="text-slate-400 flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-navy-900 truncate">{doc.file_name}</p>
-                      {doc.file_size && <p className="text-[10px] text-slate-400">{(doc.file_size / 1024).toFixed(0)} KB</p>}
-                    </div>
-                    <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-navy-600 hover:underline font-semibold flex-shrink-0">
-                      {t("view")}
-                    </a>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Withdraw — only available before any payment is made */}
-          {app.status === "pending_payment" && (
-            <div className="pt-2 border-t border-slate-100">
-              <button
-                onClick={onWithdraw}
-                className="w-full py-2.5 text-sm font-semibold text-red-600 border border-red-200 rounded-xl hover:bg-red-50 transition-colors"
-              >
-                {t("withdrawApplication")}
-              </button>
-              <p className="text-[10px] text-slate-400 text-center mt-2">
-                {t("withdrawHint")}
-              </p>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t("close")}
+          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+        >
+          <X size={18} aria-hidden="true" />
+        </button>
       </div>
-    </div>
+
+      <div className="flex-1 px-6 py-5 space-y-6">
+        {/* Status + cert */}
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="badge bg-ink-100 text-ink-700 font-bold">
+            {app.certification?.acronym ?? "—"}
+          </span>
+          <span className={cn("badge", statusColor[app.status] ?? "bg-slate-100 text-slate-600")}>
+            {STATUS_LABELS[app.status] ?? app.status}
+          </span>
+        </div>
+
+        {/* Personal */}
+        <div>
+          <SectionHead icon={User} title={t("personalInformation")} />
+          <div className="space-y-2 pl-5">
+            <DetailRow label={t("fullName")}     value={app.full_name} />
+            <DetailRow label={t("email")}        value={app.email} />
+            <DetailRow label={t("phone")}        value={app.phone} />
+            <DetailRow label={t("dateOfBirth")}  value={app.date_of_birth ? new Date(app.date_of_birth).toLocaleDateString("en-CA", { dateStyle: "long" }) : null} />
+            <DetailRow label={t("gender")}       value={app.gender} />
+            <DetailRow label={t("country")}      value={app.country} />
+          </div>
+        </div>
+
+        {/* Professional */}
+        <div>
+          <SectionHead icon={Briefcase} title={t("professionalBackground")} />
+          <div className="space-y-2 pl-5">
+            <DetailRow label={t("careerStatus")}     value={app.career_status?.replace(/_/g, " ")} />
+            <DetailRow label={t("jobTitle")}         value={app.job_title} />
+            <DetailRow label={t("company")}          value={app.company} />
+            <DetailRow label={t("yearsExperience")}  value={app.years_experience != null ? t("yearsExperienceValue", { count: app.years_experience }) : null} />
+            <DetailRow label={t("linkedin")}         value={app.linkedin_url} />
+          </div>
+        </div>
+
+        {/* Education */}
+        <div>
+          <SectionHead icon={GraduationCap} title={t("education")} />
+          <div className="space-y-2 pl-5">
+            <DetailRow label={t("university")}      value={app.university} />
+            <DetailRow label={t("degree")}          value={app.degree_program} />
+            <DetailRow label={t("graduationYear")}  value={app.graduation_year} />
+          </div>
+        </div>
+
+        {/* Motivation */}
+        {app.motivation && (
+          <div>
+            <SectionHead icon={MessageSquare} title={t("motivation")} />
+            <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-4 pl-5">
+              {app.motivation}
+            </p>
+          </div>
+        )}
+
+        {/* How heard */}
+        {app.how_heard && (
+          <div>
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">{t("howTheyHeard")}</p>
+            <p className="text-sm text-slate-600 pl-5">{app.how_heard}</p>
+          </div>
+        )}
+
+        {/* Payment info — shown when a payment was submitted */}
+        {(app.payment_status === "succeeded" || app.status === "payment_submitted") && (
+          <div className="border border-slate-200 rounded-xl overflow-hidden">
+            <div className="bg-slate-50 px-4 py-2.5">
+              <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">{t("payment")}</p>
+            </div>
+            <div className="px-4 py-3 space-y-2">
+              <DetailRow
+                label={t("amount")}
+                value={app.amount_paid !== null && app.amount_paid !== undefined
+                  ? (Number(app.amount_paid) === 0 ? t("freePromo") : `$${Number(app.amount_paid).toFixed(2)}`)
+                  : undefined}
+              />
+              {app.promo_code && <DetailRow label={t("promoCode")} value={app.promo_code} />}
+              <DetailRow
+                label={t("paidOn")}
+                value={app.paid_at ? new Date(app.paid_at).toLocaleDateString("en-CA", { dateStyle: "long" }) : undefined}
+              />
+              <DetailRow
+                label={t("status")}
+                value={app.status === "payment_submitted" ? t("paymentProcessingConfirmation") : t("confirmed")}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Rejection reason */}
+        {app.rejection_reason && (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4">
+            <p className="text-xs font-bold text-red-500 uppercase tracking-wider mb-1">{t("rejectionReason")}</p>
+            <p className="text-sm text-red-700">{app.rejection_reason}</p>
+          </div>
+        )}
+
+        {/* Submitted documents */}
+        {Array.isArray(app.documents) && app.documents.length > 0 && (
+          <div>
+            <SectionHead icon={FileText} title={t("submittedDocuments")} />
+            <div className="space-y-2 pl-5">
+              {app.documents.map((doc: any) => (
+                <div key={doc.id} className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <FileText size={13} className="text-slate-400 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-navy-900 truncate">{doc.file_name}</p>
+                    {doc.file_size && <p className="text-[10px] text-slate-400">{(doc.file_size / 1024).toFixed(0)} KB</p>}
+                  </div>
+                  <a href={doc.file_url} target="_blank" rel="noopener noreferrer" className="text-xs text-navy-600 hover:underline font-semibold flex-shrink-0">
+                    {t("view")}
+                  </a>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Withdraw — only available before any payment is made */}
+        {app.status === "pending_payment" && (
+          <div className="pt-2 border-t border-slate-100">
+            <button
+              onClick={onWithdraw}
+              className="w-full py-2.5 text-sm font-semibold text-red-600 border border-red-200 rounded-xl hover:bg-red-50 transition-colors"
+            >
+              {t("withdrawApplication")}
+            </button>
+            <p className="text-[10px] text-slate-400 text-center mt-2">
+              {t("withdrawHint")}
+            </p>
+          </div>
+        )}
+      </div>
+    </Dialog>
   );
 }
 
@@ -639,7 +633,7 @@ function RequiredCourseRow({ course, enrollmentId }: { course: any; enrollmentId
   // public sales page (which would show its price and a Buy button).
   const href = course.is_free && enrollmentId
     ? `/learn/${enrollmentId}`
-    : `/tools/course/${course.course_slug}`;
+    : `/courses/${course.course_slug}`;
   return (
     <div className={cn(
       "flex items-center justify-between gap-4 rounded-2xl border p-4",
@@ -710,7 +704,7 @@ function PrepCourseCard({ course, includedFree }: { course: any; includedFree?: 
             </span>
           )}
           <Link
-            href={`/tools/course/${course.slug}`}
+            href={`/courses/${course.slug}`}
             className="inline-flex items-center gap-1.5 bg-navy-900 hover:bg-navy-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors"
           >
             {t("learnMore")} <ChevronRight size={12} />
@@ -1484,7 +1478,7 @@ function RenewalSection({ certificateId, token }: { certificateId: string; token
                 {progress.courses.map((c: any) => (
                   <Link
                     key={c.id}
-                    href={`/tools/course/${c.slug}`}
+                    href={`/courses/${c.slug}`}
                     className="flex items-center justify-between text-sm py-1.5 border-b border-slate-50 last:border-0 hover:bg-slate-50 rounded-lg -mx-1.5 px-1.5 transition-colors group"
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -1581,6 +1575,7 @@ function RenewalSection({ certificateId, token }: { certificateId: string; token
 
 /* ── Page ────────────────────────────────────────────────────────────── */
 export default function CertDetailPage() {
+  const confirm = useConfirm();
   const { certId } = useParams<{ certId: string }>();
   const token      = useAuthStore((s) => s.accessToken);
   const router     = useRouter();
@@ -1756,7 +1751,7 @@ export default function CertDetailPage() {
 
   async function handleCancel() {
     if (!token || !myBooking) return;
-    if (!confirm(t("confirmCancelBooking"))) return;
+    if (!(await confirm({ description: t("confirmCancelBooking"), danger: true }))) return;
     setCancelling(true);
     try {
       await api.delete(`/exam-sessions/${myBooking.exam_session_id}/book`, token);
@@ -1800,7 +1795,7 @@ export default function CertDetailPage() {
 
   async function handleWithdraw() {
     if (!token || !application) return;
-    if (!confirm(t("confirmWithdraw"))) return;
+    if (!(await confirm({ description: t("confirmWithdraw"), danger: true }))) return;
     try {
       await api.patch(`/applications/${application.id}/withdraw`, {}, token);
       toast.success(t("toastApplicationWithdrawn"));

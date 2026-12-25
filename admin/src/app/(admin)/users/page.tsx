@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef, useId } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -250,6 +250,7 @@ function GranularPermissionPicker({ value, onChange }: {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function UsersPage() {
+  const fieldId = useId();
   const { accessToken, user: currentUser } = useAuthStore();
   const isSuperAdmin = currentUser?.role === "super_admin";
 
@@ -1132,8 +1133,9 @@ export default function UsersPage() {
             <form onSubmit={handleInviteAdmin} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
+                  <label htmlFor={`${fieldId}-first-name`} className="block text-xs font-semibold text-slate-700 mb-1">First Name</label>
                   <input
+                    id={`${fieldId}-first-name`}
                     type="text"
                     value={inviteFirst}
                     onChange={(e) => setInviteFirst(e.target.value)}
@@ -1143,8 +1145,9 @@ export default function UsersPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Last Name</label>
+                  <label htmlFor={`${fieldId}-last-name`} className="block text-xs font-semibold text-slate-700 mb-1">Last Name</label>
                   <input
+                    id={`${fieldId}-last-name`}
                     type="text"
                     value={inviteLast}
                     onChange={(e) => setInviteLast(e.target.value)}
@@ -1155,8 +1158,9 @@ export default function UsersPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+                <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
                 <input
+                  id={`${fieldId}-email-address`}
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}

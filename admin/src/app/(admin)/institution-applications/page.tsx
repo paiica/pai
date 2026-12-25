@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, Fragment, useId } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { ClipboardList, Loader2, Check, X, Mail, Globe, ExternalLink, ChevronDown, ChevronUp, Phone, MapPin, Users2, BookOpen, FileText, HelpCircle } from "lucide-react";
@@ -50,6 +50,7 @@ function fmtDate(iso: string) {
 }
 
 export default function InstitutionApplicationsPage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const [status, setStatus] = useState<typeof STATUS_TABS[number]>("pending");
 
@@ -301,8 +302,8 @@ export default function InstitutionApplicationsPage() {
           <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6">
             <h3 className="font-display font-black text-navy-900 text-lg mb-1">Approve {approveTarget.institution_name}</h3>
             <p className="text-sm text-slate-500 mb-5">Creates the institution and sends {approveTarget.contact_name} an owner invite at {approveTarget.contact_email}.</p>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Institution Code *</label>
-            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="input-base text-sm mb-5" placeholder="UNFC" />
+            <label htmlFor={`${fieldId}-institution-code`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Institution Code *</label>
+            <input id={`${fieldId}-institution-code`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="input-base text-sm mb-5" placeholder="UNFC" />
             <div className="flex gap-3">
               <button onClick={() => setApproveTarget(null)} className="btn-outline flex-1 justify-center">Cancel</button>
               <button onClick={approve} disabled={approving} className="btn-primary flex-1 justify-center disabled:opacity-60">
@@ -321,8 +322,8 @@ export default function InstitutionApplicationsPage() {
               <h3 className="font-display font-black text-navy-900 text-lg">Reject {rejectTarget.institution_name}</h3>
               <button onClick={() => setRejectTarget(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
             </div>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block mt-4">Reason (optional)</label>
-            <textarea value={reason} onChange={(e) => setReason(e.target.value)} className="input-base text-sm mb-5" rows={3} />
+            <label htmlFor={`${fieldId}-reason-optional`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block mt-4">Reason (optional)</label>
+            <textarea id={`${fieldId}-reason-optional`} value={reason} onChange={(e) => setReason(e.target.value)} className="input-base text-sm mb-5" rows={3} />
             <div className="flex gap-3">
               <button onClick={() => setRejectTarget(null)} className="btn-outline flex-1 justify-center">Cancel</button>
               <button onClick={reject} disabled={rejecting} className="btn-primary !bg-red-600 hover:!bg-red-700 flex-1 justify-center disabled:opacity-60">
@@ -342,8 +343,8 @@ export default function InstitutionApplicationsPage() {
               <button onClick={() => setInfoTarget(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
             </div>
             <p className="text-sm text-slate-500 mt-1 mb-4">Emailed to {infoTarget.contact_email} — they'll reply directly to support@paii.ca, not through this dashboard.</p>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Message *</label>
-            <textarea value={infoMessage} onChange={(e) => setInfoMessage(e.target.value)} className="input-base text-sm mb-5" rows={4} placeholder="Could you confirm roughly how many students..." />
+            <label htmlFor={`${fieldId}-message`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Message *</label>
+            <textarea id={`${fieldId}-message`} value={infoMessage} onChange={(e) => setInfoMessage(e.target.value)} className="input-base text-sm mb-5" rows={4} placeholder="Could you confirm roughly how many students..." />
             <div className="flex gap-3">
               <button onClick={() => setInfoTarget(null)} className="btn-outline flex-1 justify-center">Cancel</button>
               <button onClick={requestInfo} disabled={requestingInfo} className="btn-primary flex-1 justify-center disabled:opacity-60">

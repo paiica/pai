@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -17,20 +17,11 @@ import { cn, formatDate } from "@/lib/utils";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { FormField as Field } from "@/components/FormField";
 
 const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 type Tab = "overview" | "curriculum" | "instructors" | "faqs" | "marketing" | "testimonials" | "certificate" | "enrollments" | "pricing" | "translations";
 type LanguageOpt = { code: string; name: string; native_name: string; is_rtl: boolean };
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
-      {hint && <p className="text-[10px] text-slate-400 mb-1.5">{hint}</p>}
-      {children}
-    </div>
-  );
-}
 
 type FaqItem = { question: string; answer: string };
 type Testimonial = { name: string; role: string; company: string; quote: string; avatar_initials: string };
@@ -102,6 +93,7 @@ function FaqEditor({ items, onChange }: { items: FaqItem[]; onChange: (v: FaqIte
 }
 
 function TestimonialsEditor({ items, onChange }: { items: Testimonial[]; onChange: (v: Testimonial[]) => void }) {
+  const fieldId = useId();
   function update(i: number, f: keyof Testimonial, v: string) {
     const n = [...items]; n[i] = { ...n[i], [f]: v }; onChange(n);
   }
@@ -121,22 +113,22 @@ function TestimonialsEditor({ items, onChange }: { items: Testimonial[]; onChang
             value={item.quote} onChange={(e) => update(i, "quote", e.target.value)} />
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Full Name</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Jane Smith" value={item.name} onChange={(e) => update(i, "name", e.target.value)} />
+              <label htmlFor={`${fieldId}-full-name-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Full Name</label>
+              <input id={`${fieldId}-full-name-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Jane Smith" value={item.name} onChange={(e) => update(i, "name", e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Role / Title</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Product Manager" value={item.role} onChange={(e) => update(i, "role", e.target.value)} />
+              <label htmlFor={`${fieldId}-role-title-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Role / Title</label>
+              <input id={`${fieldId}-role-title-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Product Manager" value={item.role} onChange={(e) => update(i, "role", e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Company</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Accenture" value={item.company} onChange={(e) => update(i, "company", e.target.value)} />
+              <label htmlFor={`${fieldId}-company-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Company</label>
+              <input id={`${fieldId}-company-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Accenture" value={item.company} onChange={(e) => update(i, "company", e.target.value)} />
             </div>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Avatar Initials</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="JS" maxLength={3}
+              <label htmlFor={`${fieldId}-avatar-initials-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Avatar Initials</label>
+              <input id={`${fieldId}-avatar-initials-${i}`} className="input-base !py-1.5 !text-sm" placeholder="JS" maxLength={3}
                 value={item.avatar_initials} onChange={(e) => update(i, "avatar_initials", e.target.value.toUpperCase())} />
             </div>
             {item.avatar_initials && (
@@ -167,6 +159,7 @@ const VISUAL_VARS = [
 ];
 
 function VisualCertBuilder({ onGenerate }: { onGenerate: (html: string) => void }) {
+  const fieldId = useId();
   const [bgImage, setBgImage] = useState<string | null>(null);
   const [bgW, setBgW] = useState(1122);
   const [bgH, setBgH] = useState(794);
@@ -334,13 +327,13 @@ ${elsHtml}
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Font Size (px)</label>
-              <input type="number" className="input-base !py-1 !text-xs" min={8} max={300}
+              <label htmlFor={`${fieldId}-font-size-px`} className="block text-[10px] font-semibold text-slate-500 mb-1">Font Size (px)</label>
+              <input id={`${fieldId}-font-size-px`} type="number" className="input-base !py-1 !text-xs" min={8} max={300}
                 value={selectedEl.fontSize} onChange={(e) => updateEl(selectedEl.id, { fontSize: parseInt(e.target.value) || 16 })} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Color</label>
-              <input type="color" className="w-full h-8 rounded-lg border border-slate-200 cursor-pointer"
+              <label htmlFor={`${fieldId}-color`} className="block text-[10px] font-semibold text-slate-500 mb-1">Color</label>
+              <input id={`${fieldId}-color`} type="color" className="w-full h-8 rounded-lg border border-slate-200 cursor-pointer"
                 value={selectedEl.color} onChange={(e) => updateEl(selectedEl.id, { color: e.target.value })} />
             </div>
             <div>
@@ -657,6 +650,7 @@ function ProgramEnrollmentsTab({
 }
 
 export default function EditProgramPage() {
+  const fieldId = useId();
   const params = useParams();
   const router = useRouter();
   const programId = params.id as string;
@@ -1302,33 +1296,33 @@ export default function EditProgramPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Identity</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title <span className="text-red-500">*</span></label>
-              <input className="input-base" value={form.title} onChange={(e) => setField("title", e.target.value)} required />
+              <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title <span className="text-red-500">*</span></label>
+              <input id={`${fieldId}-title`} className="input-base" value={form.title} onChange={(e) => setField("title", e.target.value)} required />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
-                <input className="input-base" value={form.slug} onChange={(e) => setField("slug", e.target.value)} />
+                <label htmlFor={`${fieldId}-slug`} className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
+                <input id={`${fieldId}-slug`} className="input-base" value={form.slug} onChange={(e) => setField("slug", e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Code <span className="text-slate-400 font-normal">(optional)</span></label>
-                <input className="input-base" placeholder="e.g., AILP-2026" value={form.code} onChange={(e) => setField("code", e.target.value)} />
+                <label htmlFor={`${fieldId}-code-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">Code <span className="text-slate-400 font-normal">(optional)</span></label>
+                <input id={`${fieldId}-code-optional`} className="input-base" placeholder="e.g., AILP-2026" value={form.code} onChange={(e) => setField("code", e.target.value)} />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
-                <select className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
+                <label htmlFor={`${fieldId}-level`} className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
+                <select id={`${fieldId}-level`} className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
                   {LEVELS.map((l) => <option key={l} value={l}>{l.charAt(0).toUpperCase() + l.slice(1)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (weeks)</label>
-                <input className="input-base" type="number" min="0" value={form.duration_weeks} onChange={(e) => setField("duration_weeks", e.target.value)} />
+                <label htmlFor={`${fieldId}-duration-weeks`} className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (weeks)</label>
+                <input id={`${fieldId}-duration-weeks`} className="input-base" type="number" min="0" value={form.duration_weeks} onChange={(e) => setField("duration_weeks", e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Estimated Hours</label>
-                <input className="input-base" type="number" min="0" step="0.5" value={form.estimated_hours} onChange={(e) => setField("estimated_hours", e.target.value)} />
+                <label htmlFor={`${fieldId}-estimated-hours`} className="block text-xs font-semibold text-slate-700 mb-1.5">Estimated Hours</label>
+                <input id={`${fieldId}-estimated-hours`} className="input-base" type="number" min="0" step="0.5" value={form.estimated_hours} onChange={(e) => setField("estimated_hours", e.target.value)} />
               </div>
             </div>
             <div>
@@ -1347,16 +1341,16 @@ export default function EditProgramPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Content</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description</label>
-              <textarea className="input-base h-16 resize-none" value={form.short_description} onChange={(e) => setField("short_description", e.target.value)} />
+              <label htmlFor={`${fieldId}-short-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description</label>
+              <textarea id={`${fieldId}-short-description`} className="input-base h-16 resize-none" value={form.short_description} onChange={(e) => setField("short_description", e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
-              <textarea className="input-base h-24 resize-none" value={form.description} onChange={(e) => setField("description", e.target.value)} />
+              <label htmlFor={`${fieldId}-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+              <textarea id={`${fieldId}-description`} className="input-base h-24 resize-none" value={form.description} onChange={(e) => setField("description", e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Overview</label>
-              <textarea className="input-base h-24 resize-none" placeholder="Longer-form overview shown on the program landing page…" value={form.overview} onChange={(e) => setField("overview", e.target.value)} />
+              <label htmlFor={`${fieldId}-overview`} className="block text-xs font-semibold text-slate-700 mb-1.5">Overview</label>
+              <textarea id={`${fieldId}-overview`} className="input-base h-24 resize-none" placeholder="Longer-form overview shown on the program landing page…" value={form.overview} onChange={(e) => setField("overview", e.target.value)} />
             </div>
           </div>
 
@@ -1488,12 +1482,12 @@ export default function EditProgramPage() {
                               <StringListEditor items={specialForm.rubric_criteria ?? []} onChange={(v) => setSpecialForm((f) => ({ ...f, rubric_criteria: v }))} placeholder="e.g., Technical correctness (30%)" />
                             </div>
                             <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Submission Requirements</label>
-                              <textarea className="input-base h-16 resize-none text-sm" value={specialForm.submission_requirements ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, submission_requirements: e.target.value }))} />
+                              <label htmlFor={`${fieldId}-submission-requirements-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Submission Requirements</label>
+                              <textarea id={`${fieldId}-submission-requirements-${idx}`} className="input-base h-16 resize-none text-sm" value={specialForm.submission_requirements ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, submission_requirements: e.target.value }))} />
                             </div>
                             <div className="w-40">
-                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score (%) <span className="text-slate-400 font-normal">(informational)</span></label>
-                              <input className="input-base text-sm" type="number" min="0" max="100" value={specialForm.passing_score ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, passing_score: e.target.value }))} />
+                              <label htmlFor={`${fieldId}-passing-score-informational-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score (%) <span className="text-slate-400 font-normal">(informational)</span></label>
+                              <input id={`${fieldId}-passing-score-informational-${idx}`} className="input-base text-sm" type="number" min="0" max="100" value={specialForm.passing_score ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, passing_score: e.target.value }))} />
                             </div>
                           </div>
                         )}
@@ -1502,22 +1496,22 @@ export default function EditProgramPage() {
                           <div className="space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Host Organization</label>
-                                <input className="input-base text-sm" value={specialForm.host_organization ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, host_organization: e.target.value }))} />
+                                <label htmlFor={`${fieldId}-host-organization-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Host Organization</label>
+                                <input id={`${fieldId}-host-organization-${idx}`} className="input-base text-sm" value={specialForm.host_organization ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, host_organization: e.target.value }))} />
                               </div>
                               <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Hours Required</label>
-                                <input className="input-base text-sm" type="number" min="0" value={specialForm.hours_required ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, hours_required: e.target.value }))} />
+                                <label htmlFor={`${fieldId}-hours-required-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Hours Required</label>
+                                <input id={`${fieldId}-hours-required-${idx}`} className="input-base text-sm" type="number" min="0" value={specialForm.hours_required ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, hours_required: e.target.value }))} />
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                               <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Supervisor Name</label>
-                                <input className="input-base text-sm" value={specialForm.supervisor_name ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, supervisor_name: e.target.value }))} />
+                                <label htmlFor={`${fieldId}-supervisor-name-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Supervisor Name</label>
+                                <input id={`${fieldId}-supervisor-name-${idx}`} className="input-base text-sm" value={specialForm.supervisor_name ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, supervisor_name: e.target.value }))} />
                               </div>
                               <div>
-                                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Supervisor Email</label>
-                                <input className="input-base text-sm" type="email" value={specialForm.supervisor_email ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, supervisor_email: e.target.value }))} />
+                                <label htmlFor={`${fieldId}-supervisor-email-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Supervisor Email</label>
+                                <input id={`${fieldId}-supervisor-email-${idx}`} className="input-base text-sm" type="email" value={specialForm.supervisor_email ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, supervisor_email: e.target.value }))} />
                               </div>
                             </div>
                             <div>
@@ -1525,12 +1519,12 @@ export default function EditProgramPage() {
                               <StringListEditor items={specialForm.evaluation_criteria ?? []} onChange={(v) => setSpecialForm((f) => ({ ...f, evaluation_criteria: v }))} placeholder="e.g., Supervisor evaluation score" />
                             </div>
                             <div>
-                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Report Requirements</label>
-                              <textarea className="input-base h-16 resize-none text-sm" value={specialForm.report_requirements ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, report_requirements: e.target.value }))} />
+                              <label htmlFor={`${fieldId}-report-requirements-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Report Requirements</label>
+                              <textarea id={`${fieldId}-report-requirements-${idx}`} className="input-base h-16 resize-none text-sm" value={specialForm.report_requirements ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, report_requirements: e.target.value }))} />
                             </div>
                             <div className="w-40">
-                              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score (%) <span className="text-slate-400 font-normal">(informational)</span></label>
-                              <input className="input-base text-sm" type="number" min="0" max="100" value={specialForm.passing_score ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, passing_score: e.target.value }))} />
+                              <label htmlFor={`${fieldId}-passing-score-informational-2-${idx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score (%) <span className="text-slate-400 font-normal">(informational)</span></label>
+                              <input id={`${fieldId}-passing-score-informational-2-${idx}`} className="input-base text-sm" type="number" min="0" max="100" value={specialForm.passing_score ?? ""} onChange={(e) => setSpecialForm((f) => ({ ...f, passing_score: e.target.value }))} />
                             </div>
                           </div>
                         )}
@@ -1611,29 +1605,29 @@ export default function EditProgramPage() {
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Social Proof</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Star Rating</label>
+                <label htmlFor={`${fieldId}-star-rating`} className="block text-xs font-semibold text-slate-700 mb-1.5">Star Rating</label>
                 <p className="text-[10px] text-slate-400 mb-1.5">Shown as ★ {marketing.reviews_rating || "4.9"} in the hero</p>
-                <input className="input-base" placeholder="4.9" value={marketing.reviews_rating} onChange={(e) => setMarketing((m) => ({ ...m, reviews_rating: e.target.value }))} />
+                <input id={`${fieldId}-star-rating`} className="input-base" placeholder="4.9" value={marketing.reviews_rating} onChange={(e) => setMarketing((m) => ({ ...m, reviews_rating: e.target.value }))} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Review Count</label>
+                <label htmlFor={`${fieldId}-review-count`} className="block text-xs font-semibold text-slate-700 mb-1.5">Review Count</label>
                 <p className="text-[10px] text-slate-400 mb-1.5">e.g. "1,200+ reviews"</p>
-                <input className="input-base" placeholder="1,200+" value={marketing.reviews_count} onChange={(e) => setMarketing((m) => ({ ...m, reviews_count: e.target.value }))} />
+                <input id={`${fieldId}-review-count`} className="input-base" placeholder="1,200+" value={marketing.reviews_count} onChange={(e) => setMarketing((m) => ({ ...m, reviews_count: e.target.value }))} />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Social Proof Line</label>
+              <label htmlFor={`${fieldId}-social-proof-line`} className="block text-xs font-semibold text-slate-700 mb-1.5">Social Proof Line</label>
               <p className="text-[10px] text-slate-400 mb-1.5">Shown in the sidebar CTA below the Enroll button</p>
-              <input className="input-base" placeholder="Join 3,200+ program graduates" value={marketing.social_proof} onChange={(e) => setMarketing((m) => ({ ...m, social_proof: e.target.value }))} />
+              <input id={`${fieldId}-social-proof-line`} className="input-base" placeholder="Join 3,200+ program graduates" value={marketing.social_proof} onChange={(e) => setMarketing((m) => ({ ...m, social_proof: e.target.value }))} />
             </div>
           </div>
 
           <div className="card p-6 space-y-4">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Hero</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Badge Label</label>
+              <label htmlFor={`${fieldId}-badge-label`} className="block text-xs font-semibold text-slate-700 mb-1.5">Badge Label</label>
               <p className="text-[10px] text-slate-400 mb-1.5">Dark pill shown above the title</p>
-              <input className="input-base" placeholder="Professional Program" value={marketing.hero_badge_label} onChange={(e) => setMarketing((m) => ({ ...m, hero_badge_label: e.target.value }))} />
+              <input id={`${fieldId}-badge-label`} className="input-base" placeholder="Professional Program" value={marketing.hero_badge_label} onChange={(e) => setMarketing((m) => ({ ...m, hero_badge_label: e.target.value }))} />
             </div>
           </div>
 
@@ -1723,9 +1717,9 @@ export default function EditProgramPage() {
 
             <div>
               <div className="flex items-center justify-between mb-2 gap-3">
-                <label className="text-xs font-semibold text-slate-700">HTML Template</label>
+                <label htmlFor={`${fieldId}-html-template`} className="text-xs font-semibold text-slate-700">HTML Template</label>
                 <div className="flex items-center gap-2">
-                  <input ref={htmlFileRef} type="file" accept=".html,.htm" className="hidden" onChange={handleHtmlFileUpload} />
+                  <input id={`${fieldId}-html-template`} ref={htmlFileRef} type="file" accept=".html,.htm" className="hidden" onChange={handleHtmlFileUpload} />
                   <button type="button" onClick={() => htmlFileRef.current?.click()}
                     className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-navy-800 border border-slate-200 hover:border-navy-300 bg-white px-2.5 py-1.5 rounded-lg transition-colors">
                     <Upload size={12} /> Upload HTML File
@@ -1786,12 +1780,12 @@ export default function EditProgramPage() {
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Pricing</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price</label>
-                <input className="input-base" type="number" min="0" step="0.01" value={pricingForm.price} onChange={(e) => setPricingField("price", e.target.value)} />
+                <label htmlFor={`${fieldId}-price`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price</label>
+                <input id={`${fieldId}-price`} className="input-base" type="number" min="0" step="0.01" value={pricingForm.price} onChange={(e) => setPricingField("price", e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Currency</label>
-                <input className="input-base" value={pricingForm.currency} onChange={(e) => setPricingField("currency", e.target.value)} />
+                <label htmlFor={`${fieldId}-currency`} className="block text-xs font-semibold text-slate-700 mb-1.5">Currency</label>
+                <input id={`${fieldId}-currency`} className="input-base" value={pricingForm.currency} onChange={(e) => setPricingField("currency", e.target.value)} />
               </div>
             </div>
             <p className="text-[11px] text-slate-400">
@@ -1803,12 +1797,12 @@ export default function EditProgramPage() {
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Enrollment</p>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Max Learners <span className="text-slate-400 font-normal">(optional)</span></label>
-                <input className="input-base" type="number" min="0" value={pricingForm.max_learners} onChange={(e) => setPricingField("max_learners", e.target.value)} />
+                <label htmlFor={`${fieldId}-max-learners-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">Max Learners <span className="text-slate-400 font-normal">(optional)</span></label>
+                <input id={`${fieldId}-max-learners-optional`} className="input-base" type="number" min="0" value={pricingForm.max_learners} onChange={(e) => setPricingField("max_learners", e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Access Duration (days) <span className="text-slate-400 font-normal">(optional)</span></label>
-                <input className="input-base" type="number" min="0" value={pricingForm.access_duration_days} onChange={(e) => setPricingField("access_duration_days", e.target.value)} />
+                <label htmlFor={`${fieldId}-access-duration-days-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">Access Duration (days) <span className="text-slate-400 font-normal">(optional)</span></label>
+                <input id={`${fieldId}-access-duration-days-optional`} className="input-base" type="number" min="0" value={pricingForm.access_duration_days} onChange={(e) => setPricingField("access_duration_days", e.target.value)} />
               </div>
             </div>
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -1845,12 +1839,12 @@ export default function EditProgramPage() {
               This is a distinct, auto-issued credential — separate from PAII's accredited certifications. It's granted automatically once every required course is completed in order and the capstone is passed.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Certificate Title</label>
-              <input className="input-base" placeholder="Certificate of Completion — AI Leadership Program" value={pricingForm.certificate_title} onChange={(e) => setPricingField("certificate_title", e.target.value)} />
+              <label htmlFor={`${fieldId}-certificate-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Certificate Title</label>
+              <input id={`${fieldId}-certificate-title`} className="input-base" placeholder="Certificate of Completion — AI Leadership Program" value={pricingForm.certificate_title} onChange={(e) => setPricingField("certificate_title", e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Certificate Description</label>
-              <textarea className="input-base h-16 resize-none" value={pricingForm.certificate_description} onChange={(e) => setPricingField("certificate_description", e.target.value)} />
+              <label htmlFor={`${fieldId}-certificate-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Certificate Description</label>
+              <textarea id={`${fieldId}-certificate-description`} className="input-base h-16 resize-none" value={pricingForm.certificate_description} onChange={(e) => setPricingField("certificate_description", e.target.value)} />
             </div>
           </div>
 

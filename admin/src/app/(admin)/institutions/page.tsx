@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -30,6 +30,7 @@ const EMPTY_INSTITUTION = { name: "", code: "", contact_email: "", website: "" }
 const EMPTY_OWNER = { email: "", first_name: "", last_name: "" };
 
 export default function InstitutionsPage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const router = useRouter();
   const confirm = useConfirm();
@@ -225,23 +226,23 @@ export default function InstitutionsPage() {
           <p className="font-semibold text-navy-900 text-sm mb-4">New Institution</p>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name *</label>
-              <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              <label htmlFor={`${fieldId}-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name *</label>
+              <input id={`${fieldId}-name`} value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                 className="input-base text-sm" placeholder="University of Niagara Falls Canada" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
-              <input value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+              <label htmlFor={`${fieldId}-code`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
+              <input id={`${fieldId}-code`} value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
                 className="input-base text-sm" placeholder="UNFC" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Contact Email</label>
-              <input value={form.contact_email} onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
+              <label htmlFor={`${fieldId}-contact-email`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Contact Email</label>
+              <input id={`${fieldId}-contact-email`} value={form.contact_email} onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
                 className="input-base text-sm" placeholder="admin@unfc.ca" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Website</label>
-              <input value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))}
+              <label htmlFor={`${fieldId}-website`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Website</label>
+              <input id={`${fieldId}-website`} value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))}
                 className="input-base text-sm" placeholder="https://unfc.ca" />
             </div>
           </div>
@@ -348,19 +349,19 @@ export default function InstitutionsPage() {
             <p className="text-sm text-slate-500 mb-5">For {ownerModalInst.name}</p>
             <div className="space-y-3 mb-5">
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Email *</label>
-                <input value={ownerForm.email} onChange={(e) => setOwnerForm((p) => ({ ...p, email: e.target.value }))}
+                <label htmlFor={`${fieldId}-email`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Email *</label>
+                <input id={`${fieldId}-email`} value={ownerForm.email} onChange={(e) => setOwnerForm((p) => ({ ...p, email: e.target.value }))}
                   className="input-base text-sm" placeholder="admin@unfc.ca" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name *</label>
-                  <input value={ownerForm.first_name} onChange={(e) => setOwnerForm((p) => ({ ...p, first_name: e.target.value }))}
+                  <label htmlFor={`${fieldId}-first-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name *</label>
+                  <input id={`${fieldId}-first-name`} value={ownerForm.first_name} onChange={(e) => setOwnerForm((p) => ({ ...p, first_name: e.target.value }))}
                     className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name *</label>
-                  <input value={ownerForm.last_name} onChange={(e) => setOwnerForm((p) => ({ ...p, last_name: e.target.value }))}
+                  <label htmlFor={`${fieldId}-last-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name *</label>
+                  <input id={`${fieldId}-last-name`} value={ownerForm.last_name} onChange={(e) => setOwnerForm((p) => ({ ...p, last_name: e.target.value }))}
                     className="input-base text-sm" />
                 </div>
               </div>

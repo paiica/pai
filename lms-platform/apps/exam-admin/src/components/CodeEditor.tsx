@@ -1,4 +1,5 @@
 "use client";
+import { useId } from "react";
 import dynamic from "next/dynamic";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
@@ -24,11 +25,12 @@ interface Props {
 }
 
 export function CodeEditor({ language, onLanguageChange, starterCode, onStarterCodeChange }: Props) {
+  const fieldId = useId();
   return (
     <div className="space-y-3">
       <div>
-        <label className="label">Language</label>
-        <select className="input" value={language} onChange={(e) => onLanguageChange(e.target.value)}>
+        <label htmlFor={`${fieldId}-language`} className="label">Language</label>
+        <select id={`${fieldId}-language`} className="input" value={language} onChange={(e) => onLanguageChange(e.target.value)}>
           {CODE_LANGUAGES.map((l) => (
             <option key={l.value} value={l.value}>{l.label}</option>
           ))}

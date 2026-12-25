@@ -66,7 +66,7 @@ function FeaturedCard({ card, idx }: { card: UpdateCard; idx: number }) {
           {card.cta_label && (
             <Link
               href={card.cta_href || "#"}
-              className="static inline-flex items-center gap-2 w-fit bg-ink-900 text-white font-bold rounded-lg py-3 px-6 text-sm no-underline transition-colors duration-200 after:absolute after:inset-0 group-hover:bg-teal-600"
+              className="static inline-flex items-center gap-2 w-fit bg-ink-900 text-white font-bold rounded-lg py-3 px-6 text-sm no-underline transition-colors duration-200 after:absolute after:inset-0 group-hover:bg-teal-700"
             >
               <span className="inline-block origin-left transition-transform duration-200 group-hover:scale-105">{card.cta_label}</span>
               <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
@@ -91,7 +91,7 @@ function SecondaryCard({ card }: { card: UpdateCard }) {
         {card.cta_label && (
           <Link
             href={card.cta_href || "#"}
-            className="static inline-flex items-center gap-2 w-fit bg-ink-900 text-white font-bold rounded-lg py-3 px-6 text-sm no-underline transition-colors duration-200 after:absolute after:inset-0 group-hover:bg-teal-600"
+            className="static inline-flex items-center gap-2 w-fit bg-ink-900 text-white font-bold rounded-lg py-3 px-6 text-sm no-underline transition-colors duration-200 after:absolute after:inset-0 group-hover:bg-teal-700"
           >
             <span className="inline-block origin-left transition-transform duration-200 group-hover:scale-105">{card.cta_label}</span>
             <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
@@ -122,7 +122,7 @@ export default function UpdatesSection({ cmsContent = {} }: { cmsContent?: Recor
           <span className="badge-teal mb-4">{badge}</span>
           <h2 className="section-title mb-4">
             {title}<br />
-            <span className="text-gradient">{titleHighlight}</span>
+            <span className="text-gradient-light">{titleHighlight}</span>
           </h2>
           <p className="section-subtitle">{description}</p>
         </div>

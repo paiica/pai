@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import useSWR from "swr";
 import { PieChart, Save, Loader2, Check, Trash2, Search } from "lucide-react";
 import toast from "react-hot-toast";
@@ -35,6 +35,7 @@ function personName(p: { email: string; first_name?: string | null; last_name?: 
 }
 
 export default function RevenuePage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const confirm = useConfirm();
 
@@ -113,12 +114,12 @@ export default function RevenuePage() {
         <p className="text-xs text-slate-400 mb-4">Applied when neither a professor nor a course has its own override. Must sum to 100.</p>
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Professor %</label>
-            <input type="number" min={0} max={100} value={form.professor_percentage} onChange={(e) => setForm((p) => ({ ...p, professor_percentage: e.target.value }))} className="input-base text-sm" />
+            <label htmlFor={`${fieldId}-professor`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Professor %</label>
+            <input id={`${fieldId}-professor`} type="number" min={0} max={100} value={form.professor_percentage} onChange={(e) => setForm((p) => ({ ...p, professor_percentage: e.target.value }))} className="input-base text-sm" />
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">PAII %</label>
-            <input type="number" min={0} max={100} value={form.paii_percentage} onChange={(e) => setForm((p) => ({ ...p, paii_percentage: e.target.value }))} className="input-base text-sm" />
+            <label htmlFor={`${fieldId}-paii`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">PAII %</label>
+            <input id={`${fieldId}-paii`} type="number" min={0} max={100} value={form.paii_percentage} onChange={(e) => setForm((p) => ({ ...p, paii_percentage: e.target.value }))} className="input-base text-sm" />
           </div>
         </div>
         <button onClick={saveDefault} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
@@ -208,6 +209,7 @@ export default function RevenuePage() {
 }
 
 function ProfessorRuleForm({ accessToken, onSaved }: { accessToken: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<ProfessorHit | null>(null);
   const [split, setSplit] = useState({ professor_percentage: "80", paii_percentage: "20" });
@@ -267,12 +269,12 @@ function ProfessorRuleForm({ accessToken, onSaved }: { accessToken: string; onSa
           </div>
           <div className="grid grid-cols-2 gap-3 mb-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Professor %</label>
-              <input type="number" min={0} max={100} value={split.professor_percentage} onChange={(e) => setSplit((p) => ({ ...p, professor_percentage: e.target.value }))} className="input-base text-sm" />
+              <label htmlFor={`${fieldId}-professor`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Professor %</label>
+              <input id={`${fieldId}-professor`} type="number" min={0} max={100} value={split.professor_percentage} onChange={(e) => setSplit((p) => ({ ...p, professor_percentage: e.target.value }))} className="input-base text-sm" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">PAII %</label>
-              <input type="number" min={0} max={100} value={split.paii_percentage} onChange={(e) => setSplit((p) => ({ ...p, paii_percentage: e.target.value }))} className="input-base text-sm" />
+              <label htmlFor={`${fieldId}-paii`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">PAII %</label>
+              <input id={`${fieldId}-paii`} type="number" min={0} max={100} value={split.paii_percentage} onChange={(e) => setSplit((p) => ({ ...p, paii_percentage: e.target.value }))} className="input-base text-sm" />
             </div>
           </div>
           <button onClick={saveRule} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">

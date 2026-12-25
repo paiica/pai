@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 
 export default function AdminLoginPage() {
+  const fieldId = useId();
   const router = useRouter();
   const { login, verifyMfaLogin, isLoading, accessToken, _hasHydrated } = useAuthStore();
   const [showPw, setShowPw] = useState(false);
@@ -65,8 +66,9 @@ export default function AdminLoginPage() {
 
             <form onSubmit={handleMfaSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Verification Code</label>
+                <label htmlFor={`${fieldId}-verification-code`} className="block text-xs font-semibold text-slate-700 mb-1.5">Verification Code</label>
                 <input
+                  id={`${fieldId}-verification-code`}
                   type="text"
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value)}
@@ -108,8 +110,9 @@ export default function AdminLoginPage() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+                <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
                 <input
+                  id={`${fieldId}-email-address`}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -120,9 +123,10 @@ export default function AdminLoginPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
                 <div className="relative">
                   <input
+                    id={`${fieldId}-password`}
                     type={showPw ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

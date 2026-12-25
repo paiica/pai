@@ -61,9 +61,10 @@
     @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-700 uppercase tracking-[0.15em] ps-3 border-s-2 border-teal-500;
   }
 
-  /* Buttons */
+  /* Buttons — teal-700/800 keep white label text at WCAG AA (5.5:1 / 7.6:1);
+     teal-500/400 were 2.5:1 / 1.9:1. */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 bg-teal-500 hover:bg-teal-400 text-white font-semibold px-7 py-3.5 rounded-lg transition-all duration-200 shadow-teal hover:-translate-y-0.5 no-underline;
+    @apply inline-flex items-center justify-center gap-2 bg-teal-700 hover:bg-teal-800 text-white font-semibold px-7 py-3.5 rounded-lg transition-all duration-200 shadow-teal hover:-translate-y-0.5 no-underline;
   }
   .btn-dark {
     @apply inline-flex items-center justify-center gap-2 bg-ink-900 hover:bg-ink-800 text-white font-semibold px-7 py-3.5 rounded-lg transition-all duration-200 hover:-translate-y-0.5 no-underline;
@@ -85,7 +86,7 @@
 
   /* Form */
   .input-base {
-    @apply w-full px-4 py-3 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder-sand-500 focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition-all;
+    @apply w-full px-4 py-3 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder-sand-600 focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition-all;
   }
 }
 
@@ -114,13 +115,28 @@
   letter-spacing: 0 !important;
 }
 
-/* Teal gradient — reserved for the one emphasized phrase per section */
+/* Teal gradient — reserved for the one emphasized phrase per section.
+   Two variants so the phrase stays readable (>= 3:1, large text) on both:
+   .text-gradient        dark backgrounds (hero, CTA, page heroes):
+                         #5eead4 -> #2dd4bf -> #14b8a6, >= 4:1 on the darkest
+                         hero/section colors.
+   .text-gradient-light  light backgrounds (white / sand sections):
+                         #0d9488 -> #0f766e -> #115e59, >= 3.07:1 on sand-200,
+                         3.3:1 on sand-100, 3.7:1 on white.
+   The old single gradient started at #5eead4, which was 1.3:1 on sand-100. */
 .text-gradient {
-  background: linear-gradient(90deg, #5eead4 0%, #14b8a6 60%, #0f766e 100%);
+  background: linear-gradient(90deg, #5eead4 0%, #2dd4bf 55%, #14b8a6 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
-  color: #14b8a6; /* fallback for browsers without background-clip: text */
+  color: #2dd4bf; /* fallback for browsers without background-clip: text */
+}
+.text-gradient-light {
+  background: linear-gradient(90deg, #0d9488 0%, #0f766e 55%, #115e59 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: #0f766e; /* fallback for browsers without background-clip: text */
 }
 
 /* Hero slider progress bar */
@@ -146,6 +162,12 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee {
     animation: none;
+  }
+  /* Hero slides don't auto-advance under reduced motion, so the progress
+     bar has nothing to count down to. */
+  .animate-hero-progress {
+    animation: none;
+    width: 0%;
   }
 }
 

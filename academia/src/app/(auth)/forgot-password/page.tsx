@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import Link from "next/link";
 import { Loader2, CheckCircle2, ArrowLeft } from "lucide-react";
 import toast from "react-hot-toast";
@@ -10,6 +10,7 @@ const inputCls =
   "w-full h-12 px-4 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder:text-sand-500 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition-all text-sm";
 
 export default function ForgotPasswordPage() {
+  const fieldId = useId();
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
@@ -54,8 +55,9 @@ export default function ForgotPasswordPage() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Email Address</label>
+          <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Email Address</label>
           <input
+            id={`${fieldId}-email-address`}
             className={inputCls}
             type="email"
             placeholder="admin@youruniversity.edu"

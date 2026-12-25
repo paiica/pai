@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const AI_Q_TYPES = [
   { value: "mcq_single",   label: "MCQ Single" },
@@ -23,6 +24,7 @@ function AiExamGeneratePanel({
 }: {
   certId: string; certName?: string; accessToken: string; onClose(): void;
 }) {
+  const fieldId = useId();
   const [examTitle, setExamTitle]         = useState("");
   const [customPrompt, setCustomPrompt]   = useState("");
   const [showAdvanced, setShowAdvanced]   = useState(false);
@@ -110,14 +112,15 @@ function AiExamGeneratePanel({
 
       {/* Exam title — only required field */}
       <div>
-        <label className="label">Exam title *</label>
-        <input className="input" placeholder="e.g. CAIP Exam A — Foundation Level" value={examTitle} onChange={(e) => setExamTitle(e.target.value)} required />
+        <label htmlFor={`${fieldId}-exam-title`} className="label">Exam title *</label>
+        <input id={`${fieldId}-exam-title`} className="input" placeholder="e.g. CAIP Exam A — Foundation Level" value={examTitle} onChange={(e) => setExamTitle(e.target.value)} required />
       </div>
 
       {/* Prompt — primary driver */}
       <div>
-        <label className="label">Describe your exam</label>
+        <label htmlFor={`${fieldId}-describe-your-exam`} className="label">Describe your exam</label>
         <textarea
+          id={`${fieldId}-describe-your-exam`}
           autoFocus
           className="input resize-none h-28 text-sm leading-relaxed"
           placeholder={`Describe the exam and the AI will handle the rest.\ne.g. "3 sections on AI governance — section 1: 5 MCQ on EU AI Act basics, section 2: 4 true/false + 2 MCQ on risk categories, section 3: 3 short-answer on audit requirements. Intermediate difficulty."`}
@@ -145,12 +148,12 @@ function AiExamGeneratePanel({
           <div className="mt-4 space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="label">Topic / Subject <span className="text-slate-600 font-normal normal-case">(optional — AI infers from description)</span></label>
-                <input className="input" placeholder="e.g. AI Ethics, Cloud Security Architecture…" value={topic} onChange={(e) => setTopic(e.target.value)} />
+                <label htmlFor={`${fieldId}-topic-subject-optional-ai`} className="label">Topic / Subject <span className="text-slate-600 font-normal normal-case">(optional — AI infers from description)</span></label>
+                <input id={`${fieldId}-topic-subject-optional-ai`} className="input" placeholder="e.g. AI Ethics, Cloud Security Architecture…" value={topic} onChange={(e) => setTopic(e.target.value)} />
               </div>
               <div>
-                <label className="label">Difficulty <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                <select className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+                <label htmlFor={`${fieldId}-difficulty-fallback`} className="label">Difficulty <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                <select id={`${fieldId}-difficulty-fallback`} className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
                   <option value="beginner">Beginner</option>
                   <option value="intermediate">Intermediate</option>
                   <option value="advanced">Advanced</option>
@@ -158,12 +161,12 @@ function AiExamGeneratePanel({
                 </select>
               </div>
               <div>
-                <label className="label">Sections <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                <input type="number" min={1} max={10} className="input" value={numSections} onChange={(e) => setNumSections(e.target.value)} />
+                <label htmlFor={`${fieldId}-sections-fallback`} className="label">Sections <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                <input id={`${fieldId}-sections-fallback`} type="number" min={1} max={10} className="input" value={numSections} onChange={(e) => setNumSections(e.target.value)} />
               </div>
               <div>
-                <label className="label">Questions / section <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                <input type="number" min={1} max={20} className="input" value={qPerSection} onChange={(e) => setQPerSection(e.target.value)} />
+                <label htmlFor={`${fieldId}-questions-section-fallback`} className="label">Questions / section <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                <input id={`${fieldId}-questions-section-fallback`} type="number" min={1} max={20} className="input" value={qPerSection} onChange={(e) => setQPerSection(e.target.value)} />
               </div>
             </div>
             <div>
@@ -178,8 +181,8 @@ function AiExamGeneratePanel({
               </div>
             </div>
             <div>
-              <label className="label">Learning objectives <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
-              <textarea className="input resize-none h-14 text-xs" placeholder="e.g. Students understand GDPR compliance and data minimization…" value={objectives} onChange={(e) => setObjectives(e.target.value)} />
+              <label htmlFor={`${fieldId}-learning-objectives-optional`} className="label">Learning objectives <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
+              <textarea id={`${fieldId}-learning-objectives-optional`} className="input resize-none h-14 text-xs" placeholder="e.g. Students understand GDPR compliance and data minimization…" value={objectives} onChange={(e) => setObjectives(e.target.value)} />
             </div>
           </div>
         )}
@@ -226,6 +229,8 @@ interface Cert {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function CertDetailPage() {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const { certId } = useParams<{ certId: string }>();
   const { accessToken } = useAuthStore();
 
@@ -323,7 +328,7 @@ export default function CertDetailPage() {
   }
 
   async function handleDeleteStructuredExam(id: string) {
-    if (!confirm("Delete this structured exam and all its sections/questions?")) return;
+    if (!(await confirm({ description: "Delete this structured exam and all its sections/questions?", danger: true }))) return;
     setDeletingStructuredId(id);
     try {
       await api.delete<any>(`/exams/admin/structured-exams/${id}`, accessToken!);
@@ -375,8 +380,9 @@ export default function CertDetailPage() {
         <form onSubmit={saveSettings}>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
             <div>
-              <label className="label">Questions per exam</label>
+              <label htmlFor={`${fieldId}-questions-per-exam`} className="label">Questions per exam</label>
               <input
+                id={`${fieldId}-questions-per-exam`}
                 type="number"
                 min={1}
                 max={500}
@@ -387,8 +393,9 @@ export default function CertDetailPage() {
               <p className="text-slate-600 text-xs mt-1.5">Sampled per session</p>
             </div>
             <div>
-              <label className="label">Time limit (minutes)</label>
+              <label htmlFor={`${fieldId}-time-limit-minutes`} className="label">Time limit (minutes)</label>
               <input
+                id={`${fieldId}-time-limit-minutes`}
                 type="number"
                 min={10}
                 max={480}
@@ -403,8 +410,9 @@ export default function CertDetailPage() {
               </p>
             </div>
             <div>
-              <label className="label">Passing score (%)</label>
+              <label htmlFor={`${fieldId}-passing-score`} className="label">Passing score (%)</label>
               <input
+                id={`${fieldId}-passing-score`}
                 type="number"
                 min={1}
                 max={100}
@@ -415,8 +423,9 @@ export default function CertDetailPage() {
               <p className="text-slate-600 text-xs mt-1.5">Minimum to pass</p>
             </div>
             <div>
-              <label className="label">Link grace period (min)</label>
+              <label htmlFor={`${fieldId}-link-grace-period-min`} className="label">Link grace period (min)</label>
               <input
+                id={`${fieldId}-link-grace-period-min`}
                 type="number"
                 min={0}
                 max={120}
@@ -427,8 +436,9 @@ export default function CertDetailPage() {
               <p className="text-slate-600 text-xs mt-1.5">Extra time after exam ends</p>
             </div>
             <div>
-              <label className="label">Registration validity (days)</label>
+              <label htmlFor={`${fieldId}-registration-validity-days`} className="label">Registration validity (days)</label>
               <input
+                id={`${fieldId}-registration-validity-days`}
                 type="number"
                 min={1}
                 max={3650}
@@ -439,8 +449,9 @@ export default function CertDetailPage() {
               <p className="text-slate-600 text-xs mt-1.5">Time to book/sit the exam after registering, default 365</p>
             </div>
             <div>
-              <label className="label">Retake window (days)</label>
+              <label htmlFor={`${fieldId}-retake-window-days`} className="label">Retake window (days)</label>
               <input
+                id={`${fieldId}-retake-window-days`}
                 type="number"
                 min={1}
                 max={365}
@@ -502,8 +513,9 @@ export default function CertDetailPage() {
           <form onSubmit={handleCreateStructuredExam} className="card p-5 space-y-4">
             <h3 className="section-title">New Exam</h3>
             <div>
-              <label className="label">Exam title *</label>
+              <label htmlFor={`${fieldId}-exam-title`} className="label">Exam title *</label>
               <input
+                id={`${fieldId}-exam-title`}
                 autoFocus
                 className="input"
                 placeholder="e.g. CAIP Exam A"

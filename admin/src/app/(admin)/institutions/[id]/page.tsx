@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -163,6 +163,7 @@ export default function InstitutionDetailPage() {
 // platform, then approve (issues the certificate) or reject (sends it back
 // to the institution with a reason, to revise and resubmit).
 function PendingCompletionsSection({ institutionId }: { institutionId: string }) {
+  const confirm = useConfirm();
   const { accessToken } = useAuthStore();
   const [actingId, setActingId] = useState<string | null>(null);
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
@@ -180,7 +181,7 @@ function PendingCompletionsSection({ institutionId }: { institutionId: string })
   const history: any[] = Array.isArray(historyRaw) ? historyRaw : [];
 
   async function approve(completionId: string, studentName: string) {
-    if (!window.confirm(`Approve ${studentName}'s completion? This issues their PAII certificate immediately.`)) return;
+    if (!(await confirm({ description: `Approve ${studentName}'s completion? This issues their PAII certificate immediately.` }))) return;
     setActingId(completionId);
     try {
       await api.post(`/admin/pending-completions/${completionId}/approve`, {}, accessToken!);
@@ -327,6 +328,7 @@ function AccessPassToggle({ institutionId, hasAccessPass, onChanged }: {
 }
 
 function AccessPassSection({ institutionId }: { institutionId: string }) {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const [showGrant, setShowGrant] = useState(false);
   const [seatCount, setSeatCount] = useState("");
@@ -394,8 +396,8 @@ function AccessPassSection({ institutionId }: { institutionId: string }) {
               <button onClick={() => setShowGrant(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
             </div>
             <p className="text-sm text-slate-500 mb-5">For a deal closed outside Stripe — adds to whatever's already purchased.</p>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Seat count</label>
-            <input type="number" min={1} value={seatCount} onChange={(e) => setSeatCount(e.target.value)} className="input-base text-sm mb-5" placeholder="100" />
+            <label htmlFor={`${fieldId}-seat-count`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Seat count</label>
+            <input id={`${fieldId}-seat-count`} type="number" min={1} value={seatCount} onChange={(e) => setSeatCount(e.target.value)} className="input-base text-sm mb-5" placeholder="100" />
             <div className="flex gap-3">
               <button onClick={() => setShowGrant(false)} className="btn-outline flex-1 justify-center">Cancel</button>
               <button onClick={grant} disabled={granting} className="btn-primary flex-1 justify-center disabled:opacity-60">

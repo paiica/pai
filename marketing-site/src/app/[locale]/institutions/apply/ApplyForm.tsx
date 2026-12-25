@@ -181,7 +181,7 @@ export default function ApplyForm() {
     <form onSubmit={submit} className="rounded-2xl border border-sand-300 bg-white p-6 sm:p-8 space-y-8">
       {/* Institution */}
       <div className="space-y-4">
-        <p className="text-xs font-bold uppercase tracking-wide text-sand-500">Institution Details</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-sand-600">Institution Details</p>
         <Field label="Institution name" value={form.institution_name} onChange={(e) => set("institution_name", e.target.value)} required />
         <div className="grid sm:grid-cols-2 gap-4">
           <label className="block">
@@ -210,7 +210,7 @@ export default function ApplyForm() {
 
       {/* Address */}
       <div className="space-y-4 pt-6 border-t border-sand-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-sand-500">Institution Address<span className="text-ink-900/40 font-normal normal-case tracking-normal"> (optional)</span></p>
+        <p className="text-xs font-bold uppercase tracking-wide text-sand-600">Institution Address<span className="text-ink-900/40 font-normal normal-case tracking-normal"> (optional)</span></p>
         <Field label="Street address" optional value={form.address_line1} onChange={(e) => set("address_line1", e.target.value)} />
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="City" optional value={form.city} onChange={(e) => set("city", e.target.value)} />
@@ -224,7 +224,7 @@ export default function ApplyForm() {
 
       {/* Contact */}
       <div className="space-y-4 pt-6 border-t border-sand-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-sand-500">Your Information</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-sand-600">Your Information</p>
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="Your name" value={form.contact_name} onChange={(e) => set("contact_name", e.target.value)} required />
           <Field label="Your title / role" optional placeholder="e.g. Dean of Continuing Education" value={form.contact_title} onChange={(e) => set("contact_title", e.target.value)} />
@@ -238,7 +238,7 @@ export default function ApplyForm() {
 
       {/* Partnership interest */}
       <div className="space-y-4 pt-6 border-t border-sand-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-sand-500">Partnership Interest</p>
+        <p className="text-xs font-bold uppercase tracking-wide text-sand-600">Partnership Interest</p>
         <label className="block">
           <span className="block text-xs font-semibold text-ink-700 mb-1">Partnership category<span className="text-ink-900/40 font-normal"> (optional)</span></span>
           <select className="input-base" value={form.partnership_category} onChange={(e) => set("partnership_category", e.target.value)}>
@@ -286,7 +286,7 @@ export default function ApplyForm() {
 
       {/* Supporting document */}
       <div className="space-y-3 pt-6 border-t border-sand-200">
-        <p className="text-xs font-bold uppercase tracking-wide text-sand-500">Supporting Documentation<span className="text-ink-900/40 font-normal normal-case tracking-normal"> (optional)</span></p>
+        <p className="text-xs font-bold uppercase tracking-wide text-sand-600">Supporting Documentation<span className="text-ink-900/40 font-normal normal-case tracking-normal"> (optional)</span></p>
         {file ? (
           <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-sand-300 bg-sand-50">
             <span className="flex items-center gap-2 text-sm text-ink-900 truncate">
@@ -306,7 +306,7 @@ export default function ApplyForm() {
       {/* Access Pass pricing preview */}
       {seatTiers.length > 0 && (
         <div className="space-y-4 pt-6 border-t border-sand-200">
-          <p className="text-xs font-bold uppercase tracking-wide text-sand-500">Access Pass Pricing</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-sand-600">Access Pass Pricing</p>
           <p className="text-xs text-ink-900/50">Buy a block of seats so your students get PAII's existing courses for free — you pay, they don't.</p>
           <div className="grid sm:grid-cols-3 gap-4">
             {seatTiers.map((t) => {

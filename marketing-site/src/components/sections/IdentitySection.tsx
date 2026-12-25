@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCountUp, useRevealOnScroll } from "@/lib/motion";
 
 const PILLAR_COLORS = [
   { border: "#0f766e", icon: "bg-teal-100", dot: "bg-teal-600" },
@@ -9,47 +9,11 @@ const PILLAR_COLORS = [
   { border: "#948e84", icon: "bg-sand-100", dot: "bg-sand-500" },
 ];
 
-function useCountUp(target: string, trigger: boolean): string {
-  const [display, setDisplay] = useState(target);
-
-  useEffect(() => {
-    if (!trigger) return;
-    const match = target.match(/^(.*?)(\d[\d,]*)(.*)$/);
-    if (!match) { setDisplay(target); return; }
-    const [, prefix, numStr, suffix] = match;
-    const num = parseInt(numStr.replace(/,/g, ""), 10);
-    if (isNaN(num)) { setDisplay(target); return; }
-
-    const duration = 1400;
-    const startTime = performance.now();
-    function step(now: number) {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - (1 - progress) ** 3;
-      const current = Math.round(eased * num);
-      setDisplay(prefix + current.toLocaleString() + suffix);
-      if (progress < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }, [trigger, target]);
-
-  return display;
-}
-
 function StatCard({ value, label, delay }: { value: string; label: string; delay: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  const display = useCountUp(value, visible);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } },
-      { threshold: 0.4 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
+  // Count-up only (no hide/fade) — and only when motion is allowed; the
+  // real number is what renders otherwise.
+  const { ref, animated } = useRevealOnScroll<HTMLDivElement>(0.4);
+  const display = useCountUp(value, animated);
 
   return (
     <div
@@ -63,7 +27,7 @@ function StatCard({ value, label, delay }: { value: string; label: string; delay
       >
         {display}
       </div>
-      <div className="text-[11px] font-semibold text-sand-500 uppercase tracking-wide leading-snug">
+      <div className="text-[11px] font-semibold text-sand-600 uppercase tracking-wide leading-snug">
         {label}
       </div>
     </div>
@@ -129,7 +93,7 @@ export default function IdentitySection({ cmsContent = {} }: { cmsContent?: Reco
               <h2 className="section-title mb-5">
                 {headline}
                 <br />
-                <span className="text-gradient">{highlight}</span>
+                <span className="text-gradient-light">{highlight}</span>
               </h2>
             )}
             {body && <p className="text-ink-900 leading-relaxed text-base max-w-lg">{body}</p>}

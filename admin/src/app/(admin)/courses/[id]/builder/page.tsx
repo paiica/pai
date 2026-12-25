@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -566,6 +566,7 @@ function LabCellsEditor({ cells, onChange, token }: { cells: LabCell[]; onChange
 }
 
 function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void; sublessons?: Lesson[] }) {
+  const fieldId = useId();
   const [content, setContent] = useState(lesson.content ?? "");
   const [labEnabled, setLabEnabled] = useState(Array.isArray(lesson.lab_cells_json) && lesson.lab_cells_json.length > 0);
   const [cells, setCells] = useState<LabCell[]>(lesson.lab_cells_json ?? []);
@@ -751,8 +752,8 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
           <p className="text-xs font-bold text-teal-700 uppercase tracking-widest mb-3">Sublesson Settings</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Type</label>
-              <select value={sublessonKind} onChange={e => setSublessonKind(e.target.value as SublessonKind | "")} className="input-base text-sm">
+              <label htmlFor={`${fieldId}-type`} className="text-xs font-semibold text-slate-600 mb-1.5 block">Type</label>
+              <select id={`${fieldId}-type`} value={sublessonKind} onChange={e => setSublessonKind(e.target.value as SublessonKind | "")} className="input-base text-sm">
                 <option value="">— Select —</option>
                 {(Object.keys(SUBLESSON_KIND_LABEL) as SublessonKind[]).map(k => (
                   <option key={k} value={k}>{SUBLESSON_KIND_LABEL[k]}</option>
@@ -760,8 +761,8 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Open Behavior</label>
-              <select value={openBehavior} onChange={e => setOpenBehavior(e.target.value as typeof openBehavior)} className="input-base text-sm">
+              <label htmlFor={`${fieldId}-open-behavior`} className="text-xs font-semibold text-slate-600 mb-1.5 block">Open Behavior</label>
+              <select id={`${fieldId}-open-behavior`} value={openBehavior} onChange={e => setOpenBehavior(e.target.value as typeof openBehavior)} className="input-base text-sm">
                 <option value="modal">Modal (overlay on the lesson)</option>
                 <option value="dedicated">Dedicated content view</option>
                 <option value="same_page">Same page (inline expand)</option>
@@ -811,6 +812,7 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
 // ─── Download Editor ──────────────────────────────────────────────────────────
 
 function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [url, setUrl] = useState(lesson.download_url ?? "");
   const [allowDownload, setAllowDownload] = useState(lesson.allow_download ?? true);
   const [content, setContent] = useState(lesson.content ?? "");
@@ -893,8 +895,8 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
         </div>
       )}
       <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Or paste URL</label>
-        <input value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://..." />
+        <label htmlFor={`${fieldId}-or-paste-url`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Or paste URL</label>
+        <input id={`${fieldId}-or-paste-url`} value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://..." />
       </div>
 
       {/* Explanation shown to students alongside the download */}
@@ -964,6 +966,7 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
 // ─── Student View ─────────────────────────────────────────────────────────────
 
 function StudentCourseView({ modules, course, onExit }: { modules: Module[]; course: any; onExit: () => void }) {
+  const fieldId = useId();
   const token = useAuthStore(s => s.accessToken) ?? "";
   const allLessons = modules.flatMap(m => m.lessons.map(l => ({ ...l, moduleName: m.title, moduleId: m.id })));
   const [selectedId, setSelectedId] = useState<string | null>(allLessons[0]?.id ?? null);
@@ -1233,8 +1236,8 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
                   </p>
                 )}
                 <div>
-                  <label className="text-sm font-semibold text-slate-700 mb-2 block">Written Response <span className="text-slate-400 font-normal">(optional)</span></label>
-                  <textarea className="w-full h-32 border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none" placeholder="Write your response here…" readOnly />
+                  <label htmlFor={`${fieldId}-written-response-optional`} className="text-sm font-semibold text-slate-700 mb-2 block">Written Response <span className="text-slate-400 font-normal">(optional)</span></label>
+                  <textarea id={`${fieldId}-written-response-optional`} className="w-full h-32 border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none" placeholder="Write your response here…" readOnly />
                 </div>
                 <label className="flex flex-col items-center justify-center gap-2 h-20 border-2 border-dashed border-slate-200 rounded-xl cursor-not-allowed opacity-60">
                   <Upload size={16} className="text-slate-400" />
@@ -1311,6 +1314,7 @@ function AiAssistantPanel({
   onRefresh: () => Promise<void>;
   onClose: () => void;
 }) {
+  const fieldId = useId();
   const [tab, setTab] = useState<AiTab>("lesson");
 
   // ── Lesson tab ────────────────────────────────────────────────────────────
@@ -1626,8 +1630,9 @@ function AiAssistantPanel({
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Topic / Focus</label>
+                    <label htmlFor={`${fieldId}-topic-focus`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Topic / Focus</label>
                     <textarea
+                      id={`${fieldId}-topic-focus`}
                       value={lessonTopic}
                       onChange={e => setLessonTopic(e.target.value)}
                       placeholder={`What should this ${selectedLesson.lesson.type} lesson cover? Be specific for better results.`}
@@ -1637,16 +1642,17 @@ function AiAssistantPanel({
 
                   {selectedLesson.lesson.type === "quiz" ? (
                     <div>
-                      <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions to Generate</label>
-                      <input type="number" min={1} max={20} value={numQ}
+                      <label htmlFor={`${fieldId}-questions-to-generate`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions to Generate</label>
+                      <input id={`${fieldId}-questions-to-generate`} type="number" min={1} max={20} value={numQ}
                         onChange={e => setNumQ(Math.max(1, Math.min(20, +e.target.value)))}
                         className="input-base w-24 text-sm" />
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Word Count</label>
+                        <label htmlFor={`${fieldId}-word-count`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Word Count</label>
                         <input
+                          id={`${fieldId}-word-count`}
                           type="number" min={100} max={5000} step={50}
                           value={wordCount}
                           onChange={e => setWordCount(Math.max(100, Math.min(5000, +e.target.value)))}
@@ -1654,8 +1660,8 @@ function AiAssistantPanel({
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tone</label>
-                        <select value={tone} onChange={e => setTone(e.target.value)} className="input-base text-sm w-full">
+                        <label htmlFor={`${fieldId}-tone`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tone</label>
+                        <select id={`${fieldId}-tone`} value={tone} onChange={e => setTone(e.target.value)} className="input-base text-sm w-full">
                           <option value="professional">Professional</option>
                           <option value="academic">Academic</option>
                           <option value="conversational">Conversational</option>
@@ -1663,8 +1669,8 @@ function AiAssistantPanel({
                         </select>
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Level</label>
-                        <select value={level} onChange={e => setLevel(e.target.value)} className="input-base text-sm w-full">
+                        <label htmlFor={`${fieldId}-level`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Level</label>
+                        <select id={`${fieldId}-level`} value={level} onChange={e => setLevel(e.target.value)} className="input-base text-sm w-full">
                           <option value="beginner">Beginner</option>
                           <option value="intermediate">Intermediate</option>
                           <option value="advanced">Advanced</option>
@@ -1706,8 +1712,8 @@ function AiAssistantPanel({
               </p>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Target Module</label>
-                <select value={modTarget} onChange={e => setModTarget(e.target.value)} className="input-base text-sm">
+                <label htmlFor={`${fieldId}-target-module`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Target Module</label>
+                <select id={`${fieldId}-target-module`} value={modTarget} onChange={e => setModTarget(e.target.value)} className="input-base text-sm">
                   {modules.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
                   <option value="new">+ Create new module</option>
                 </select>
@@ -1715,16 +1721,17 @@ function AiAssistantPanel({
 
               {modTarget === "new" && (
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">New Module Title</label>
-                  <input value={modNewTitle} onChange={e => setModNewTitle(e.target.value)}
+                  <label htmlFor={`${fieldId}-new-module-title`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">New Module Title</label>
+                  <input id={`${fieldId}-new-module-title`} value={modNewTitle} onChange={e => setModNewTitle(e.target.value)}
                     placeholder="e.g. Module 3: Advanced AI Applications"
                     className="input-base text-sm" />
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">What should this module cover?</label>
+                <label htmlFor={`${fieldId}-what-should-this-module`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">What should this module cover?</label>
                 <textarea
+                  id={`${fieldId}-what-should-this-module`}
                   value={modTopic}
                   onChange={e => setModTopic(e.target.value)}
                   placeholder="Describe the topics, learning goals, and what students should know by the end of this module…"
@@ -1734,14 +1741,14 @@ function AiAssistantPanel({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Number of Lessons</label>
-                  <input type="number" min={1} max={12} value={modNumLessons}
+                  <label htmlFor={`${fieldId}-number-of-lessons`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Number of Lessons</label>
+                  <input id={`${fieldId}-number-of-lessons`} type="number" min={1} max={12} value={modNumLessons}
                     onChange={e => setModNumLessons(Math.max(1, Math.min(12, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions/Quiz</label>
-                  <input type="number" min={1} max={20} value={numQ}
+                  <label htmlFor={`${fieldId}-questions-quiz`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions/Quiz</label>
+                  <input id={`${fieldId}-questions-quiz`} type="number" min={1} max={20} value={numQ}
                     onChange={e => setNumQ(Math.max(1, Math.min(20, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
@@ -1770,8 +1777,9 @@ function AiAssistantPanel({
               </p>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Course Topic & Goals</label>
+                <label htmlFor={`${fieldId}-course-topic-goals`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Course Topic & Goals</label>
                 <textarea
+                  id={`${fieldId}-course-topic-goals`}
                   value={courseTopic}
                   onChange={e => setCourseTopic(e.target.value)}
                   placeholder="What is this course about? Who is the audience? What will students be able to do after completing it?"
@@ -1781,14 +1789,14 @@ function AiAssistantPanel({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Modules</label>
-                  <input type="number" min={1} max={10} value={courseNumMods}
+                  <label htmlFor={`${fieldId}-modules`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Modules</label>
+                  <input id={`${fieldId}-modules`} type="number" min={1} max={10} value={courseNumMods}
                     onChange={e => setCourseNumMods(Math.max(1, Math.min(10, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Lessons / Module</label>
-                  <input type="number" min={1} max={10} value={courseLPM}
+                  <label htmlFor={`${fieldId}-lessons-module`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Lessons / Module</label>
+                  <input id={`${fieldId}-lessons-module`} type="number" min={1} max={10} value={courseLPM}
                     onChange={e => setCourseLPM(Math.max(1, Math.min(10, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
@@ -1800,8 +1808,8 @@ function AiAssistantPanel({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions per Quiz</label>
-                <input type="number" min={1} max={20} value={numQ}
+                <label htmlFor={`${fieldId}-questions-per-quiz`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions per Quiz</label>
+                <input id={`${fieldId}-questions-per-quiz`} type="number" min={1} max={20} value={numQ}
                   onChange={e => setNumQ(Math.max(1, Math.min(20, +e.target.value)))}
                   className="input-base w-24 text-sm" />
               </div>

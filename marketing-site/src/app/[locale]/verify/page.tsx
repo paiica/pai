@@ -49,7 +49,7 @@ export default async function VerifyPage({
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} breadcrumb={breadcrumb} />
@@ -68,9 +68,12 @@ export default async function VerifyPage({
           </section>
         )}
 
-        <section className="section-padding bg-white">
+        {/* Pulled up over the hero so the lookup box is in view on load. */}
+        <section className="pb-24 bg-white relative">
+          <div className="-mt-16 relative z-10">
           <div className="max-w-xl mx-auto px-4">
             <VerifyForm initialId={id || ""} />
+          </div>
           </div>
         </section>
 

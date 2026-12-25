@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { UploadCloud, Loader2, CheckCircle2, XCircle, Download, Globe } from "lucide-react";
@@ -55,6 +55,7 @@ export default function BulkAssignPage() {
 // ─── By Email List (original mode) ─────────────────────────────────────────
 
 function ByListMode({ plans }: { plans: any[] }) {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const confirm = useConfirm();
   const [emailsText, setEmailsText] = useState("");
@@ -124,16 +125,16 @@ function ByListMode({ plans }: { plans: any[] }) {
     <div className="space-y-6">
       <div className="card p-6 space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Upload CSV / Excel (one email per line, or a CSV with an email column)</label>
-          <input type="file" accept=".csv,.txt,.xlsx" onChange={handleFile} className="text-sm" />
+          <label htmlFor={`${fieldId}-upload-csv-excel-one`} className="block text-xs font-semibold text-slate-700 mb-1.5">Upload CSV / Excel (one email per line, or a CSV with an email column)</label>
+          <input id={`${fieldId}-upload-csv-excel-one`} type="file" accept=".csv,.txt,.xlsx" onChange={handleFile} className="text-sm" />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Or paste email addresses</label>
-          <textarea className="input-base h-32 resize-none" placeholder="jane@example.com, john@example.com…" value={emailsText} onChange={(e) => setEmailsText(e.target.value)} />
+          <label htmlFor={`${fieldId}-or-paste-email-addresses`} className="block text-xs font-semibold text-slate-700 mb-1.5">Or paste email addresses</label>
+          <textarea id={`${fieldId}-or-paste-email-addresses`} className="input-base h-32 resize-none" placeholder="jane@example.com, john@example.com…" value={emailsText} onChange={(e) => setEmailsText(e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Membership Plan</label>
-          <select className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <label htmlFor={`${fieldId}-membership-plan`} className="block text-xs font-semibold text-slate-700 mb-1.5">Membership Plan</label>
+          <select id={`${fieldId}-membership-plan`} className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">Select a plan…</option>
             {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -143,8 +144,8 @@ function ByListMode({ plans }: { plans: any[] }) {
         </label>
         {complimentary && (
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
-            <input className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Corporate partnership promotion" />
+            <label htmlFor={`${fieldId}-reason`} className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
+            <input id={`${fieldId}-reason`} className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Corporate partnership promotion" />
           </div>
         )}
         <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -200,6 +201,7 @@ function ByListMode({ plans }: { plans: any[] }) {
 type AffiliationType = "none" | "institution" | "organization";
 
 function ByDomainMode({ plans }: { plans: any[] }) {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const confirm = useConfirm();
   const { data: institutionsData } = useSWR(accessToken ? ["/admin/institutions", accessToken] : null, ([url, t]) => api.get<any>(url, t).then((r) => r.data ?? r));
@@ -271,16 +273,16 @@ function ByDomainMode({ plans }: { plans: any[] }) {
     <div className="space-y-6">
       <div className="card p-6 space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Domain</label>
+          <label htmlFor={`${fieldId}-email-domain`} className="block text-xs font-semibold text-slate-700 mb-1.5">Email Domain</label>
           <div className="relative">
             <Globe size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300" />
-            <input className="input-base !pl-8" placeholder="acme.com" value={domain} onChange={(e) => setDomain(e.target.value)} />
+            <input id={`${fieldId}-email-domain`} className="input-base !pl-8" placeholder="acme.com" value={domain} onChange={(e) => setDomain(e.target.value)} />
           </div>
           <p className="text-[11px] text-slate-400 mt-1">Every existing student whose email ends in @{domain.trim().toLowerCase().replace(/^@/, "") || "…"} will be matched.</p>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Membership Plan</label>
-          <select className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <label htmlFor={`${fieldId}-membership-plan`} className="block text-xs font-semibold text-slate-700 mb-1.5">Membership Plan</label>
+          <select id={`${fieldId}-membership-plan`} className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">Select a plan…</option>
             {plans.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
@@ -321,8 +323,8 @@ function ByDomainMode({ plans }: { plans: any[] }) {
         </label>
         {complimentary && (
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
-            <input className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Corporate partnership with Acme Inc." />
+            <label htmlFor={`${fieldId}-reason`} className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
+            <input id={`${fieldId}-reason`} className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Corporate partnership with Acme Inc." />
           </div>
         )}
         <label className="flex items-center gap-2 text-sm text-slate-700">

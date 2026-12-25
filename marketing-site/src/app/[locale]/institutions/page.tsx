@@ -169,7 +169,7 @@ export default async function InstitutionsListPage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <PageHero
           hero_badge="Academic Partnerships"
           hero_headline="Empowering the Next Generation of AI Professionals"

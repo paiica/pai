@@ -18,7 +18,7 @@ export default async function PrivacyRequestPage() {
   return (
     <>
       <Navbar />
-      <main className="bg-white" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
+      <main id="main-content" tabIndex={-1} className="bg-white" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
         <div className="container-md pb-20">
           <Breadcrumbs items={breadcrumb} variant="light" />
           <h1 className="text-4xl font-display font-black text-ink-900 mb-3">Privacy Request</h1>

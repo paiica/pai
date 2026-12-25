@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Users, Search, UserPlus, Mail, Phone, MapPin, Trash2, X, Loader2, CheckCircle2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { Dialog, DialogTitle } from "@paii/ui";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r: any) => r.data);
@@ -19,6 +21,7 @@ function parseEmails(text: string): string[] {
 type AddTab = "invite" | "bulk" | "existing";
 
 function AddStudentModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const fieldId = useId();
   const token = useAuthStore((s) => s.accessToken)!;
   const [tab, setTab] = useState<AddTab>("invite");
 
@@ -102,108 +105,114 @@ function AddStudentModal({ onClose, onDone }: { onClose: () => void; onDone: () 
   }
 
   return (
-    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div role="dialog" aria-modal="true" className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-        <div className="flex items-start justify-between mb-4">
-          <h3 className="font-display font-black text-navy-900 text-lg">Add Student</h3>
-          <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600">
-            <X size={18} />
-          </button>
-        </div>
-
-        {results ? (
-          <div>
-            <p className="font-semibold text-navy-900 mb-3 text-sm">Results</p>
-            <ul className="space-y-2 mb-5">
-              {results.map((r) => {
-                const emailFailed = r.status === "invited" && r.email_sent === false;
-                return (
-                  <li key={r.email} className="flex items-center gap-2 text-sm">
-                    <CheckCircle2 size={14} className={`flex-shrink-0 ${emailFailed ? "text-amber-500" : "text-emerald-500"}`} />
-                    <span className="text-slate-700">{r.email}</span>
-                    <span className={`text-xs ${emailFailed ? "text-amber-600" : "text-slate-400"}`}>{statusLabel(r)}</span>
-                  </li>
-                );
-              })}
-            </ul>
-            <button onClick={onClose} className="btn-primary w-full justify-center">Done</button>
-          </div>
-        ) : (
-          <>
-            <div className="flex gap-1 border-b border-slate-200 mb-5">
-              {([["invite", "Invite"], ["bulk", "Bulk Invite"], ["existing", "Add Existing"]] as [AddTab, string][]).map(([key, label]) => (
-                <button
-                  key={key}
-                  onClick={() => setTab(key)}
-                  className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors -mb-px ${
-                    tab === key ? "border-navy-800 text-navy-900" : "border-transparent text-slate-500 hover:text-slate-700"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {tab === "invite" && (
-              <form onSubmit={handleInvite} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Name (optional)</label>
-                  <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Smith" className="input-base text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Email</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" className="input-base text-sm" />
-                </div>
-                <p className="text-xs text-slate-400">If they don't have a PAII account yet, we'll create one and email them a link to set a password.</p>
-                <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
-                  {saving ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />}
-                  {saving ? "Adding…" : "Send Invitation"}
-                </button>
-              </form>
-            )}
-
-            {tab === "bulk" && (
-              <form onSubmit={handleBulk} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Student emails</label>
-                  <textarea
-                    className="input-base h-32 resize-none text-sm"
-                    placeholder={"student1@email.com\nstudent2@email.com\nstudent3@email.com"}
-                    value={bulkText}
-                    onChange={(e) => setBulkText(e.target.value)}
-                  />
-                  <p className="text-xs text-slate-400 mt-1">
-                    One per line, or separated by commas/spaces. {bulkEmails.length > 0 && `${bulkEmails.length} email${bulkEmails.length !== 1 ? "s" : ""} detected.`}
-                  </p>
-                </div>
-                <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
-                  {saving ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />}
-                  {saving ? "Sending…" : "Send Invitations"}
-                </button>
-              </form>
-            )}
-
-            {tab === "existing" && (
-              <form onSubmit={handleExisting} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Student email</label>
-                  <input type="email" required value={existingEmail} onChange={(e) => setExistingEmail(e.target.value)} placeholder="student@example.com" className="input-base text-sm" />
-                </div>
-                <p className="text-xs text-slate-400">Adds a student who already has a PAII account — they won't receive a new signup email.</p>
-                <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
-                  {saving ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />}
-                  {saving ? "Adding…" : "Add Student"}
-                </button>
-              </form>
-            )}
-          </>
-        )}
+    <Dialog
+      open
+      onClose={onClose}
+      closeOnOverlayClick={false}
+      overlayClassName="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4"
+      className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 max-h-[90vh] overflow-y-auto outline-none"
+    >
+      <div className="flex items-start justify-between mb-4">
+        <DialogTitle as="h3" className="font-display font-black text-navy-900 text-lg">Add Student</DialogTitle>
+        <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600">
+          <X size={18} />
+        </button>
       </div>
-    </div>
+
+      {results ? (
+        <div>
+          <p className="font-semibold text-navy-900 mb-3 text-sm">Results</p>
+          <ul className="space-y-2 mb-5">
+            {results.map((r) => {
+              const emailFailed = r.status === "invited" && r.email_sent === false;
+              return (
+                <li key={r.email} className="flex items-center gap-2 text-sm">
+                  <CheckCircle2 size={14} className={`flex-shrink-0 ${emailFailed ? "text-amber-500" : "text-emerald-500"}`} />
+                  <span className="text-slate-700">{r.email}</span>
+                  <span className={`text-xs ${emailFailed ? "text-amber-600" : "text-slate-400"}`}>{statusLabel(r)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <button onClick={onClose} className="btn-primary w-full justify-center">Done</button>
+        </div>
+      ) : (
+        <>
+          <div className="flex gap-1 border-b border-slate-200 mb-5">
+            {([["invite", "Invite"], ["bulk", "Bulk Invite"], ["existing", "Add Existing"]] as [AddTab, string][]).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setTab(key)}
+                className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors -mb-px ${
+                  tab === key ? "border-navy-800 text-navy-900" : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "invite" && (
+            <form onSubmit={handleInvite} className="space-y-4">
+              <div>
+                <label htmlFor={`${fieldId}-name-optional`} className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Name (optional)</label>
+                <input id={`${fieldId}-name-optional`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Smith" className="input-base text-sm" />
+              </div>
+              <div>
+                <label htmlFor={`${fieldId}-email`} className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Email</label>
+                <input id={`${fieldId}-email`} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="student@example.com" className="input-base text-sm" />
+              </div>
+              <p className="text-xs text-slate-400">If they don't have a PAII account yet, we'll create one and email them a link to set a password.</p>
+              <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
+                {saving ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />}
+                {saving ? "Adding…" : "Send Invitation"}
+              </button>
+            </form>
+          )}
+
+          {tab === "bulk" && (
+            <form onSubmit={handleBulk} className="space-y-4">
+              <div>
+                <label htmlFor={`${fieldId}-student-emails`} className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Student emails</label>
+                <textarea
+                  id={`${fieldId}-student-emails`}
+                  className="input-base h-32 resize-none text-sm"
+                  placeholder={"student1@email.com\nstudent2@email.com\nstudent3@email.com"}
+                  value={bulkText}
+                  onChange={(e) => setBulkText(e.target.value)}
+                />
+                <p className="text-xs text-slate-400 mt-1">
+                  One per line, or separated by commas/spaces. {bulkEmails.length > 0 && `${bulkEmails.length} email${bulkEmails.length !== 1 ? "s" : ""} detected.`}
+                </p>
+              </div>
+              <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
+                {saving ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />}
+                {saving ? "Sending…" : "Send Invitations"}
+              </button>
+            </form>
+          )}
+
+          {tab === "existing" && (
+            <form onSubmit={handleExisting} className="space-y-4">
+              <div>
+                <label htmlFor={`${fieldId}-student-email`} className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Student email</label>
+                <input id={`${fieldId}-student-email`} type="email" required value={existingEmail} onChange={(e) => setExistingEmail(e.target.value)} placeholder="student@example.com" className="input-base text-sm" />
+              </div>
+              <p className="text-xs text-slate-400">Adds a student who already has a PAII account — they won't receive a new signup email.</p>
+              <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-60">
+                {saving ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} />}
+                {saving ? "Adding…" : "Add Student"}
+              </button>
+            </form>
+          )}
+        </>
+      )}
+    </Dialog>
   );
 }
 
 export default function MyStudentsPage() {
+  const confirm = useConfirm();
   const token = useAuthStore((s) => s.accessToken);
   const [q, setQ] = useState("");
   const [showAdd, setShowAdd] = useState(false);
@@ -215,7 +224,7 @@ export default function MyStudentsPage() {
   );
 
   async function handleRemove(studentId: string) {
-    if (!confirm("Remove this student from your roster? This does not delete their PAII account.")) return;
+    if (!(await confirm({ description: "Remove this student from your roster? This does not delete their PAII account.", danger: true }))) return;
     setRemoving(studentId);
     try {
       await api.delete(`/prof/students/${studentId}`, token!);

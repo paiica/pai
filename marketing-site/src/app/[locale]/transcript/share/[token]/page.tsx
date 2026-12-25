@@ -39,7 +39,7 @@ export default async function SharedTranscriptPage({ params }: { params: Promise
   return (
     <>
       <Navbar />
-      <main className="pb-24 bg-white" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
+      <main id="main-content" tabIndex={-1} className="pb-24 bg-white" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
         <div className="max-w-3xl mx-auto px-4">
           {!t ? (
             <div className="text-center py-20">

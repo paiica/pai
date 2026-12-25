@@ -147,7 +147,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
       <Navbar />
       <StickyEnrollBar title={program.title} price={programPrice} programId={program.id} currencySymbol={currencySymbol} />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* ── HERO ── */}
         <section className="pb-20 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <div className="absolute inset-0 opacity-[0.06]"
@@ -311,7 +311,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
               {courses.map((pc, i) => (
                 <div key={pc.id} className={`border rounded-xl overflow-hidden bg-white ${pc.special_type ? "border-2 border-ink-900" : "border-sand-200"}`}>
                   <div className="flex items-center gap-4 p-4">
-                    <div className={`w-8 h-8 rounded-lg text-white flex items-center justify-center text-xs font-bold flex-shrink-0 ${pc.special_type ? "bg-teal-600" : "bg-ink-800"}`}>
+                    <div className={`w-8 h-8 rounded-lg text-white flex items-center justify-center text-xs font-bold flex-shrink-0 ${pc.special_type ? "bg-teal-700" : "bg-ink-800"}`}>
                       {pc.special_type ? (pc.special_type === "internship" ? <Briefcase size={14} /> : <Layers size={14} />) : i + 1}
                     </div>
                     <div className="flex-1 min-w-0">

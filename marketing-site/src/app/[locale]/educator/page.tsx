@@ -141,7 +141,7 @@ export default async function EducatorPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled (replaces the CTA row too — the CMS
             hero is deliberately simpler), otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (

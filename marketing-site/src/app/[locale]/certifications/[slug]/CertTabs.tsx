@@ -38,10 +38,12 @@ function buildEligibilityItems(opts: {
   industryFocus?: string[]; requiredEducation?: string[]; requiredDocuments?: string[];
 }, t: TFunc): string[] {
   const items: string[] = [];
-  if (opts.minYearsExperience != null) {
+  // A minimum of 0 isn't a requirement, so it isn't listed ("0+ years" read
+  // like a template placeholder on the live site).
+  if (opts.minYearsExperience != null && opts.minYearsExperience > 0) {
     items.push(t("yearsExperienceItem", { count: opts.minYearsExperience }));
   }
-  if (opts.minTrainingHours != null) {
+  if (opts.minTrainingHours != null && opts.minTrainingHours > 0) {
     items.push(t("trainingHoursItem", { count: opts.minTrainingHours }));
   }
   if (opts.industryFocus?.length) {

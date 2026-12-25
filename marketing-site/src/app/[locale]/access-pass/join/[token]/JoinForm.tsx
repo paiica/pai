@@ -143,7 +143,7 @@ export default function JoinForm({ token }: { token: string }) {
             <button
               type="button"
               onClick={() => setShowPw((v) => !v)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sand-400 hover:text-ink-600 transition-colors p-1"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sand-500 hover:text-ink-600 transition-colors p-1"
             >
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
