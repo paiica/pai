@@ -31,7 +31,8 @@
     "proxy-addr": "2.0.8",
     "e2b": "2.68.0",
     "effect": "3.22.6",
-    "deepmerge-ts": "8.0.3"
+    "deepmerge-ts": "8.0.3",
+    "jsdom": "25.0.1"
   },
   "dependencies": {
     "postcss": "8.5.35",
