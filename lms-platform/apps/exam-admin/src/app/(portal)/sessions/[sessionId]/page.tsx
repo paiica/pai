@@ -33,6 +33,9 @@ interface Booking {
   user_id: string;
   status: string;
   booked_at: string;
+  // Approved accommodation, added to the session duration when this
+  // candidate's attempt starts.
+  extra_time_minutes?: number;
   user: {
     id: string;
     email: string;
@@ -43,8 +46,87 @@ interface Booking {
     status: string;
     score_percentage?: number;
     passed?: boolean;
+    extra_time_minutes?: number;
   } | null;
   exam_link?: string;
+}
+
+const MAX_EXTRA_TIME_MINUTES = 240;
+
+// Per-candidate extra time for an approved accommodation. Saved on the
+// booking; the backend adds it to the session duration when the candidate's
+// attempt is created, so it needs to be set before they start.
+function ExtraTimeField({
+  booking, token, onSaved,
+}: { booking: Booking; token: string; onSaved: (minutes: number) => void }) {
+  const current = booking.extra_time_minutes ?? 0;
+  const [value, setValue] = useState(String(current));
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  useEffect(() => { setValue(String(booking.extra_time_minutes ?? 0)); }, [booking.extra_time_minutes]);
+
+  const n = Number(value);
+  const valid = value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= MAX_EXTRA_TIME_MINUTES;
+  const inputId = `extra-time-${booking.id}`;
+  const hintId = `${inputId}-hint`;
+  const statusId = `${inputId}-status`;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valid) { setErr(`Enter a whole number from 0 to ${MAX_EXTRA_TIME_MINUTES}.`); return; }
+    setErr(""); setMsg(""); setSaving(true);
+    try {
+      const res = await api.patch<any>(`/exam-sessions/admin/bookings/${booking.id}/extra-time`, { extra_time_minutes: n }, token);
+      const data = res?.data ?? res;
+      const running = data?.in_progress_attempt;
+      onSaved(n);
+      setMsg(
+        running && (running.extra_time_minutes ?? 0) !== n
+          ? "Saved. The attempt already in progress keeps the time it started with; this applies from the candidate's next attempt."
+          : "Saved.",
+      );
+    } catch (ex: any) {
+      setErr(ex?.message ?? "Couldn't save extra time.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-3 flex items-end gap-2 flex-wrap">
+      <div>
+        <label htmlFor={inputId} className="label mb-1">Extra time (minutes)</label>
+        <input
+          id={inputId}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={MAX_EXTRA_TIME_MINUTES}
+          step={1}
+          className="input w-28"
+          value={value}
+          onChange={(e) => { setValue(e.target.value); setMsg(""); setErr(""); }}
+          aria-describedby={`${hintId} ${statusId}`}
+          aria-invalid={!valid || undefined}
+        />
+      </div>
+      <button
+        type="submit"
+        disabled={saving || !valid || n === current}
+        className="btn-ghost text-xs px-3 py-1.5"
+      >
+        {saving ? "Saving…" : "Save"}
+      </button>
+      <p id={hintId} className="w-full text-slate-500 text-xs">
+        For approved accommodations. Up to {MAX_EXTRA_TIME_MINUTES} minutes, added to the session&apos;s duration. Set it before the candidate starts.
+      </p>
+      <p id={statusId} role="status" className={`w-full text-xs ${err ? "text-red-400" : "text-green-400"}`}>
+        {err || msg}
+      </p>
+    </form>
+  );
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -439,7 +521,17 @@ export default function SessionDetailPage() {
                         {!isCancelled && b.latest_attempt?.score_percentage != null && (
                           <span className="text-slate-400 text-xs font-medium">{b.latest_attempt.score_percentage}%</span>
                         )}
+                        {!isCancelled && (b.extra_time_minutes ?? 0) > 0 && (
+                          <Badge label={`+${b.extra_time_minutes} min extra time`} cls="badge-blue" />
+                        )}
                       </div>
+                      {!isCancelled && (
+                        <ExtraTimeField
+                          booking={b}
+                          token={accessToken!}
+                          onSaved={(minutes) => setBookings((prev) => prev.map((x) => x.id === b.id ? { ...x, extra_time_minutes: minutes } : x))}
+                        />
+                      )}
                     </div>
                   </div>
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronUp, ChevronDown } from "lucide-react";
-import { cn } from "./question-types";
+import { cn, FOCUS_RING } from "./question-types";
 import type { Answer } from "./question-types";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 
@@ -123,8 +123,8 @@ export function QuestionBody({
         {options.map((opt, i) => {
           const selected = answer === opt.id;
           return (
-            <button key={opt.id} onClick={() => onAnswer(opt.id)} type="button"
-              className={cn("w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
+            <button key={opt.id} onClick={() => onAnswer(opt.id)} type="button" aria-pressed={selected}
+              className={cn(FOCUS_RING, "w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
                 selected ? "border-blue-500 bg-blue-900/30 text-white" : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800")}>
               <span className={cn("w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0",
                 selected ? "bg-blue-500 text-white" : "bg-slate-800 text-slate-400")}>
@@ -146,8 +146,8 @@ export function QuestionBody({
         {options.map((opt) => {
           const selected = Array.isArray(answer) && answer.includes(opt.id);
           return (
-            <button key={opt.id} onClick={() => toggleMulti(opt.id)} type="button"
-              className={cn("w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
+            <button key={opt.id} onClick={() => toggleMulti(opt.id)} type="button" aria-pressed={selected}
+              className={cn(FOCUS_RING, "w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
                 selected ? "border-blue-500 bg-blue-900/30 text-white" : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800")}>
               <span className={cn("w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 border-2",
                 selected ? "bg-blue-500 border-blue-400 text-white" : "bg-slate-800 border-slate-600 text-slate-400")}>
@@ -188,11 +188,13 @@ export function QuestionBody({
               <span className="flex-1">{opt?.text ?? id}</span>
               <div className="flex flex-col gap-0.5 shrink-0">
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0}
-                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-20 disabled:hover:bg-transparent">
+                  aria-label={`Move item ${i + 1} up`}
+                  className={cn(FOCUS_RING, "p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-20 disabled:hover:bg-transparent")}>
                   <ChevronUp size={14} />
                 </button>
                 <button type="button" onClick={() => move(i, 1)} disabled={i === order.length - 1}
-                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-20 disabled:hover:bg-transparent">
+                  aria-label={`Move item ${i + 1} down`}
+                  className={cn(FOCUS_RING, "p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 disabled:opacity-20 disabled:hover:bg-transparent")}>
                   <ChevronDown size={14} />
                 </button>
               </div>
