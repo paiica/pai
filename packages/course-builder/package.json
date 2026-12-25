@@ -1,0 +1,29 @@
+{
+  "name": "@paii/course-builder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Course and certification builder pieces shared by the admin and professors sites.",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./confirm": "./src/confirm-dialog.tsx",
+    "./import-content": "./src/import-content-button.tsx",
+    "./sanitize-html": "./src/sanitize-html.ts",
+    "./interactive-content": "./src/interactive-content.ts",
+    "./cert-builder": "./src/cert-builder.tsx"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "clsx": "*",
+    "isomorphic-dompurify": "*",
+    "lucide-react": "*",
+    "next": "*",
+    "react": "*",
+    "react-hot-toast": "*",
+    "swr": "*",
+    "tailwind-merge": "*"
+  }
+}
