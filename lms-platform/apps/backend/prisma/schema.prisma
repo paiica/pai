@@ -1651,6 +1651,9 @@ model ApplicationDocument {
   file_name     String
   mime_type     String?
   file_size     Int?
+  // "resume" for the resume attached on the application form; null for
+  // supporting documents uploaded after an admin's document request.
+  kind          String?
   uploaded_at   DateTime @default(now())
 
   @@index([application_id])

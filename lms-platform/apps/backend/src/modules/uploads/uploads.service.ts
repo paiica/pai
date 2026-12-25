@@ -49,6 +49,7 @@ export const PURPOSE_FOLDERS: Record<string, string> = {
   avatar: "profile-photos",
   pdu_proof: "pdus",
   application_document: "application-documents",
+  application_resume: "application-resumes",
   // Institution Academic Partnerships applications — distinct from
   // application_document above, which belongs to the unrelated
   // certification-exam Application model.

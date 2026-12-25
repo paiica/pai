@@ -8,6 +8,13 @@ import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CreateApplicationDto } from "./dto/create-application.dto";
 
+// What the uploads service reports for a resume after sniffing the file's
+// bytes: PDF or Word (.docx).
+const RESUME_MIME_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+
 @Injectable()
 export class ApplicationsService {
   private readonly logger = new Logger(ApplicationsService.name);
@@ -561,7 +568,10 @@ export class ApplicationsService {
       include: { documents: true },
     });
     if (!app) throw new NotFoundException("Application not found");
-    if ((app.documents as any[]).length === 0) throw new BadRequestException("Please upload at least one document before submitting");
+    // The resume attached on the application form doesn't answer a later
+    // document request, so only supporting documents count here.
+    const supportingDocs = (app.documents as any[]).filter((d) => d.kind !== "resume");
+    if (supportingDocs.length === 0) throw new BadRequestException("Please upload at least one document before submitting");
 
     await (this.prisma.application as any).update({
       where: { id: applicationId },
@@ -573,24 +583,45 @@ export class ApplicationsService {
   }
 
   async addDocument(applicationId: string, userId: string, dto: {
-    file_url: string; s3_key: string; file_name: string; mime_type?: string; file_size?: number;
+    file_url: string; s3_key: string; file_name: string; mime_type?: string; file_size?: number; kind?: string;
   }) {
     const app = await this.prisma.application.findFirst({
       where: { id: applicationId, user_id: userId },
     });
     if (!app) throw new NotFoundException("Application not found");
 
-    return (this.prisma as any).applicationDocument.create({
-      data: {
-        application_id: applicationId,
-        user_id: userId,
-        file_url: dto.file_url,
-        s3_key: dto.s3_key,
-        file_name: dto.file_name,
-        mime_type: dto.mime_type ?? null,
-        file_size: dto.file_size ?? null,
-      },
-    });
+    if (dto.kind != null && dto.kind !== "resume") {
+      throw new BadRequestException("Unknown document kind");
+    }
+    const isResume = dto.kind === "resume";
+    if (isResume && !RESUME_MIME_TYPES.includes(dto.mime_type ?? "")) {
+      throw new BadRequestException("A resume must be a PDF or Word (.docx) file");
+    }
+
+    const data = {
+      application_id: applicationId,
+      user_id: userId,
+      file_url: dto.file_url,
+      s3_key: dto.s3_key,
+      file_name: dto.file_name,
+      mime_type: dto.mime_type ?? null,
+      file_size: dto.file_size ?? null,
+      kind: isResume ? "resume" : null,
+    };
+
+    if (!isResume) {
+      return (this.prisma as any).applicationDocument.create({ data });
+    }
+
+    // One resume per application: re-applying (the application row is
+    // upserted) or replacing the file swaps out the earlier one.
+    const [, created] = await this.prisma.$transaction([
+      (this.prisma as any).applicationDocument.deleteMany({
+        where: { application_id: applicationId, kind: "resume" },
+      }),
+      (this.prisma as any).applicationDocument.create({ data }),
+    ]);
+    return created;
   }
 
   async getDocuments(applicationId: string, userId?: string) {
