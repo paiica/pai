@@ -15,7 +15,7 @@ import { InstitutionRoles } from "../../common/decorators/institution-roles.deco
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Public } from "../../common/decorators/public.decorator";
 import { SkipThrottle } from "@nestjs/throttler";
-import { CreateCheckoutDto, CourseCheckoutDto, CertificationCheckoutDto, ProgramCheckoutDto, EventCheckoutDto, RenewalCheckoutDto, RetakeCheckoutDto, ReactivationCheckoutDto, RefundDto } from "./dto/checkout.dto";
+import { CreateCheckoutDto, CartCheckoutDto, CourseCheckoutDto, CertificationCheckoutDto, ProgramCheckoutDto, EventCheckoutDto, RenewalCheckoutDto, RetakeCheckoutDto, ReactivationCheckoutDto, RefundDto } from "./dto/checkout.dto";
 
 @ApiTags("Payments")
 @Controller("payments")
@@ -43,6 +43,24 @@ export class PaymentsController {
     @Body() dto: CourseCheckoutDto,
   ) {
     return this.paymentsService.createCourseCheckoutSession(userId, dto.course_id, dto.promo_code, undefined, role, dto.currency);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post("cart-checkout")
+  @ApiOperation({ summary: "Check out several cart items (courses and certifications) in one Stripe payment" })
+  cartCheckout(
+    @CurrentUser("id") userId: string,
+    @CurrentUser("role") role: Role,
+    @Body() dto: CartCheckoutDto,
+  ) {
+    return this.paymentsService.createCartCheckoutSession(
+      userId,
+      { course_ids: dto.course_ids, certification_slugs: dto.certification_slugs },
+      dto.promo_code,
+      role,
+      dto.currency,
+    );
   }
 
   @ApiBearerAuth()

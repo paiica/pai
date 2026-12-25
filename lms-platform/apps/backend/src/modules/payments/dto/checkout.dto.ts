@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsUUID, IsEmail, IsInt, Min, MaxLength } from "class-validator";
+import { IsString, IsOptional, IsUUID, IsEmail, IsInt, Min, MaxLength, IsArray, ArrayMaxSize } from "class-validator";
 
 export class CreateCheckoutDto {
   @IsString()
@@ -18,6 +18,32 @@ export class CreateCheckoutDto {
 export class CourseCheckoutDto {
   @IsUUID()
   course_id: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  promo_code?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(3)
+  currency?: string;
+}
+
+// Every paid item in the student's cart, checked out as one Stripe payment.
+export class CartCheckoutDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID("all", { each: true })
+  course_ids?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(200, { each: true })
+  certification_slugs?: string[];
 
   @IsOptional()
   @IsString()
