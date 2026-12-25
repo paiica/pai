@@ -98,4 +98,80 @@ describe("ExamsService — server-side exam integrity", () => {
     expect(result.passed).toBe(true);
     expect(certificates.tryAutoIssue).toHaveBeenCalledWith("enrollment-1", 100);
   });
+
+  it("accepts a submission past the base duration when the attempt's limit includes extra time", async () => {
+    // 90-minute session + 30 minutes extra time, submitted at minute 100.
+    const { service, certificates } = buildService({
+      started_at: new Date(Date.now() - 100 * 60 * 1000),
+      time_limit_seconds: 120 * 60,
+      extra_time_minutes: 30,
+    });
+
+    const result = await service.submitExam("user-1", "attempt-1", { q1: 0 });
+
+    expect(result.timed_out).toBe(false);
+    expect(result.passed).toBe(true);
+    expect(certificates.tryAutoIssue).toHaveBeenCalledWith("enrollment-1", 100);
+  });
+
+  it("returns the server-computed remaining time with the attempt so a reload resumes the countdown", async () => {
+    const { service, prisma } = buildService({
+      started_at: new Date(Date.now() - 10 * 60 * 1000),
+      time_limit_seconds: 120 * 60,
+      extra_time_minutes: 30,
+    });
+    prisma.examAttempt.findFirst.mockResolvedValue({
+      ...(await prisma.examAttempt.findFirst()),
+      enrollment: { certification: { title: "T", acronym: "T", passing_score: 70 } },
+    });
+
+    const view: any = await service.getAttempt("user-1", "attempt-1");
+
+    expect(view.extra_time_minutes).toBe(30);
+    // ~110 minutes left; allow a second of slack for the test's own runtime.
+    expect(view.remaining_seconds).toBeGreaterThanOrEqual(110 * 60 - 1);
+    expect(view.remaining_seconds).toBeLessThanOrEqual(110 * 60);
+  });
+});
+
+describe("ExamsService — attempt creation with extra time", () => {
+  function buildCreateService() {
+    const create = jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "a1", ...data }));
+    const tx = { examAttempt: { count: jest.fn().mockResolvedValue(0), create } };
+    const prisma = { $transaction: jest.fn().mockImplementation((fn: any) => fn(tx)) } as any;
+    const service = new ExamsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any);
+    return { service, create };
+  }
+  const enrollment = {
+    paid_retakes: 0,
+    certification: { max_retakes_included: 1, exam_questions_count: 1, passing_score: 70, exam_duration_minutes: 60 },
+  };
+
+  it("folds a booking's extra time into a flat attempt's time limit and records the snapshot", async () => {
+    const { service, create } = buildCreateService();
+    await service.createAttemptSerialized("u1", "e1", enrollment, [{ id: "q1" }], 90 * 60, 30);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ time_limit_seconds: 120 * 60, extra_time_minutes: 30 }),
+    }));
+  });
+
+  it("leaves a self-serve attempt at the certification duration with no extra time", async () => {
+    const { service, create } = buildCreateService();
+    await service.createAttemptSerialized("u1", "e1", enrollment, [{ id: "q1" }]);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ time_limit_seconds: 60 * 60, extra_time_minutes: 0 }),
+    }));
+  });
+
+  it("folds extra time into a structured attempt's time limit", async () => {
+    const { service, create } = buildCreateService();
+    await service.createStructuredAttempt(
+      "u1", "e1", { paid_retakes: 0, certification: { max_retakes_included: 1 } },
+      { id: "x1", passing_score: 70, sections: [{ questions: [{ id: "q1" }] }] },
+      90 * 60, 45,
+    );
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ time_limit_seconds: 135 * 60, extra_time_minutes: 45 }),
+    }));
+  });
 });

@@ -7,11 +7,17 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Shield, Mic, MicOff, Maximize,
   ChevronLeft, ChevronRight, Clock, CheckCircle, Loader2,
-  XCircle, Flag,
+  XCircle, Flag, ListChecks, ShieldAlert,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
-import { cn, fmtTimer } from "@/lib/exam-ui/question-types";
+import { cn, FOCUS_RING, isAnswered } from "@/lib/exam-ui/question-types";
+import {
+  ExamTimer, FlagButton, LiveAnnouncer, NavigatorLegend, QuestionNavButton,
+  ReviewDialog, type ReviewItem,
+} from "@/lib/exam-ui/ExamA11y";
+import { useTimeAnnouncer } from "@/lib/exam-ui/useTimeAnnouncer";
+import { useQuestionFlags } from "@/lib/exam-ui/useQuestionFlags";
 import { ProctorCamera } from "@/lib/exam-ui/ProctorCamera";
 import { useNoiseDetector } from "@/lib/exam-ui/useNoiseDetector";
 import { ViolationBanner } from "@/lib/exam-ui/ViolationBanner";
@@ -43,6 +49,13 @@ function ExamRoomContent() {
   const [violation, setViolation] = useState<string | null>(null);
   const [violations, setViolations] = useState<{ type: string; ts: number }[]>([]);
   const [timeUpNotice, setTimeUpNotice] = useState(false);
+  // Review-before-submit screen (unanswered + flagged questions, then confirm).
+  const [reviewOpen, setReviewOpen] = useState(false);
+  // Bumped when the candidate jumps to a question from the review screen, so
+  // focus lands on that question's text instead of being lost.
+  const [focusRequest, setFocusRequest] = useState(0);
+  const questionHeadingRef = useRef<HTMLHeadingElement>(null);
+  const { flags, toggleFlag, clearFlags } = useQuestionFlags(attemptId);
   const isFullscreen = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -76,7 +89,9 @@ function ExamRoomContent() {
           const qs: any[] = (data.answers as any)?.questions ?? [];
           setQuestions(qs);
         }
-        setTimeLeft(data.time_limit_seconds ?? 3600);
+        // Resume the countdown where it really is (server-computed) rather
+        // than restarting it at the full limit after a reload.
+        setTimeLeft(data.remaining_seconds ?? data.time_limit_seconds ?? 3600);
         // Restore any answers autosaved before a crash/disconnect on a
         // previous visit to this same in-progress attempt.
         if (data.in_progress_answers && typeof data.in_progress_answers === "object") {
@@ -129,6 +144,7 @@ function ExamRoomContent() {
           // server's, not this timeout — delaying the request by two
           // seconds doesn't grant any extra time toward the score.
           setTimeUpNotice(true);
+          setReviewOpen(false);
           setTimeout(() => handleSubmit(), 2000);
           return 0;
         }
@@ -137,6 +153,20 @@ function ExamRoomContent() {
     }, 1000);
     return () => clearInterval(timerRef.current!);
   }, [ready, submitted]);
+
+  // Screen readers hear the time at 10, 5 and 1 minutes left and at zero —
+  // not every second (see useTimeAnnouncer).
+  const timeAnnouncement = useTimeAnnouncer(timeLeft, ready && !submitted);
+
+  // Flat exams: after jumping from the review screen, put focus on the
+  // question text. (StructuredExamRoom handles its own heading.)
+  const handledFocusRef = useRef(0);
+  useEffect(() => {
+    // Only for a new jump request — ordinary Next/Previous keeps focus put.
+    if (isStructured || focusRequest === handledFocusRef.current) return;
+    handledFocusRef.current = focusRequest;
+    questionHeadingRef.current?.focus();
+  }, [focusRequest, currentIdx, isStructured]);
 
   // ── Autosave ──────────────────────────────────────────────────────────────────
   // Debounced save of in-progress answers so a crash/disconnect before final
@@ -288,6 +318,8 @@ function ExamRoomContent() {
       const data = res?.data ?? res;
       setResult(data);
       setSubmitted(true);
+      setReviewOpen(false);
+      clearFlags();
       clearInterval(timerRef.current!);
       document.exitFullscreen().catch(() => {});
     } catch (e: any) {
@@ -387,13 +419,32 @@ function ExamRoomContent() {
   const totalQuestions = isStructured
     ? sections.reduce((sum: number, s: any) => sum + (s.questions?.length ?? 0), 0)
     : questions.length;
-  const answered = Object.keys(answers).filter((k) => {
-    if (k === "__position") return false;
-    const v = answers[k];
-    return v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
-  }).length;
+  const answered = Object.keys(answers).filter((k) => k !== "__position" && isAnswered(answers[k])).length;
   const pct = totalQuestions > 0 ? Math.round((answered / totalQuestions) * 100) : 0;
   const urgent = timeLeft < 300;
+  const extraTimeMinutes: number = attempt?.extra_time_minutes ?? 0;
+
+  function jumpFromReview(go: () => void) {
+    go();
+    setReviewOpen(false);
+    setFocusRequest((n) => n + 1);
+  }
+
+  const reviewItems: ReviewItem[] = isStructured
+    ? sections.flatMap((s: any, si: number) => (s.questions ?? []).map((sq: any, qi: number) => ({
+        key: sq.id,
+        label: `${s.title}, question ${qi + 1}`,
+        answered: isAnswered(answers[sq.id]),
+        flagged: flags.has(sq.id),
+        onJump: () => jumpFromReview(() => setStructuredPosition({ sectionIdx: si, questionIdx: qi })),
+      })))
+    : questions.map((fq: any, i: number) => ({
+        key: fq.id,
+        label: `Question ${i + 1}`,
+        answered: isAnswered(answers[fq.id]),
+        flagged: flags.has(fq.id),
+        onJump: () => jumpFromReview(() => setCurrentIdx(i)),
+      }));
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col select-none">
@@ -410,8 +461,18 @@ function ExamRoomContent() {
         </div>
       )}
 
+      <LiveAnnouncer message={timeAnnouncement} />
+
+      <ReviewDialog
+        open={reviewOpen && !timeUpNotice}
+        items={reviewItems}
+        submitting={submitting}
+        onClose={() => setReviewOpen(false)}
+        onConfirm={() => handleSubmit()}
+      />
+
       {/* Top bar */}
-      <div className="flex-shrink-0 flex items-center justify-between px-6 py-3 bg-slate-900 border-b border-slate-800">
+      <header className="flex-shrink-0 flex items-center justify-between gap-3 px-6 py-3 bg-slate-900 border-b border-slate-800">
         <div className="flex items-center gap-3">
           <Shield size={18} className="text-navy-400" />
           <span className="text-white font-black text-sm">paiiexams</span>
@@ -429,25 +490,33 @@ function ExamRoomContent() {
               ))}
             </div>
           </div>
-          {/* Timer */}
-          <div className={cn("flex items-center gap-1.5 px-3 py-1 rounded-lg font-mono font-bold text-sm",
-            urgent ? "bg-red-900 text-red-300 animate-pulse" : "bg-slate-800 text-white")}>
-            <Clock size={13} className={urgent ? "text-red-400" : "text-slate-400"} />
-            {fmtTimer(timeLeft)}
+          {/* Timer — announced to screen readers by the live region above */}
+          <div className="flex items-center gap-2">
+            {extraTimeMinutes > 0 && (
+              <span className="text-[11px] text-sky-200 text-right leading-tight">
+                Includes {extraTimeMinutes} minute{extraTimeMinutes === 1 ? "" : "s"} extra time
+              </span>
+            )}
+            <ExamTimer timeLeft={timeLeft} urgent={urgent} />
           </div>
           {/* Fullscreen */}
-          <button onClick={enterFullscreen} className="p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white">
-            <Maximize size={14} />
+          <button
+            type="button"
+            onClick={enterFullscreen}
+            aria-label="Return to full screen"
+            className={cn("p-1.5 rounded hover:bg-slate-800 text-slate-400 hover:text-white", FOCUS_RING)}
+          >
+            <Maximize size={14} aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </header>
 
       <div className="flex flex-col lg:flex-row flex-1 overflow-y-auto lg:overflow-hidden">
         {/* Left sidebar — proctor panel. Stacks above the question on mobile
             instead of squeezing it into a narrow column, so nothing (camera,
             violations log, question navigator) has to be hidden to keep
             proctoring intact. */}
-        <div className="w-full lg:w-52 flex-shrink-0 flex flex-col bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 gap-3 max-h-[45vh] lg:max-h-none overflow-y-auto lg:overflow-visible">
+        <aside aria-label="Proctoring and progress" className="w-full lg:w-52 flex-shrink-0 flex flex-col bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 gap-3 max-h-[45vh] lg:max-h-none overflow-y-auto lg:overflow-visible">
           <ProctorCamera onSnapshot={handleSnapshot} onNoFace={handleNoFace} token={accessToken ?? ""} />
 
           {/* Progress */}
@@ -456,16 +525,29 @@ function ExamRoomContent() {
               <span>Progress</span>
               <span>{answered}/{totalQuestions}</span>
             </div>
-            <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+            <div
+              role="progressbar"
+              aria-label="Questions answered"
+              aria-valuemin={0}
+              aria-valuemax={totalQuestions}
+              aria-valuenow={answered}
+              aria-valuetext={`${answered} of ${totalQuestions} answered${flags.size ? `, ${flags.size} flagged` : ""}`}
+              className="h-1.5 bg-slate-700 rounded-full overflow-hidden"
+            >
               <div className="h-full bg-navy-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
             </div>
+            {flags.size > 0 && (
+              <p className="flex items-center gap-1 text-[10px] text-amber-200">
+                <Flag size={9} aria-hidden="true" className="fill-amber-300 text-amber-300" /> {flags.size} flagged for review
+              </p>
+            )}
           </div>
 
           {/* Violations log */}
           {violations.length > 0 && (
             <div className="mt-1">
               <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1 flex items-center gap-1">
-                <Flag size={9} /> {violations.length} Event{violations.length > 1 ? "s" : ""}
+                <ShieldAlert size={9} aria-hidden="true" /> {violations.length} proctoring event{violations.length > 1 ? "s" : ""}
               </p>
               <div className="space-y-0.5 max-h-24 overflow-y-auto">
                 {violations.slice(-5).map((v, i) => (
@@ -478,30 +560,28 @@ function ExamRoomContent() {
           {/* Question navigator — structured exams get their own
               section-aware navigator inside StructuredExamRoom instead. */}
           {!isStructured && (
-            <div className="lg:flex-1 max-h-32 lg:max-h-none overflow-y-auto">
-              <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-2">Questions</p>
-              <div className="grid grid-cols-5 gap-1">
-                {questions.map((_, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setCurrentIdx(i)}
-                    className={cn(
-                      "w-full aspect-square rounded text-[10px] font-bold transition-colors",
-                      i === currentIdx ? "bg-navy-600 text-white" :
-                      answers[questions[i]?.id] !== undefined ? "bg-emerald-800 text-emerald-300" :
-                      "bg-slate-800 text-slate-400 hover:bg-slate-700",
-                    )}
-                  >
-                    {i + 1}
-                  </button>
+            <nav aria-label="Questions" className="lg:flex-1 max-h-40 lg:max-h-none overflow-y-auto p-0.5">
+              <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-2" aria-hidden="true">Questions</p>
+              <ul className="grid grid-cols-5 gap-1">
+                {questions.map((nq, i) => (
+                  <li key={nq.id ?? i}>
+                    <QuestionNavButton
+                      number={i + 1}
+                      answered={isAnswered(answers[nq.id])}
+                      flagged={flags.has(nq.id)}
+                      current={i === currentIdx}
+                      onClick={() => setCurrentIdx(i)}
+                    />
+                  </li>
                 ))}
-              </div>
-            </div>
+              </ul>
+              <NavigatorLegend />
+            </nav>
           )}
-        </div>
+        </aside>
 
         {/* Main question area */}
-        <div className="flex-1 overflow-y-auto flex flex-col">
+        <main className="flex-1 overflow-y-auto flex flex-col">
           {isStructured ? (
             <StructuredExamRoom
               sections={sections}
@@ -511,41 +591,51 @@ function ExamRoomContent() {
               sectionIdx={structuredPosition.sectionIdx}
               questionIdx={structuredPosition.questionIdx}
               onNavigate={(sectionIdx, questionIdx) => setStructuredPosition({ sectionIdx, questionIdx })}
-              onSubmit={() => {
-                const unanswered = totalQuestions - answered;
-                const msg = unanswered > 0
-                  ? `You have ${unanswered} unanswered question(s). Submit anyway?`
-                  : "Submit your exam? You cannot change answers after submission.";
-                if (confirm(msg)) handleSubmit();
-              }}
+              flags={flags}
+              onToggleFlag={toggleFlag}
+              focusRequest={focusRequest}
+              onReview={() => setReviewOpen(true)}
             />
           ) : (
             <>
               {q ? (
                 <div className="flex-1 max-w-3xl mx-auto w-full px-8 py-8">
                   <div className="mb-6">
-                    <p className="text-xs text-slate-500 mb-2">
-                      Question {currentIdx + 1} of {questions.length}
-                      {q.topic_tag && <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">{q.topic_tag}</span>}
-                    </p>
-                    <p className="text-lg font-semibold text-white leading-relaxed">{q.question_text}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-3 mb-2">
+                      <p className="text-xs text-slate-400">
+                        Question {currentIdx + 1} of {questions.length}
+                        {q.topic_tag && <span className="ml-2 px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">{q.topic_tag}</span>}
+                      </p>
+                      <FlagButton flagged={flags.has(q.id)} onToggle={() => toggleFlag(q.id)} />
+                    </div>
+                    <h2
+                      ref={questionHeadingRef}
+                      tabIndex={-1}
+                      className="text-lg font-semibold text-white leading-relaxed focus:outline-none"
+                    >
+                      <span className="sr-only">Question {currentIdx + 1}: </span>
+                      {q.question_text}
+                    </h2>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-3" role="group" aria-label="Answer options">
                     {(Array.isArray(q.options) ? q.options : []).map((opt: string, oi: number) => {
                       const selected = answers[q.id] === oi;
                       return (
                         <button
                           key={oi}
+                          type="button"
+                          aria-pressed={selected}
                           onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
                           className={cn(
+                            FOCUS_RING,
                             "w-full flex items-center gap-4 p-4 rounded-xl border text-left text-sm transition-all",
                             selected
                               ? "border-navy-500 bg-navy-900 text-white"
                               : "border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-500 hover:bg-slate-800",
                           )}
                         >
-                          <span className={cn(
+                          <span aria-hidden="true" className={cn(
                             "w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0",
                             selected ? "bg-navy-500 text-white" : "bg-slate-800 text-slate-400",
                           )}>
@@ -564,42 +654,47 @@ function ExamRoomContent() {
               )}
 
               {/* Navigation footer */}
-              <div className="flex-shrink-0 flex items-center justify-between px-8 py-4 border-t border-slate-800 bg-slate-900">
+              <div className="flex-shrink-0 flex flex-wrap items-center justify-between gap-2 px-8 py-4 border-t border-slate-800 bg-slate-900">
                 <button
+                  type="button"
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
                   disabled={currentIdx === 0}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 text-sm font-medium transition-colors"
+                  className={cn(FOCUS_RING, "flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 text-sm font-medium transition-colors")}
                 >
-                  <ChevronLeft size={16} /> Previous
+                  <ChevronLeft size={16} aria-hidden="true" /> Previous
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setReviewOpen(true)}
+                  className={cn(FOCUS_RING, "flex items-center gap-2 px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 text-sm font-medium transition-colors")}
+                >
+                  <ListChecks size={16} aria-hidden="true" /> Review answers
                 </button>
 
                 {currentIdx < questions.length - 1 ? (
                   <button
+                    type="button"
                     onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                    className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors"
+                    className={cn(FOCUS_RING, "flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition-colors")}
                   >
-                    Next <ChevronRight size={16} />
+                    Next <ChevronRight size={16} aria-hidden="true" />
                   </button>
                 ) : (
                   <button
-                    onClick={() => {
-                      const unanswered = questions.length - answered;
-                      const msg = unanswered > 0
-                        ? `You have ${unanswered} unanswered question(s). Submit anyway?`
-                        : "Submit your exam? You cannot change answers after submission.";
-                      if (confirm(msg)) handleSubmit();
-                    }}
+                    type="button"
+                    onClick={() => setReviewOpen(true)}
                     disabled={submitting}
-                    className="flex items-center gap-2 px-6 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-bold transition-colors"
+                    className={cn(FOCUS_RING, "flex items-center gap-2 px-6 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white text-sm font-bold transition-colors")}
                   >
-                    {submitting ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} />}
-                    Submit Exam
+                    {submitting ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : <CheckCircle size={14} aria-hidden="true" />}
+                    Review &amp; submit
                   </button>
                 )}
               </div>
             </>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );
