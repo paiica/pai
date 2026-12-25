@@ -25,7 +25,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       type="button"
       onClick={onClick}
       className={`text-sm font-semibold px-4 py-2 rounded-full border-2 transition-colors ${
-        active ? "border-teal-500 bg-teal-500 text-white" : "border-sand-300 bg-white text-ink-700 hover:border-teal-300"
+        active ? "border-teal-700 bg-teal-700 text-white" : "border-sand-300 bg-white text-ink-700 hover:border-teal-300"
       }`}
     >
       {children}
@@ -60,7 +60,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
     <div>
       <div className="flex flex-col lg:flex-row gap-4 mb-10">
         <div className="relative flex-1 max-w-md">
-          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-sand-400" />
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-sand-500" />
           <input
             type="text"
             value={search}
@@ -71,7 +71,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-sand-400 hover:text-ink-700"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-sand-500 hover:text-ink-700"
             >
               <X size={14} />
             </button>
@@ -96,7 +96,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
       </div>
 
       {filtered.length === 0 ? (
-        <div className="py-20 text-center text-sand-500 text-sm">{t("noMatches")}</div>
+        <div className="py-20 text-center text-sand-600 text-sm">{t("noMatches")}</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {filtered.map((course) => {
@@ -139,7 +139,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
                       )}
                     </div>
                     {course.cert_acronym && (
-                      <span className="text-[10px] font-mono font-semibold text-sand-500 uppercase tracking-widest">
+                      <span className="text-[10px] font-mono font-semibold text-sand-600 uppercase tracking-widest">
                         {course.cert_acronym}
                       </span>
                     )}
@@ -168,7 +168,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
                       ))}
                     </div>
                   )}
-                  <div className="flex items-center gap-3 text-xs text-sand-500 mb-5">
+                  <div className="flex items-center gap-3 text-xs text-sand-600 mb-5">
                     {modules > 0 && <span>{t("moduleCount", { count: modules })}</span>}
                     {(course.duration_hours ?? 0) > 0 && (
                       <span className="flex items-center gap-1"><Clock size={11} /> {course.duration_hours}h</span>
@@ -178,23 +178,23 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
                   <div className="mt-auto pt-4 border-t border-sand-200">
                     {isLaunchPricing && (
                       <div className="flex items-center gap-2 mb-2">
-                        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-500 text-white border-0">
+                        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
                           {t("launchPricing")}
                         </span>
-                        <span className="text-[11px] text-sand-500">{t("limitedTime")}</span>
+                        <span className="text-[11px] text-sand-600">{t("limitedTime")}</span>
                       </div>
                     )}
                     <div className="flex items-center justify-between">
                       <span className="flex items-baseline gap-1.5">
                         {isLaunchPricing && (
-                          <span className="text-sm font-mono text-sand-400 line-through">
+                          <span className="text-sm font-mono text-sand-600 line-through">
                             {currencySymbol}{compareAtPrice!.toLocaleString()}
                           </span>
                         )}
                         <span className="text-xl font-mono font-bold text-ink-900">
                           {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
                         </span>
-                        {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-400">{currencyCode}</span>}
+                        {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>}
                       </span>
                       <Link
                         href={`/courses/${course.slug}`}

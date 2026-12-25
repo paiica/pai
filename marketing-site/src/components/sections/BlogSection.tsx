@@ -8,6 +8,9 @@ type Post = {
   is_featured: boolean; published_at: string | null; created_at: string;
 };
 
+const MIN_RECENT_POSTS = 2;
+const RECENT_WINDOW_DAYS = 180;
+
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
 async function getPosts(): Promise<Post[]> {
@@ -31,10 +34,23 @@ export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Re
   const title = cmsContent.title || "From the Blog";
 
   const allPosts = await getPosts();
-  const featured = allPosts.filter((p) => p.is_featured);
-  const posts = (featured.length > 0 ? featured : allPosts).slice(0, 3);
 
-  if (posts.length === 0) return null;
+  // A home-page blog strip with one post, or with posts from a year ago,
+  // reads as an abandoned blog. Show the section only when at least
+  // MIN_RECENT_POSTS posts went out in the last RECENT_WINDOW_DAYS, and only
+  // show those recent posts (featured ones first). Otherwise hide it; the
+  // /blog page itself is unaffected.
+  const cutoff = Date.now() - RECENT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const recent = allPosts.filter((p) => {
+    const ts = Date.parse(p.published_at ?? p.created_at);
+    return !isNaN(ts) && ts >= cutoff;
+  });
+  if (recent.length < MIN_RECENT_POSTS) return null;
+
+  const posts = [
+    ...recent.filter((p) => p.is_featured),
+    ...recent.filter((p) => !p.is_featured),
+  ].slice(0, 3);
 
   return (
     <section className="section-padding bg-sand-100">

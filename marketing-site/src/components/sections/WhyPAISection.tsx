@@ -1,63 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { Shield, Globe2, BookOpen, Award, TrendingUp, Users2, RefreshCw, Zap, LucideIcon } from "lucide-react";
+import { useCountUp, useRevealOnScroll } from "@/lib/motion";
 
 const PILLAR_ICONS: LucideIcon[] = [Shield, Globe2, BookOpen, Award, TrendingUp, RefreshCw, Users2, Zap];
 
 type Pillar = { title: string; description: string };
 type Stat = { value: string; label: string };
 
-function useCountUp(target: string, trigger: boolean): string {
-  const [display, setDisplay] = useState(target);
-
-  useEffect(() => {
-    if (!trigger) return;
-    const match = target.match(/^(.*?)(\d[\d,]*)(.*)$/);
-    if (!match) { setDisplay(target); return; }
-    const [, prefix, numStr, suffix] = match;
-    const num = parseInt(numStr.replace(/,/g, ""), 10);
-    if (isNaN(num)) { setDisplay(target); return; }
-
-    const duration = 1400;
-    const startTime = performance.now();
-    function step(now: number) {
-      const progress = Math.min((now - startTime) / duration, 1);
-      const eased = 1 - (1 - progress) ** 3;
-      const current = Math.round(eased * num);
-      setDisplay(prefix + current.toLocaleString() + suffix);
-      if (progress < 1) requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  }, [trigger, target]);
-
-  return display;
-}
-
-// Shared by StatCard and PillarCard — both reveal on scroll rather than
-// popping in at load, since this section sits mid-scroll (not the hero) and
-// a page-load animation would already be long over by the time anyone sees it.
-function useRevealOnScroll<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) { setVisible(true); obs.disconnect(); } },
-      { threshold: 0.3 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  return { ref, visible };
-}
-
+// StatCard and PillarCard both reveal on scroll rather than popping in at
+// load, since this section sits mid-scroll (not the hero) and a page-load
+// animation would already be long over by the time anyone sees it. The
+// shared hook keeps cards visible without JS and under reduced motion.
 function StatCard({ value, label, delay }: Stat & { delay: number }) {
-  const { ref, visible } = useRevealOnScroll<HTMLDivElement>();
-  const display = useCountUp(value, visible);
+  const { ref, visible, animated } = useRevealOnScroll<HTMLDivElement>();
+  const display = useCountUp(value, animated);
 
   return (
     <div
@@ -72,7 +29,7 @@ function StatCard({ value, label, delay }: Stat & { delay: number }) {
       <div className="font-mono text-3xl sm:text-4xl font-semibold text-teal-700 leading-none mb-2">
         {display}
       </div>
-      <div className="text-[11px] font-semibold text-sand-500 uppercase tracking-wide leading-snug">
+      <div className="text-[11px] font-semibold text-sand-600 uppercase tracking-wide leading-snug">
         {label}
       </div>
     </div>

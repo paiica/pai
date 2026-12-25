@@ -222,7 +222,7 @@ export default async function CorporatePage() {
                       }`}
                     >
                       {tier.popular && (
-                        <div className="text-xs font-bold bg-teal-500 text-white px-3 py-1 rounded-full w-fit mb-4">Most Popular</div>
+                        <div className="text-xs font-bold bg-teal-700 text-white px-3 py-1 rounded-full w-fit mb-4">Most Popular</div>
                       )}
                       <div className="font-mono text-xs font-bold uppercase tracking-[0.15em] text-ink-900/50 mb-2">{tier.seats}</div>
                       <div className="text-2xl font-display font-black text-ink-900 mb-1">{tier.name}</div>
@@ -240,7 +240,7 @@ export default async function CorporatePage() {
                         href="mailto:corporate@paii.ca"
                         className={`w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm transition-all no-underline ${
                           tier.popular
-                            ? "bg-teal-500 hover:bg-teal-400 text-white shadow-teal"
+                            ? "bg-teal-700 hover:bg-teal-800 text-white shadow-teal"
                             : "bg-ink-900 hover:bg-ink-800 text-white"
                         }`}
                       >

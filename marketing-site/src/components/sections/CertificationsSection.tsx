@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion } from "@/lib/motion";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -120,7 +121,7 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
           )}
           <Shape type={theme.shapeType} color={theme.shapeColor} />
           {cert.flagship && (
-            <span className="flagship-pill absolute top-5 right-5 flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-gradient-to-r from-teal-500 to-teal-700 text-white border-0 flex-shrink-0">
+            <span className="flagship-pill absolute top-5 right-5 flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-gradient-to-r from-teal-700 to-teal-800 text-white border-0 flex-shrink-0">
               <Star size={12} fill="currentColor" />
               {t("flagship")}
             </span>
@@ -133,11 +134,11 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
               {t("badge")}
             </span>
             {cert.status === "coming_soon" ? (
-              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-500 text-white border-0">
+              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-700 text-white border-0">
                 {t("comingSoon")}
               </span>
             ) : cert.popular === "true" && (
-              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-500 text-white border-0">
+              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-700 text-white border-0">
                 {t("mostPopular")}
               </span>
             )}
@@ -226,8 +227,17 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
   if (certs.length === 0) return null;
 
   function scroll(dir: "left" | "right") {
-    scrollRef.current?.scrollBy({ left: dir === "left" ? -300 : 300, behavior: "smooth" });
+    scrollRef.current?.scrollBy({
+      left: dir === "left" ? -300 : 300,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
   }
+
+  // Below lg the cards are a horizontal, swipeable row. From lg up they are a
+  // plain grid, so nothing is ever cut off mid-card: three per row, or four
+  // per row on xl when the count divides evenly by four (4, 8, ...). The
+  // "Not sure where to start?" card then sits as a full-width row beneath.
+  const gridCols = certs.length % 4 === 0 ? "lg:grid-cols-3 xl:grid-cols-4" : "lg:grid-cols-3";
 
   return (
     // A beige background (rather than white) is what actually separates this
@@ -245,7 +255,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
                   this heading enough height to visually balance against the
                   taller description + link column on the right. */}
               {titleHighlight.split(" ").map((word: string, i: number) => (
-                <span key={i} className="text-gradient block">{word}</span>
+                <span key={i} className="text-gradient-light block">{word}</span>
               ))}
             </h2>
           </div>
@@ -259,31 +269,38 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
 
         <div
           ref={scrollRef}
-          className="flex gap-6 overflow-x-auto overflow-y-hidden pt-2 pb-4 snap-x snap-mandatory scroll-smooth"
+          className={cn(
+            "flex gap-6 overflow-x-auto overflow-y-hidden pt-2 pb-4 snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto",
+            "lg:grid lg:overflow-visible lg:snap-none lg:pb-0",
+            gridCols
+          )}
           style={{ scrollbarWidth: "none" }}
         >
           {certs.map((cert, i) => (
             <div key={cert.slug || i} className="snap-start">
-              <CertCardItem cert={cert} idx={i} />
+              <CertCardItem cert={cert} idx={i} widthClassName="flex-shrink-0 w-[85vw] max-w-[312px] lg:w-full lg:max-w-none" />
             </div>
           ))}
 
           {/* CTA card */}
-          <div className="flex-shrink-0 w-[85vw] max-w-[370px] snap-start">
-            <div className="h-[530px] rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-sand-200 flex items-center justify-center mb-5">
-                <span className="text-3xl">🎓</span>
+          <div className="flex-shrink-0 w-[85vw] max-w-[370px] snap-start lg:col-span-full lg:w-full lg:max-w-none">
+            <div className="h-[530px] rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center lg:h-auto lg:flex-row lg:justify-start lg:gap-6 lg:px-10 lg:text-start">
+              <div className="w-16 h-16 rounded-2xl bg-sand-200 flex items-center justify-center mb-5 flex-shrink-0 lg:mb-0">
+                <span className="text-3xl" aria-hidden="true">🎓</span>
               </div>
-              <p className="font-display font-black text-ink-900 text-lg mb-2.5">{ctaCardTitle}</p>
-              <p className="text-[15px] text-ink-900 mb-6">{ctaCardDesc}</p>
-              <Link href={ctaCardHref} className="btn-primary !py-3 !px-6 !text-sm">
+              <div className="lg:flex-1">
+                <p className="font-display font-black text-ink-900 text-lg mb-2.5 lg:mb-1">{ctaCardTitle}</p>
+                <p className="text-[15px] text-ink-900 mb-6 lg:mb-0">{ctaCardDesc}</p>
+              </div>
+              <Link href={ctaCardHref} className="btn-primary !py-3 !px-6 !text-sm flex-shrink-0">
                 {ctaCardLabel}
               </Link>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center justify-between mt-6">
+        {/* Carousel controls — only needed while the cards scroll sideways. */}
+        <div className="flex items-center justify-between mt-6 lg:hidden">
           <div className="flex items-center gap-1.5">
             {certs.map((_, i) => (
               <div key={i} className={cn("h-1.5 rounded-full transition-all", i === 0 ? "w-5 bg-ink-700" : "w-1.5 bg-sand-300")} />

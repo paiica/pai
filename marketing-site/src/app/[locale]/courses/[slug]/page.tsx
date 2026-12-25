@@ -245,7 +245,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               <div className="bg-white rounded-2xl p-7 shadow-xl border border-sand-200">
                 {isLaunchPricing && (
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-500 text-white border-0">
+                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
                       {t("launchPricing")}
                     </span>
                     <span className="text-[11px] text-ink-900/60">{t("limitedTime")}</span>

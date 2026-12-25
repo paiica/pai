@@ -28,7 +28,7 @@ function Avatar({ member, size, tone }: { member: LeadershipMember; size: string
       className={cn(
         size,
         "rounded-2xl flex items-center justify-center font-display font-black flex-shrink-0",
-        tone === "dark" ? "bg-teal-500 text-ink-900" : "bg-teal-600 text-white"
+        tone === "dark" ? "bg-teal-500 text-ink-900" : "bg-teal-700 text-white"
       )}
     >
       {member.initials}
