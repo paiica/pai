@@ -633,7 +633,7 @@ function RequiredCourseRow({ course, enrollmentId }: { course: any; enrollmentId
   // public sales page (which would show its price and a Buy button).
   const href = course.is_free && enrollmentId
     ? `/learn/${enrollmentId}`
-    : `/tools/course/${course.course_slug}`;
+    : `/courses/${course.course_slug}`;
   return (
     <div className={cn(
       "flex items-center justify-between gap-4 rounded-2xl border p-4",
@@ -704,7 +704,7 @@ function PrepCourseCard({ course, includedFree }: { course: any; includedFree?: 
             </span>
           )}
           <Link
-            href={`/tools/course/${course.slug}`}
+            href={`/courses/${course.slug}`}
             className="inline-flex items-center gap-1.5 bg-navy-900 hover:bg-navy-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition-colors"
           >
             {t("learnMore")} <ChevronRight size={12} />
@@ -1478,7 +1478,7 @@ function RenewalSection({ certificateId, token }: { certificateId: string; token
                 {progress.courses.map((c: any) => (
                   <Link
                     key={c.id}
-                    href={`/tools/course/${c.slug}`}
+                    href={`/courses/${c.slug}`}
                     className="flex items-center justify-between text-sm py-1.5 border-b border-slate-50 last:border-0 hover:bg-slate-50 rounded-lg -mx-1.5 px-1.5 transition-colors group"
                   >
                     <div className="flex items-center gap-2 min-w-0">

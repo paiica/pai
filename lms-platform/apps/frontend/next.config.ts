@@ -14,6 +14,14 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.amazonaws.com" },
     ],
   },
+  // Course purchase pages moved out of "Online Tools" to /courses/:slug.
+  // The old URL keeps working (bookmarks, emails, and the marketing site's
+  // "Get Started" links still point at /tools/course/:slug).
+  async redirects() {
+    return [
+      { source: "/tools/course/:slug", destination: "/courses/:slug", permanent: true },
+    ];
+  },
   async rewrites() {
     return [
       {
