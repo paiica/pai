@@ -86,7 +86,7 @@ export default async function EventsPage() {
         <section className="section-padding bg-white">
           <div className="container-lg">
             {events.length === 0 ? (
-              <div className="text-center py-20 text-sand-500 text-sm">{t("noUpcomingEvents")}</div>
+              <div className="text-center py-20 text-sand-600 text-sm">{t("noUpcomingEvents")}</div>
             ) : (
               <EventsGrid events={events} />
             )}

@@ -39,7 +39,7 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       type="button"
       onClick={onClick}
       className={`text-sm font-semibold px-4 py-2 rounded-full border-2 transition-colors ${
-        active ? "border-teal-500 bg-teal-500 text-white" : "border-sand-300 bg-white text-ink-700 hover:border-teal-300"
+        active ? "border-teal-700 bg-teal-700 text-white" : "border-sand-300 bg-white text-ink-700 hover:border-teal-300"
       }`}
     >
       {children}
@@ -90,7 +90,7 @@ export default function EventsGrid({ events }: { events: EventListItem[] }) {
       )}
 
       {filtered.length === 0 ? (
-        <div className="text-center py-20 text-sand-500 text-sm">{t("noEventsMatchFilters")}</div>
+        <div className="text-center py-20 text-sand-600 text-sm">{t("noEventsMatchFilters")}</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-8">
           {filtered.map((event) => {
@@ -159,7 +159,7 @@ export default function EventsGrid({ events }: { events: EventListItem[] }) {
                       {price > 0 ? (
                         <>
                           <span className="text-2xl font-display font-black text-ink-900">{currencySymbol}{price.toLocaleString()}</span>
-                          <span className="text-[10px] font-semibold text-sand-400">{currencyCode}</span>
+                          <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>
                         </>
                       ) : (
                         <span className="text-base font-bold text-teal-600 uppercase tracking-wide">{t("free")}</span>

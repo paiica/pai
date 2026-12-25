@@ -83,7 +83,7 @@ export default function PrivacyRequestForm() {
       </div>
       {error && <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-4 py-2.5">{error}</p>}
       <button type="submit" disabled={loading}
-        className="w-full h-12 rounded-lg font-semibold text-sm text-white flex items-center justify-center gap-2 bg-teal-500 hover:bg-teal-400 disabled:opacity-60 transition-all">
+        className="w-full h-12 rounded-lg font-semibold text-sm text-white flex items-center justify-center gap-2 bg-teal-700 hover:bg-teal-800 disabled:opacity-60 transition-all">
         {loading ? <><Loader2 size={16} className="animate-spin" /> Submitting…</> : "Submit Request"}
       </button>
     </form>

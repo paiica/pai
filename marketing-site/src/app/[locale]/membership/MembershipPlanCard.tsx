@@ -27,7 +27,7 @@ export default function MembershipPlanCard({ plan }: { plan: any }) {
   return (
     <div className={`card-base p-6 relative flex flex-col ${plan.is_recommended ? "ring-2 ring-teal-400" : ""}`}>
       {plan.is_recommended && (
-        <span className="absolute -top-2.5 left-6 bg-teal-500 text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex items-center gap-1">
+        <span className="absolute -top-2.5 left-6 bg-teal-700 text-white text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full flex items-center gap-1">
           <Star size={10} className="fill-white" /> Recommended
         </span>
       )}

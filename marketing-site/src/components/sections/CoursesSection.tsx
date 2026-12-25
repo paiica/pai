@@ -58,7 +58,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
             </span>
           </div>
           {course.featured === "true" && (
-            <span className="text-[10px] font-mono font-semibold text-sand-500 uppercase tracking-widest">{t("featured")}</span>
+            <span className="text-[10px] font-mono font-semibold text-sand-600 uppercase tracking-widest">{t("featured")}</span>
           )}
         </div>
 
@@ -73,7 +73,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
             ))}
           </div>
         )}
-        <div className="flex items-center gap-3 text-xs text-sand-500 mb-5">
+        <div className="flex items-center gap-3 text-xs text-sand-600 mb-5">
           {modules > 0 && <span>{t("moduleCount", { count: modules })}</span>}
           {course.duration_hours > 0 && (
             <span className="flex items-center gap-1"><Clock size={11} /> {course.duration_hours}h</span>
@@ -83,21 +83,21 @@ function CourseCardItem({ course }: { course: CourseCard }) {
         <div className="pt-4 border-t border-sand-200">
           {isLaunchPricing && (
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-500 text-white border-0">
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
                 {t("launchPricing")}
               </span>
-              <span className="text-[11px] text-sand-500">{t("limitedTime")}</span>
+              <span className="text-[11px] text-sand-600">{t("limitedTime")}</span>
             </div>
           )}
           <div className="flex items-center justify-between">
             <span className="flex items-baseline gap-2">
               {isLaunchPricing && (
-                <span className="text-sm font-mono text-sand-400 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
+                <span className="text-sm font-mono text-sand-600 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
               )}
               <span className="text-xl font-mono font-bold text-ink-900">
                 {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
               </span>
-              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-400">{currencyCode}</span>}
+              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>}
             </span>
             <Link
               href={`/courses/${course.slug}`}
@@ -181,7 +181,7 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
             <h2 className="section-title">
               {title}
               <br />
-              <span className="text-gradient">{titleHighlight}</span>
+              <span className="text-gradient-light">{titleHighlight}</span>
             </h2>
           </div>
           <div className="max-w-sm">
