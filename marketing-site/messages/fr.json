@@ -211,6 +211,7 @@
     "enrollNowPrice": "S'inscrire maintenant — {price}"
   },
   "InstructorCard": {
+    "close": "Fermer",
     "leadInstructor": "Instructeur principal",
     "viewFullProfile": "Voir le profil complet",
     "yearsExperience": "{count}+ ans d'expérience",
@@ -426,6 +427,7 @@
     "allPosts": "Tous les articles"
   },
   "BlogSubscribePopup": {
+    "emailLabel": "Adresse e-mail",
     "close": "Fermer",
     "subscribed": "Vous êtes abonné",
     "newPostsInInbox": "Les nouveaux articles arriveront dans votre boîte de réception.",
@@ -644,10 +646,11 @@
   "LoginModal": {
     "loginFailed": "Échec de la connexion. Veuillez vérifier vos identifiants.",
     "close": "Fermer",
-    "welcomeBack": "Bon retour",
+    "title": "Se connecter",
     "signInToAccount": "Connectez-vous à votre compte PAII",
     "emailLabel": "E-mail",
     "passwordLabel": "Mot de passe",
+    "forgotPassword": "Mot de passe oublié ?",
     "signIn": "Se connecter",
     "noAccount": "Vous n'avez pas de compte ?",
     "signUpAtPortal": "Inscrivez-vous sur le portail"

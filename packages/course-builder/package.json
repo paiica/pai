@@ -17,6 +17,7 @@
     "type-check": "tsc --noEmit"
   },
   "peerDependencies": {
+    "@paii/ui": "*",
     "clsx": "*",
     "isomorphic-dompurify": "*",
     "lucide-react": "*",

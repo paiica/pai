@@ -8,6 +8,7 @@ import { Bell, CheckCircle2, XCircle, Mail, Award, ClipboardList } from "lucide-
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r: any) => r.data);
@@ -37,6 +38,7 @@ function fmtDateTime(iso: string) {
 }
 
 export default function NotificationsPage() {
+  const confirm = useConfirm();
   const { accessToken } = useAuthStore();
   const router = useRouter();
   const t = useTranslations("Notifications");
@@ -70,7 +72,7 @@ export default function NotificationsPage() {
   }
 
   async function handleClearAll() {
-    if (!confirm(t("confirmClearAll"))) return;
+    if (!(await confirm({ description: t("confirmClearAll"), danger: true }))) return;
     try {
       await api.delete("/notifications", accessToken!);
       mutate();

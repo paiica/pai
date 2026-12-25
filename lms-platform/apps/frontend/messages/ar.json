@@ -1,4 +1,9 @@
 {
+  "ConfirmDialog": {
+    "title": "هل أنت متأكد؟",
+    "confirm": "تأكيد",
+    "cancel": "إلغاء"
+  },
   "Sidebar": {
     "dashboard": "لوحة التحكم",
     "certifications": "الشهادات",
@@ -224,6 +229,8 @@
     "courseCount": "{count, plural, one {# دورة} other {# دورات}}"
   },
   "ProgramTranscript": {
+    "close": "إغلاق",
+    "copyLink": "نسخ الرابط",
     "shareLinkCreated": "تم إنشاء رابط المشاركة",
     "failedToCreateLink": "فشل إنشاء الرابط",
     "revokeConfirm": "هل تريد إلغاء رابط المشاركة هذا؟ سيفقد أي شخص يملك الرابط إمكانية الوصول فورًا.",
@@ -712,6 +719,7 @@
     "noCatalogCerts": "لا توجد شهادات متاحة بعد"
   },
   "CertificateDetail": {
+    "close": "إغلاق",
     "awaitingInstitutionConfirmationTitle": "في انتظار تأكيد جامعتك",
     "awaitingInstitutionConfirmationBody": "لا حاجة لاختبار — ستؤكد {institution} إكمالك لبرنامجها، ثم تراجع PAII هذا التأكيد وتصدر شهادتك.",
     "awaitingInstitutionConfirmationSince": "مسجّل منذ {date}",

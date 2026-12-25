@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
@@ -22,6 +22,7 @@ interface JoinInfo {
 }
 
 export default function JoinOrgPage() {
+  const fieldId = useId();
   const params = useParams<{ token: string }>();
   const token = params.token;
 
@@ -122,24 +123,25 @@ export default function JoinOrgPage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">First Name</label>
-            <input className={inputCls} value={firstName} onChange={(e) => setFirstName(e.target.value)} required maxLength={50} />
+            <label htmlFor={`${fieldId}-first-name`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">First Name</label>
+            <input id={`${fieldId}-first-name`} className={inputCls} value={firstName} onChange={(e) => setFirstName(e.target.value)} required maxLength={50} />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Last Name</label>
-            <input className={inputCls} value={lastName} onChange={(e) => setLastName(e.target.value)} required maxLength={50} />
+            <label htmlFor={`${fieldId}-last-name`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Last Name</label>
+            <input id={`${fieldId}-last-name`} className={inputCls} value={lastName} onChange={(e) => setLastName(e.target.value)} required maxLength={50} />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Email Address</label>
-          <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Email Address</label>
+          <input id={`${fieldId}-email-address`} className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Password</label>
+          <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Password</label>
           <div className="relative">
             <input
+              id={`${fieldId}-password`}
               className={`${inputCls} pr-12`}
               type={showPw ? "text" : "password"}
               value={password}

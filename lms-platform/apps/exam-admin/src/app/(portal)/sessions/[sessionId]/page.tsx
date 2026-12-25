@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useId } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface StructuredExamOption {
   id: string;
@@ -67,6 +68,8 @@ function attemptBadge(status?: string) {
 }
 
 export default function SessionDetailPage() {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const { sessionId } = useParams<{ sessionId: string }>();
   const { accessToken } = useAuthStore();
   const [session, setSession] = useState<Session | null>(null);
@@ -139,7 +142,7 @@ export default function SessionDetailPage() {
   }
 
   async function handleCancelBooking(bookingId: string) {
-    if (!confirm("Cancel this student's booking? They will be able to rebook another session.")) return;
+    if (!(await confirm({ description: "Cancel this student's booking? They will be able to rebook another session.", danger: true }))) return;
     setCancellingBooking(bookingId);
     try {
       await api.patch<any>(`/exam-sessions/admin/bookings/${bookingId}/cancel`, {}, accessToken!);
@@ -311,8 +314,9 @@ export default function SessionDetailPage() {
           <h3 className="section-title mb-4">Edit Session Details</h3>
           <form onSubmit={saveEdit} className="flex gap-4 items-end flex-wrap">
             <div>
-              <label className="label">Date & Time</label>
+              <label htmlFor={`${fieldId}-date-time`} className="label">Date & Time</label>
               <input
+                id={`${fieldId}-date-time`}
                 type="datetime-local"
                 className="input w-56"
                 value={editDate}
@@ -321,8 +325,9 @@ export default function SessionDetailPage() {
               />
             </div>
             <div>
-              <label className="label">Duration (min)</label>
+              <label htmlFor={`${fieldId}-duration-min`} className="label">Duration (min)</label>
               <input
+                id={`${fieldId}-duration-min`}
                 type="number"
                 className="input w-28"
                 value={editDuration}
@@ -332,8 +337,9 @@ export default function SessionDetailPage() {
               />
             </div>
             <div className="min-w-56">
-              <label className="label">Structured Exam</label>
+              <label htmlFor={`${fieldId}-structured-exam`} className="label">Structured Exam</label>
               <select
+                id={`${fieldId}-structured-exam`}
                 className="input"
                 value={editExamId}
                 onChange={(e) => setEditExamId(e.target.value)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
@@ -25,6 +25,7 @@ const CATEGORIES = ["Career", "Learning", "Management", "Industry", "Tools", "Ce
 const SITE_URL = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
 
 export default function BlogEditorPage() {
+  const fieldId = useId();
   const { id } = useParams<{ id: string }>();
   const { accessToken, refreshTokens } = useAuthStore();
 
@@ -325,16 +326,17 @@ export default function BlogEditorPage() {
               Auto-translated by AI when this post is saved or when {lang?.name} is enabled. Edit directly here, or re-translate to overwrite with a fresh AI pass — English stays the source of truth.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
-              <input className="input-base" value={getTranslatedField(activeLocale, "title")} onChange={(e) => setTranslatedField(activeLocale, "title", e.target.value)} />
+              <label htmlFor={`${fieldId}-translated-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+              <input id={`${fieldId}-translated-title`} className="input-base" value={getTranslatedField(activeLocale, "title")} onChange={(e) => setTranslatedField(activeLocale, "title", e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Excerpt</label>
-              <textarea className="input-base resize-none h-20 text-sm" value={getTranslatedField(activeLocale, "excerpt")} onChange={(e) => setTranslatedField(activeLocale, "excerpt", e.target.value)} />
+              <label htmlFor={`${fieldId}-translated-excerpt`} className="block text-xs font-semibold text-slate-700 mb-1.5">Excerpt</label>
+              <textarea id={`${fieldId}-translated-excerpt`} className="input-base resize-none h-20 text-sm" value={getTranslatedField(activeLocale, "excerpt")} onChange={(e) => setTranslatedField(activeLocale, "excerpt", e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Content (HTML)</label>
+              <label htmlFor={`${fieldId}-translated-content-html`} className="block text-xs font-semibold text-slate-700 mb-1.5">Content (HTML)</label>
               <textarea
+                id={`${fieldId}-translated-content-html`}
                 className="input-base font-mono text-xs leading-relaxed resize-none"
                 rows={20}
                 value={getTranslatedField(activeLocale, "content")}
@@ -375,19 +377,19 @@ export default function BlogEditorPage() {
             <div className="card p-5">
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
-                  <input className="input-base text-base font-semibold" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Post title" />
+                  <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+                  <input id={`${fieldId}-title`} className="input-base text-base font-semibold" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Post title" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
+                  <label htmlFor={`${fieldId}-slug`} className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
                   <div className="flex items-center gap-1">
                     <span className="text-xs text-slate-400 flex-shrink-0">/blog/</span>
-                    <input className="input-base" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="post-slug" />
+                    <input id={`${fieldId}-slug`} className="input-base" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} placeholder="post-slug" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Excerpt</label>
-                  <textarea className="input-base resize-none h-20 text-sm" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Short summary shown in the blog listing..." />
+                  <label htmlFor={`${fieldId}-excerpt`} className="block text-xs font-semibold text-slate-700 mb-1.5">Excerpt</label>
+                  <textarea id={`${fieldId}-excerpt`} className="input-base resize-none h-20 text-sm" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Short summary shown in the blog listing..." />
                 </div>
               </div>
             </div>
@@ -411,8 +413,8 @@ export default function BlogEditorPage() {
         {activeTab === "meta" && (
           <div className="card p-5 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Cover Image URL</label>
-              <input className="input-base" value={coverImage} onChange={(e) => setCoverImage(e.target.value)} placeholder="https://..." />
+              <label htmlFor={`${fieldId}-cover-image-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">Cover Image URL</label>
+              <input id={`${fieldId}-cover-image-url`} className="input-base" value={coverImage} onChange={(e) => setCoverImage(e.target.value)} placeholder="https://..." />
               {coverImage && (
                 <div className="mt-2 rounded-xl overflow-hidden border border-slate-100 bg-slate-50">
                   <img src={coverImage} alt="Cover preview" className="w-full h-40 object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
@@ -437,12 +439,12 @@ export default function BlogEditorPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tags <span className="font-normal text-slate-400">(comma-separated)</span></label>
-              <input className="input-base" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="ai, certification, career" />
+              <label htmlFor={`${fieldId}-tags-comma-separated`} className="block text-xs font-semibold text-slate-700 mb-1.5">Tags <span className="font-normal text-slate-400">(comma-separated)</span></label>
+              <input id={`${fieldId}-tags-comma-separated`} className="input-base" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="ai, certification, career" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Reading Time</label>
-              <input className="input-base" value={readingTime} onChange={(e) => setReadingTime(e.target.value)} placeholder="e.g. 6 min read" />
+              <label htmlFor={`${fieldId}-reading-time`} className="block text-xs font-semibold text-slate-700 mb-1.5">Reading Time</label>
+              <input id={`${fieldId}-reading-time`} className="input-base" value={readingTime} onChange={(e) => setReadingTime(e.target.value)} placeholder="e.g. 6 min read" />
             </div>
           </div>
         )}
@@ -450,12 +452,12 @@ export default function BlogEditorPage() {
         {activeTab === "author" && (
           <div className="card p-5 space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Author Name</label>
-              <input className="input-base" value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="e.g. PAII Editorial Team" />
+              <label htmlFor={`${fieldId}-author-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">Author Name</label>
+              <input id={`${fieldId}-author-name`} className="input-base" value={authorName} onChange={(e) => setAuthorName(e.target.value)} placeholder="e.g. PAII Editorial Team" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Author Avatar Initials</label>
-              <input className="input-base !w-24" value={authorAvatar} onChange={(e) => setAuthorAvatar(e.target.value.slice(0, 3).toUpperCase())} placeholder="PE" maxLength={3} />
+              <label htmlFor={`${fieldId}-author-avatar-initials`} className="block text-xs font-semibold text-slate-700 mb-1.5">Author Avatar Initials</label>
+              <input id={`${fieldId}-author-avatar-initials`} className="input-base !w-24" value={authorAvatar} onChange={(e) => setAuthorAvatar(e.target.value.slice(0, 3).toUpperCase())} placeholder="PE" maxLength={3} />
               <p className="text-xs text-slate-400 mt-1.5">2–3 characters shown in the avatar circle when no photo is used.</p>
               {authorAvatar && (
                 <div className="mt-3 flex items-center gap-3">

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useId } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { CodeEditor, CODE_LANGUAGES } from "@/components/CodeEditor";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -192,6 +193,7 @@ function ImageUploader({
   onZoom(url: string): void;
   uploading?: boolean;
 }) {
+  const fieldId = useId();
   const ref = useRef<HTMLInputElement>(null);
 
   function handleFiles(list: FileList | null) {
@@ -204,7 +206,7 @@ function ImageUploader({
 
   return (
     <div>
-      <label className="label">Images</label>
+      <label htmlFor={`${fieldId}-images`} className="label">Images</label>
       <div className="flex flex-wrap gap-2">
         {visibleExisting.map((img) => (
           <div key={img.id} className="relative group w-20 h-20 rounded-xl overflow-hidden border border-white/[0.10]">
@@ -253,6 +255,7 @@ function ImageUploader({
         </button>
 
         <input
+          id={`${fieldId}-images`}
           ref={ref}
           type="file"
           accept=".png,.jpg,.jpeg,.svg,.gif,.webp"
@@ -269,6 +272,7 @@ function ImageUploader({
 // ─── Options Editor ───────────────────────────────────────────────────────────
 
 function OptionsEditor({ type, options, onChange }: { type: QType; options: QOption[]; onChange(opts: QOption[]): void }) {
+  const fieldId = useId();
   function setOpt(i: number, patch: Partial<QOption>) {
     onChange(options.map((o, idx) => (idx === i ? { ...o, ...patch } : o)));
   }
@@ -306,12 +310,12 @@ function OptionsEditor({ type, options, onChange }: { type: QType; options: QOpt
   if (type === "ordering") {
     return (
       <div>
-        <label className="label">Items in correct order (top = first)</label>
+        <label htmlFor={`${fieldId}-items-in-correct-order`} className="label">Items in correct order (top = first)</label>
         <div className="space-y-2">
           {options.map((opt, i) => (
             <div key={i} className="flex items-center gap-2">
               <span className="text-slate-600 text-xs w-5 text-center font-mono">{i + 1}</span>
-              <input className="input flex-1" placeholder={`Item ${i + 1}`} value={opt.text} onChange={(e) => setOpt(i, { text: e.target.value })} />
+              <input id={`${fieldId}-items-in-correct-order`} className="input flex-1" placeholder={`Item ${i + 1}`} value={opt.text} onChange={(e) => setOpt(i, { text: e.target.value })} />
               <button type="button" onClick={() => removeOption(i)} className="p-1.5 rounded-lg text-slate-600 hover:text-red-400 hover:bg-red-900/20 transition-colors">
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
@@ -396,6 +400,7 @@ function QuestionForm({
   onCancel(): void;
   onZoom(url: string): void;
 }) {
+  const fieldId = useId();
   const [type, setType] = useState<QType>(initial?.type ?? "mcq_single");
   const [text, setText] = useState(initial?.question_text ?? "");
   const [explanation, setExplanation] = useState(initial?.explanation ?? "");
@@ -490,8 +495,8 @@ function QuestionForm({
     <form onSubmit={submit} className="space-y-5">
       {/* Type */}
       <div>
-        <label className="label">Question type</label>
-        <select className="input" value={type} onChange={(e) => handleTypeChange(e.target.value as QType)}>
+        <label htmlFor={`${fieldId}-question-type`} className="label">Question type</label>
+        <select id={`${fieldId}-question-type`} className="input" value={type} onChange={(e) => handleTypeChange(e.target.value as QType)}>
           {Q_TYPES_ORDERED.map((t) => <option key={t} value={t}>{Q_TYPE_LABELS[t]}</option>)}
         </select>
       </div>
@@ -545,9 +550,10 @@ function QuestionForm({
 
           {/* HTML editor + live preview split pane */}
           <div>
-            <label className="label">HTML Content</label>
+            <label htmlFor={`${fieldId}-html-content`} className="label">HTML Content</label>
             <div className="flex rounded-xl overflow-hidden border border-white/[0.12]" style={{ background: "rgba(10,10,20,0.8)", minHeight: 200 }}>
               <textarea
+                id={`${fieldId}-html-content`}
                 className="flex-1 bg-transparent text-slate-300 font-mono text-xs px-3 py-2.5 focus:outline-none resize-none border-r border-white/[0.08]"
                 style={{ minHeight: 200 }}
                 value={htmlContent}
@@ -616,12 +622,12 @@ function QuestionForm({
       {/* Points + Explanation */}
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="label">Points</label>
-          <input type="number" min={1} max={100} className="input" value={points} onChange={(e) => setPoints(e.target.value)} />
+          <label htmlFor={`${fieldId}-points`} className="label">Points</label>
+          <input id={`${fieldId}-points`} type="number" min={1} max={100} className="input" value={points} onChange={(e) => setPoints(e.target.value)} />
         </div>
         <div>
-          <label className="label">Explanation (optional)</label>
-          <input className="input" value={explanation} onChange={(e) => setExplanation(e.target.value)} placeholder="Shown after submission…" />
+          <label htmlFor={`${fieldId}-explanation-optional`} className="label">Explanation (optional)</label>
+          <input id={`${fieldId}-explanation-optional`} className="input" value={explanation} onChange={(e) => setExplanation(e.target.value)} placeholder="Shown after submission…" />
         </div>
       </div>
 
@@ -645,6 +651,7 @@ function AiGeneratePanel({
   sectionId: string; accessToken: string; onQuestionsAdded(): void; onClose(): void;
   examTitle?: string; sectionTitle?: string;
 }) {
+  const fieldId = useId();
   const [customPrompt, setCustomPrompt]     = useState("");
   const [showAdvanced, setShowAdvanced]     = useState(false);
   const [topic, setTopic]                   = useState("");
@@ -735,8 +742,9 @@ function AiGeneratePanel({
 
       <form onSubmit={generate} className="p-4 space-y-4">
         <div>
-          <label className="label">Describe what you want</label>
+          <label htmlFor={`${fieldId}-describe-what-you-want`} className="label">Describe what you want</label>
           <textarea
+            id={`${fieldId}-describe-what-you-want`}
             autoFocus
             className="input resize-none h-20 text-xs leading-relaxed"
             placeholder={`e.g. "5 tricky MCQ + 2 true/false on EU AI Act prohibited practices — biometric surveillance and social scoring edge cases. Advanced difficulty."`}
@@ -762,13 +770,13 @@ function AiGeneratePanel({
           {showAdvanced && (
             <div className="mt-3 space-y-3">
               <div>
-                <label className="label">Topic <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
-                <input className="input" placeholder="e.g. AI Ethics…" value={topic} onChange={(e) => setTopic(e.target.value)} />
+                <label htmlFor={`${fieldId}-topic-optional`} className="label">Topic <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
+                <input id={`${fieldId}-topic-optional`} className="input" placeholder="e.g. AI Ethics…" value={topic} onChange={(e) => setTopic(e.target.value)} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Difficulty <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                  <select className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+                  <label htmlFor={`${fieldId}-difficulty-fallback`} className="label">Difficulty <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                  <select id={`${fieldId}-difficulty-fallback`} className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
                     <option value="beginner">Beginner</option>
                     <option value="intermediate">Intermediate</option>
                     <option value="advanced">Advanced</option>
@@ -776,8 +784,8 @@ function AiGeneratePanel({
                   </select>
                 </div>
                 <div>
-                  <label className="label">Count <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                  <input type="number" min={1} max={20} className="input" value={numQs} onChange={(e) => setNumQs(e.target.value)} />
+                  <label htmlFor={`${fieldId}-count-fallback`} className="label">Count <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                  <input id={`${fieldId}-count-fallback`} type="number" min={1} max={20} className="input" value={numQs} onChange={(e) => setNumQs(e.target.value)} />
                 </div>
               </div>
               <div>
@@ -792,8 +800,8 @@ function AiGeneratePanel({
                 </div>
               </div>
               <div>
-                <label className="label">Learning objectives <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
-                <textarea className="input resize-none h-10 text-xs" placeholder="e.g. Students understand GDPR compliance…" value={objectives} onChange={(e) => setObjectives(e.target.value)} />
+                <label htmlFor={`${fieldId}-learning-objectives-optional`} className="label">Learning objectives <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
+                <textarea id={`${fieldId}-learning-objectives-optional`} className="input resize-none h-10 text-xs" placeholder="e.g. Students understand GDPR compliance…" value={objectives} onChange={(e) => setObjectives(e.target.value)} />
               </div>
             </div>
           )}
@@ -871,6 +879,7 @@ function AiSectionPanel({
   examId: string; examTitle?: string; accessToken: string;
   onDone(newSectionId: string): void; onClose(): void;
 }) {
+  const fieldId = useId();
   const [customPrompt, setCustomPrompt]   = useState("");
   const [showAdvanced, setShowAdvanced]   = useState(false);
   const [topic, setTopic]                 = useState("");
@@ -948,8 +957,9 @@ function AiSectionPanel({
 
         <form onSubmit={generate} className="space-y-4">
           <div>
-            <label className="label">Describe this section</label>
+            <label htmlFor={`${fieldId}-describe-this-section`} className="label">Describe this section</label>
             <textarea
+              id={`${fieldId}-describe-this-section`}
               autoFocus
               className="input resize-none h-24 text-sm leading-relaxed"
               placeholder={`e.g. "5 MCQ questions on EU AI Act risk categories, plus 2 true/false on prohibited practices. Intermediate difficulty."`}
@@ -975,13 +985,13 @@ function AiSectionPanel({
             {showAdvanced && (
               <div className="mt-4 space-y-3">
                 <div>
-                  <label className="label">Topic <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
-                  <input className="input" placeholder="e.g. AI Ethics…" value={topic} onChange={(e) => setTopic(e.target.value)} />
+                  <label htmlFor={`${fieldId}-topic-optional`} className="label">Topic <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
+                  <input id={`${fieldId}-topic-optional`} className="input" placeholder="e.g. AI Ethics…" value={topic} onChange={(e) => setTopic(e.target.value)} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="label">Difficulty <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                    <select className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+                    <label htmlFor={`${fieldId}-difficulty-fallback`} className="label">Difficulty <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                    <select id={`${fieldId}-difficulty-fallback`} className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
                       <option value="beginner">Beginner</option>
                       <option value="intermediate">Intermediate</option>
                       <option value="advanced">Advanced</option>
@@ -989,8 +999,8 @@ function AiSectionPanel({
                     </select>
                   </div>
                   <div>
-                    <label className="label">Questions <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
-                    <input type="number" min={1} max={20} className="input" value={numQs} onChange={(e) => setNumQs(e.target.value)} />
+                    <label htmlFor={`${fieldId}-questions-fallback`} className="label">Questions <span className="text-slate-600 font-normal normal-case">(fallback)</span></label>
+                    <input id={`${fieldId}-questions-fallback`} type="number" min={1} max={20} className="input" value={numQs} onChange={(e) => setNumQs(e.target.value)} />
                   </div>
                 </div>
                 <div>
@@ -1005,8 +1015,8 @@ function AiSectionPanel({
                   </div>
                 </div>
                 <div>
-                  <label className="label">Learning objectives <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
-                  <textarea className="input resize-none h-12 text-xs" placeholder="e.g. Students understand GDPR compliance…" value={objectives} onChange={(e) => setObjectives(e.target.value)} />
+                  <label htmlFor={`${fieldId}-learning-objectives-optional`} className="label">Learning objectives <span className="text-slate-600 font-normal normal-case">(optional)</span></label>
+                  <textarea id={`${fieldId}-learning-objectives-optional`} className="input resize-none h-12 text-xs" placeholder="e.g. Students understand GDPR compliance…" value={objectives} onChange={(e) => setObjectives(e.target.value)} />
                 </div>
               </div>
             )}
@@ -1040,6 +1050,8 @@ function SectionPanel({
 }: {
   section: Section; accessToken: string; onReload(): void; examTitle?: string;
 }) {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<"questions" | "instructions" | "settings">("questions");
   const [addingQ, setAddingQ] = useState(false);
   const [editingQId, setEditingQId] = useState<string | null>(null);
@@ -1112,7 +1124,7 @@ function SectionPanel({
   }
 
   async function handleDeleteQuestion(qId: string) {
-    if (!confirm("Delete this question?")) return;
+    if (!(await confirm({ description: "Delete this question?", danger: true }))) return;
     setDeletingQId(qId);
     try { await api.delete<any>(`/exams/admin/questions/${qId}`, accessToken); onReload(); } catch {}
     setDeletingQId(null);
@@ -1161,7 +1173,7 @@ function SectionPanel({
   }
 
   async function handleDeletePage(pageId: string) {
-    if (!confirm("Delete this instruction page?")) return;
+    if (!(await confirm({ description: "Delete this instruction page?", danger: true }))) return;
     await api.delete<any>(`/exams/admin/instruction-pages/${pageId}`, accessToken);
     onReload();
   }
@@ -1517,21 +1529,21 @@ function SectionPanel({
         {tab === "settings" && (
           <form onSubmit={saveSettings} className="space-y-4">
             <div>
-              <label className="label">Section title</label>
-              <input className="input" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} required />
+              <label htmlFor={`${fieldId}-section-title`} className="label">Section title</label>
+              <input id={`${fieldId}-section-title`} className="input" value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} required />
             </div>
             <div>
-              <label className="label">Description (optional)</label>
-              <textarea className="input resize-none h-20" value={sectionDesc} onChange={(e) => setSectionDesc(e.target.value)} placeholder="Shown to students before starting…" />
+              <label htmlFor={`${fieldId}-description-optional`} className="label">Description (optional)</label>
+              <textarea id={`${fieldId}-description-optional`} className="input resize-none h-20" value={sectionDesc} onChange={(e) => setSectionDesc(e.target.value)} placeholder="Shown to students before starting…" />
             </div>
             <div>
-              <label className="label">Time limit (minutes)</label>
-              <input type="number" min={1} max={480} className="input" value={timeLimitStr} onChange={(e) => setTimeLimitStr(e.target.value)} placeholder="Leave blank for no limit" />
+              <label htmlFor={`${fieldId}-time-limit-minutes`} className="label">Time limit (minutes)</label>
+              <input id={`${fieldId}-time-limit-minutes`} type="number" min={1} max={480} className="input" value={timeLimitStr} onChange={(e) => setTimeLimitStr(e.target.value)} placeholder="Leave blank for no limit" />
               <p className="text-slate-600 text-xs mt-1">Leave blank for no per-section time limit.</p>
             </div>
             <div>
-              <label className="label">Section passing score (%)</label>
-              <input type="number" min={1} max={100} className="input" value={sectionPassingScore} onChange={(e) => setSectionPassingScore(e.target.value)} placeholder="70" />
+              <label htmlFor={`${fieldId}-section-passing-score`} className="label">Section passing score (%)</label>
+              <input id={`${fieldId}-section-passing-score`} type="number" min={1} max={100} className="input" value={sectionPassingScore} onChange={(e) => setSectionPassingScore(e.target.value)} placeholder="70" />
               <p className="text-slate-600 text-xs mt-1">Minimum score required to pass this section (default 70%).</p>
             </div>
             <div className="flex items-center gap-4 pt-2">
@@ -1548,6 +1560,7 @@ function SectionPanel({
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function StructuredExamBuilderPage() {
+  const confirm = useConfirm();
   const { certId, examId } = useParams<{ certId: string; examId: string }>();
   const { accessToken } = useAuthStore();
 
@@ -1593,7 +1606,7 @@ export default function StructuredExamBuilderPage() {
   }
 
   async function handleDeleteSection(sectionId: string) {
-    if (!confirm("Delete this section and all its questions?")) return;
+    if (!(await confirm({ description: "Delete this section and all its questions?", danger: true }))) return;
     setDeletingSectionId(sectionId);
     try {
       await api.delete<any>(`/exams/admin/sections/${sectionId}`, accessToken!);

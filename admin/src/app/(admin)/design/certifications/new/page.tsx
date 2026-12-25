@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -23,6 +23,7 @@ type Cert = {
 };
 
 export default function CertificationsPage() {
+  const fieldId = useId();
   const router = useRouter();
   const { accessToken } = useAuthStore();
 
@@ -112,27 +113,27 @@ export default function CertificationsPage() {
             <div className="space-y-4">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Identity</p>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Acronym <span className="text-red-500">*</span></label>
-                <input className="input-base max-w-xs" placeholder="CAIP" value={form.acronym} onChange={(e) => set("acronym", e.target.value.toUpperCase())} required maxLength={10} />
+                <label htmlFor={`${fieldId}-acronym`} className="block text-xs font-semibold text-slate-700 mb-1.5">Acronym <span className="text-red-500">*</span></label>
+                <input id={`${fieldId}-acronym`} className="input-base max-w-xs" placeholder="CAIP" value={form.acronym} onChange={(e) => set("acronym", e.target.value.toUpperCase())} required maxLength={10} />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Badge Icon</label>
                 <CertIconPicker value={form.badge_icon} onChange={(key) => set("badge_icon", key)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Full Title <span className="text-red-500">*</span></label>
-                <input className="input-base" placeholder="Certified AI Professional" value={form.title} onChange={(e) => set("title", e.target.value)} required />
+                <label htmlFor={`${fieldId}-full-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Full Title <span className="text-red-500">*</span></label>
+                <input id={`${fieldId}-full-title`} className="input-base" placeholder="Certified AI Professional" value={form.title} onChange={(e) => set("title", e.target.value)} required />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
-                  <select className="input-base" value={form.level} onChange={(e) => set("level", e.target.value)}>
+                  <label htmlFor={`${fieldId}-level`} className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
+                  <select id={`${fieldId}-level`} className="input-base" value={form.level} onChange={(e) => set("level", e.target.value)}>
                     {LEVELS.map((l) => <option key={l} value={l}>{levelLabel[l] ?? l}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
-                  <select className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
+                  <label htmlFor={`${fieldId}-status`} className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+                  <select id={`${fieldId}-status`} className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
                     {STATUSES.map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
                   </select>
                 </div>
@@ -142,12 +143,12 @@ export default function CertificationsPage() {
             <div className="space-y-4 border-t border-slate-100 pt-4">
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Content</p>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description <span className="text-red-500">*</span></label>
-                <textarea className="input-base h-20 resize-none" placeholder="One to two sentences for the catalog card." value={form.description} onChange={(e) => set("description", e.target.value)} required />
+                <label htmlFor={`${fieldId}-short-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description <span className="text-red-500">*</span></label>
+                <textarea id={`${fieldId}-short-description`} className="input-base h-20 resize-none" placeholder="One to two sentences for the catalog card." value={form.description} onChange={(e) => set("description", e.target.value)} required />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Long Description</label>
-                <textarea className="input-base h-28 resize-none" placeholder="Full description for the certification detail page." value={form.long_description} onChange={(e) => set("long_description", e.target.value)} />
+                <label htmlFor={`${fieldId}-long-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Long Description</label>
+                <textarea id={`${fieldId}-long-description`} className="input-base h-28 resize-none" placeholder="Full description for the certification detail page." value={form.long_description} onChange={(e) => set("long_description", e.target.value)} />
               </div>
             </div>
 
@@ -155,16 +156,16 @@ export default function CertificationsPage() {
               <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Settings</p>
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
-                  <input className="input-base" type="number" min="0" placeholder="499" value={form.price} onChange={(e) => set("price", e.target.value)} />
+                  <label htmlFor={`${fieldId}-price-usd`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
+                  <input id={`${fieldId}-price-usd`} className="input-base" type="number" min="0" placeholder="499" value={form.price} onChange={(e) => set("price", e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (weeks)</label>
-                  <input className="input-base" type="number" min="1" placeholder="12" value={form.duration_weeks} onChange={(e) => set("duration_weeks", e.target.value)} />
+                  <label htmlFor={`${fieldId}-duration-weeks`} className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (weeks)</label>
+                  <input id={`${fieldId}-duration-weeks`} className="input-base" type="number" min="1" placeholder="12" value={form.duration_weeks} onChange={(e) => set("duration_weeks", e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score %</label>
-                  <input className="input-base" type="number" min="1" max="100" placeholder="70" value={form.passing_score} onChange={(e) => set("passing_score", e.target.value)} />
+                  <label htmlFor={`${fieldId}-passing-score`} className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score %</label>
+                  <input id={`${fieldId}-passing-score`} className="input-base" type="number" min="1" max="100" placeholder="70" value={form.passing_score} onChange={(e) => set("passing_score", e.target.value)} />
                 </div>
               </div>
             </div>

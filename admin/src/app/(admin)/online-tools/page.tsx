@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import useSWR from "swr";
 import {
   Plus, Trash2, Edit3, Check, X, Loader2, Wrench,
@@ -52,6 +52,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 export default function OnlineToolsAdminPage() {
+  const fieldId = useId();
   const token = useAuthStore((s) => s.accessToken)!;
   const confirm = useConfirm();
 
@@ -238,44 +239,44 @@ export default function OnlineToolsAdminPage() {
               <>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Title *</label>
-                    <input value={form.title} onChange={e => { f("title", e.target.value); if (!editId) f("slug", slugify(e.target.value)); }} className="input-base text-sm" placeholder="PMIstandards+™ Monthly Subscription" />
+                    <label htmlFor={`${fieldId}-title`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Title *</label>
+                    <input id={`${fieldId}-title`} value={form.title} onChange={e => { f("title", e.target.value); if (!editId) f("slug", slugify(e.target.value)); }} className="input-base text-sm" placeholder="PMIstandards+™ Monthly Subscription" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Slug *</label>
-                    <input value={form.slug} onChange={e => f("slug", e.target.value)} className="input-base text-sm font-mono" placeholder="pmistandards-monthly" disabled={!!editId} />
+                    <label htmlFor={`${fieldId}-slug`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Slug *</label>
+                    <input id={`${fieldId}-slug`} value={form.slug} onChange={e => f("slug", e.target.value)} className="input-base text-sm font-mono" placeholder="pmistandards-monthly" disabled={!!editId} />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tool Type</label>
-                    <select value={form.tool_type} onChange={e => f("tool_type", e.target.value)} className="input-base text-sm">
+                    <label htmlFor={`${fieldId}-tool-type`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tool Type</label>
+                    <select id={`${fieldId}-tool-type`} value={form.tool_type} onChange={e => f("tool_type", e.target.value)} className="input-base text-sm">
                       {TOOL_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Offered By</label>
-                    <input value={form.offered_by} onChange={e => f("offered_by", e.target.value)} className="input-base text-sm" placeholder="PMI" />
+                    <label htmlFor={`${fieldId}-offered-by`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Offered By</label>
+                    <input id={`${fieldId}-offered-by`} value={form.offered_by} onChange={e => f("offered_by", e.target.value)} className="input-base text-sm" placeholder="PMI" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Price (USD)</label>
-                    <input type="number" min={0} step={0.01} value={form.price} onChange={e => f("price", e.target.value)} className="input-base text-sm" placeholder="8.00" />
+                    <label htmlFor={`${fieldId}-price-usd`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Price (USD)</label>
+                    <input id={`${fieldId}-price-usd`} type="number" min={0} step={0.01} value={form.price} onChange={e => f("price", e.target.value)} className="input-base text-sm" placeholder="8.00" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Member Price (USD, blank = same)</label>
-                    <input type="number" min={0} step={0.01} value={form.member_price} onChange={e => f("member_price", e.target.value)} className="input-base text-sm" placeholder="0.00 (free for members)" />
+                    <label htmlFor={`${fieldId}-member-price-usd-blank`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Member Price (USD, blank = same)</label>
+                    <input id={`${fieldId}-member-price-usd-blank`} type="number" min={0} step={0.01} value={form.member_price} onChange={e => f("member_price", e.target.value)} className="input-base text-sm" placeholder="0.00 (free for members)" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Billing Type</label>
-                    <select value={form.billing_type} onChange={e => f("billing_type", e.target.value)} className="input-base text-sm">
+                    <label htmlFor={`${fieldId}-billing-type`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Billing Type</label>
+                    <select id={`${fieldId}-billing-type`} value={form.billing_type} onChange={e => f("billing_type", e.target.value)} className="input-base text-sm">
                       {BILLING_TYPES.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Badge Text</label>
-                    <input value={form.badge_text} onChange={e => f("badge_text", e.target.value)} className="input-base text-sm" placeholder="Free for Members" />
+                    <label htmlFor={`${fieldId}-badge-text`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Badge Text</label>
+                    <input id={`${fieldId}-badge-text`} value={form.badge_text} onChange={e => f("badge_text", e.target.value)} className="input-base text-sm" placeholder="Free for Members" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tagline</label>
-                    <input value={form.tagline} onChange={e => f("tagline", e.target.value)} className="input-base text-sm" placeholder="Auto-renews monthly" />
+                    <label htmlFor={`${fieldId}-tagline`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tagline</label>
+                    <input id={`${fieldId}-tagline`} value={form.tagline} onChange={e => f("tagline", e.target.value)} className="input-base text-sm" placeholder="Auto-renews monthly" />
                   </div>
                 </div>
               </>
@@ -286,16 +287,16 @@ export default function OnlineToolsAdminPage() {
               <>
                 <div className="grid grid-cols-1 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Thumbnail URL</label>
-                    <input value={form.thumbnail_url} onChange={e => f("thumbnail_url", e.target.value)} className="input-base text-sm" placeholder="https://..." />
+                    <label htmlFor={`${fieldId}-thumbnail-url`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Thumbnail URL</label>
+                    <input id={`${fieldId}-thumbnail-url`} value={form.thumbnail_url} onChange={e => f("thumbnail_url", e.target.value)} className="input-base text-sm" placeholder="https://..." />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Short Description (card preview)</label>
-                    <textarea rows={2} value={form.short_description} onChange={e => f("short_description", e.target.value)} className="input-base text-sm resize-none" placeholder="Provides quick access to the PMBOKÂ® Guide..." />
+                    <label htmlFor={`${fieldId}-short-description-card-preview`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Short Description (card preview)</label>
+                    <textarea id={`${fieldId}-short-description-card-preview`} rows={2} value={form.short_description} onChange={e => f("short_description", e.target.value)} className="input-base text-sm resize-none" placeholder="Provides quick access to the PMBOKÂ® Guide..." />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Overview (detail page)</label>
-                    <textarea rows={5} value={form.overview} onChange={e => f("overview", e.target.value)} className="input-base text-sm resize-none" placeholder="Full description shown on the tool detail page..." />
+                    <label htmlFor={`${fieldId}-overview-detail-page`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Overview (detail page)</label>
+                    <textarea id={`${fieldId}-overview-detail-page`} rows={5} value={form.overview} onChange={e => f("overview", e.target.value)} className="input-base text-sm resize-none" placeholder="Full description shown on the tool detail page..." />
                   </div>
                 </div>
 
@@ -371,17 +372,18 @@ export default function OnlineToolsAdminPage() {
               <>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">CTA Button Label</label>
-                    <input value={form.cta_label} onChange={e => f("cta_label", e.target.value)} className="input-base text-sm" placeholder="Add To Cart" />
+                    <label htmlFor={`${fieldId}-cta-button-label`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">CTA Button Label</label>
+                    <input id={`${fieldId}-cta-button-label`} value={form.cta_label} onChange={e => f("cta_label", e.target.value)} className="input-base text-sm" placeholder="Add To Cart" />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">CTA URL (for external / subscription)</label>
-                    <input value={form.cta_url} onChange={e => f("cta_url", e.target.value)} className="input-base text-sm" placeholder="https://external-site.com/signup" />
+                    <label htmlFor={`${fieldId}-cta-url-for-external`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">CTA URL (for external / subscription)</label>
+                    <input id={`${fieldId}-cta-url-for-external`} value={form.cta_url} onChange={e => f("cta_url", e.target.value)} className="input-base text-sm" placeholder="https://external-site.com/signup" />
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Link to Prep Course (optional)</label>
+                    <label htmlFor={`${fieldId}-link-to-prep-course`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Link to Prep Course (optional)</label>
                     <select
+                      id={`${fieldId}-link-to-prep-course`}
                       value={form.course_id}
                       onChange={e => setForm(p => ({ ...p, course_id: e.target.value, certification_id: "" }))}
                       className="input-base text-sm"
@@ -393,8 +395,9 @@ export default function OnlineToolsAdminPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Link to Certification (optional)</label>
+                    <label htmlFor={`${fieldId}-link-to-certification-optional`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Link to Certification (optional)</label>
                     <select
+                      id={`${fieldId}-link-to-certification-optional`}
                       value={form.certification_id}
                       onChange={e => setForm(p => ({ ...p, certification_id: e.target.value, course_id: "" }))}
                       className="input-base text-sm"
@@ -406,8 +409,8 @@ export default function OnlineToolsAdminPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Status</label>
-                    <select value={form.status} onChange={e => f("status", e.target.value)} className="input-base text-sm">
+                    <label htmlFor={`${fieldId}-status`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Status</label>
+                    <select id={`${fieldId}-status`} value={form.status} onChange={e => f("status", e.target.value)} className="input-base text-sm">
                       <option value="draft">Draft (hidden from students)</option>
                       <option value="active">Active (visible to students)</option>
                       <option value="archived">Archived</option>
@@ -415,8 +418,8 @@ export default function OnlineToolsAdminPage() {
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Sort Order</label>
-                    <input type="number" min={0} value={form.sort_order} onChange={e => f("sort_order", e.target.value)} className="input-base text-sm" placeholder="0" />
+                    <label htmlFor={`${fieldId}-sort-order`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Sort Order</label>
+                    <input id={`${fieldId}-sort-order`} type="number" min={0} value={form.sort_order} onChange={e => f("sort_order", e.target.value)} className="input-base text-sm" placeholder="0" />
                   </div>
                 </div>
               </>

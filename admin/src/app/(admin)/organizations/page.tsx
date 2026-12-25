@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -50,6 +50,7 @@ function toDateInputValue(iso: string | null): string {
 }
 
 export default function OrganizationsPage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const confirm = useConfirm();
 
@@ -183,28 +184,28 @@ export default function OrganizationsPage() {
           <p className="font-semibold text-navy-900 text-sm mb-4">New Organization</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name *</label>
-              <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              <label htmlFor={`${fieldId}-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name *</label>
+              <input id={`${fieldId}-name`} value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                 className="input-base text-sm" placeholder="Acme Corp" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Contact Email</label>
-              <input value={form.contact_email} onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
+              <label htmlFor={`${fieldId}-contact-email`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Contact Email</label>
+              <input id={`${fieldId}-contact-email`} value={form.contact_email} onChange={(e) => setForm((p) => ({ ...p, contact_email: e.target.value }))}
                 className="input-base text-sm" placeholder="hr@acme.com" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Seats Purchased</label>
-              <input type="number" min={0} value={form.seats_purchased} onChange={(e) => setForm((p) => ({ ...p, seats_purchased: e.target.value }))}
+              <label htmlFor={`${fieldId}-seats-purchased`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Seats Purchased</label>
+              <input id={`${fieldId}-seats-purchased`} type="number" min={0} value={form.seats_purchased} onChange={(e) => setForm((p) => ({ ...p, seats_purchased: e.target.value }))}
                 className="input-base text-sm" placeholder="25" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Price / Seat (USD)</label>
-              <input type="number" min={0} step="0.01" value={form.price_per_seat} onChange={(e) => setForm((p) => ({ ...p, price_per_seat: e.target.value }))}
+              <label htmlFor={`${fieldId}-price-seat-usd`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Price / Seat (USD)</label>
+              <input id={`${fieldId}-price-seat-usd`} type="number" min={0} step="0.01" value={form.price_per_seat} onChange={(e) => setForm((p) => ({ ...p, price_per_seat: e.target.value }))}
                 className="input-base text-sm" placeholder="Leave blank to disable self-service billing" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Renewal Period (months)</label>
-              <input type="number" min={1} value={form.renewal_period_months} onChange={(e) => setForm((p) => ({ ...p, renewal_period_months: e.target.value }))}
+              <label htmlFor={`${fieldId}-renewal-period-months`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Renewal Period (months)</label>
+              <input id={`${fieldId}-renewal-period-months`} type="number" min={1} value={form.renewal_period_months} onChange={(e) => setForm((p) => ({ ...p, renewal_period_months: e.target.value }))}
                 className="input-base text-sm" placeholder="12" />
             </div>
           </div>
@@ -353,19 +354,19 @@ export default function OrganizationsPage() {
             <p className="text-sm text-slate-500 mb-5">For {adminModalOrg.name}</p>
             <div className="space-y-3 mb-5">
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Email *</label>
-                <input value={adminForm.email} onChange={(e) => setAdminForm((p) => ({ ...p, email: e.target.value }))}
+                <label htmlFor={`${fieldId}-email`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Email *</label>
+                <input id={`${fieldId}-email`} value={adminForm.email} onChange={(e) => setAdminForm((p) => ({ ...p, email: e.target.value }))}
                   className="input-base text-sm" placeholder="admin@acme.com" />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name *</label>
-                  <input value={adminForm.first_name} onChange={(e) => setAdminForm((p) => ({ ...p, first_name: e.target.value }))}
+                  <label htmlFor={`${fieldId}-first-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name *</label>
+                  <input id={`${fieldId}-first-name`} value={adminForm.first_name} onChange={(e) => setAdminForm((p) => ({ ...p, first_name: e.target.value }))}
                     className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name *</label>
-                  <input value={adminForm.last_name} onChange={(e) => setAdminForm((p) => ({ ...p, last_name: e.target.value }))}
+                  <label htmlFor={`${fieldId}-last-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name *</label>
+                  <input id={`${fieldId}-last-name`} value={adminForm.last_name} onChange={(e) => setAdminForm((p) => ({ ...p, last_name: e.target.value }))}
                     className="input-base text-sm" />
                 </div>
               </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Loader2, Plus, Trash2, Save } from "lucide-react";
@@ -69,6 +69,7 @@ const DEFAULT_BOTTOM_LINKS: FooterLink[] = [
 ];
 
 export default function FooterPage() {
+  const fieldId = useId();
   const { accessToken, refreshTokens } = useAuthStore();
 
   const { data, error, isLoading, mutate } = useSWR(
@@ -326,24 +327,27 @@ export default function FooterPage() {
           <h2 className="text-sm font-bold text-navy-900 mb-4">Branding & Contact</h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tagline</label>
+              <label htmlFor={`${fieldId}-tagline`} className="block text-xs font-semibold text-slate-700 mb-1.5">Tagline</label>
               <textarea
+                id={`${fieldId}-tagline`}
                 className="input-base resize-none h-16"
                 value={resolvedTagline}
                 onChange={(e) => setTagline(e.target.value)}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">LinkedIn URL</label>
+              <label htmlFor={`${fieldId}-linkedin-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">LinkedIn URL</label>
               <input
+                id={`${fieldId}-linkedin-url`}
                 className="input-base"
                 value={resolvedLinkedin}
                 onChange={(e) => setSocialLinkedin(e.target.value)}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">X (Twitter) URL</label>
+              <label htmlFor={`${fieldId}-x-twitter-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">X (Twitter) URL</label>
               <input
+                id={`${fieldId}-x-twitter-url`}
                 className="input-base"
                 value={resolvedTwitter}
                 onChange={(e) => setSocialTwitter(e.target.value)}
@@ -351,8 +355,9 @@ export default function FooterPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Instagram URL</label>
+              <label htmlFor={`${fieldId}-instagram-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">Instagram URL</label>
               <input
+                id={`${fieldId}-instagram-url`}
                 className="input-base"
                 value={resolvedInstagram}
                 onChange={(e) => setSocialInstagram(e.target.value)}
@@ -361,8 +366,9 @@ export default function FooterPage() {
               <p className="text-xs text-slate-400 mt-1">Leave empty to hide the icon.</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email (social icon link)</label>
+              <label htmlFor={`${fieldId}-email-social-icon-link`} className="block text-xs font-semibold text-slate-700 mb-1.5">Email (social icon link)</label>
               <input
+                id={`${fieldId}-email-social-icon-link`}
                 className="input-base"
                 value={resolvedEmail}
                 onChange={(e) => setSocialEmail(e.target.value)}
@@ -370,16 +376,18 @@ export default function FooterPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Contact Email</label>
+              <label htmlFor={`${fieldId}-contact-email`} className="block text-xs font-semibold text-slate-700 mb-1.5">Contact Email</label>
               <input
+                id={`${fieldId}-contact-email`}
                 className="input-base"
                 value={resolvedContactEmail}
                 onChange={(e) => setContactEmail(e.target.value)}
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Contact Location</label>
+              <label htmlFor={`${fieldId}-contact-location`} className="block text-xs font-semibold text-slate-700 mb-1.5">Contact Location</label>
               <input
+                id={`${fieldId}-contact-location`}
                 className="input-base"
                 value={resolvedContactLocation}
                 onChange={(e) => setContactLocation(e.target.value)}
@@ -416,8 +424,9 @@ export default function FooterPage() {
           {resolvedColumns[activeCol] && (
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Column Title</label>
+                <label htmlFor={`${fieldId}-column-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Column Title</label>
                 <input
+                  id={`${fieldId}-column-title`}
                   className="input-base"
                   value={resolvedColumns[activeCol].title}
                   onChange={(e) => updateColumn(activeCol, "title", e.target.value)}
@@ -500,8 +509,9 @@ export default function FooterPage() {
           <h2 className="text-sm font-bold text-navy-900 mb-4">Bottom Bar</h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Copyright Text</label>
+              <label htmlFor={`${fieldId}-copyright-text`} className="block text-xs font-semibold text-slate-700 mb-1.5">Copyright Text</label>
               <input
+                id={`${fieldId}-copyright-text`}
                 className="input-base"
                 value={resolvedCopyright}
                 onChange={(e) => setCopyright(e.target.value)}

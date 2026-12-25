@@ -10,6 +10,7 @@ import { Crown, CheckCircle2, Download, Star, Loader2, XCircle, Ticket, X } from
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r: any) => (r && typeof r === "object" && "data" in r ? r.data : r));
@@ -43,6 +44,7 @@ function billingSuffix(freq: string) {
 type PromoCheck = { status: "checking" | "valid" | "invalid"; discount_amount?: number; message?: string };
 
 export default function MembershipPage() {
+  const confirm = useConfirm();
   const { accessToken } = useAuthStore();
   const searchParams = useSearchParams();
 
@@ -142,7 +144,7 @@ export default function MembershipPage() {
   }
 
   async function cancelSubscription() {
-    if (!confirm("Stop auto-renewal? Your membership stays active until the current period ends.")) return;
+    if (!(await confirm({ description: "Stop auto-renewal? Your membership stays active until the current period ends.", danger: true }))) return;
     setCancelling(true);
     try {
       await api.post("/payments/membership-subscription/cancel", {}, accessToken!);

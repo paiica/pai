@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { ShieldCheck, Loader2, Upload, Plus, Pencil, Trash2, ChevronUp, ChevronDown, Eye, EyeOff, Star } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -91,6 +92,8 @@ async function uploadImage(file: File, token: string, refreshTokens: () => Promi
 }
 
 export default function LeadershipPage() {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const { accessToken, refreshTokens } = useAuthStore();
   const { data: members, mutate } = useSWR(
     accessToken ? ["/leadership", accessToken] : null,
@@ -196,7 +199,7 @@ export default function LeadershipPage() {
   }
 
   async function handleDelete(member: Member) {
-    if (!confirm(`Remove ${member.name} from the leadership roster?`)) return;
+    if (!(await confirm({ description: `Remove ${member.name} from the leadership roster?`, danger: true }))) return;
     try {
       await callWithRefresh((token) => api.delete<any>(`/leadership/${member.id}`, token));
       toast.success("Member removed");
@@ -250,7 +253,7 @@ export default function LeadershipPage() {
         </p>
       </div>
 
-      {SECTIONS.map(({ key, label, leadLabel, hint }) => {
+      {SECTIONS.map(({ key, label, leadLabel, hint }, fieldIdx) => {
         const list = (members ?? []).filter((m) => m.section === key);
         return (
           <div key={key} className="card p-6 mb-6">
@@ -323,60 +326,60 @@ export default function LeadershipPage() {
               <form onSubmit={handleSave} className="mt-4 pt-4 border-t border-slate-100 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Name</label>
-                    <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    <label htmlFor={`${fieldId}-name-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Name</label>
+                    <input id={`${fieldId}-name-${fieldIdx}`} type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
                       required className="input-base" placeholder="Full name" />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
-                    <input type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    <label htmlFor={`${fieldId}-title-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+                    <input id={`${fieldId}-title-${fieldIdx}`} type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
                       required className="input-base" placeholder="Official position" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description</label>
-                  <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  <label htmlFor={`${fieldId}-short-description-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Short Description</label>
+                  <textarea id={`${fieldId}-short-description-${fieldIdx}`} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}
                     className="input-base h-20 resize-none" placeholder="One or two sentences describing their role" />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Key Responsibilities</label>
-                  <textarea value={form.responsibilities} onChange={(e) => setForm({ ...form, responsibilities: e.target.value })}
+                  <label htmlFor={`${fieldId}-key-responsibilities-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Key Responsibilities</label>
+                  <textarea id={`${fieldId}-key-responsibilities-${fieldIdx}`} value={form.responsibilities} onChange={(e) => setForm({ ...form, responsibilities: e.target.value })}
                     className="input-base h-24 resize-none" placeholder={"One per line, e.g.\nAI research and innovation\nEmerging AI technologies"} />
                   <p className="text-xs text-slate-400 mt-1.5">One responsibility per line.</p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Biography (optional)</label>
-                  <textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                  <label htmlFor={`${fieldId}-biography-optional-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Biography (optional)</label>
+                  <textarea id={`${fieldId}-biography-optional-${fieldIdx}`} value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })}
                     className="input-base h-20 resize-none" placeholder="Leave blank until a verified biography is available" />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Areas of Expertise (optional)</label>
-                  <textarea value={form.expertise_areas} onChange={(e) => setForm({ ...form, expertise_areas: e.target.value })}
+                  <label htmlFor={`${fieldId}-areas-of-expertise-optional-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Areas of Expertise (optional)</label>
+                  <textarea id={`${fieldId}-areas-of-expertise-optional-${fieldIdx}`} value={form.expertise_areas} onChange={(e) => setForm({ ...form, expertise_areas: e.target.value })}
                     className="input-base h-20 resize-none" placeholder={"One per line, e.g.\nMachine Learning\nCorporate Strategy"} />
                   <p className="text-xs text-slate-400 mt-1.5">One area per line.</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Personal Website (optional)</label>
-                    <input type="url" value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })}
+                    <label htmlFor={`${fieldId}-personal-website-optional-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Personal Website (optional)</label>
+                    <input id={`${fieldId}-personal-website-optional-${fieldIdx}`} type="url" value={form.website_url} onChange={(e) => setForm({ ...form, website_url: e.target.value })}
                       className="input-base" placeholder="https://..." />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Institutional Email (optional)</label>
-                    <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    <label htmlFor={`${fieldId}-institutional-email-optional-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Institutional Email (optional)</label>
+                    <input id={`${fieldId}-institutional-email-optional-${fieldIdx}`} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
                       className="input-base" placeholder="name@paii.ca" />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Photo</label>
+                  <label htmlFor={`${fieldId}-photo-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">Photo</label>
                   <div className="flex items-center gap-2">
-                    <input type="url" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                    <input id={`${fieldId}-photo-${fieldIdx}`} type="url" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })}
                       placeholder="https://..." className="input-base flex-1" />
                     <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleUploadFile} />
                     <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}
@@ -389,8 +392,8 @@ export default function LeadershipPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">LinkedIn URL (optional)</label>
-                  <input type="url" value={form.linkedin_url} onChange={(e) => setForm({ ...form, linkedin_url: e.target.value })}
+                  <label htmlFor={`${fieldId}-linkedin-url-optional-${fieldIdx}`} className="block text-xs font-semibold text-slate-700 mb-1.5">LinkedIn URL (optional)</label>
+                  <input id={`${fieldId}-linkedin-url-optional-${fieldIdx}`} type="url" value={form.linkedin_url} onChange={(e) => setForm({ ...form, linkedin_url: e.target.value })}
                     className="input-base" placeholder="https://linkedin.com/in/..." />
                 </div>
 

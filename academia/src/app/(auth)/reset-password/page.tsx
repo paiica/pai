@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useId } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
@@ -10,6 +10,7 @@ const inputCls =
   "w-full h-12 px-4 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder:text-sand-500 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition-all text-sm";
 
 function ResetPasswordContent() {
+  const fieldId = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -79,9 +80,10 @@ function ResetPasswordContent() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">New Password</label>
+          <label htmlFor={`${fieldId}-new-password`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">New Password</label>
           <div className="relative">
             <input
+              id={`${fieldId}-new-password`}
               className={`${inputCls} pr-12`}
               type={showPw ? "text" : "password"}
               placeholder="••••••••••"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useId } from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
@@ -25,6 +25,7 @@ import "@/lib/course-builder-setup";
 import {
   VideoEditor, QuizEditor, HtmlEditor, AssignmentEditor, LessonSettings, type LessonPaths, type QuizQuestion,
 } from "@paii/course-builder";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function profLessonPaths(lessonId: string): LessonPaths {
   return {
@@ -140,6 +141,7 @@ function Field({ label, value, onChange, textarea = false, type = "text", placeh
 // ─── Overview tab ─────────────────────────────────────────────────────────────
 
 function OverviewTab({ course, courseId, token, onSaved }: { course: any; courseId: string; token: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [form, setForm] = useState({
     title: course.title ?? "",
     subtitle: course.subtitle ?? "",
@@ -227,14 +229,14 @@ function OverviewTab({ course, courseId, token, onSaved }: { course: any; course
         <Field label="Subtitle" value={form.subtitle} onChange={(v) => set("subtitle", v)} placeholder="Short tagline for the course card" />
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Level</label>
-            <select className="input-base" value={form.level} onChange={(e) => set("level", e.target.value)}>
+            <label htmlFor={`${fieldId}-level`} className="block text-xs font-semibold text-slate-600 mb-1.5">Level</label>
+            <select id={`${fieldId}-level`} className="input-base" value={form.level} onChange={(e) => set("level", e.target.value)}>
               {LEVELS.map((l) => <option key={l} value={l}>{l.charAt(0).toUpperCase() + l.slice(1)}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
-            <select className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
+            <label htmlFor={`${fieldId}-status`} className="block text-xs font-semibold text-slate-600 mb-1.5">Status</label>
+            <select id={`${fieldId}-status`} className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
               {STATUSES.map((s) => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
             </select>
           </div>
@@ -483,6 +485,8 @@ function ContentTab({ course, courseId, token, onSaved }: { course: any; courseI
 // ─── Documents tab ────────────────────────────────────────────────────────────
 
 function DocumentsTab({ courseId, token }: { courseId: string; token: string }) {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const { data: docsRaw, mutate } = useSWR(
     token && courseId ? [`/prof/courses/${courseId}/documents`, token] as const : null,
     ([url, t]) => api.get<any>(url, t)
@@ -546,7 +550,7 @@ function DocumentsTab({ courseId, token }: { courseId: string; token: string }) 
   }
 
   async function deleteDocument(doc: CourseDocument) {
-    if (!confirm(`Delete "${doc.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${doc.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/prof/courses/${courseId}/documents/${doc.id}`, token).then(() => mutate()),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -610,10 +614,11 @@ function DocumentsTab({ courseId, token }: { courseId: string; token: string }) 
 
         <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label htmlFor={`${fieldId}-document-name-optional-for`} className="block text-xs font-semibold text-slate-700 mb-1.5">
               Document Name <span className="text-slate-400 font-normal normal-case">(optional for a single file — leave blank to use the file name; ignored when uploading several at once)</span>
             </label>
             <input
+              id={`${fieldId}-document-name-optional-for`}
               className="input-base text-sm"
               placeholder="e.g., Course Syllabus, Module Outline"
               value={title}
@@ -866,6 +871,8 @@ function LabCellsEditor({ cells, onChange }: { cells: LabCell[]; onChange: (cell
 }
 
 function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string; onSaved: () => void }) {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const [content, setContent] = useState(lesson.content ?? "");
   const [labEnabled, setLabEnabled] = useState(Array.isArray(lesson.lab_cells_json) && lesson.lab_cells_json.length > 0);
   const [cells, setCells] = useState<LabCell[]>(lesson.lab_cells_json ?? []);
@@ -930,7 +937,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
 
   async function handleGenerateAi() {
     if (!aiPrompt.trim() && !aiDocText.trim()) { toast.error("Describe the lesson or upload a document"); return; }
-    if (content.trim() && !confirm("This will replace the current content. Continue?")) return;
+    if (content.trim() && !(await confirm({ description: "This will replace the current content. Continue?", danger: true }))) return;
     setAiGenerating(true);
     try {
       const body: Record<string, any> = { lesson_title: lesson.title, lesson_type: "reading", word_count: aiWordCount };
@@ -982,8 +989,8 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
             </div>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <label className="text-xs font-semibold text-slate-500">Word count</label>
-                <input type="number" min={50} max={2500} step={50} value={aiWordCount} onChange={(e) => setAiWordCount(Math.min(2500, Math.max(50, +e.target.value || 500)))} className="input-base w-20 py-1 text-xs" />
+                <label htmlFor={`${fieldId}-word-count`} className="text-xs font-semibold text-slate-500">Word count</label>
+                <input id={`${fieldId}-word-count`} type="number" min={50} max={2500} step={50} value={aiWordCount} onChange={(e) => setAiWordCount(Math.min(2500, Math.max(50, +e.target.value || 500)))} className="input-base w-20 py-1 text-xs" />
               </div>
               <button onClick={handleGenerateAi} disabled={aiGenerating || aiExtracting} className="btn-primary !py-1.5 !px-3 !text-xs flex items-center gap-1.5 disabled:opacity-60">
                 {aiGenerating ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
@@ -1025,6 +1032,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
 // ─── Download Editor ──────────────────────────────────────────────────────────
 
 function DownloadEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [url, setUrl] = useState(lesson.download_url ?? "");
   const [allowDownload, setAllowDownload] = useState(lesson.allow_download ?? true);
   const [uploading, setUploading] = useState(false);
@@ -1099,8 +1107,8 @@ function DownloadEditor({ lesson, token, onSaved }: { lesson: Lesson; token: str
         </div>
       )}
       <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Or paste URL</label>
-        <input value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://..." />
+        <label htmlFor={`${fieldId}-or-paste-url`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Or paste URL</label>
+        <input id={`${fieldId}-or-paste-url`} value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://..." />
       </div>
       <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200">
         <div>
@@ -1351,6 +1359,7 @@ type ProposedLesson = { title: string; type: string; topic: string };
 function AiModuleAssistantModal({
   courseId, courseTitle, token, onClose, onCreated,
 }: { courseId: string; courseTitle: string; token: string; onClose: () => void; onCreated: () => void }) {
+  const fieldId = useId();
   const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
   const [moduleTitle, setModuleTitle] = useState("");
@@ -1491,15 +1500,15 @@ function AiModuleAssistantModal({
           {!proposed ? (
             <div className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Module Title</label>
-                <input value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} className="input-base" placeholder="e.g. Prompt Engineering Fundamentals" autoFocus />
+                <label htmlFor={`${fieldId}-module-title`} className="text-xs font-semibold text-slate-600 mb-1.5 block">Module Title</label>
+                <input id={`${fieldId}-module-title`} value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} className="input-base" placeholder="e.g. Prompt Engineering Fundamentals" autoFocus />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 mb-1.5 block">
+                <label htmlFor={`${fieldId}-describe-this-module-optional`} className="text-xs font-semibold text-slate-600 mb-1.5 block">
                   Describe this module <span className="text-slate-400 font-normal">(optional if you upload a document below)</span>
                 </label>
-                <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} className="input-base h-20 resize-none text-sm" placeholder="What should this module teach? Any topics, tone, or level to focus on…" />
+                <textarea id={`${fieldId}-describe-this-module-optional`} value={prompt} onChange={(e) => setPrompt(e.target.value)} className="input-base h-20 resize-none text-sm" placeholder="What should this module teach? Any topics, tone, or level to focus on…" />
               </div>
 
               <div>
@@ -1522,20 +1531,21 @@ function AiModuleAssistantModal({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 mb-1.5 block">
+                <label htmlFor={`${fieldId}-number-of-lessons-optional`} className="text-xs font-semibold text-slate-600 mb-1.5 block">
                   Number of Lessons <span className="text-slate-400 font-normal">(optional — leave blank to let AI decide)</span>
                 </label>
-                <input type="number" min={1} max={20} value={numLessons} onChange={(e) => updateNumLessons(e.target.value)} className="input-base w-28 text-sm" placeholder="Auto" />
+                <input id={`${fieldId}-number-of-lessons-optional`} type="number" min={1} max={20} value={numLessons} onChange={(e) => updateNumLessons(e.target.value)} className="input-base w-28 text-sm" placeholder="Auto" />
               </div>
 
               {lessonTypes.length > 0 && (
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Type of Each Lesson</label>
+                  <label htmlFor={`${fieldId}-type-of-each-lesson`} className="text-xs font-semibold text-slate-600 mb-1.5 block">Type of Each Lesson</label>
                   <div className="grid grid-cols-2 gap-2">
                     {lessonTypes.map((t, i) => (
                       <div key={i} className="flex items-center gap-2">
                         <span className="text-xs text-slate-400 w-14 flex-shrink-0">Lesson {i + 1}</span>
                         <select
+                          id={`${fieldId}-type-of-each-lesson`}
                           value={t}
                           onChange={(e) => setLessonTypes((prev) => prev.map((v, idx) => idx === i ? e.target.value : v))}
                           className="input-base py-1.5 text-xs flex-1"
@@ -1613,6 +1623,7 @@ const SIDEBAR_MIN_WIDTH = 240;
 const SIDEBAR_MAX_WIDTH = 520;
 
 function CurriculumTab({ courseId, token }: { courseId: string; token: string }) {
+  const confirm = useConfirm();
   const [showStudentView, setShowStudentView] = useState(false);
   const [selectedLesson, setSelectedLesson] = useState<{ lesson: Lesson; module: Module } | null>(null);
   const [activeTab, setActiveTab] = useState<"content" | "settings">("content");
@@ -1696,7 +1707,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   }, [modulesRaw]);
 
   async function handlePublishAll() {
-    if (!confirm("Publish all modules and lessons in this course? Students will immediately have access.")) return;
+    if (!(await confirm({ description: "Publish all modules and lessons in this course? Students will immediately have access." }))) return;
     setPublishing(true);
     try {
       const res = await api.post<any>(`/prof/courses/${courseId}/publish-all`, {}, token) as any;
@@ -1738,7 +1749,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   }
 
   async function handleDeleteModule(mod: Module) {
-    if (!confirm(`Delete "${mod.title}" and all its lessons?`)) return;
+    if (!(await confirm({ description: `Delete "${mod.title}" and all its lessons?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/prof/courses/modules/${mod.id}`, token).then(() => { if (selectedLesson?.module.id === mod.id) setSelectedLesson(null); mutate(); }),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }
@@ -1761,7 +1772,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
   }
 
   async function handleDeleteLesson(lesson: Lesson, mod: Module) {
-    if (!confirm(`Delete "${lesson.title}"?`)) return;
+    if (!(await confirm({ description: `Delete "${lesson.title}"?`, danger: true }))) return;
     await toast.promise(
       api.delete(`/prof/courses/lessons/${lesson.id}`, token).then(() => { if (selectedLesson?.lesson.id === lesson.id) setSelectedLesson(null); mutate(); }),
       { loading: "Deleting…", success: "Deleted", error: "Failed" }

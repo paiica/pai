@@ -1,10 +1,11 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 
 export default function LoginPage() {
+  const fieldId = useId();
   const router = useRouter();
   const { setSession, accessToken, user, _hydrated } = useAuthStore();
   const [email, setEmail] = useState("");
@@ -63,10 +64,11 @@ export default function LoginPage() {
         <div className="card p-7">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
+              <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
                 Email address
               </label>
               <input
+                id={`${fieldId}-email-address`}
                 type="email"
                 className="input"
                 placeholder="admin@example.com"
@@ -78,11 +80,12 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
+              <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-2">
                 Password
               </label>
               <div className="relative">
                 <input
+                  id={`${fieldId}-password`}
                   type={showPassword ? "text" : "password"}
                   className="input pr-10"
                   placeholder="••••••••"

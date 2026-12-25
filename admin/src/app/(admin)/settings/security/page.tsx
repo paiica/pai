@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import toast from "react-hot-toast";
 import { ShieldCheck, ShieldOff, Loader2, Copy, Check, KeyRound, Lock, Eye, EyeOff } from "lucide-react";
@@ -28,6 +28,7 @@ function useAuthedCall() {
 }
 
 export default function SecuritySettingsPage() {
+  const fieldId = useId();
   const { user, fetchMe } = useAuthStore();
   const callWithRefresh = useAuthedCall();
 
@@ -152,9 +153,10 @@ export default function SecuritySettingsPage() {
 
         <form onSubmit={changePassword} className="space-y-3 max-w-sm">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Current Password</label>
+            <label htmlFor={`${fieldId}-current-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Current Password</label>
             <div className="relative">
               <input
+                id={`${fieldId}-current-password`}
                 type={showPw ? "text" : "password"}
                 value={currentPw}
                 onChange={(e) => setCurrentPw(e.target.value)}
@@ -168,8 +170,9 @@ export default function SecuritySettingsPage() {
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
+            <label htmlFor={`${fieldId}-new-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
             <input
+              id={`${fieldId}-new-password`}
               type={showPw ? "text" : "password"}
               value={newPw}
               onChange={(e) => setNewPw(e.target.value)}
@@ -181,8 +184,9 @@ export default function SecuritySettingsPage() {
             <p className="text-[11px] text-slate-400 mt-1">At least 8 characters.</p>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
+            <label htmlFor={`${fieldId}-confirm-new-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm New Password</label>
             <input
+              id={`${fieldId}-confirm-new-password`}
               type={showPw ? "text" : "password"}
               value={confirmPw}
               onChange={(e) => setConfirmPw(e.target.value)}
@@ -249,8 +253,9 @@ export default function SecuritySettingsPage() {
             </div>
             <form onSubmit={confirmSetup} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Verification Code</label>
+                <label htmlFor={`${fieldId}-verification-code`} className="block text-xs font-semibold text-slate-700 mb-1.5">Verification Code</label>
                 <input
+                  id={`${fieldId}-verification-code`}
                   type="text"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
@@ -280,8 +285,9 @@ export default function SecuritySettingsPage() {
             {showDisableForm ? (
               <form onSubmit={disableMfa} className="space-y-3 max-w-xs">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm your password to disable</label>
+                  <label htmlFor={`${fieldId}-confirm-your-password-to`} className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm your password to disable</label>
                   <input
+                    id={`${fieldId}-confirm-your-password-to`}
                     type="password"
                     value={disablePassword}
                     onChange={(e) => setDisablePassword(e.target.value)}

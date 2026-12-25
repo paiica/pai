@@ -6,6 +6,8 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, ".."),
+  // The shared @paii/ui package ships TypeScript source.
+  transpilePackages: ["@paii/ui"],
   async rewrites() {
     const lmsOrigin = process.env.LMS_INTERNAL_URL || "http://localhost:3001";
     return [
