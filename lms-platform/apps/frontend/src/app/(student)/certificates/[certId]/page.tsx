@@ -20,17 +20,22 @@ import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 import { CertIcon } from "@/lib/cert-icons";
 import toast from "react-hot-toast";
 
+// Every certification shows the same five steps at every stage. Whether a
+// certification has required courses is only known once the student is
+// enrolled, so the courses step is always present: when none are required it
+// simply completes on enrollment (labelled "No Courses Required").
+const COURSES_STEP_ID  = 4;
+const SCHEDULE_STEP_ID = 5;
+
 function getSteps(t: ReturnType<typeof useTranslations>, hasRequiredCourses: boolean) {
-  const steps = [
-    { id: 1, label: t("stepRequirements"),  doneLabel: t("stepRequirementsDone") },
-    { id: 2, label: t("stepPayExam"),       doneLabel: t("stepPayExamDone") },
-    { id: 3, label: t("stepApproval"),      doneLabel: t("stepApprovalDone") },
+  return [
+    { id: 1, label: t("stepRequirements"),    doneLabel: t("stepRequirementsDone") },
+    { id: 2, label: t("stepPayExam"),         doneLabel: t("stepPayExamDone") },
+    { id: 3, label: t("stepApproval"),        doneLabel: t("stepApprovalDone") },
+    { id: COURSES_STEP_ID, label: t("stepCompleteCourses"),
+      doneLabel: hasRequiredCourses ? t("stepCompleteCoursesDone") : t("stepCoursesNotRequired") },
+    { id: SCHEDULE_STEP_ID, label: t("stepScheduleExam"), doneLabel: t("stepScheduleExamDone") },
   ];
-  if (hasRequiredCourses) {
-    steps.push({ id: 4, label: t("stepCompleteCourses"), doneLabel: t("stepCompleteCoursesDone") });
-  }
-  steps.push({ id: hasRequiredCourses ? 5 : 4, label: t("stepScheduleExam"), doneLabel: t("stepScheduleExamDone") });
-  return steps;
 }
 
 function getStatusLabels(t: ReturnType<typeof useTranslations>): Record<string, string> {
@@ -48,16 +53,15 @@ function getStatusLabels(t: ReturnType<typeof useTranslations>): Record<string, 
 // `badge` is the display string shown to the user.
 function getProgress(
   application: any, enrollment: any, t: ReturnType<typeof useTranslations>,
-  hasRequiredCourses: boolean, requiredCoursesDone: boolean,
+  coursesSatisfied: boolean,
 ) {
   // Enrollment always wins — unless suspended (admin revoked/set back to pending)
   if (enrollment && enrollment.status !== "suspended") {
     const isCompleted = enrollment.status === "completed";
-    const scheduleStepId = hasRequiredCourses ? 5 : 4;
     const step = isCompleted
-      ? scheduleStepId
-      : hasRequiredCourses && requiredCoursesDone
-      ? 4
+      ? SCHEDULE_STEP_ID
+      : coursesSatisfied
+      ? COURSES_STEP_ID
       : 3;
     return {
       step,
@@ -153,7 +157,7 @@ function StepBar({
 }) {
   const t = useTranslations("CertificateDetail");
   const STEPS = getSteps(t, !!hasRequiredCourses);
-  const scheduleStepId = hasRequiredCourses ? 5 : 4;
+  const scheduleStepId = SCHEDULE_STEP_ID;
   return (
     <div className="flex items-center w-full mt-8">
       {STEPS.map((step, i) => {
@@ -161,7 +165,7 @@ function StepBar({
         const active            = currentStep > 0 && currentStep === step.id - 1;
         const needsAction       = docsRequested && step.id === 3 && !done;
         const isScheduleStep    = step.id === scheduleStepId;
-        const isCoursesStep     = !!hasRequiredCourses && step.id === 4;
+        const isCoursesStep     = !!hasRequiredCourses && step.id === COURSES_STEP_ID;
         const isPaymentStep     = step.id === 2;
         const examBooked        = isScheduleStep && hasBooking && !done;
         const scheduleClickable = isScheduleStep && isEnrolled && !hasBooking && !done && (!hasRequiredCourses || requiredCoursesDone);
@@ -1682,6 +1686,10 @@ export default function CertDetailPage() {
     : Array.isArray(requiredCoursesRaw) ? requiredCoursesRaw : [];
   const hasRequiredCourses  = requiredCourses.length > 0;
   const requiredCoursesDone = hasRequiredCourses && requiredCourses.every((c) => c.completed || c.waived);
+  // Only treat the courses step as satisfied once the list has actually
+  // loaded — otherwise "no courses required" would flash as done while the
+  // request is still in flight.
+  const coursesSatisfied = requiredCoursesRaw !== undefined && (!hasRequiredCourses || requiredCoursesDone);
 
   const enrollments: any[]   = Array.isArray(enrollmentsData?.data) ? enrollmentsData.data : [];
   const applications: any[]  = Array.isArray(appsData?.data) ? appsData.data : Array.isArray(appsData) ? appsData : [];
@@ -1842,7 +1850,7 @@ export default function CertDetailPage() {
   const badgeIcon = cert?.badge_icon ?? "";
 
   const { step, badgeKind, badge, title: statusTitle, subtitle, paymentPending, suspended } =
-    getProgress(application, enrollment, t, hasRequiredCourses, requiredCoursesDone) as any;
+    getProgress(application, enrollment, t, coursesSatisfied) as any;
 
   const badgeColor =
     badgeKind === "approved" || badgeKind === "completed" || badgeKind === "enrolled"
