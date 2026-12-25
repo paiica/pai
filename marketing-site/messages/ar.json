@@ -291,7 +291,6 @@
     "applyNowPrice": "قدّم الآن — {price}",
     "viewAllCertifications": "عرض جميع الشهادات",
     "applyNow": "قدّم الآن",
-    "signInToApply": "سجّل الدخول للتقديم",
     "checkingStatus": "جارٍ التحقق من الحالة…",
     "applicationUnderReview": "الطلب قيد المراجعة",
     "inCartViewCart": "في السلة — عرض السلة",
@@ -376,12 +375,9 @@
     "readyToStart": "مستعد للبدء؟",
     "joinThousands": "انضم إلى آلاف المحترفين الذين يطوّرون مهاراتهم في الذكاء الاصطناعي",
     "enrollFree": "سجّل مجاناً",
-    "getStartedPrice": "ابدأ الآن — {price}",
+    "enroll": "سجّل الآن",
     "viewAllCourses": "عرض جميع الدورات",
-    "getStarted": "ابدأ الآن",
     "inCartViewCart": "في السلة — عرض السلة",
-    "signInToEnroll": "سجّل الدخول للتسجيل",
-    "addToCart": "أضف إلى السلة",
     "redirecting": "جارٍ إعادة التوجيه…"
   },
   "EventsPage": {

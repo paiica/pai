@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import {
   CheckCircle2, Clock, BookOpen, ArrowRight, ChevronRight,
-  BarChart2, Lock, ShoppingCart, FileText, Download,
+  BarChart2, Lock, FileText, Download,
 } from "lucide-react";
 import EnrollButton from "@/components/EnrollButton";
 import CourseTabs from "./CourseTabs";
@@ -16,7 +16,6 @@ import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-const LMS = process.env.NEXT_PUBLIC_LMS_URL || "https://learn.paii.ca";
 
 type Lesson = { id: string; title: string; type: string; duration_minutes: number; is_free_preview: boolean };
 type Module = { id: string; title: string; description?: string; lessons?: Lesson[] };
@@ -125,7 +124,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   const t  = await getTranslations("CourseDetail");
   const tc = await getTranslations("Common");
 
-  const lmsEnrollUrl = `${LMS}/tools/course/${course.slug}`;
   const grad = getGradient(course.slug);
   const resolved = course.resolved_price;
   const price = resolved ? resolved.price : Number(course.price);
@@ -173,7 +171,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(courseJsonLd) }} />
       <Navbar />
-      <CourseStickyEnrollBar title={course.title} price={price} lmsEnrollUrl={lmsEnrollUrl} currencySymbol={currencySymbol} />
+      <CourseStickyEnrollBar courseId={course.id} courseSlug={course.slug} title={course.title} price={price} level={course.level} currencySymbol={currencySymbol} />
       <main>
         {/* ── HERO ── */}
         <section
@@ -534,10 +532,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                 {t("joinThousands")}
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href={lmsEnrollUrl} className="btn-primary !py-4 !px-8 !text-base justify-center flex items-center gap-2">
-                  <ShoppingCart size={18} />
-                  {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: `${currencySymbol}${price.toLocaleString()}` })}
-                </Link>
+                <EnrollButton
+                  courseId={course.id}
+                  courseSlug={course.slug}
+                  title={course.title}
+                  price={price}
+                  level={course.level}
+                  className="btn-primary !py-4 !px-8 !text-base justify-center flex items-center gap-2"
+                />
                 <Link href="/courses" className="btn-outline-white !py-4 !px-8 !text-base justify-center">
                   {t("viewAllCourses")}
                 </Link>

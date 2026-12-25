@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   ShoppingCart, Tag, CheckCircle, ArrowRight, X, Loader2,
@@ -10,6 +11,8 @@ import {
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore, CartItem } from "@/store/cart.store";
 import { useCurrencyStore } from "@/store/currency.store";
+import { useGuestCartStore, parseAddParam, mergeGuestCart } from "@/store/guest-cart.store";
+import GuestCart from "./GuestCart";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
@@ -59,6 +62,48 @@ function AcronymBadge({ acronym }: { acronym: string }) {
 }
 
 export default function CartPage() {
+  return (
+    <Suspense fallback={null}>
+      <CartRouter />
+    </Suspense>
+  );
+}
+
+// /cart is open to signed-out visitors (see AuthGuard): they get the guest
+// cart kept in this browser; signed-in students get their account cart.
+// The marketing site links here as /cart?add=course:<slug> to add a course
+// for a visitor who isn't signed in there.
+function CartRouter() {
+  const token = useAuthStore((s) => s.accessToken);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const addGuest = useGuestCartStore((s) => s.add);
+  const fetchCart = useCartStore((s) => s.fetchCart);
+  const t = useTranslations("Cart");
+  const addParam = searchParams.get("add");
+
+  useEffect(() => {
+    if (addParam === null) return;
+    const slug = parseAddParam(addParam);
+    if (slug && addGuest(slug)) {
+      toast.success(t("toastAddedToCart"));
+      // Signed in here already (e.g. signed out only on paii.ca): move it
+      // straight into the account cart.
+      if (useAuthStore.getState().accessToken) mergeGuestCart().finally(() => fetchCart());
+    }
+    // Drop ?add= so a reload or Back doesn't add it again; keep any other
+    // params (e.g. a referral code).
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete("add");
+    const query = rest.toString();
+    router.replace(query ? `/cart?${query}` : "/cart");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addParam]);
+
+  return token ? <AccountCart /> : <GuestCart />;
+}
+
+function AccountCart() {
   const token = useAuthStore((s) => s.accessToken)!;
   const { items, removeItem, clearCart, updateItemPrice, fetchCart } = useCartStore();
   const t = useTranslations("Cart");

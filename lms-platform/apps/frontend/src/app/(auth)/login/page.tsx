@@ -7,12 +7,14 @@ import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { safeRedirect, withRedirect } from "@/lib/redirect";
+import { hasGuestCartItems } from "@/store/guest-cart.store";
 
 function LoginContent() {
   const t = useTranslations("Login");
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  const redirectParam = safeRedirect(searchParams.get("redirect"));
   const login = useAuthStore((s) => s.login);
   const isLoading = useAuthStore((s) => s.isLoading);
   const [showPw, setShowPw] = useState(false);
@@ -55,7 +57,10 @@ function LoginContent() {
     setNeedsVerification(false);
     try {
       await login(email, password);
-      router.push(redirectTo);
+      // With no explicit destination, someone who filled a guest cart
+      // before signing in (e.g. via the e-mail verification link) lands
+      // back on their cart rather than the dashboard.
+      router.push(redirectParam ?? (hasGuestCartItems() ? "/cart" : "/dashboard"));
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.message.toLowerCase().includes("verify your email")) {
@@ -205,7 +210,7 @@ function LoginContent() {
 
       <div className="mt-5 pt-5 border-t border-slate-100 text-center text-sm text-slate-500">
         {t("noAccount")}{" "}
-        <Link href="/register" className="text-navy-700 font-semibold hover:text-navy-900">
+        <Link href={withRedirect("/register", redirectParam)} className="text-navy-700 font-semibold hover:text-navy-900">
           {t("createAccount")}
         </Link>
       </div>

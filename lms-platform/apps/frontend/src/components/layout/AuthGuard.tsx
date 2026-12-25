@@ -4,15 +4,22 @@ import { Suspense, useEffect } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 
-export default function AuthGuard({ children }: { children: React.ReactNode }) {
+// Pages a signed-out visitor may open. They get `guestView` (the page on
+// its own, without the signed-in sidebar and top bar) instead of being sent
+// to /login. Today that's only the cart, which shows the guest cart.
+const GUEST_PATHS = new Set(["/cart"]);
+
+type Props = { children: React.ReactNode; guestView?: React.ReactNode };
+
+export default function AuthGuard(props: Props) {
   return (
     <Suspense fallback={null}>
-      <AuthGuardInner>{children}</AuthGuardInner>
+      <AuthGuardInner {...props} />
     </Suspense>
   );
 }
 
-function AuthGuardInner({ children }: { children: React.ReactNode }) {
+function AuthGuardInner({ children, guestView }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -23,9 +30,10 @@ function AuthGuardInner({ children }: { children: React.ReactNode }) {
   // Gating on `user` instead bounced people with perfectly valid sessions
   // straight back to /login any time it happened to be momentarily null.
   const { accessToken, _hasHydrated } = useAuthStore();
+  const guestAllowed = guestView !== undefined && GUEST_PATHS.has(pathname);
 
   useEffect(() => {
-    if (_hasHydrated && !accessToken) {
+    if (_hasHydrated && !accessToken && !guestAllowed) {
       // Preserve where they were actually headed (e.g. /cart) — otherwise
       // the login page has nothing to go on and falls back to /dashboard,
       // so a signed-out visitor clicking "Cart" ends up on their dashboard
@@ -34,10 +42,10 @@ function AuthGuardInner({ children }: { children: React.ReactNode }) {
       const target = query ? `${pathname}?${query}` : pathname;
       router.replace(`/login?redirect=${encodeURIComponent(target)}`);
     }
-  }, [_hasHydrated, accessToken, pathname, searchParams, router]);
+  }, [_hasHydrated, accessToken, guestAllowed, pathname, searchParams, router]);
 
   if (!_hasHydrated) return null;
-  if (!accessToken) return null;
+  if (!accessToken) return guestAllowed ? <>{guestView}</> : null;
 
   return <>{children}</>;
 }

@@ -291,7 +291,6 @@
     "applyNowPrice": "Postuler maintenant — {price}",
     "viewAllCertifications": "Voir toutes les certifications",
     "applyNow": "Postuler maintenant",
-    "signInToApply": "Se connecter pour postuler",
     "checkingStatus": "Vérification du statut…",
     "applicationUnderReview": "Candidature en cours d'examen",
     "inCartViewCart": "Dans le panier — Voir le panier",
@@ -376,12 +375,9 @@
     "readyToStart": "Prêt à commencer ?",
     "joinThousands": "Rejoignez des milliers de professionnels qui font progresser leurs compétences en IA",
     "enrollFree": "S'inscrire gratuitement",
-    "getStartedPrice": "Commencer — {price}",
+    "enroll": "S'inscrire",
     "viewAllCourses": "Voir tous les cours",
-    "getStarted": "Commencer",
     "inCartViewCart": "Dans le panier — Voir le panier",
-    "signInToEnroll": "Se connecter pour s'inscrire",
-    "addToCart": "Ajouter au panier",
     "redirecting": "Redirection…"
   },
   "EventsPage": {
