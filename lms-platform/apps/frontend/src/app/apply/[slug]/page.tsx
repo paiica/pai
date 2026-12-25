@@ -9,7 +9,7 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   Loader2, CheckCircle2, ChevronRight, Award,
   User, Briefcase, GraduationCap, FileText, AlertCircle, Eye, EyeOff, ShoppingCart, AlertTriangle,
-  Plus, Trash2, ChevronDown, ChevronUp,
+  Plus, Trash2, ChevronDown, ChevronUp, Paperclip, X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
@@ -17,6 +17,23 @@ import { useCurrencyStore } from "@/store/currency.store";
 import { api, ApiError } from "@/lib/api";
 import { CertIcon } from "@/lib/cert-icons";
 import { getRefCookie } from "@/lib/referral";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+
+// Resume upload: optional, PDF or Word (.docx) only. The backend's
+// /uploads/document route re-checks the real file type from its bytes.
+const RESUME_MIME_TYPES = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
+const RESUME_EXTENSIONS = [".pdf", ".docx"];
+const RESUME_MAX_BYTES = 10 * 1024 * 1024;
+
+function isAllowedResume(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return RESUME_EXTENSIONS.some((ext) => name.endsWith(ext))
+    && (file.type === "" || RESUME_MIME_TYPES.includes(file.type));
+}
 
 type Cert = {
   id: string; slug: string; acronym: string; title: string;
@@ -186,6 +203,10 @@ export default function ApplyPage() {
   const [linkedin,      setLinkedin]      = useState("");
   const [motivation,    setMotivation]    = useState("");
   const [howHeard,      setHowHeard]      = useState("");
+  // Kept in memory only: a File can't go into the localStorage draft, so a
+  // restored draft comes back without it and the student picks it again.
+  const [resumeFile,    setResumeFile]    = useState<File | null>(null);
+  const resumeInputRef = useRef<HTMLInputElement>(null);
 
   // Multi-entry arrays
   const [educationEntries,  setEducationEntries]  = useState<EducationEntry[]>([]);
@@ -452,11 +473,44 @@ export default function ApplyPage() {
         useAuthStore.setState({ accessToken: token, refreshToken, user: userObj, _hasHydrated: true });
       }
 
+      // Upload the resume before the application exists, so a failed upload
+      // stops here and the student can fix it, instead of leaving a submitted
+      // application with a missing file.
+      let uploadedResume: { file_url: string; s3_key: string; file_name: string; mime_type?: string; file_size?: number } | null = null;
+      if (resumeFile) {
+        try {
+          const formData = new FormData();
+          formData.append("file", resumeFile);
+          const res = await fetch(`${API_BASE}/uploads/document?purpose=application_resume`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+          if (!res.ok) {
+            const errBody = await res.json().catch(() => ({}));
+            throw new Error(errBody.message ?? `${res.status}`);
+          }
+          const json = await res.json();
+          const d = json.data ?? json;
+          uploadedResume = {
+            file_url:  d.file_url,
+            s3_key:    d.s3_key,
+            file_name: d.file_name ?? resumeFile.name,
+            mime_type: d.mime_type ?? (resumeFile.type || undefined),
+            file_size: d.file_size ?? resumeFile.size,
+          };
+        } catch (uploadErr: any) {
+          toast.error(t("resumeUploadFailed", { error: uploadErr?.message ?? "unknown error" }));
+          setSubmitting(false);
+          return;
+        }
+      }
+
       // Derive flat fields from first entries for profile backwards compat
       const firstEdu = educationEntries[0];
       const firstExp = experienceEntries[0];
 
-      await api.post("/applications", {
+      const created = await api.post<any>("/applications", {
         certification_slug: cert!.slug,
         phone:              phone        || undefined,
         date_of_birth:      dob          || undefined,
@@ -476,6 +530,16 @@ export default function ApplyPage() {
         motivation:         motivation   || undefined,
         how_heard:          howHeard     || undefined,
       }, token!);
+
+      if (uploadedResume) {
+        const applicationId = created?.data?.id ?? created?.id;
+        try {
+          if (!applicationId) throw new Error("missing application id");
+          await api.post(`/applications/${applicationId}/documents`, { ...uploadedResume, kind: "resume" }, token!);
+        } catch {
+          toast.error(t("resumeAttachFailed"));
+        }
+      }
 
       try { localStorage.removeItem(draftKey(slug)); } catch { /* non-critical */ }
       setSubmitted(true);
@@ -877,10 +941,10 @@ export default function ApplyPage() {
                 <option value="other">{t("careerStatusOther")}</option>
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4 items-end">
               <Field
                 label={t("yearsExperienceLabel")}
-                hint={cert.min_years_experience != null ? t("yearsExperienceMinHint", { count: cert.min_years_experience, years: cert.min_years_experience !== 1 ? t("yearOther") : t("yearOne") }) : undefined}
+                hint={cert.min_years_experience != null ? t("yearsExperienceMinHint", { count: cert.min_years_experience, years: cert.min_years_experience !== 1 ? t("yearOther") : t("yearOne") }) : t("yearsExperienceHint")}
               >
                 <input
                   className={`input-base ${cert.min_years_experience != null && yearsExp && parseInt(yearsExp) < cert.min_years_experience ? "border-red-300 focus:border-red-400" : ""}`}
@@ -899,8 +963,62 @@ export default function ApplyPage() {
                 />
               </Field>
             </div>
+            <details className="group rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600 -mt-2">
+              <summary className="cursor-pointer select-none font-semibold text-navy-700 list-none [&::-webkit-details-marker]:hidden flex items-center gap-1.5">
+                <ChevronDown size={13} className="transition-transform group-open:rotate-180" />
+                {t("whatCountsToggle")}
+              </summary>
+              <div className="mt-3 space-y-3 pb-1">
+                <div>
+                  <p className="font-semibold text-slate-700 mb-0.5">{t("whatCountsYearsTitle")}</p>
+                  <p className="leading-relaxed">{t("whatCountsYearsBody")}</p>
+                  <p className="text-slate-400 mt-1">{t("whatCountsYearsExample")}</p>
+                </div>
+                <div>
+                  <p className="font-semibold text-slate-700 mb-0.5">{t("whatCountsHoursTitle")}</p>
+                  <p className="leading-relaxed">{t("whatCountsHoursBody")}</p>
+                  <p className="text-slate-400 mt-1">{t("whatCountsHoursExample")}</p>
+                </div>
+              </div>
+            </details>
             <Field label={t("linkedinLabel")}>
               <input className="input-base" placeholder={t("linkedinPlaceholder")} value={linkedin} onChange={(e) => setLinkedin(e.target.value)} />
+            </Field>
+            <Field label={t("resumeLabel")} hint={t("resumeHint")}>
+              <input
+                ref={resumeInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] ?? null;
+                  e.target.value = "";
+                  if (!file) return;
+                  if (!isAllowedResume(file)) { toast.error(t("resumeWrongType")); return; }
+                  if (file.size > RESUME_MAX_BYTES) { toast.error(t("resumeTooLarge")); return; }
+                  setResumeFile(file);
+                }}
+              />
+              {resumeFile ? (
+                <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                  <FileText size={15} className="text-slate-400 flex-shrink-0" />
+                  <span className="flex-1 min-w-0 truncate text-sm text-navy-900">{resumeFile.name}</span>
+                  <button type="button" onClick={() => resumeInputRef.current?.click()} className="text-xs font-semibold text-navy-700 hover:underline">
+                    {t("resumeReplace")}
+                  </button>
+                  <button type="button" onClick={() => setResumeFile(null)} aria-label={t("resumeRemove")} title={t("resumeRemove")} className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50">
+                    <X size={14} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => resumeInputRef.current?.click()}
+                  className="w-full flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 px-3 py-3 text-sm font-semibold text-slate-500 hover:border-navy-300 hover:text-navy-700 transition-colors"
+                >
+                  <Paperclip size={15} /> {t("resumeChoose")}
+                </button>
+              )}
             </Field>
 
             {/* Career Experience entries */}
@@ -1061,6 +1179,7 @@ export default function ApplyPage() {
                 <ReviewRow label={t("reviewExperience")}     value={yearsExp ? t("reviewExperienceValue", { count: yearsExp }) : ""} />
                 <ReviewRow label={t("reviewTrainingHours")} value={trainingHours ? t("reviewTrainingHoursValue", { count: trainingHours }) : ""} />
                 <ReviewRow label={t("reviewLinkedin")}       value={linkedin} />
+                <ReviewRow label={t("reviewResume")}         value={resumeFile?.name ?? ""} />
                 {experienceEntries.length > 0 && (
                   <div className="pt-1 space-y-1">
                     {experienceEntries.map((e) => (

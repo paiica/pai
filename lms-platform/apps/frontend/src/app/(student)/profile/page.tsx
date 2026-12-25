@@ -501,7 +501,7 @@ function ProfessionalSubsection({ token, profile, mutate, onNext }: any) {
         </Field>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:items-end">
         <Field label={t("industry")}>
           <select className="input-base" value={industry} onChange={(e) => setIndustry(e.target.value)}>
             <option value="">{t("select")}</option>
@@ -510,7 +510,7 @@ function ProfessionalSubsection({ token, profile, mutate, onNext }: any) {
             ))}
           </select>
         </Field>
-        <Field label={t("yearsOfExperience")}>
+        <Field label={t("yearsOfExperience")} hint={t("yearsOfExperienceHint")}>
           <input className="input-base" type="number" min="0" max="50" placeholder={t("yearsExperiencePlaceholder")} value={yearsExp} onChange={(e) => setYearsExp(e.target.value)} />
         </Field>
       </div>

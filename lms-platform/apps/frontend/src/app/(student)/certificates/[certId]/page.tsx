@@ -1814,7 +1814,11 @@ export default function CertDetailPage() {
   // Documents requested by admin
   const docsRequested  = application?.documents_requested ?? false;
   const docsMessage    = application?.documents_request_message ?? null;
-  const uploadedDocs   = Array.isArray(application?.documents) ? application.documents : [];
+  // The resume sent with the application is shown to reviewers on its own,
+  // so it isn't listed among the supporting documents asked for later.
+  const uploadedDocs   = Array.isArray(application?.documents)
+    ? application.documents.filter((d: any) => d?.kind !== "resume")
+    : [];
 
   // Enrich application with certification info for the drawer
   const appWithCert = application

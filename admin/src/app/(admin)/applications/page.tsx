@@ -78,7 +78,11 @@ function ApplicationDrawer({
 
   const isActionable  = app.status !== "withdrawn";
   const docsRequested = app.documents_requested ?? false;
-  const docs: any[]   = Array.isArray(app.documents) ? app.documents : [];
+  const allDocs: any[] = Array.isArray(app.documents) ? app.documents : [];
+  // The resume comes from the application form; everything else was uploaded
+  // in answer to a document request.
+  const resume = allDocs.filter((d) => d.kind === "resume").slice(-1)[0] ?? null;
+  const docs: any[]    = allDocs.filter((d) => d.kind !== "resume");
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -153,6 +157,23 @@ function ApplicationDrawer({
             <DetailRow label="Years Experience" value={app.years_experience != null ? `${app.years_experience} years` : null} />
             <DetailRow label="Training Hours"   value={app.training_hours != null ? `${app.training_hours} hrs` : null} />
             <DetailRow label="LinkedIn"         value={app.linkedin_url} />
+            <div className="flex gap-3 text-sm">
+              <span className="text-slate-400 w-36 flex-shrink-0 text-xs mt-0.5">Resume</span>
+              {resume ? (
+                <a
+                  href={resume.file_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-navy-700 hover:underline min-w-0"
+                  title={resume.file_name}
+                >
+                  <Download size={12} className="flex-shrink-0" />
+                  <span className="truncate">{resume.file_name}</span>
+                </a>
+              ) : (
+                <span className="text-xs text-slate-300">Not provided</span>
+              )}
+            </div>
           </Section>
 
           {/* Education */}
@@ -668,11 +689,19 @@ export default function ApplicationsPage() {
                         <Paperclip size={9} /> Docs Requested
                       </span>
                     )}
-                    {app.documents?.length > 0 && (
-                      <span className="badge bg-purple-50 text-purple-700 flex items-center gap-1">
-                        <FileText size={9} /> {app.documents.length} doc{app.documents.length !== 1 ? "s" : ""}
+                    {app.documents?.some((d: any) => d.kind === "resume") && (
+                      <span className="badge bg-sky-50 text-sky-700 flex items-center gap-1">
+                        <FileText size={9} /> Resume
                       </span>
                     )}
+                    {(() => {
+                      const supporting = (app.documents ?? []).filter((d: any) => d.kind !== "resume").length;
+                      return supporting > 0 ? (
+                        <span className="badge bg-purple-50 text-purple-700 flex items-center gap-1">
+                          <FileText size={9} /> {supporting} doc{supporting !== 1 ? "s" : ""}
+                        </span>
+                      ) : null;
+                    })()}
                     {app.referred_by && (
                       <span className="badge bg-teal-50 text-teal-700 flex items-center gap-1" title={`Referred by ${app.referred_by.name}`}>
                         <UserCheck size={9} /> {app.referred_by.name}
