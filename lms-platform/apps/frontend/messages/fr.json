@@ -631,8 +631,7 @@
     "processing": "Traitement en cours…",
     "completeEnrollment": "Finaliser l'inscription",
     "proceedToCheckout": "Procéder au paiement",
-    "multipleItemsNote": "Les articles payants multiples sont traités un à la fois. Vous effectuerez un paiement pour chacun.",
-    "currencyNote": "Les prix ci-dessus sont affichés en USD à titre indicatif — vous serez facturé en {currency} au moment du paiement, le montant indiqué à côté de chaque prix.",
+    "currencyNote": "Les prix ci-dessus sont affichés en {base} à titre indicatif — vous serez facturé en {currency} au moment du paiement, le montant indiqué à côté de chaque prix.",
     "trustSsl": "Paiement sécurisé SSL",
     "trustVerified": "Identifiants PAII vérifiés",
     "trustInstant": "Accès instantané à l'inscription",
@@ -650,6 +649,8 @@
     "courseHeading": "Paiement réussi !",
     "certBody": "Votre paiement a été reçu et votre candidature est maintenant en attente d'examen par l'administrateur. Vous recevrez un e-mail une fois qu'elle sera approuvée — généralement sous 1 à 3 jours ouvrables.",
     "courseBody": "Vous êtes inscrit. L'accès à votre cours est maintenant actif — commencez à apprendre dès maintenant.",
+    "mixedHeading": "Paiement réussi !",
+    "mixedBody": "Vos cours sont accessibles dès maintenant — commencez à apprendre tout de suite. Votre candidature à la certification est en attente d'examen par l'administrateur ; vous recevrez un e-mail une fois qu'elle sera approuvée, généralement sous 1 à 3 jours ouvrables.",
     "myCertifications": "Mes certifications",
     "trackApplication": "Suivre votre candidature",
     "browseCourses": "Parcourir les cours",
@@ -658,11 +659,7 @@
     "startLearning": "Commencer l'apprentissage",
     "certifications": "Certifications",
     "trackProgress": "Suivre la progression",
-    "browseMoreCourses": "Parcourir plus de cours",
-    "continuingNextItem": "Démarrage du paiement pour votre prochain article...",
-    "continueErrorTitle": "Impossible de démarrer le paiement pour votre prochain article",
-    "continueErrorBody": "Cet achat a bien été effectué, mais une erreur s'est produite lors du démarrage du paiement pour un autre article resté dans votre panier.",
-    "continueErrorCta": "Aller au panier"
+    "browseMoreCourses": "Parcourir plus de cours"
   },
   "Certificates": {
     "enrolledBadge": "Inscrit",

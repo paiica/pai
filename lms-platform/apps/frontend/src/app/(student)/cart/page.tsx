@@ -77,6 +77,11 @@ export default function CartPage() {
 
   const activeCurrency = currencies.find((c) => c.code === currency);
   const isDefaultCurrency = !activeCurrency || activeCurrency.is_default;
+  // Cart prices are stored in the platform's base (default) currency — label
+  // them with its real code rather than assuming USD.
+  const baseCurrency = currencies.find((c) => c.is_default);
+  const baseCode = baseCurrency?.code ?? "USD";
+  const baseSymbol = baseCurrency?.symbol ?? "$";
 
   function convert(usdAmount: number): string {
     if (isDefaultCurrency || !activeCurrency) return "";
@@ -173,14 +178,6 @@ export default function CartPage() {
     const res  = await api.post<any>(endpoint, body, token) as any;
     const data = res?.data ?? res;
     if (data.checkout_url) {
-      // The success page's auto-continue (for a 2nd+ paid item) is a fresh
-      // page load after the Stripe round trip — it has no access to this
-      // component's `promoCode` state, so without persisting it here the
-      // promo code would silently apply to only the first item.
-      try {
-        if (promoCode.trim()) sessionStorage.setItem("paii_pending_promo", promoCode.trim());
-        else sessionStorage.removeItem("paii_pending_promo");
-      } catch { /* storage unavailable — non-critical */ }
       window.location.href = data.checkout_url;
       return "redirected";
     }
@@ -199,12 +196,41 @@ export default function CartPage() {
     return data.enrolled ? "enrolled" : "submitted";
   }
 
+  // Every paid item goes into ONE Stripe payment (the backend prices each
+  // item exactly as its own checkout would, including member discounts and
+  // the promo code wherever it applies). Free items still enroll first,
+  // one by one, as before.
+  async function doCartCheckout(paid: CartItem[]) {
+    const body = {
+      course_ids: paid.filter((i) => i.type === "course" && i.course_id).map((i) => i.course_id!),
+      certification_slugs: paid.filter((i) => i.type === "certification" && i.slug).map((i) => i.slug!),
+      promo_code: promoCode.trim() || undefined,
+      currency: isDefaultCurrency ? undefined : currency,
+    };
+    const res  = await api.post<any>("/payments/cart-checkout", body, token) as any;
+    const data = res?.data ?? res;
+    if (data.checkout_url) {
+      window.location.href = data.checkout_url;
+      return;
+    }
+    // Everything turned out free at checkout (e.g. a membership grant) —
+    // the backend already granted it and removed it from the cart.
+    await fetchCart();
+    for (const item of data.free_items ?? []) {
+      toast.success(
+        item.type === "certification"
+          ? t("toastApplicationSubmitted", { title: item.title })
+          : t("toastEnrolled", { title: item.title })
+      );
+    }
+  }
+
   async function handleCheckout() {
     if (!token) { toast.error(t("toastLoginRequired")); return; }
     setCheckingOut(true);
     try {
       for (const item of freeItems) await doCheckoutItem(item);
-      if (paidItems.length > 0)      await doCheckoutItem(paidItems[0]);
+      if (paidItems.length > 0)      await doCartCheckout(paidItems);
     } catch (e: any) {
       toast.error(e.message ?? t("toastCheckoutFailedFallback"));
     } finally {
@@ -338,11 +364,11 @@ export default function CartPage() {
                     <div>
                       <span className="font-black text-navy-900 text-base flex items-center gap-2">
                         {!!item.member_discount_percentage && (
-                          <span className="text-slate-400 font-semibold text-xs line-through">${item.price.toFixed(2)}</span>
+                          <span className="text-slate-400 font-semibold text-xs line-through">{baseSymbol}{item.price.toFixed(2)}</span>
                         )}
                         {effectivePrice(item) === 0
                           ? <span className="text-emerald-600 font-bold text-sm">{t("free")}</span>
-                          : `$${effectivePrice(item).toFixed(2)} USD`}
+                          : `${baseSymbol}${effectivePrice(item).toFixed(2)} ${baseCode}`}
                       </span>
                       {effectivePrice(item) > 0 && !isDefaultCurrency && (
                         <span className="text-[11px] text-slate-400 block">{convert(effectivePrice(item))}</span>
@@ -439,7 +465,7 @@ export default function CartPage() {
                         )}
                       </span>
                       <span className="text-xs font-semibold text-slate-700 flex-shrink-0">
-                        {effectivePrice(item) === 0 ? t("free") : `$${effectivePrice(item).toFixed(2)}`}
+                        {effectivePrice(item) === 0 ? t("free") : `${baseSymbol}${effectivePrice(item).toFixed(2)}`}
                       </span>
                     </div>
                   ))}
@@ -449,18 +475,18 @@ export default function CartPage() {
                 <div className="border-t border-slate-100 pt-3 space-y-2">
                   <div className="flex justify-between text-sm text-slate-500">
                     <span>{t("subtotal")}</span>
-                    <span>${subtotal.toFixed(2)} USD</span>
+                    <span>{baseSymbol}{subtotal.toFixed(2)} {baseCode}</span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between text-sm text-emerald-600 font-semibold">
                       <span>{t("promoDiscount")}</span>
-                      <span>−${discount.toFixed(2)}</span>
+                      <span>−{baseSymbol}{discount.toFixed(2)}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-baseline font-black text-navy-900 text-xl pt-2 border-t border-slate-100">
                     <span>{t("total")}</span>
                     <span className="text-end">
-                      ${total.toFixed(2)} <span className="text-xs">USD</span>
+                      {baseSymbol}{total.toFixed(2)} <span className="text-xs">{baseCode}</span>
                       {!isDefaultCurrency && total > 0 && (
                         <span className="block text-[11px] font-semibold text-slate-400">{convert(total)}</span>
                       )}
@@ -481,15 +507,9 @@ export default function CartPage() {
                   )}
                 </button>
 
-                {paidItems.length > 1 && (
-                  <p className="text-[11px] text-slate-400 text-center mt-3 leading-relaxed">
-                    {t("multipleItemsNote")}
-                  </p>
-                )}
-
                 {!isDefaultCurrency && total > 0 && (
                   <p className="text-[11px] text-slate-400 text-center mt-3 leading-relaxed">
-                    {t("currencyNote", { currency })}
+                    {t("currencyNote", { currency, base: baseCode })}
                   </p>
                 )}
               </div>

@@ -631,8 +631,7 @@
     "processing": "Processing…",
     "completeEnrollment": "Complete Enrollment",
     "proceedToCheckout": "Proceed to Checkout",
-    "multipleItemsNote": "Multiple paid items are processed one at a time. You'll complete a payment for each.",
-    "currencyNote": "Prices above are shown in USD for reference — you'll be charged in {currency} at checkout, the amount shown next to each price.",
+    "currencyNote": "Prices above are shown in {base} for reference — you'll be charged in {currency} at checkout, the amount shown next to each price.",
     "trustSsl": "Secure SSL checkout",
     "trustVerified": "Verified PAII credentials",
     "trustInstant": "Instant access on enrollment",
@@ -650,6 +649,8 @@
     "courseHeading": "Payment Successful!",
     "certBody": "Your payment has been received and your application is now pending admin review. You'll receive an email once it's approved — usually within 1–3 business days.",
     "courseBody": "You're enrolled. Your course access is now active — start learning right away.",
+    "mixedHeading": "Payment Successful!",
+    "mixedBody": "Your courses are ready now — start learning right away. Your certification application is pending admin review; you'll receive an email once it's approved, usually within 1–3 business days.",
     "myCertifications": "My Certifications",
     "trackApplication": "Track your application",
     "browseCourses": "Browse Courses",
@@ -658,11 +659,7 @@
     "startLearning": "Start learning",
     "certifications": "Certifications",
     "trackProgress": "Track progress",
-    "browseMoreCourses": "Browse more courses",
-    "continuingNextItem": "Starting payment for your next item...",
-    "continueErrorTitle": "We couldn't start payment for your next item",
-    "continueErrorBody": "This purchase went through, but something went wrong starting checkout for another item still in your cart.",
-    "continueErrorCta": "Go to cart"
+    "browseMoreCourses": "Browse more courses"
   },
   "Certificates": {
     "enrolledBadge": "Enrolled",

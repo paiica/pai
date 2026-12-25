@@ -86,6 +86,35 @@ export class PromoCodesService {
     return { valid: true, discount_amount, message: `${promo.discount_type === "percentage" ? val + "% off" : "$" + val + " off"} applied`, promo_id: promo.id };
   }
 
+  // How many more times this code can be redeemed right now, by this user —
+  // the smaller of its overall cap and its per-user cap (Infinity when
+  // neither is set, 0 when the code doesn't exist). Used by the cart
+  // checkout, where one order can discount several items at once: each
+  // discounted item counts as one use (exactly as it did when every cart
+  // item was its own separate checkout), so a "once per student" code must
+  // only ever discount one item of the order, not all of them.
+  async remainingUses(code: string, userId?: string): Promise<number> {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(
+      `SELECT * FROM lms.promo_codes WHERE code = $1`,
+      code.toUpperCase()
+    );
+    const promo = rows[0];
+    if (!promo) {
+      const affiliate = await this.prisma.affiliatePromoCode.findUnique({ where: { code: code.toUpperCase() } });
+      if (!affiliate) return 0;
+      return affiliate.max_uses !== null ? Math.max(0, affiliate.max_uses - affiliate.uses_count) : Infinity;
+    }
+    let left = promo.max_uses !== null ? Math.max(0, promo.max_uses - promo.used_count) : Infinity;
+    if (userId && promo.max_uses_per_user !== null && promo.max_uses_per_user !== undefined) {
+      const usedRows = await this.prisma.$queryRawUnsafe<any[]>(
+        `SELECT COUNT(*)::int AS count FROM lms.promo_redemptions WHERE promo_id = $1 AND user_id = $2`,
+        promo.id, userId,
+      );
+      left = Math.min(left, Math.max(0, promo.max_uses_per_user - (usedRows[0]?.count ?? 0)));
+    }
+    return left;
+  }
+
   // The WHERE clause's cap check and the increment happen as a single
   // atomic UPDATE statement — Postgres row-locks the target row for the
   // duration of the statement, so two concurrent redemptions of a
