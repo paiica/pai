@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { ArrowLeft, X, Loader2, AlertTriangle } from "lucide-react";
 import { addTargetBlankToLinks } from "@/lib/utils";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
 
 const SUBLESSON_KIND_LABEL: Record<string, string> = {
   explanation: "Explanation", instructions: "Instructions", example: "Example", tip: "Tip",
@@ -43,14 +44,6 @@ export default function SublessonOverlay({
   parentTitle: string;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    function onKeydown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeydown);
-    return () => document.removeEventListener("keydown", onKeydown);
-  }, [onClose]);
-
   // Portal to document.body rather than rendering inline: `position: fixed`
   // is positioned relative to the nearest ancestor with a `transform` (or
   // filter/perspective) set, not the viewport, if one exists anywhere up
@@ -68,64 +61,62 @@ export default function SublessonOverlay({
     : null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-6"
-      onClick={onClose}
+    // Escape, overlay click, focus trap and focus return come from Dialog.
+    <Dialog
+      open
+      onClose={onClose}
+      aria-label={sublesson ? undefined : parentTitle}
+      overlayClassName="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-6"
+      className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto shadow-2xl outline-none"
     >
-      <div
-        className="bg-white rounded-t-2xl sm:rounded-2xl w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="sticky top-0 bg-white border-b border-slate-100 px-5 sm:px-6 py-4 flex items-start justify-between gap-3 z-10">
-          <div className="min-w-0">
-            <button
-              onClick={onClose}
-              className="flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800 mb-1.5"
-            >
-              <ArrowLeft size={13} /> Back to {parentTitle}
-            </button>
-            {sublesson?.sublesson_kind && (
-              <span className="inline-block text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">
-                {SUBLESSON_KIND_LABEL[sublesson.sublesson_kind] ?? sublesson.sublesson_kind}
-              </span>
-            )}
-          </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600 flex-shrink-0 p-1" title="Close">
-            <X size={18} />
+      <div className="sticky top-0 bg-white border-b border-slate-100 px-5 sm:px-6 py-4 flex items-start justify-between gap-3 z-10">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800 mb-1.5"
+          >
+            <ArrowLeft size={13} aria-hidden="true" /> Back to {parentTitle}
           </button>
-        </div>
-
-        <div className="p-5 sm:p-6">
-          {loading ? (
-            <div className="flex items-center justify-center py-16 text-slate-400">
-              <Loader2 size={20} className="animate-spin" />
-            </div>
-          ) : errorMessage ? (
-            <div className="flex flex-col items-center text-center gap-2 py-16 text-slate-500">
-              <AlertTriangle size={20} className="text-amber-500" />
-              <p className="text-sm">{errorMessage}</p>
-            </div>
-          ) : sublesson ? (
-            <>
-              <h2 className="text-xl font-bold text-navy-900 mb-4">{sublesson.title}</h2>
-              {sublesson.content_body && (
-                <div
-                  className="prose prose-slate prose-sm max-w-none"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(sublesson.content_body)) }}
-                />
-              )}
-            </>
-          ) : (
-            <div className="flex flex-col items-center text-center gap-2 py-16 text-slate-500">
-              <AlertTriangle size={20} className="text-amber-500" />
-              <p className="text-sm">This sublesson couldn&apos;t be found.</p>
-            </div>
+          {sublesson?.sublesson_kind && (
+            <span className="inline-block text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100">
+              {SUBLESSON_KIND_LABEL[sublesson.sublesson_kind] ?? sublesson.sublesson_kind}
+            </span>
           )}
         </div>
+        <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 flex-shrink-0 p-1" title="Close" aria-label="Close">
+          <X size={18} aria-hidden="true" />
+        </button>
       </div>
-    </div>,
+
+      <div className="p-5 sm:p-6">
+        {loading ? (
+          <div className="flex items-center justify-center py-16 text-slate-400">
+            <Loader2 size={20} className="animate-spin" />
+          </div>
+        ) : errorMessage ? (
+          <div className="flex flex-col items-center text-center gap-2 py-16 text-slate-500">
+            <AlertTriangle size={20} className="text-amber-500" />
+            <p className="text-sm">{errorMessage}</p>
+          </div>
+        ) : sublesson ? (
+          <>
+            <DialogTitle className="text-xl font-bold text-navy-900 mb-4">{sublesson.title}</DialogTitle>
+            {sublesson.content_body && (
+              <div
+                className="prose prose-slate prose-sm max-w-none"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(addTargetBlankToLinks(sublesson.content_body)) }}
+              />
+            )}
+          </>
+        ) : (
+          <div className="flex flex-col items-center text-center gap-2 py-16 text-slate-500">
+            <AlertTriangle size={20} className="text-amber-500" />
+            <p className="text-sm">This sublesson couldn&apos;t be found.</p>
+          </div>
+        )}
+      </div>
+    </Dialog>,
     document.body
   );
 }

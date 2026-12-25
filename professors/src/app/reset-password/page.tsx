@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useId } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 
 function ResetPasswordContent() {
+  const fieldId = useId();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
 
@@ -66,9 +67,10 @@ function ResetPasswordContent() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
+                <label htmlFor={`${fieldId}-new-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
                 <div className="relative">
                   <input
+                    id={`${fieldId}-new-password`}
                     type={showPw ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}

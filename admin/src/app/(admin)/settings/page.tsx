@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Save, Loader2, Settings, Globe, ImageIcon, Upload, Magnet, Languages as LanguagesIcon, Plus, ChevronDown, ChevronUp, Receipt } from "lucide-react";
@@ -236,6 +236,7 @@ function LanguagesSection() {
 // ── Page ────────────────────────────────────────────────────────────────────────
 
 export default function SiteSettingsPage() {
+  const fieldId = useId();
   const { accessToken, refreshTokens } = useAuthStore();
 
   // ── Site settings ────────────────────────────────────────────────────────────
@@ -385,9 +386,9 @@ export default function SiteSettingsPage() {
             </div>
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Favicon</label>
+                <label htmlFor={`${fieldId}-favicon`} className="block text-xs font-semibold text-slate-700 mb-1.5">Favicon</label>
                 <div className="flex items-center gap-2">
-                  <input type="url" value={faviconUrl} onChange={(e) => setFaviconUrl(e.target.value)}
+                  <input id={`${fieldId}-favicon`} type="url" value={faviconUrl} onChange={(e) => setFaviconUrl(e.target.value)}
                     placeholder="https://yourdomain.com/favicon.ico" className="input-base flex-1" />
                   <input ref={faviconFileRef} type="file" accept="image/*,.ico" className="hidden" onChange={handleFaviconFile} />
                   <button type="button" onClick={() => faviconFileRef.current?.click()} disabled={uploadingFavicon}
@@ -406,9 +407,9 @@ export default function SiteSettingsPage() {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Site Logo</label>
+                <label htmlFor={`${fieldId}-site-logo`} className="block text-xs font-semibold text-slate-700 mb-1.5">Site Logo</label>
                 <div className="flex items-center gap-2">
-                  <input type="url" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)}
+                  <input id={`${fieldId}-site-logo`} type="url" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)}
                     placeholder="https://yourdomain.com/logo.png" className="input-base flex-1" />
                   <input ref={logoFileRef} type="file" accept="image/*" className="hidden" onChange={handleLogoFile} />
                   <button type="button" onClick={() => logoFileRef.current?.click()} disabled={uploadingLogo}
@@ -426,7 +427,7 @@ export default function SiteSettingsPage() {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Logo Size</label>
+                <label htmlFor={`${fieldId}-logo-size`} className="block text-xs font-semibold text-slate-700 mb-1.5">Logo Size</label>
                 <div className="flex items-center gap-2 flex-wrap">
                   {[{ label: "XS", value: "28" }, { label: "S", value: "36" }, { label: "M", value: "48" }, { label: "L", value: "60" }, { label: "XL", value: "72" }].map(({ label, value }) => (
                     <button key={value} type="button" onClick={() => setLogoHeight(value)}
@@ -436,7 +437,7 @@ export default function SiteSettingsPage() {
                   ))}
                   <div className="flex items-center gap-1.5 ml-2">
                     <span className="text-xs text-slate-400">or</span>
-                    <input type="number" min={16} max={120} value={logoHeight} onChange={(e) => setLogoHeight(e.target.value)}
+                    <input id={`${fieldId}-logo-size`} type="number" min={16} max={120} value={logoHeight} onChange={(e) => setLogoHeight(e.target.value)}
                       className="input-base !w-20 !py-1.5 text-center text-xs" />
                     <span className="text-xs text-slate-400">px</span>
                   </div>
@@ -453,14 +454,14 @@ export default function SiteSettingsPage() {
             </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Site Title</label>
-                <input type="text" value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)}
+                <label htmlFor={`${fieldId}-site-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Site Title</label>
+                <input id={`${fieldId}-site-title`} type="text" value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)}
                   placeholder="Professional Artificial Intelligence Institute" className="input-base" />
                 <p className="text-xs text-slate-400 mt-1.5">Used in browser tab titles and search results.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Site Description</label>
-                <textarea value={siteDesc} onChange={(e) => setSiteDesc(e.target.value)}
+                <label htmlFor={`${fieldId}-site-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Site Description</label>
+                <textarea id={`${fieldId}-site-description`} value={siteDesc} onChange={(e) => setSiteDesc(e.target.value)}
                   placeholder="The leading AI certification body..." className="input-base h-24 resize-none" />
                 <p className="text-xs text-slate-400 mt-1.5">Meta description shown in search results (160 chars recommended).</p>
               </div>
@@ -478,25 +479,25 @@ export default function SiteSettingsPage() {
             </p>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Legal / Business Name</label>
-                <input type="text" value={billingName} onChange={(e) => setBillingName(e.target.value)}
+                <label htmlFor={`${fieldId}-legal-business-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">Legal / Business Name</label>
+                <input id={`${fieldId}-legal-business-name`} type="text" value={billingName} onChange={(e) => setBillingName(e.target.value)}
                   placeholder="Professional Artificial Intelligence Institute (PAII)" className="input-base" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Billing Support Email</label>
-                <input type="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)}
+                <label htmlFor={`${fieldId}-billing-support-email`} className="block text-xs font-semibold text-slate-700 mb-1.5">Billing Support Email</label>
+                <input id={`${fieldId}-billing-support-email`} type="email" value={billingEmail} onChange={(e) => setBillingEmail(e.target.value)}
                   placeholder="info@paii.ca" className="input-base" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Registered Business Address</label>
-                <textarea value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)}
+                <label htmlFor={`${fieldId}-registered-business-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">Registered Business Address</label>
+                <textarea id={`${fieldId}-registered-business-address`} value={billingAddress} onChange={(e) => setBillingAddress(e.target.value)}
                   placeholder={"123 Example Street\nSuite 400\nToronto, ON M5V 2T6\nCanada"}
                   className="input-base h-24 resize-none" />
                 <p className="text-xs text-slate-400 mt-1.5">One line per address line — shown exactly as entered.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Tax / Business Number</label>
-                <input type="text" value={billingTaxId} onChange={(e) => setBillingTaxId(e.target.value)}
+                <label htmlFor={`${fieldId}-tax-business-number`} className="block text-xs font-semibold text-slate-700 mb-1.5">Tax / Business Number</label>
+                <input id={`${fieldId}-tax-business-number`} type="text" value={billingTaxId} onChange={(e) => setBillingTaxId(e.target.value)}
                   placeholder="e.g. GST/HST 123456789 RT0001" className="input-base" />
               </div>
             </div>
@@ -512,8 +513,8 @@ export default function SiteSettingsPage() {
               Internal staff alerts — not shown to students. Leave blank to disable.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Grading Queue Alert Email</label>
-              <input type="email" value={gradingQueueEmail} onChange={(e) => setGradingQueueEmail(e.target.value)}
+              <label htmlFor={`${fieldId}-grading-queue-alert-email`} className="block text-xs font-semibold text-slate-700 mb-1.5">Grading Queue Alert Email</label>
+              <input id={`${fieldId}-grading-queue-alert-email`} type="email" value={gradingQueueEmail} onChange={(e) => setGradingQueueEmail(e.target.value)}
                 placeholder="exams-team@paii.ca" className="input-base" />
               <p className="text-xs text-slate-400 mt-1.5">
                 Sent whenever a structured exam needs manual grading, so staff don&apos;t have to poll the Grading Queue page.

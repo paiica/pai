@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Save, Loader2, Mail, HardDrive, Eye, EyeOff, CheckCircle2, XCircle, Key, Database, ExternalLink, CreditCard, BarChart3, Bot, Zap, FlaskConical } from "lucide-react";
@@ -178,6 +178,7 @@ function SectionHeader({
 type SectionId = "database" | "email" | "storage" | "payments" | "analytics" | "ai" | "labs";
 
 export default function ApiSettingsPage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const [activeSection, setActiveSection] = useState<SectionId>("database");
 
@@ -594,17 +595,17 @@ export default function ApiSettingsPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Project URL</label>
-              <input type="url" value={supabaseUrl} onChange={(e) => setSupabaseUrl(e.target.value)}
+              <label htmlFor={`${fieldId}-project-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">Project URL</label>
+              <input id={`${fieldId}-project-url`} type="url" value={supabaseUrl} onChange={(e) => setSupabaseUrl(e.target.value)}
                 placeholder="https://xxxxxxxxxxxx.supabase.co" className="input-base" />
               <p className="text-xs text-slate-400 mt-1.5">Found in Supabase → Project Settings → API.</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor={`${fieldId}-anon-public-key-safe`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Anon / Public Key
                 <span className="ml-1.5 text-[10px] font-normal text-slate-400">(safe to expose)</span>
               </label>
-              <input type="text" value={supabaseAnonKey} onChange={(e) => setSupabaseAnonKey(e.target.value)}
+              <input id={`${fieldId}-anon-public-key-safe`} type="text" value={supabaseAnonKey} onChange={(e) => setSupabaseAnonKey(e.target.value)}
                 placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." className="input-base font-mono text-xs" />
               <p className="text-xs text-slate-400 mt-1.5">Used for client-side Supabase access (Storage, Realtime, etc.).</p>
             </div>
@@ -628,11 +629,12 @@ export default function ApiSettingsPage() {
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700">API Key</label>
+                <label htmlFor={`${fieldId}-api-key`} className="text-xs font-semibold text-slate-700">API Key</label>
                 {data?.resend_key_set && <SavedChip />}
               </div>
               <div className="relative">
                 <input
+                  id={`${fieldId}-api-key`}
                   type={showResend ? "text" : "password"}
                   value={resendKey}
                   onChange={(e) => setResendKey(e.target.value)}
@@ -648,15 +650,15 @@ export default function ApiSettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">From Address</label>
-              <input type="email" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)}
+              <label htmlFor={`${fieldId}-from-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">From Address</label>
+              <input id={`${fieldId}-from-address`} type="email" value={emailFrom} onChange={(e) => setEmailFrom(e.target.value)}
                 placeholder="noreply@paii.ca" className="input-base" />
               <p className="text-xs text-slate-400 mt-1.5">Must be on a domain verified in your Resend account.</p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">From Name</label>
-              <input type="text" value={emailFromName} onChange={(e) => setEmailFromName(e.target.value)}
+              <label htmlFor={`${fieldId}-from-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">From Name</label>
+              <input id={`${fieldId}-from-name`} type="text" value={emailFromName} onChange={(e) => setEmailFromName(e.target.value)}
                 placeholder="Professional Artificial Intelligence Institute" className="input-base" />
             </div>
           </div>
@@ -706,30 +708,30 @@ export default function ApiSettingsPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Endpoint URL</label>
-              <input type="url" value={s3Endpoint} onChange={(e) => setS3Endpoint(e.target.value)}
+              <label htmlFor={`${fieldId}-endpoint-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">Endpoint URL</label>
+              <input id={`${fieldId}-endpoint-url`} type="url" value={s3Endpoint} onChange={(e) => setS3Endpoint(e.target.value)}
                 placeholder={activeStorageProviderDef.endpointPlaceholder || "https://s3.us-east-1.amazonaws.com"} className="input-base" />
               <p className="text-xs text-slate-400 mt-1.5">{activeStorageProviderDef.endpointHelp}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Region</label>
-                <input type="text" value={s3Region} onChange={(e) => setS3Region(e.target.value)}
+                <label htmlFor={`${fieldId}-region`} className="block text-xs font-semibold text-slate-700 mb-1.5">Region</label>
+                <input id={`${fieldId}-region`} type="text" value={s3Region} onChange={(e) => setS3Region(e.target.value)}
                   placeholder={activeStorageProviderDef.regionDefault || "auto"} className="input-base" />
                 <p className="text-xs text-slate-400 mt-1.5">{activeStorageProviderDef.regionHelp}</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Bucket Name</label>
-                <input type="text" value={s3Bucket} onChange={(e) => setS3Bucket(e.target.value)}
+                <label htmlFor={`${fieldId}-bucket-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">Bucket Name</label>
+                <input id={`${fieldId}-bucket-name`} type="text" value={s3Bucket} onChange={(e) => setS3Bucket(e.target.value)}
                   placeholder="pai-lms-assets" className="input-base" />
               </div>
             </div>
 
             {activeStorageProviderDef.showPublicUrlBase && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Public URL Base</label>
-                <input type="url" value={s3PublicUrlBase} onChange={(e) => setS3PublicUrlBase(e.target.value)}
+                <label htmlFor={`${fieldId}-public-url-base`} className="block text-xs font-semibold text-slate-700 mb-1.5">Public URL Base</label>
+                <input id={`${fieldId}-public-url-base`} type="url" value={s3PublicUrlBase} onChange={(e) => setS3PublicUrlBase(e.target.value)}
                   placeholder="https://pub-xxxxxxxx.r2.dev" className="input-base" />
                 <p className="text-xs text-slate-400 mt-1.5">{activeStorageProviderDef.publicUrlBaseHelp}</p>
               </div>
@@ -737,21 +739,22 @@ export default function ApiSettingsPage() {
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700">Access Key ID</label>
+                <label htmlFor={`${fieldId}-access-key-id`} className="text-xs font-semibold text-slate-700">Access Key ID</label>
                 {data?.s3_access_key_id_set && <SavedChip />}
               </div>
-              <input type="text" value={s3AccessKey} onChange={(e) => setS3AccessKey(e.target.value)}
+              <input id={`${fieldId}-access-key-id`} type="text" value={s3AccessKey} onChange={(e) => setS3AccessKey(e.target.value)}
                 placeholder={data?.s3_access_key_id_set ? "Enter new key to replace…" : "AKIA..."}
                 className="input-base" />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700">Secret Access Key</label>
+                <label htmlFor={`${fieldId}-secret-access-key`} className="text-xs font-semibold text-slate-700">Secret Access Key</label>
                 {data?.s3_secret_access_key_set && <SavedChip />}
               </div>
               <div className="relative">
                 <input
+                  id={`${fieldId}-secret-access-key`}
                   type={showS3Secret ? "text" : "password"}
                   value={s3SecretKey}
                   onChange={(e) => setS3SecretKey(e.target.value)}
@@ -814,17 +817,17 @@ export default function ApiSettingsPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Publishable Key <span className="text-[10px] font-normal text-slate-400">(safe to expose)</span></label>
-              <input type="text" value={stripePubKey} onChange={(e) => setStripePubKey(e.target.value)}
+              <label htmlFor={`${fieldId}-publishable-key-safe-to`} className="block text-xs font-semibold text-slate-700 mb-1.5">Publishable Key <span className="text-[10px] font-normal text-slate-400">(safe to expose)</span></label>
+              <input id={`${fieldId}-publishable-key-safe-to`} type="text" value={stripePubKey} onChange={(e) => setStripePubKey(e.target.value)}
                 placeholder={stripeMode === "live" ? "pk_live_..." : "pk_test_..."} className="input-base" />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700">Secret Key</label>
+                <label htmlFor={`${fieldId}-secret-key`} className="text-xs font-semibold text-slate-700">Secret Key</label>
                 {payData?.stripe_secret_key_set && <SavedChip />}
               </div>
               <div className="relative">
-                <input type={showStripeSecret ? "text" : "password"} value={stripeSecretKey}
+                <input id={`${fieldId}-secret-key`} type={showStripeSecret ? "text" : "password"} value={stripeSecretKey}
                   onChange={(e) => setStripeSecretKey(e.target.value)}
                   placeholder={payData?.stripe_secret_key_set ? "Enter new key to replace…" : (stripeMode === "live" ? "sk_live_..." : "sk_test_...")}
                   className="input-base pr-10" />
@@ -836,11 +839,11 @@ export default function ApiSettingsPage() {
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700">Webhook Secret</label>
+                <label htmlFor={`${fieldId}-webhook-secret`} className="text-xs font-semibold text-slate-700">Webhook Secret</label>
                 {payData?.stripe_webhook_secret_set && <SavedChip />}
               </div>
               <div className="relative">
-                <input type={showStripeWebhook ? "text" : "password"} value={stripeWebhook}
+                <input id={`${fieldId}-webhook-secret`} type={showStripeWebhook ? "text" : "password"} value={stripeWebhook}
                   onChange={(e) => setStripeWebhook(e.target.value)}
                   placeholder={payData?.stripe_webhook_secret_set ? "Enter new secret to replace…" : "whsec_..."}
                   className="input-base pr-10" />
@@ -915,11 +918,11 @@ export default function ApiSettingsPage() {
 
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor={`${fieldId}-measurement-id-safe-to`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Measurement ID
                 <span className="ml-1.5 text-[10px] font-normal text-slate-400">(safe to expose)</span>
               </label>
-              <input type="text" value={gaId} onChange={(e) => setGaId(e.target.value)}
+              <input id={`${fieldId}-measurement-id-safe-to`} type="text" value={gaId} onChange={(e) => setGaId(e.target.value)}
                 placeholder="G-XXXXXXXXXX" className="input-base font-mono text-xs" />
               <p className="text-xs text-slate-400 mt-1.5">
                 Found in Google Analytics → Admin → Data Streams → your web stream. Leave blank to stop tracking.
@@ -987,11 +990,12 @@ export default function ApiSettingsPage() {
           {/* API key */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-semibold text-slate-700">{activeProviderDef.keyLabel}</label>
+              <label htmlFor={`${fieldId}-field`} className="text-xs font-semibold text-slate-700">{activeProviderDef.keyLabel}</label>
               {aiKeyIsSet && <SavedChip />}
             </div>
             <div className="relative">
               <input
+                id={`${fieldId}-field`}
                 type={showAiKey[aiProvider] ? "text" : "password"}
                 value={aiProvider === "openai" ? openaiKey : aiProvider === "groq" ? groqKey : geminiKey}
                 onChange={(e) => {
@@ -1061,11 +1065,12 @@ export default function ApiSettingsPage() {
           <div className="space-y-4">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700">API Key</label>
+                <label htmlFor={`${fieldId}-api-key-2`} className="text-xs font-semibold text-slate-700">API Key</label>
                 {data?.e2b_key_set && <SavedChip />}
               </div>
               <div className="relative">
                 <input
+                  id={`${fieldId}-api-key-2`}
                   type={showE2bKey ? "text" : "password"}
                   value={e2bKey}
                   onChange={(e) => setE2bKey(e.target.value)}
@@ -1081,8 +1086,8 @@ export default function ApiSettingsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Sandbox Template <span className="text-slate-400 font-normal">(optional)</span></label>
-              <input type="text" value={e2bTemplate} onChange={(e) => setE2bTemplate(e.target.value)}
+              <label htmlFor={`${fieldId}-sandbox-template-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">Sandbox Template <span className="text-slate-400 font-normal">(optional)</span></label>
+              <input id={`${fieldId}-sandbox-template-optional`} type="text" value={e2bTemplate} onChange={(e) => setE2bTemplate(e.target.value)}
                 placeholder="Leave blank to use E2B's default Code Interpreter template" className="input-base font-mono text-xs" />
               <p className="text-xs text-slate-400 mt-1.5">
                 Leave blank for E2B's default (has Python + numpy/pandas/sklearn preinstalled). Set this to a custom template ID once a template with PyTorch/TensorFlow-CPU/OpenCV/Gym preinstalled is built and published.

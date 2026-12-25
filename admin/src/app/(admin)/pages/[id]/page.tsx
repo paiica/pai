@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
 import Link from "next/link";
@@ -709,6 +709,7 @@ function BlocksEditor({ blocks, setBlocks }: { blocks: Block[]; setBlocks: (b: B
 }
 
 export default function PageEditorPage() {
+  const fieldId = useId();
   const { id } = useParams<{ id: string }>();
   const { accessToken, refreshTokens } = useAuthStore();
 
@@ -1063,36 +1064,37 @@ export default function PageEditorPage() {
               Auto-translated by AI when this page is saved or when {lang?.name} is enabled. Edit directly here, or re-translate to overwrite with a fresh AI pass — English stays the source of truth.
             </p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
-              <input className="input-base" value={getTranslatedField(activeLocale, "title")} onChange={(e) => setTranslatedField(activeLocale, "title", e.target.value)} />
+              <label htmlFor={`${fieldId}-translated-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+              <input id={`${fieldId}-translated-title`} className="input-base" value={getTranslatedField(activeLocale, "title")} onChange={(e) => setTranslatedField(activeLocale, "title", e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Meta Description</label>
-              <input className="input-base" value={getTranslatedField(activeLocale, "meta_description")} onChange={(e) => setTranslatedField(activeLocale, "meta_description", e.target.value)} />
+              <label htmlFor={`${fieldId}-translated-meta-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Meta Description</label>
+              <input id={`${fieldId}-translated-meta-description`} className="input-base" value={getTranslatedField(activeLocale, "meta_description")} onChange={(e) => setTranslatedField(activeLocale, "meta_description", e.target.value)} />
             </div>
             {heroEnabled && (
               <>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Badge</label>
-                  <input className="input-base" value={getTranslatedField(activeLocale, "hero_badge")} onChange={(e) => setTranslatedField(activeLocale, "hero_badge", e.target.value)} />
+                  <label htmlFor={`${fieldId}-translated-hero-badge`} className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Badge</label>
+                  <input id={`${fieldId}-translated-hero-badge`} className="input-base" value={getTranslatedField(activeLocale, "hero_badge")} onChange={(e) => setTranslatedField(activeLocale, "hero_badge", e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Headline</label>
-                  <input className="input-base" value={getTranslatedField(activeLocale, "hero_headline")} onChange={(e) => setTranslatedField(activeLocale, "hero_headline", e.target.value)} />
+                  <label htmlFor={`${fieldId}-translated-hero-headline`} className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Headline</label>
+                  <input id={`${fieldId}-translated-hero-headline`} className="input-base" value={getTranslatedField(activeLocale, "hero_headline")} onChange={(e) => setTranslatedField(activeLocale, "hero_headline", e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Subheadline</label>
-                  <textarea className="input-base h-20 resize-none" value={getTranslatedField(activeLocale, "hero_subheadline")} onChange={(e) => setTranslatedField(activeLocale, "hero_subheadline", e.target.value)} />
+                  <label htmlFor={`${fieldId}-translated-hero-subheadline`} className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Subheadline</label>
+                  <textarea id={`${fieldId}-translated-hero-subheadline`} className="input-base h-20 resize-none" value={getTranslatedField(activeLocale, "hero_subheadline")} onChange={(e) => setTranslatedField(activeLocale, "hero_subheadline", e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Button Label</label>
-                  <input className="input-base" value={getTranslatedField(activeLocale, "hero_cta_label")} onChange={(e) => setTranslatedField(activeLocale, "hero_cta_label", e.target.value)} />
+                  <label htmlFor={`${fieldId}-translated-hero-button-label`} className="block text-xs font-semibold text-slate-700 mb-1.5">Hero Button Label</label>
+                  <input id={`${fieldId}-translated-hero-button-label`} className="input-base" value={getTranslatedField(activeLocale, "hero_cta_label")} onChange={(e) => setTranslatedField(activeLocale, "hero_cta_label", e.target.value)} />
                 </div>
               </>
             )}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Content (HTML)</label>
+              <label htmlFor={`${fieldId}-translated-content-html`} className="block text-xs font-semibold text-slate-700 mb-1.5">Content (HTML)</label>
               <textarea
+                id={`${fieldId}-translated-content-html`}
                 className="input-base h-64 resize-y font-mono text-xs"
                 value={getTranslatedField(activeLocale, "content")}
                 onChange={(e) => setTranslatedField(activeLocale, "content", e.target.value)}
@@ -1115,8 +1117,9 @@ export default function PageEditorPage() {
           <p className="text-xs font-bold text-navy-900 uppercase tracking-widest mb-4">Page Details</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+              <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
               <input
+                id={`${fieldId}-title`}
                 className="input-base"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -1124,12 +1127,13 @@ export default function PageEditorPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor={`${fieldId}-slug-url-path`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Slug <span className="text-slate-400 font-normal">(URL path)</span>
               </label>
               <div className="flex items-center gap-1">
                 <span className="text-xs text-slate-400 flex-shrink-0">/</span>
                 <input
+                  id={`${fieldId}-slug-url-path`}
                   className="input-base"
                   value={slug}
                   onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
@@ -1138,10 +1142,11 @@ export default function PageEditorPage() {
               </div>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor={`${fieldId}-meta-description-seo-150`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Meta Description <span className="text-slate-400 font-normal">(SEO — 150–160 chars)</span>
               </label>
               <input
+                id={`${fieldId}-meta-description-seo-150`}
                 className="input-base"
                 value={metaDescription}
                 onChange={(e) => setMetaDescription(e.target.value)}
@@ -1178,10 +1183,10 @@ export default function PageEditorPage() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor={`${fieldId}-badge-small-eyebrow-label`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Badge <span className="text-slate-400 font-normal">(small eyebrow label, optional)</span>
                   </label>
-                  <input className="input-base" value={heroBadge} onChange={(e) => setHeroBadge(e.target.value)} placeholder="e.g. About PAII" />
+                  <input id={`${fieldId}-badge-small-eyebrow-label`} className="input-base" value={heroBadge} onChange={(e) => setHeroBadge(e.target.value)} placeholder="e.g. About PAII" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">Text Alignment</label>
@@ -1207,12 +1212,13 @@ export default function PageEditorPage() {
                   </div>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
-                  <input className="input-base" value={heroHeadline} onChange={(e) => setHeroHeadline(e.target.value)} placeholder="Big headline shown in the hero" />
+                  <label htmlFor={`${fieldId}-headline`} className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
+                  <input id={`${fieldId}-headline`} className="input-base" value={heroHeadline} onChange={(e) => setHeroHeadline(e.target.value)} placeholder="Big headline shown in the hero" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subheadline</label>
+                  <label htmlFor={`${fieldId}-subheadline`} className="block text-xs font-semibold text-slate-700 mb-1.5">Subheadline</label>
                   <textarea
+                    id={`${fieldId}-subheadline`}
                     className="input-base h-20 resize-none"
                     value={heroSubheadline}
                     onChange={(e) => setHeroSubheadline(e.target.value)}
@@ -1220,16 +1226,16 @@ export default function PageEditorPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor={`${fieldId}-button-label-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Button Label <span className="text-slate-400 font-normal">(optional)</span>
                   </label>
-                  <input className="input-base" value={heroCtaLabel} onChange={(e) => setHeroCtaLabel(e.target.value)} placeholder="e.g. Explore Certifications" />
+                  <input id={`${fieldId}-button-label-optional`} className="input-base" value={heroCtaLabel} onChange={(e) => setHeroCtaLabel(e.target.value)} placeholder="e.g. Explore Certifications" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor={`${fieldId}-button-link-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Button Link <span className="text-slate-400 font-normal">(optional)</span>
                   </label>
-                  <input className="input-base" value={heroCtaHref} onChange={(e) => setHeroCtaHref(e.target.value)} placeholder="/certifications" />
+                  <input id={`${fieldId}-button-link-optional`} className="input-base" value={heroCtaHref} onChange={(e) => setHeroCtaHref(e.target.value)} placeholder="/certifications" />
                 </div>
               </div>
 

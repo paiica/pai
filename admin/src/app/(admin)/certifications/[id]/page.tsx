@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -18,6 +18,7 @@ import { CertIcon, CertIconPicker } from "@/lib/cert-icons";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { FormField as Field } from "@/components/FormField";
 
 type CurriculumModule = { title: string };
 type CurriculumItem   = { title: string; description: string; modules?: CurriculumModule[] };
@@ -137,19 +138,10 @@ function safeMeta(val: unknown): MarketingMeta {
   return { ...DEFAULT_MARKETING };
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
-      {hint && <p className="text-[10px] text-slate-400 mb-1.5">{hint}</p>}
-      {children}
-    </div>
-  );
-}
-
 function StringListEditor({ label, values, onChange, placeholder, hint }: {
   label: string; values: string[]; onChange: (v: string[]) => void; placeholder?: string; hint?: string;
 }) {
+  const fieldId = useId();
   const [draft, setDraft] = useState("");
   function add() {
     const t = draft.trim();
@@ -159,12 +151,12 @@ function StringListEditor({ label, values, onChange, placeholder, hint }: {
   }
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
+      <label htmlFor={`${fieldId}-field`} className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
       {hint && <p className="text-[10px] text-slate-400 mb-2">{hint}</p>}
       <div className="space-y-1.5 mb-2">
         {values.map((v, i) => (
           <div key={i} className="flex items-center gap-2 group">
-            <input className="input-base flex-1 !py-1.5 !text-sm" value={v}
+            <input id={`${fieldId}-field`} className="input-base flex-1 !py-1.5 !text-sm" value={v}
               onChange={(e) => { const n = [...values]; n[i] = e.target.value; onChange(n); }} />
             <button type="button" onClick={() => onChange(values.filter((_, j) => j !== i))}
               className="opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 transition-opacity flex-shrink-0">
@@ -274,6 +266,7 @@ function FaqEditor({ items, onChange }: { items: FaqItem[]; onChange: (v: FaqIte
 }
 
 function TestimonialsEditor({ items, onChange }: { items: Testimonial[]; onChange: (v: Testimonial[]) => void }) {
+  const fieldId = useId();
   function update(i: number, f: keyof Testimonial, v: string) {
     const n = [...items]; n[i] = { ...n[i], [f]: v }; onChange(n);
   }
@@ -293,22 +286,22 @@ function TestimonialsEditor({ items, onChange }: { items: Testimonial[]; onChang
             value={item.quote} onChange={(e) => update(i, "quote", e.target.value)} />
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Full Name</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Jane Smith" value={item.name} onChange={(e) => update(i, "name", e.target.value)} />
+              <label htmlFor={`${fieldId}-full-name-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Full Name</label>
+              <input id={`${fieldId}-full-name-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Jane Smith" value={item.name} onChange={(e) => update(i, "name", e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Role / Title</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Product Manager" value={item.role} onChange={(e) => update(i, "role", e.target.value)} />
+              <label htmlFor={`${fieldId}-role-title-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Role / Title</label>
+              <input id={`${fieldId}-role-title-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Product Manager" value={item.role} onChange={(e) => update(i, "role", e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Company</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Accenture" value={item.company} onChange={(e) => update(i, "company", e.target.value)} />
+              <label htmlFor={`${fieldId}-company-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Company</label>
+              <input id={`${fieldId}-company-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Accenture" value={item.company} onChange={(e) => update(i, "company", e.target.value)} />
             </div>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Avatar Initials</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="JS" maxLength={3}
+              <label htmlFor={`${fieldId}-avatar-initials-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Avatar Initials</label>
+              <input id={`${fieldId}-avatar-initials-${i}`} className="input-base !py-1.5 !text-sm" placeholder="JS" maxLength={3}
                 value={item.avatar_initials} onChange={(e) => update(i, "avatar_initials", e.target.value.toUpperCase())} />
             </div>
             {item.avatar_initials && (
@@ -352,6 +345,7 @@ const VISUAL_VARS = [
 ];
 
 function VisualCertBuilder({ onGenerate }: { onGenerate: (html: string) => void }) {
+  const fieldId = useId();
   const [bgImage,   setBgImage]   = useState<string | null>(null);
   const [bgW,       setBgW]       = useState(1122);
   const [bgH,       setBgH]       = useState(794);
@@ -542,18 +536,18 @@ ${elsHtml}
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+              <label htmlFor={`${fieldId}-field`} className="block text-[10px] font-semibold text-slate-500 mb-1">
                 {selectedEl.variable === "{{QR_CODE_URL}}" ? "Size (px)" : "Font Size (px)"}
               </label>
-              <input type="number" className="input-base !py-1 !text-xs" min={8} max={300}
+              <input id={`${fieldId}-field`} type="number" className="input-base !py-1 !text-xs" min={8} max={300}
                 value={selectedEl.fontSize}
                 onChange={(e) => updateEl(selectedEl.id, { fontSize: parseInt(e.target.value) || 16 })} />
             </div>
             {selectedEl.variable !== "{{QR_CODE_URL}}" && (
               <>
                 <div>
-                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">Color</label>
-                  <input type="color" className="w-full h-8 rounded-lg border border-slate-200 cursor-pointer"
+                  <label htmlFor={`${fieldId}-color`} className="block text-[10px] font-semibold text-slate-500 mb-1">Color</label>
+                  <input id={`${fieldId}-color`} type="color" className="w-full h-8 rounded-lg border border-slate-200 cursor-pointer"
                     value={selectedEl.color}
                     onChange={(e) => updateEl(selectedEl.id, { color: e.target.value })} />
                 </div>
@@ -820,6 +814,7 @@ function CertInstructorsTab({
 // ─── Exam Bank Panel ──────────────────────────────────────────────────────────
 
 export default function CertEditorPage() {
+  const fieldId = useId();
   const { id } = useParams<{ id: string }>();
   const { accessToken, refreshTokens } = useAuthStore();
   const [tab, setTab] = useState<TabId>("overview");
@@ -2140,9 +2135,10 @@ export default function CertEditorPage() {
           {/* HTML template editor */}
           <div>
             <div className="flex items-center justify-between mb-2 gap-3">
-              <label className="text-xs font-semibold text-slate-700">HTML Template</label>
+              <label htmlFor={`${fieldId}-html-template`} className="text-xs font-semibold text-slate-700">HTML Template</label>
               <div className="flex items-center gap-2">
                 <input
+                  id={`${fieldId}-html-template`}
                   ref={htmlFileRef}
                   type="file"
                   accept=".html,.htm"

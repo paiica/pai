@@ -213,6 +213,7 @@
     "enrollNowPrice": "Enroll Now — {price}"
   },
   "InstructorCard": {
+    "close": "Close",
     "leadInstructor": "Lead Instructor",
     "viewFullProfile": "View full profile",
     "yearsExperience": "{count}+ years of experience",
@@ -463,6 +464,7 @@
     "allPosts": "All Posts"
   },
   "BlogSubscribePopup": {
+    "emailLabel": "Email address",
     "close": "Close",
     "subscribed": "You're subscribed",
     "newPostsInInbox": "New posts will land in your inbox.",
@@ -681,10 +683,11 @@
   "LoginModal": {
     "loginFailed": "Login failed. Please check your credentials.",
     "close": "Close",
-    "welcomeBack": "Welcome back",
+    "title": "Sign in",
     "signInToAccount": "Sign in to your PAII account",
     "emailLabel": "Email",
     "passwordLabel": "Password",
+    "forgotPassword": "Forgot password?",
     "signIn": "Sign In",
     "noAccount": "Don't have an account?",
     "signUpAtPortal": "Sign up at the portal"

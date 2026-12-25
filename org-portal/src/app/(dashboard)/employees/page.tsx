@@ -11,6 +11,7 @@ import { formatDate } from "@/lib/utils";
 import EmptyState from "@/components/ui/EmptyState";
 import { EnrollmentBadge } from "@/components/ui/StatusBadge";
 import type { Employee } from "@/types";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fullName(e: Employee["user"]) {
   const n = `${e.profile?.first_name ?? ""} ${e.profile?.last_name ?? ""}`.trim();
@@ -18,6 +19,7 @@ function fullName(e: Employee["user"]) {
 }
 
 export default function EmployeesPage() {
+  const confirm = useConfirm();
   const { accessToken } = useAuthStore();
 
   const { data: enrollments, isLoading, mutate } = useSWR(
@@ -39,7 +41,7 @@ export default function EmployeesPage() {
   }, [enrollments]);
 
   async function handleRemove(userId: string, name: string) {
-    if (!confirm(`Remove ${name} from your organization? Frees up their seat. Any completed certification is kept as-is; anything in progress is paused (not deleted) in case they're re-added later. If they never verified their email, their account is deleted instead.`)) return;
+    if (!(await confirm({ description: `Remove ${name} from your organization? Frees up their seat. Any completed certification is kept as-is; anything in progress is paused (not deleted) in case they're re-added later. If they never verified their email, their account is deleted instead.`, danger: true }))) return;
     try {
       const res = await api.delete<{ removed: boolean; account_deleted: boolean }>(`/org/employees/${userId}`, accessToken!);
       toast.success(res.account_deleted ? "Employee removed — their (never-verified) account was deleted" : "Employee removed — their seat is now free");

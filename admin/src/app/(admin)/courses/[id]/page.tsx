@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -74,6 +74,7 @@ type CourseContent = {
 };
 
 function DocumentsTab({ courseId, token }: { courseId: string; token: string }) {
+  const fieldId = useId();
   const confirm = useConfirm();
   const { data: docsRaw, mutate } = useSWR(
     token && courseId ? [`/admin/courses/${courseId}/documents`, token] : null,
@@ -202,10 +203,11 @@ function DocumentsTab({ courseId, token }: { courseId: string; token: string }) 
 
         <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+            <label htmlFor={`${fieldId}-document-name-optional-for`} className="block text-xs font-semibold text-slate-700 mb-1.5">
               Document Name <span className="text-slate-400 font-normal normal-case">(optional for a single file — leave blank to use the file name; ignored when uploading several at once)</span>
             </label>
             <input
+              id={`${fieldId}-document-name-optional-for`}
               className="input-base text-sm"
               placeholder="e.g., Course Syllabus, Module Outline"
               value={title}
@@ -228,6 +230,7 @@ function DocumentsTab({ courseId, token }: { courseId: string; token: string }) 
 }
 
 export default function CourseDetailPage() {
+  const fieldId = useId();
   const params = useParams();
   const router = useRouter();
   const courseId = params.id as string;
@@ -896,10 +899,11 @@ export default function CourseDetailPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Identity</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Title <span className="text-red-500">*</span>
               </label>
               <input
+                id={`${fieldId}-title`}
                 className="input-base"
                 placeholder="AI Fundamentals for Professionals"
                 value={form.title}
@@ -908,8 +912,9 @@ export default function CourseDetailPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+              <label htmlFor={`${fieldId}-subtitle`} className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
               <input
+                id={`${fieldId}-subtitle`}
                 className="input-base"
                 placeholder="Short tagline for the course card"
                 value={form.subtitle}
@@ -930,14 +935,14 @@ export default function CourseDetailPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
-                <select className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
+                <label htmlFor={`${fieldId}-level`} className="block text-xs font-semibold text-slate-700 mb-1.5">Level</label>
+                <select id={`${fieldId}-level`} className="input-base" value={form.level} onChange={(e) => setField("level", e.target.value)}>
                   {LEVELS.map((l) => <option key={l} value={l}>{l.charAt(0).toUpperCase() + l.slice(1)}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
-                <select className="input-base" value={form.status} onChange={(e) => setField("status", e.target.value)}>
+                <label htmlFor={`${fieldId}-status`} className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+                <select id={`${fieldId}-status`} className="input-base" value={form.status} onChange={(e) => setField("status", e.target.value)}>
                   {STATUSES.map((s) => <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
                 </select>
               </div>
@@ -1005,8 +1010,9 @@ export default function CourseDetailPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Content</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+              <label htmlFor={`${fieldId}-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
               <textarea
+                id={`${fieldId}-description`}
                 className="input-base h-24 resize-none"
                 placeholder="What students will learn in this course…"
                 value={form.description}
@@ -1015,10 +1021,11 @@ export default function CourseDetailPage() {
             </div>
             {certs.length > 0 && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label htmlFor={`${fieldId}-linked-certification-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                   Linked Certification <span className="text-slate-400 font-normal">(optional)</span>
                 </label>
                 <select
+                  id={`${fieldId}-linked-certification-optional`}
                   className="input-base"
                   value={form.certification_id}
                   onChange={(e) => setField("certification_id", e.target.value)}
@@ -1221,8 +1228,9 @@ export default function CourseDetailPage() {
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Settings</p>
             <div className="grid grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
+                <label htmlFor={`${fieldId}-price-usd`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
                 <input
+                  id={`${fieldId}-price-usd`}
                   className="input-base"
                   type="number"
                   min="0"
@@ -1233,8 +1241,9 @@ export default function CourseDetailPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Original Price (USD) <span className="text-slate-400 font-normal">(optional)</span></label>
+                <label htmlFor={`${fieldId}-original-price-usd-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">Original Price (USD) <span className="text-slate-400 font-normal">(optional)</span></label>
                 <input
+                  id={`${fieldId}-original-price-usd-optional`}
                   className="input-base"
                   type="number"
                   min="0"
@@ -1246,8 +1255,9 @@ export default function CourseDetailPage() {
                 <p className="text-[11px] text-slate-400 mt-1">Shown crossed out next to the price on course cards (e.g. a Launch Pricing promo). Leave blank for no promo.</p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (hours)</label>
+                <label htmlFor={`${fieldId}-duration-hours`} className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (hours)</label>
                 <input
+                  id={`${fieldId}-duration-hours`}
                   className="input-base"
                   type="number"
                   min="0"
@@ -1258,8 +1268,9 @@ export default function CourseDetailPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">PDU Value</label>
+                <label htmlFor={`${fieldId}-pdu-value`} className="block text-xs font-semibold text-slate-700 mb-1.5">PDU Value</label>
                 <input
+                  id={`${fieldId}-pdu-value`}
                   className="input-base"
                   type="number"
                   min="0"
@@ -1277,8 +1288,9 @@ export default function CourseDetailPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score (%)</label>
+                <label htmlFor={`${fieldId}-passing-score`} className="block text-xs font-semibold text-slate-700 mb-1.5">Passing Score (%)</label>
                 <input
+                  id={`${fieldId}-passing-score`}
                   className="input-base"
                   type="number"
                   min="0"
@@ -1333,8 +1345,9 @@ export default function CourseDetailPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Overview</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
+              <label htmlFor={`${fieldId}-headline`} className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
               <input
+                id={`${fieldId}-headline`}
                 className="input-base"
                 placeholder="What is this course about?"
                 value={contentForm.overview_headline || ""}
@@ -1342,8 +1355,9 @@ export default function CourseDetailPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Body</label>
+              <label htmlFor={`${fieldId}-body`} className="block text-xs font-semibold text-slate-700 mb-1.5">Body</label>
               <textarea
+                id={`${fieldId}-body`}
                 className="input-base h-24 resize-none"
                 placeholder="Detailed overview of the course…"
                 value={contentForm.overview_body || ""}
@@ -1393,8 +1407,9 @@ export default function CourseDetailPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest mb-2">How It Works</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
+              <label htmlFor={`${fieldId}-headline-2`} className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
               <input
+                id={`${fieldId}-headline-2`}
                 className="input-base"
                 placeholder="How the course is structured"
                 value={contentForm.how_it_works_headline || ""}
@@ -1449,8 +1464,9 @@ export default function CourseDetailPage() {
           <div className="card p-6 space-y-5">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest mb-2">Training & Exam Prep</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
+              <label htmlFor={`${fieldId}-headline-3`} className="block text-xs font-semibold text-slate-700 mb-1.5">Headline</label>
               <input
+                id={`${fieldId}-headline-3`}
                 className="input-base"
                 placeholder="Training and exam preparation details"
                 value={contentForm.training_exam_prep_headline || ""}
@@ -1458,8 +1474,9 @@ export default function CourseDetailPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Body</label>
+              <label htmlFor={`${fieldId}-body-2`} className="block text-xs font-semibold text-slate-700 mb-1.5">Body</label>
               <textarea
+                id={`${fieldId}-body-2`}
                 className="input-base h-20 resize-none"
                 placeholder="Details about training and exam prep…"
                 value={contentForm.training_exam_prep_body || ""}
@@ -1503,9 +1520,10 @@ export default function CourseDetailPage() {
 
           {/* You May Also Like Section */}
           <div className="card p-6 space-y-5">
-            <label className="block text-xs font-bold text-navy-900 uppercase tracking-widest mb-1">You May Also Like</label>
+            <label htmlFor={`${fieldId}-you-may-also-like`} className="block text-xs font-bold text-navy-900 uppercase tracking-widest mb-1">You May Also Like</label>
             <p className="text-xs text-slate-500 mb-3">Enter course slugs separated by commas (e.g., ai-101, prompt-engineering)</p>
             <input
+              id={`${fieldId}-you-may-also-like`}
               className="input-base"
               placeholder="course-slug-1, course-slug-2"
               value={(contentForm.related_course_slugs || []).join(", ")}
@@ -1656,20 +1674,21 @@ export default function CourseDetailPage() {
                       Auto-translated by AI when this course is saved or when {lang?.name} is enabled. Edit directly here, or re-translate to overwrite with a fresh AI pass — English stays the source of truth.
                     </p>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
-                      <input className="input-base" value={getTranslatedText(activeLocale, "title")} onChange={(e) => setTranslatedField(activeLocale, "title", e.target.value)} />
+                      <label htmlFor={`${fieldId}-translated-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+                      <input id={`${fieldId}-translated-title`} className="input-base" value={getTranslatedText(activeLocale, "title")} onChange={(e) => setTranslatedField(activeLocale, "title", e.target.value)} />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
-                      <input className="input-base" value={getTranslatedText(activeLocale, "subtitle")} onChange={(e) => setTranslatedField(activeLocale, "subtitle", e.target.value)} />
+                      <label htmlFor={`${fieldId}-translated-subtitle`} className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+                      <input id={`${fieldId}-translated-subtitle`} className="input-base" value={getTranslatedText(activeLocale, "subtitle")} onChange={(e) => setTranslatedField(activeLocale, "subtitle", e.target.value)} />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
-                      <textarea className="input-base h-24 resize-none" value={getTranslatedText(activeLocale, "description")} onChange={(e) => setTranslatedField(activeLocale, "description", e.target.value)} />
+                      <label htmlFor={`${fieldId}-translated-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+                      <textarea id={`${fieldId}-translated-description`} className="input-base h-24 resize-none" value={getTranslatedText(activeLocale, "description")} onChange={(e) => setTranslatedField(activeLocale, "description", e.target.value)} />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">Content <span className="text-slate-400 font-normal">(JSON — marketing content object)</span></label>
+                      <label htmlFor={`${fieldId}-translated-content-json-marketing-content`} className="block text-xs font-semibold text-slate-700 mb-1.5">Content <span className="text-slate-400 font-normal">(JSON — marketing content object)</span></label>
                       <textarea
+                        id={`${fieldId}-translated-content-json-marketing-content`}
                         className="input-base h-56 resize-y font-mono text-xs"
                         value={getTranslatedJsonTextValue(activeLocale, "content")}
                         onChange={(e) => setTranslatedJsonText(activeLocale, "content", e.target.value)}

@@ -11,6 +11,7 @@ import { TableRow } from "@tiptap/extension-table-row";
 import { TableCell } from "@tiptap/extension-table-cell";
 import { TableHeader } from "@tiptap/extension-table-header";
 import { sanitizeHtml } from "@/lib/sanitize";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Props {
   initialValue?: string;
@@ -47,6 +48,7 @@ function Sep() {
 }
 
 export function RichTextEditor({ initialValue = "", onChange, placeholder, minHeight = 120 }: Props) {
+  const confirm = useConfirm();
   const [htmlMode, setHtmlMode] = useState(false);
   const [rawHtml, setRawHtml] = useState(initialValue);
 
@@ -87,8 +89,8 @@ export function RichTextEditor({ initialValue = "", onChange, placeholder, minHe
     editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
   }
 
-  function handleClear() {
-    if (!confirm("Clear all content?")) return;
+  async function handleClear() {
+    if (!(await confirm({ description: "Clear all content?", danger: true }))) return;
     editor?.commands.clearContent(true);
     setRawHtml("");
     onChange("");

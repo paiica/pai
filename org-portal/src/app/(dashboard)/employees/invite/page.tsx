@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Loader2, Send, CheckCircle, Copy, Check, RefreshCw, Link2 } from "lucide-react";
@@ -9,10 +9,12 @@ import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 import { MultiSelectPicker } from "@/components/ui/MultiSelectPicker";
 import type { Certification, Program, OrgInviteLink } from "@/types";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type InviteResult = { results: { email: string; status: "invited" | "enrolled" }[] };
 
 function InviteLinkCard() {
+  const confirm = useConfirm();
   const { accessToken } = useAuthStore();
   const [copied, setCopied] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
@@ -31,7 +33,7 @@ function InviteLinkCard() {
   }
 
   async function handleRegenerate() {
-    if (!confirm("Regenerating creates a new link and permanently deactivates the old one. Continue?")) return;
+    if (!(await confirm({ description: "Regenerating creates a new link and permanently deactivates the old one. Continue?", danger: true }))) return;
     setRegenerating(true);
     try {
       await api.post<OrgInviteLink>("/org/invite-link/regenerate", {}, accessToken!);
@@ -74,6 +76,7 @@ function InviteLinkCard() {
 }
 
 export default function InviteEmployeesPage() {
+  const fieldId = useId();
   const router = useRouter();
   const { accessToken } = useAuthStore();
   const [emailsText, setEmailsText] = useState("");
@@ -131,10 +134,11 @@ export default function InviteEmployeesPage() {
 
       <form onSubmit={handleSubmit} className="card p-6 space-y-5">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
+          <label htmlFor={`${fieldId}-employee-emails`} className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">
             Employee emails
           </label>
           <textarea
+            id={`${fieldId}-employee-emails`}
             className="input-base h-32 resize-none"
             placeholder={"one@company.com\ntwo@company.com\nthree@company.com"}
             value={emailsText}

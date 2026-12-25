@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { User, Lock, CreditCard, Copy } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -20,6 +20,7 @@ function SectionHeader({ icon: Icon, title }: { icon: React.ElementType; title: 
 }
 
 export default function ProfilePage() {
+  const fieldId = useId();
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
 
@@ -117,24 +118,24 @@ export default function ProfilePage() {
         <form onSubmit={handleProfileSave} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="section-label">First Name</label>
-              <input className="input-base" value={profileForm.first_name}
+              <label htmlFor={`${fieldId}-first-name`} className="section-label">First Name</label>
+              <input id={`${fieldId}-first-name`} className="input-base" value={profileForm.first_name}
                 onChange={(e) => setProfileForm((f) => ({ ...f, first_name: e.target.value }))} />
             </div>
             <div>
-              <label className="section-label">Last Name</label>
-              <input className="input-base" value={profileForm.last_name}
+              <label htmlFor={`${fieldId}-last-name`} className="section-label">Last Name</label>
+              <input id={`${fieldId}-last-name`} className="input-base" value={profileForm.last_name}
                 onChange={(e) => setProfileForm((f) => ({ ...f, last_name: e.target.value }))} />
             </div>
           </div>
           <div>
-            <label className="section-label">Phone</label>
-            <input className="input-base" type="tel" value={profileForm.phone}
+            <label htmlFor={`${fieldId}-phone`} className="section-label">Phone</label>
+            <input id={`${fieldId}-phone`} className="input-base" type="tel" value={profileForm.phone}
               onChange={(e) => setProfileForm((f) => ({ ...f, phone: e.target.value }))} />
           </div>
           <div>
-            <label className="section-label">Email</label>
-            <input value={user?.email ?? ""} disabled
+            <label htmlFor={`${fieldId}-email`} className="section-label">Email</label>
+            <input id={`${fieldId}-email`} value={user?.email ?? ""} disabled
               className="input-base opacity-60 cursor-not-allowed" />
           </div>
           <button type="submit" disabled={savingProfile} className="btn-primary">
@@ -147,8 +148,8 @@ export default function ProfilePage() {
         <SectionHeader icon={CreditCard} title="Payout Information" />
         <form onSubmit={handlePayoutSave} className="space-y-3">
           <div>
-            <label className="section-label">Payout Method</label>
-            <select className="input-base" value={payoutForm.payout_method}
+            <label htmlFor={`${fieldId}-payout-method`} className="section-label">Payout Method</label>
+            <select id={`${fieldId}-payout-method`} className="input-base" value={payoutForm.payout_method}
               onChange={(e) => setPayoutForm((f) => ({ ...f, payout_method: e.target.value }))}>
               <option value="">Select method…</option>
               <option value="bank_transfer">Bank Transfer</option>
@@ -158,8 +159,9 @@ export default function ProfilePage() {
             </select>
           </div>
           <div>
-            <label className="section-label">Payout Details</label>
+            <label htmlFor={`${fieldId}-payout-details`} className="section-label">Payout Details</label>
             <textarea
+              id={`${fieldId}-payout-details`}
               className="input-base"
               rows={3}
               placeholder="Bank account number, PayPal email, or mailing address…"
@@ -177,18 +179,18 @@ export default function ProfilePage() {
         <SectionHeader icon={Lock} title="Change Password" />
         <form onSubmit={handlePasswordSave} className="space-y-3">
           <div>
-            <label className="section-label">Current Password</label>
-            <input type="password" className="input-base" required value={pwForm.current_password}
+            <label htmlFor={`${fieldId}-current-password`} className="section-label">Current Password</label>
+            <input id={`${fieldId}-current-password`} type="password" className="input-base" required value={pwForm.current_password}
               onChange={(e) => setPwForm((f) => ({ ...f, current_password: e.target.value }))} />
           </div>
           <div>
-            <label className="section-label">New Password</label>
-            <input type="password" className="input-base" required minLength={8} value={pwForm.new_password}
+            <label htmlFor={`${fieldId}-new-password`} className="section-label">New Password</label>
+            <input id={`${fieldId}-new-password`} type="password" className="input-base" required minLength={8} value={pwForm.new_password}
               onChange={(e) => setPwForm((f) => ({ ...f, new_password: e.target.value }))} />
           </div>
           <div>
-            <label className="section-label">Confirm New Password</label>
-            <input type="password" className="input-base" required value={pwForm.confirm_password}
+            <label htmlFor={`${fieldId}-confirm-new-password`} className="section-label">Confirm New Password</label>
+            <input id={`${fieldId}-confirm-new-password`} type="password" className="input-base" required value={pwForm.confirm_password}
               onChange={(e) => setPwForm((f) => ({ ...f, confirm_password: e.target.value }))} />
           </div>
           <button type="submit" disabled={savingPw} className="btn-primary">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import {
@@ -100,6 +100,7 @@ function PhotoCard({ profile, token, onSaved }: { profile: any; token: string; o
 // ─── About ──────────────────────────────────────────────────────────────────
 
 function AboutCard({ profile, token, onSaved }: { profile: any; token: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [bio, setBio] = useState(profile?.bio ?? "");
   const [jobTitle, setJobTitle] = useState(profile?.job_title ?? "");
   const [company, setCompany] = useState(profile?.company ?? "");
@@ -136,21 +137,22 @@ function AboutCard({ profile, token, onSaved }: { profile: any; token: string; o
       <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">About</p>
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Job Title</label>
-          <input className="input-base" placeholder="e.g., Senior AI Engineer" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
+          <label htmlFor={`${fieldId}-job-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Job Title</label>
+          <input id={`${fieldId}-job-title`} className="input-base" placeholder="e.g., Senior AI Engineer" value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Company / Organization</label>
-          <input className="input-base" placeholder="e.g., PAII" value={company} onChange={(e) => setCompany(e.target.value)} />
+          <label htmlFor={`${fieldId}-company-organization`} className="block text-xs font-semibold text-slate-700 mb-1.5">Company / Organization</label>
+          <input id={`${fieldId}-company-organization`} className="input-base" placeholder="e.g., PAII" value={company} onChange={(e) => setCompany(e.target.value)} />
         </div>
       </div>
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Years of Experience</label>
-        <input className="input-base w-40" type="number" min="0" value={yearsExp} onChange={(e) => setYearsExp(e.target.value)} />
+        <label htmlFor={`${fieldId}-years-of-experience`} className="block text-xs font-semibold text-slate-700 mb-1.5">Years of Experience</label>
+        <input id={`${fieldId}-years-of-experience`} className="input-base w-40" type="number" min="0" value={yearsExp} onChange={(e) => setYearsExp(e.target.value)} />
       </div>
       <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Bio</label>
+        <label htmlFor={`${fieldId}-bio`} className="block text-xs font-semibold text-slate-700 mb-1.5">Bio</label>
         <textarea
+          id={`${fieldId}-bio`}
           className="input-base h-32 resize-none"
           placeholder="Tell students about your background, expertise, and what you bring to this course…"
           value={bio}

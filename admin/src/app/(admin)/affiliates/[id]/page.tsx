@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useId } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -36,6 +36,7 @@ const LEAD_BADGE: Record<string, string> = {
 type Tab = "overview" | "leads" | "products" | "promo-codes" | "commissions";
 
 export default function AffiliateDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const fieldId = useId();
   const { id } = use(params);
   const { accessToken } = useAuthStore();
   const confirm = useConfirm();
@@ -489,36 +490,36 @@ export default function AffiliateDetailPage({ params }: { params: Promise<{ id: 
             <form onSubmit={handleCreatePromo} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Code *</label>
-                  <input required className="input-base font-mono uppercase" placeholder="SAVE20REP"
+                  <label htmlFor={`${fieldId}-code`} className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Code *</label>
+                  <input id={`${fieldId}-code`} required className="input-base font-mono uppercase" placeholder="SAVE20REP"
                     value={promoForm.code} onChange={(e) => setPromoForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Type</label>
-                  <select className="input-base" value={promoForm.discount_type}
+                  <label htmlFor={`${fieldId}-type`} className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Type</label>
+                  <select id={`${fieldId}-type`} className="input-base" value={promoForm.discount_type}
                     onChange={(e) => setPromoForm((f) => ({ ...f, discount_type: e.target.value }))}>
                     <option value="percentage">Percent (%)</option>
                     <option value="fixed">Fixed ($)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Value *</label>
-                  <input required type="number" min="0" className="input-base"
+                  <label htmlFor={`${fieldId}-value`} className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Value *</label>
+                  <input id={`${fieldId}-value`} required type="number" min="0" className="input-base"
                     value={promoForm.discount_value} onChange={(e) => setPromoForm((f) => ({ ...f, discount_value: e.target.value }))} />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Max Uses</label>
-                  <input type="number" min="1" className="input-base" placeholder="Unlimited"
+                  <label htmlFor={`${fieldId}-max-uses`} className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Max Uses</label>
+                  <input id={`${fieldId}-max-uses`} type="number" min="1" className="input-base" placeholder="Unlimited"
                     value={promoForm.max_uses} onChange={(e) => setPromoForm((f) => ({ ...f, max_uses: e.target.value }))} />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Expires At</label>
-                  <input type="date" className="input-base"
+                  <label htmlFor={`${fieldId}-expires-at`} className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Expires At</label>
+                  <input id={`${fieldId}-expires-at`} type="date" className="input-base"
                     value={promoForm.expires_at} onChange={(e) => setPromoForm((f) => ({ ...f, expires_at: e.target.value }))} />
                 </div>
                 <div>
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Description</label>
-                  <input className="input-base" placeholder="Optional"
+                  <label htmlFor={`${fieldId}-description`} className="text-[11px] font-black text-slate-400 uppercase tracking-widest block mb-1">Description</label>
+                  <input id={`${fieldId}-description`} className="input-base" placeholder="Optional"
                     value={promoForm.description} onChange={(e) => setPromoForm((f) => ({ ...f, description: e.target.value }))} />
                 </div>
               </div>

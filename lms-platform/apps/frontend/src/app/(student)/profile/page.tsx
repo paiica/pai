@@ -16,6 +16,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { useCurrencyStore } from "@/store/currency.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -833,6 +834,7 @@ const NOTIF_TYPE_LINK: Record<string, string> = {
 };
 
 function CommsSection({ token, profile, mutate }: any) {
+  const confirm = useConfirm();
   const t = useTranslations("Profile");
   const router = useRouter();
   const [emailNotif,      setEmailNotif]      = useState(true);
@@ -886,7 +888,7 @@ function CommsSection({ token, profile, mutate }: any) {
   }
 
   async function clearAll() {
-    if (!confirm(t("clearAllConfirm"))) return;
+    if (!(await confirm({ description: t("clearAllConfirm"), danger: true }))) return;
     try {
       await api.delete("/notifications", token);
       mutateNotifs();

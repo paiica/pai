@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import useSWR from "swr";
 import { Loader2, Save, ShieldCheck, Check, X, ExternalLink, ImagePlus, Plus, Trash2, RefreshCw, Copy, UserCircle, KeyRound } from "lucide-react";
 import toast from "react-hot-toast";
@@ -23,6 +23,7 @@ interface SsoConfig {
 }
 
 export default function SettingsPage() {
+  const fieldId = useId();
   const { accessToken, currentInstitutionId } = useAuthStore();
 
   const { data, isLoading, mutate } = useSWR(
@@ -111,13 +112,13 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Logo</label>
+              <label htmlFor={`${fieldId}-logo`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Logo</label>
               <div className="flex items-center gap-3">
                 <div className="w-16 h-16 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
                   {form.logo_url ? <img src={form.logo_url} alt="Institution logo" className="w-full h-full object-contain" /> : <ImagePlus size={20} className="text-slate-300" />}
                 </div>
                 <div>
-                  <input ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoSelect} className="hidden" />
+                  <input id={`${fieldId}-logo`} ref={fileInputRef} type="file" accept="image/*" onChange={handleLogoSelect} className="hidden" />
                   <button onClick={() => fileInputRef.current?.click()} disabled={uploadingLogo} className="btn-outline !py-1.5 !px-3 !text-xs disabled:opacity-60 flex items-center gap-1.5">
                     {uploadingLogo ? <Loader2 size={12} className="animate-spin" /> : null}
                     {form.logo_url ? "Replace logo" : "Upload logo"}
@@ -128,16 +129,16 @@ export default function SettingsPage() {
             </div>
 
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name</label>
-              <input value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="input-base text-sm" />
+              <label htmlFor={`${fieldId}-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Name</label>
+              <input id={`${fieldId}-name`} value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="input-base text-sm" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Website</label>
-              <input value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} className="input-base text-sm" placeholder="https://…" />
+              <label htmlFor={`${fieldId}-website`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Website</label>
+              <input id={`${fieldId}-website`} value={form.website} onChange={(e) => setForm((p) => ({ ...p, website: e.target.value }))} className="input-base text-sm" placeholder="https://…" />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
-              <textarea value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} className="input-base text-sm" rows={3} />
+              <label htmlFor={`${fieldId}-description`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
+              <textarea id={`${fieldId}-description`} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} className="input-base text-sm" rows={3} />
             </div>
             <button onClick={() => save()} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
               {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save
@@ -156,6 +157,7 @@ export default function SettingsPage() {
 }
 
 function MyAccountSection() {
+  const fieldId = useId();
   const { accessToken, user, fetchMe } = useAuthStore();
   const [nameForm, setNameForm] = useState({ first_name: "", last_name: "" });
   const [savingName, setSavingName] = useState(false);
@@ -222,12 +224,12 @@ function MyAccountSection() {
 
       <div className="grid sm:grid-cols-2 gap-3">
         <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name</label>
-          <input value={nameForm.first_name} onChange={(e) => setNameForm((p) => ({ ...p, first_name: e.target.value }))} className="input-base text-sm" />
+          <label htmlFor={`${fieldId}-first-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">First Name</label>
+          <input id={`${fieldId}-first-name`} value={nameForm.first_name} onChange={(e) => setNameForm((p) => ({ ...p, first_name: e.target.value }))} className="input-base text-sm" />
         </div>
         <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name</label>
-          <input value={nameForm.last_name} onChange={(e) => setNameForm((p) => ({ ...p, last_name: e.target.value }))} className="input-base text-sm" />
+          <label htmlFor={`${fieldId}-last-name`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Last Name</label>
+          <input id={`${fieldId}-last-name`} value={nameForm.last_name} onChange={(e) => setNameForm((p) => ({ ...p, last_name: e.target.value }))} className="input-base text-sm" />
         </div>
       </div>
       <button onClick={saveName} disabled={savingName} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60 flex items-center gap-1.5">
@@ -380,6 +382,7 @@ function DomainsCard({ domains, onChanged }: { domains: Domain[]; onChanged: () 
 }
 
 function SsoSection({ institutionCode }: { institutionCode: string }) {
+  const fieldId = useId();
   const { accessToken, currentInstitutionId } = useAuthStore();
 
   const { data: sso, mutate } = useSWR(
@@ -455,18 +458,18 @@ function SsoSection({ institutionCode }: { institutionCode: string }) {
       </div>
 
       <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Issuer URL</label>
-        <input value={form.issuer_url} onChange={(e) => setForm((p) => ({ ...p, issuer_url: e.target.value }))} className="input-base text-sm" placeholder="https://accounts.google.com" />
+        <label htmlFor={`${fieldId}-issuer-url`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Issuer URL</label>
+        <input id={`${fieldId}-issuer-url`} value={form.issuer_url} onChange={(e) => setForm((p) => ({ ...p, issuer_url: e.target.value }))} className="input-base text-sm" placeholder="https://accounts.google.com" />
       </div>
       <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Client ID</label>
-        <input value={form.client_id} onChange={(e) => setForm((p) => ({ ...p, client_id: e.target.value }))} className="input-base text-sm" />
+        <label htmlFor={`${fieldId}-client-id`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Client ID</label>
+        <input id={`${fieldId}-client-id`} value={form.client_id} onChange={(e) => setForm((p) => ({ ...p, client_id: e.target.value }))} className="input-base text-sm" />
       </div>
       <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
+        <label htmlFor={`${fieldId}-client-secret-already-set`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
           Client Secret {sso?.has_client_secret && <span className="text-slate-400 normal-case font-normal">(already set — leave blank to keep it)</span>}
         </label>
-        <input type="password" value={form.client_secret} onChange={(e) => setForm((p) => ({ ...p, client_secret: e.target.value }))} className="input-base text-sm" placeholder={sso?.has_client_secret ? "••••••••" : ""} />
+        <input id={`${fieldId}-client-secret-already-set`} type="password" value={form.client_secret} onChange={(e) => setForm((p) => ({ ...p, client_secret: e.target.value }))} className="input-base text-sm" placeholder={sso?.has_client_secret ? "••••••••" : ""} />
       </div>
       <label className="flex items-center gap-2 text-sm text-slate-600">
         <input type="checkbox" checked={form.is_enabled} onChange={(e) => setForm((p) => ({ ...p, is_enabled: e.target.checked }))} />

@@ -1,4 +1,9 @@
 {
+  "ConfirmDialog": {
+    "title": "Êtes-vous sûr(e) ?",
+    "confirm": "Confirmer",
+    "cancel": "Annuler"
+  },
   "Sidebar": {
     "dashboard": "Tableau de bord",
     "certifications": "Certifications",
@@ -224,6 +229,8 @@
     "courseCount": "{count, plural, one {# cours} other {# cours}}"
   },
   "ProgramTranscript": {
+    "close": "Fermer",
+    "copyLink": "Copier le lien",
     "shareLinkCreated": "Lien de partage créé",
     "failedToCreateLink": "Échec de la création du lien",
     "revokeConfirm": "Révoquer ce lien de partage ? Toute personne disposant du lien perdra immédiatement l'accès.",
@@ -715,6 +722,7 @@
     "noCatalogCerts": "Aucune certification disponible pour le moment"
   },
   "CertificateDetail": {
+    "close": "Fermer",
     "awaitingInstitutionConfirmationTitle": "En attente de confirmation de votre université",
     "awaitingInstitutionConfirmationBody": "Aucun examen requis — {institution} confirmera que vous avez terminé son programme, puis PAII examine cette confirmation et délivre votre certificat.",
     "awaitingInstitutionConfirmationSince": "Inscrit depuis le {date}",
