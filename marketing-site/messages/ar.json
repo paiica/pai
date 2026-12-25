@@ -14,7 +14,8 @@
     "certSpecialized": "متخصصة",
     "certExecutive": "تنفيذية",
     "certOther": "أخرى",
-    "certResources": "موارد الشهادات"
+    "certResources": "موارد الشهادات",
+    "skipToContent": "انتقل إلى المحتوى"
   },
   "TopBar": {
     "tagline": "المعهد المهني للذكاء الاصطناعي — برامج شهادات الذكاء الاصطناعي",
@@ -103,7 +104,8 @@
     "heroHeading": "تعلّم بالوتيرة التي تناسبك.",
     "heroHeadingHighlight": "وانجح بثقة.",
     "heroBody": "دورات ذاتية الوتيرة مصممة لتطوير مهارات عملية في الذكاء الاصطناعي وإعدادك لامتحانات الشهادات.",
-    "noCoursesAvailable": "لا توجد دورات متاحة حالياً — عد إلينا قريباً."
+    "noCoursesAvailable": "لا توجد دورات متاحة حالياً — عد إلينا قريباً.",
+    "clearSearch": "مسح البحث"
   },
   "CoursesSection": {
     "courseBadge": "دورة",
@@ -374,7 +376,7 @@
     "moreCoursesToAdvance": "مزيد من الدورات لتطوير مهاراتك في الذكاء الاصطناعي",
     "learnMore": "اعرف المزيد",
     "readyToStart": "مستعد للبدء؟",
-    "joinThousands": "انضم إلى آلاف المحترفين الذين يطوّرون مهاراتهم في الذكاء الاصطناعي",
+    "joinThousands": "ادرس عبر الإنترنت وفق وتيرتك، مع سجل إتمام قابل للتحقق",
     "enrollFree": "سجّل مجاناً",
     "getStartedPrice": "ابدأ الآن — {price}",
     "viewAllCourses": "عرض جميع الدورات",

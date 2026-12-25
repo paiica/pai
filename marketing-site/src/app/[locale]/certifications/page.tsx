@@ -107,7 +107,7 @@ export default async function CertificationsListPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} />

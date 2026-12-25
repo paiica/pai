@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -17,6 +17,7 @@ import { useCurrencyStore } from "@/store/currency.store";
 import { api, ApiError } from "@/lib/api";
 import { CertIcon } from "@/lib/cert-icons";
 import { getRefCookie } from "@/lib/referral";
+import { COUNTRIES } from "@/lib/countries";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -111,10 +112,11 @@ const STEP_LABEL_KEYS: Record<number, string> = {
   4: "stepReview",
 };
 
-const COUNTRIES = [
-  "Canada", "United States", "United Kingdom", "Australia", "India",
-  "Germany", "France", "UAE", "Saudi Arabia", "Singapore", "Other",
-];
+// Same rule the API enforces on sign-up (register.dto.ts): 8+ characters
+// with a lowercase letter, an uppercase letter and a digit. Checking it here
+// stops an applicant from finishing all four steps only to be refused.
+const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Values kept in English — submitted to the backend as-is; translated at display time via HOW_HEARD_KEYS.
 const HOW_HEARD_OPTIONS = [
@@ -129,16 +131,40 @@ const HOW_HEARD_KEYS = [
   "howHeardMarketingSite", "howHeardOther",
 ];
 
-function Field({ label, hint, required, children }: {
-  label: string; hint?: string; required?: boolean; children: React.ReactNode;
+/**
+ * Label + control with the label tied to the control (htmlFor/id), the hint
+ * and error read out via aria-describedby. A single <input>/<select>/
+ * <textarea> child gets its id wired automatically; for a wrapped control
+ * (e.g. the password field with its show/hide button) pass `id` and put the
+ * same id on the control.
+ */
+function Field({ label, hint, required, error, id, optionalLabel, children }: {
+  label: string; hint?: string; required?: boolean; error?: string | null;
+  id?: string; optionalLabel?: string; children: React.ReactNode;
 }) {
+  const autoId = useId();
+  const controlId = id ?? autoId;
+  const hintId = hint ? `${controlId}-hint` : undefined;
+  const errorId = error ? `${controlId}-error` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  let control = children;
+  if (isValidElement(children) && typeof children.type === "string" && ["input", "select", "textarea"].includes(children.type)) {
+    control = cloneElement(children as React.ReactElement<Record<string, unknown>>, {
+      id: controlId,
+      "aria-describedby": describedBy,
+      "aria-invalid": error ? true : undefined,
+      "aria-required": required ? true : undefined,
+    });
+  }
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-        {label} {required && <span className="text-red-500">*</span>}
+      <label htmlFor={controlId} className="block text-xs font-semibold text-slate-700 mb-1.5">
+        {label} {required && <span className="text-red-500" aria-hidden="true">*</span>}
+        {!required && optionalLabel && <span className="font-normal text-slate-500"> ({optionalLabel})</span>}
       </label>
-      {hint && <p className="text-[11px] text-slate-400 mb-1.5">{hint}</p>}
-      {children}
+      {hint && <p id={hintId} className="text-[11px] text-slate-500 mb-1.5">{hint}</p>}
+      {control}
+      {error && <p id={errorId} className="text-[11px] text-red-600 mt-1">{error}</p>}
     </div>
   );
 }
@@ -189,6 +215,8 @@ export default function ApplyPage() {
   const [lastName,     setLastName]     = useState("");
   const [email,        setEmail]        = useState("");
   const [password,     setPassword]     = useState("");
+  // Field errors show once the applicant tries to continue past a step.
+  const [showErrors,   setShowErrors]   = useState(false);
 
   // Application flat fields
   const [phone,         setPhone]         = useState("");
@@ -751,22 +779,41 @@ export default function ApplyPage() {
     );
   }
 
-  function canProceed() {
+  function stepErrors(): Record<string, string> {
+    const e: Record<string, string> = {};
     if (step === 1) {
       if (!isLoggedIn) {
-        return (
-          firstName.trim().length > 0 &&
-          lastName.trim().length > 0 &&
-          email.trim().length > 0 &&
-          password.length >= 8 &&
-          country.trim().length > 0
-        );
+        if (!firstName.trim()) e.firstName = t("fieldRequired");
+        if (!lastName.trim()) e.lastName = t("fieldRequired");
+        if (!email.trim()) e.email = t("fieldRequired");
+        else if (!EMAIL_RULE.test(email.trim())) e.email = t("emailInvalid");
+        if (!PASSWORD_RULE.test(password)) e.password = t("passwordRuleError");
       }
-      return country.trim().length > 0;
+      if (!country.trim()) e.country = t("fieldRequired");
     }
-    if (step === 2) return careerStatus.trim().length > 0;
-    if (step === 3) return true; // Shortfalls no longer block submission — flagged for manual review instead
-    return true;
+    if (step === 2 && !careerStatus.trim()) e.careerStatus = t("fieldRequired");
+    // Step 3 shortfalls don't block submission — flagged for manual review instead.
+    return e;
+  }
+
+  function canProceed() {
+    return Object.keys(stepErrors()).length === 0;
+  }
+
+  const errors = showErrors ? stepErrors() : {};
+
+  function handleContinue() {
+    if (!canProceed()) {
+      setShowErrors(true);
+      // Move focus to the first field that needs attention.
+      requestAnimationFrame(() => {
+        const first = document.querySelector<HTMLElement>("[aria-invalid='true']");
+        first?.focus();
+      });
+      return;
+    }
+    setShowErrors(false);
+    setStep((s) => s + 1);
   }
 
   // ── Form ───────────────────────────────────────────────────────────────────
@@ -861,19 +908,24 @@ export default function ApplyPage() {
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-4">
-                  <Field label={t("firstNameLabel")} required>
-                    <input className="input-base" placeholder={t("firstNamePlaceholder")} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                  <Field label={t("firstNameLabel")} required error={errors.firstName}>
+                    <input className="input-base" autoComplete="given-name" placeholder={t("firstNamePlaceholder")} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                   </Field>
-                  <Field label={t("lastNameLabel")} required>
-                    <input className="input-base" placeholder={t("lastNamePlaceholder")} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                  <Field label={t("lastNameLabel")} required error={errors.lastName}>
+                    <input className="input-base" autoComplete="family-name" placeholder={t("lastNamePlaceholder")} value={lastName} onChange={(e) => setLastName(e.target.value)} />
                   </Field>
                 </div>
-                <Field label={t("emailLabel")} required>
-                  <input className="input-base" type="email" placeholder={t("emailPlaceholder")} value={email} onChange={(e) => setEmail(e.target.value)} />
+                <Field label={t("emailLabel")} required error={errors.email}>
+                  <input className="input-base" type="email" autoComplete="email" placeholder={t("emailPlaceholder")} value={email} onChange={(e) => setEmail(e.target.value)} />
                 </Field>
-                <Field label={t("passwordLabel")} required hint={t("passwordHint")}>
+                <Field id="apply-password" label={t("passwordLabel")} required hint={t("passwordHint")} error={errors.password ?? (password.length >= 8 && !PASSWORD_RULE.test(password) ? t("passwordRuleError") : null)}>
                   <div className="relative">
                     <input
+                      id="apply-password"
+                      autoComplete="new-password"
+                      aria-describedby="apply-password-hint"
+                      aria-invalid={errors.password || (password.length >= 8 && !PASSWORD_RULE.test(password)) ? true : undefined}
+                      aria-required
                       className="input-base pr-10"
                       type={showPw ? "text" : "password"}
                       placeholder={t("passwordPlaceholder")}
@@ -882,6 +934,8 @@ export default function ApplyPage() {
                     />
                     <button
                       type="button"
+                      aria-label={showPw ? t("hidePassword") : t("showPassword")}
+                      aria-pressed={showPw}
                       onClick={() => setShowPw((v) => !v)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                     >
@@ -899,15 +953,15 @@ export default function ApplyPage() {
             )}
 
             <div className="grid grid-cols-2 gap-4">
-              <Field label={t("phoneLabel")}>
-                <input className="input-base" type="tel" placeholder={t("phonePlaceholder")} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Field label={t("phoneLabel")} optionalLabel={t("optional")}>
+                <input className="input-base" type="tel" autoComplete="tel" placeholder={t("phonePlaceholder")} value={phone} onChange={(e) => setPhone(e.target.value)} />
               </Field>
-              <Field label={t("dobLabel")}>
+              <Field label={t("dobLabel")} optionalLabel={t("optional")}>
                 <input className="input-base" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              <Field label={t("genderLabel")}>
+              <Field label={t("genderLabel")} optionalLabel={t("optional")}>
                 <select className="input-base" value={gender} onChange={(e) => setGender(e.target.value)}>
                   <option value="">{t("genderPreferNot")}</option>
                   <option value="male">{t("genderMale")}</option>
@@ -916,9 +970,11 @@ export default function ApplyPage() {
                   <option value="other">{t("genderOther")}</option>
                 </select>
               </Field>
-              <Field label={t("countryLabel")} required>
-                <select className="input-base" value={country} onChange={(e) => setCountry(e.target.value)}>
+              <Field label={t("countryLabel")} required error={errors.country}>
+                <select className="input-base" autoComplete="country-name" value={country} onChange={(e) => setCountry(e.target.value)}>
                   <option value="">{t("selectCountry")}</option>
+                  {/* Keep a value saved from the old short list (e.g. "UAE") selectable. */}
+                  {country && !COUNTRIES.includes(country) && <option value={country}>{country}</option>}
                   {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </Field>
@@ -933,7 +989,7 @@ export default function ApplyPage() {
               <h2 className="text-lg font-display font-bold text-navy-900 mb-0.5">{t("professionalHeading")}</h2>
               <p className="text-slate-400 text-xs">{t("professionalSubheading")}</p>
             </div>
-            <Field label={t("careerStatusLabel")} required>
+            <Field label={t("careerStatusLabel")} required error={errors.careerStatus}>
               <select className="input-base" value={careerStatus} onChange={(e) => setCareerStatus(e.target.value)}>
                 <option value="">{t("selectStatus")}</option>
                 <option value="professional">{t("careerStatusProfessional")}</option>
@@ -1240,9 +1296,8 @@ export default function ApplyPage() {
 
         {step < 4 ? (
           <button
-            onClick={() => setStep((s) => s + 1)}
-            disabled={!canProceed()}
-            className="btn-primary !py-2.5 !px-6 !text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            onClick={handleContinue}
+            className="btn-primary !py-2.5 !px-6 !text-sm"
           >
             {t("continue")} <ChevronRight size={16} />
           </button>

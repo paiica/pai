@@ -17,7 +17,7 @@ export default async function InstitutionApplyPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <div
             className="absolute inset-0 opacity-[0.05]"

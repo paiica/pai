@@ -50,7 +50,7 @@ export default async function TermsPage() {
     <>
       <Navbar />
       {cms?.hero_enabled && <PageHero {...cms} breadcrumb={breadcrumb} />}
-      <main className="pb-20 bg-white" style={cms?.hero_enabled ? undefined : { paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
+      <main id="main-content" tabIndex={-1} className="pb-20 bg-white" style={cms?.hero_enabled ? undefined : { paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
         <div className="container-md">
           {!cms?.hero_enabled && <Breadcrumbs items={breadcrumb} variant="light" />}
           {cms?.content ? (

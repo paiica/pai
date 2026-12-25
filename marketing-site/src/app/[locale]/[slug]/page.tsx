@@ -64,7 +64,7 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
           <h1 className="text-4xl font-display font-black text-ink-900 mb-10">{page.title}</h1>
         </div>
       )}
-      <main className="pb-20 bg-white">
+      <main id="main-content" tabIndex={-1} className="pb-20 bg-white">
         <div className="container-md">
           {page.content ? (
             <div

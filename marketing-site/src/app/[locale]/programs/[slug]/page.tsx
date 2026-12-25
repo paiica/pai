@@ -147,7 +147,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
       <Navbar />
       <StickyEnrollBar title={program.title} price={programPrice} programId={program.id} currencySymbol={currencySymbol} />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* ── HERO ── */}
         <section className="pb-20 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <div className="absolute inset-0 opacity-[0.06]"

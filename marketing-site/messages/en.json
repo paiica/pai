@@ -14,7 +14,8 @@
     "certSpecialized": "Specialized",
     "certExecutive": "Executive",
     "certOther": "Other",
-    "certResources": "Certification Resources"
+    "certResources": "Certification Resources",
+    "skipToContent": "Skip to content"
   },
   "TopBar": {
     "tagline": "Professional Artificial Intelligence Institute — AI Certification Programs",
@@ -103,7 +104,8 @@
     "heroHeading": "Learn at Your Own Pace.",
     "heroHeadingHighlight": "Pass with Confidence.",
     "heroBody": "Self-paced courses built to develop practical AI skills and prepare you for certification exams.",
-    "noCoursesAvailable": "No courses available yet — check back soon."
+    "noCoursesAvailable": "No courses available yet — check back soon.",
+    "clearSearch": "Clear search"
   },
   "CoursesSection": {
     "courseBadge": "Course",
@@ -374,7 +376,7 @@
     "moreCoursesToAdvance": "More courses to advance your AI skills",
     "learnMore": "Learn More",
     "readyToStart": "Ready to Get Started?",
-    "joinThousands": "Join thousands of professionals advancing their AI skills",
+    "joinThousands": "Study online at your own pace, with a verifiable record of completion",
     "enrollFree": "Enroll Free",
     "getStartedPrice": "Get Started — {price}",
     "viewAllCourses": "View All Courses",

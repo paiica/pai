@@ -83,7 +83,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(articleJsonLd) }} />
       <Navbar />
-      <main className="bg-white">
+      <main id="main-content" tabIndex={-1} className="bg-white">
         {/* Hero */}
         <div className="pb-10 bg-hero-dark" style={{ paddingTop: "calc(var(--header-height, 88px) + 32px)" }}>
           <div className="container-md text-center">

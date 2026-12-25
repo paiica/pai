@@ -98,7 +98,7 @@ export default async function CorporatePage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled (replaces the whole block below,
             including the "what's included" glass box — the CMS hero is
             deliberately simpler), otherwise the original hardcoded hero */}

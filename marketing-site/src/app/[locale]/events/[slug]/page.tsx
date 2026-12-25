@@ -108,7 +108,7 @@ export default async function EventDetailPage({
   return (
     <>
       <Navbar />
-      <main className="bg-white">
+      <main id="main-content" tabIndex={-1} className="bg-white">
         {/* Hero */}
         <div className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 32px)" }}>
           <div className="container-md relative">
