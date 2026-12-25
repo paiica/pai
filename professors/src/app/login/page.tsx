@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 
 export default function ProfessorLoginPage() {
+  const fieldId = useId();
   const router = useRouter();
   const { login, isLoading, accessToken, _hasHydrated } = useAuthStore();
   const [showPw, setShowPw] = useState(false);
@@ -44,8 +45,9 @@ export default function ProfessorLoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+              <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
               <input
+                id={`${fieldId}-email-address`}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -56,9 +58,10 @@ export default function ProfessorLoginPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+              <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
               <div className="relative">
                 <input
+                  id={`${fieldId}-password`}
                   type={showPw ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

@@ -9,6 +9,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { CertIcon } from "@/lib/cert-icons";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const PAII_EXAMS_URL = process.env.NEXT_PUBLIC_PAIIEXAMS_URL || "https://exams.paii.ca";
 
@@ -71,6 +72,7 @@ function CountdownDisplay({ ms }: { ms: number }) {
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 export default function ExamPage() {
+  const confirm = useConfirm();
   const { enrollmentId } = useParams<{ enrollmentId: string }>();
   const token = useAuthStore((s) => s.accessToken)!;
   const router = useRouter();
@@ -131,7 +133,7 @@ export default function ExamPage() {
 
   async function handleCancel() {
     if (!myBooking) return;
-    if (!confirm("Cancel your exam booking?")) return;
+    if (!(await confirm({ description: "Cancel your exam booking?", danger: true }))) return;
     setCancelling(true);
     try {
       await api.delete(`/exam-sessions/${myBooking.exam_session_id}/book`, token);

@@ -116,7 +116,7 @@ export default function InvitationsPage() {
                         </p>
                         {inv.course.slug && (
                           <Link
-                            href={`/tools/course/${inv.course.slug}`}
+                            href={`/courses/${inv.course.slug}`}
                             className="inline-flex items-center gap-1 text-xs font-semibold text-navy-600 hover:underline mt-1.5"
                           >
                             <BookOpen size={12} /> {t("viewCourseDetails")}
@@ -186,7 +186,7 @@ export default function InvitationsPage() {
                         </div>
                         {inv.course.slug && (
                           <Link
-                            href={`/tools/course/${inv.course.slug}`}
+                            href={`/courses/${inv.course.slug}`}
                             className="text-xs font-semibold text-navy-600 hover:underline flex-shrink-0"
                           >
                             {t("view")}

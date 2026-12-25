@@ -54,7 +54,7 @@ export default async function AccreditationPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {cms?.hero_enabled ? (
           <PageHero {...cms} breadcrumb={breadcrumb} />
         ) : (

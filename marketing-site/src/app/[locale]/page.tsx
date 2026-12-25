@@ -65,7 +65,7 @@ export default async function HomePage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {sorted.map((block) => {
           if (!block.is_visible) return null;
           const baseKey = block.key.replace(/_\d+$/, "");

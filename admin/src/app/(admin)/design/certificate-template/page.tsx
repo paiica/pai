@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Save, Loader2, Palette, Upload, Eye, Copy, Check, RotateCcw } from "lucide-react";
@@ -72,6 +72,7 @@ const SAMPLE_TOKENS: Record<string, string> = {
 };
 
 export default function CertificateTemplatePage() {
+  const fieldId = useId();
   const { accessToken, refreshTokens } = useAuthStore();
   const confirm = useConfirm();
   const { data, mutate } = useSWR(
@@ -195,9 +196,9 @@ export default function CertificateTemplatePage() {
           <h2 className="font-semibold text-navy-900 mb-5">Logo & Seal</h2>
           <div className="space-y-5">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Certificate Logo</label>
+              <label htmlFor={`${fieldId}-certificate-logo`} className="block text-xs font-semibold text-slate-700 mb-1.5">Certificate Logo</label>
               <div className="flex items-center gap-2">
-                <input type="url" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)}
+                <input id={`${fieldId}-certificate-logo`} type="url" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)}
                   placeholder="/paii-icon.png (default — same-origin, CORS-safe)" className="input-base flex-1" />
                 <input ref={logoFileRef} type="file" accept="image/*" className="hidden"
                   onChange={(e) => handleUpload(e, setLogoUrl, setUploadingLogo, "Logo")} />
@@ -218,9 +219,9 @@ export default function CertificateTemplatePage() {
               )}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Official Seal</label>
+              <label htmlFor={`${fieldId}-official-seal`} className="block text-xs font-semibold text-slate-700 mb-1.5">Official Seal</label>
               <div className="flex items-center gap-2">
-                <input type="url" value={sealUrl} onChange={(e) => setSealUrl(e.target.value)}
+                <input id={`${fieldId}-official-seal`} type="url" value={sealUrl} onChange={(e) => setSealUrl(e.target.value)}
                   placeholder="/paii-seal.png (default — same-origin, CORS-safe)" className="input-base flex-1" />
                 <input ref={sealFileRef} type="file" accept="image/*" className="hidden"
                   onChange={(e) => handleUpload(e, setSealUrl, setUploadingSeal, "Seal")} />
@@ -246,19 +247,19 @@ export default function CertificateTemplatePage() {
           <p className="text-xs text-slate-400 mb-5">Shown in the signature block on every certificate. Change these once here instead of editing every template.</p>
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Signature (cursive display name)</label>
-              <input type="text" value={sigName} onChange={(e) => setSigName(e.target.value)}
+              <label htmlFor={`${fieldId}-signature-cursive-display-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">Signature (cursive display name)</label>
+              <input id={`${fieldId}-signature-cursive-display-name`} type="text" value={sigName} onChange={(e) => setSigName(e.target.value)}
                 placeholder="Zahid Hussain" className="input-base" />
             </div>
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Printed Name (with honorific)</label>
-                <input type="text" value={sigTitle} onChange={(e) => setSigTitle(e.target.value)}
+                <label htmlFor={`${fieldId}-printed-name-with-honorific`} className="block text-xs font-semibold text-slate-700 mb-1.5">Printed Name (with honorific)</label>
+                <input id={`${fieldId}-printed-name-with-honorific`} type="text" value={sigTitle} onChange={(e) => setSigTitle(e.target.value)}
                   placeholder="Dr. Zahid Hussain" className="input-base" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Role</label>
-                <input type="text" value={sigRole} onChange={(e) => setSigRole(e.target.value)}
+                <label htmlFor={`${fieldId}-role`} className="block text-xs font-semibold text-slate-700 mb-1.5">Role</label>
+                <input id={`${fieldId}-role`} type="text" value={sigRole} onChange={(e) => setSigRole(e.target.value)}
                   placeholder="Managing Director" className="input-base" />
               </div>
             </div>

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The shared @paii/ui package ships TypeScript source.
+  transpilePackages: ["@paii/ui"],
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState, Suspense, useId } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import { CreditCard, Loader2, RefreshCw, Armchair, CalendarClock } from "lucide-react";
@@ -20,6 +20,7 @@ function daysUntil(iso: string | null) {
 }
 
 function BillingContent() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -150,8 +151,9 @@ function BillingContent() {
             <p className="font-semibold text-navy-900">Add Seats</p>
             <div className="flex items-end gap-3 flex-wrap">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Number of seats</label>
+                <label htmlFor={`${fieldId}-number-of-seats`} className="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Number of seats</label>
                 <input
+                  id={`${fieldId}-number-of-seats`}
                   type="number"
                   min={1}
                   value={seatCount}

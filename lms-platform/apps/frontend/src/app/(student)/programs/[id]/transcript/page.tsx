@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
@@ -12,6 +12,8 @@ import {
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
 
 const MARKETING = process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca";
 
@@ -27,6 +29,7 @@ function formatDate(d: string | null) {
 // ─── Share management modal ─────────────────────────────────────────────────
 
 function ShareModal({ transcriptId, token, onClose }: { transcriptId: string; token: string; onClose: () => void }) {
+  const confirm = useConfirm();
   const tt = useTranslations("ProgramTranscript");
   const { data: shares, isLoading, mutate } = useSWR(
     [`/transcripts/${transcriptId}/shares`, token],
@@ -37,14 +40,6 @@ function ShareModal({ transcriptId, token, onClose }: { transcriptId: string; to
 
   const shareList: any[] = Array.isArray(shares) ? shares : [];
   const activeShares = shareList.filter((s) => s.status === "active");
-
-  useEffect(() => {
-    function onKeydown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKeydown);
-    return () => document.removeEventListener("keydown", onKeydown);
-  }, [onClose]);
 
   function shareUrl(shareToken: string) {
     return `${MARKETING}/transcript/share/${shareToken}`;
@@ -64,7 +59,7 @@ function ShareModal({ transcriptId, token, onClose }: { transcriptId: string; to
   }
 
   async function revoke(shareId: string) {
-    if (!confirm(tt("revokeConfirm"))) return;
+    if (!(await confirm({ description: tt("revokeConfirm"), danger: true }))) return;
     try {
       await api.patch(`/transcripts/shares/${shareId}/revoke`, {}, token);
       toast.success(tt("linkRevoked"));
@@ -82,84 +77,84 @@ function ShareModal({ transcriptId, token, onClose }: { transcriptId: string; to
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div
-        className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto"
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="flex items-center justify-between p-5 border-b border-slate-100">
-          <h3 className="font-display font-black text-navy-900 text-lg">{tt("shareTranscript")}</h3>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
-            <X size={18} />
-          </button>
-        </div>
+    // Escape, backdrop click, focus trap and focus return come from Dialog.
+    <Dialog
+      open
+      onClose={onClose}
+      overlayClassName="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+      className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] overflow-y-auto outline-none"
+    >
+      <div className="flex items-center justify-between p-5 border-b border-slate-100">
+        <DialogTitle as="h3" className="font-display font-black text-navy-900 text-lg">{tt("shareTranscript")}</DialogTitle>
+        <button type="button" onClick={onClose} aria-label={tt("close")} className="text-slate-400 hover:text-slate-600">
+          <X size={18} aria-hidden="true" />
+        </button>
+      </div>
 
-        <div className="p-5 space-y-4">
-          <p className="text-xs text-slate-500 leading-relaxed">
-            {tt("shareExplanation")}
-          </p>
+      <div className="p-5 space-y-4">
+        <p className="text-xs text-slate-500 leading-relaxed">
+          {tt("shareExplanation")}
+        </p>
 
-          <button
-            onClick={createShare}
-            disabled={creating}
-            className="w-full inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors disabled:opacity-60"
-          >
-            {creating ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}
-            {tt("createNewShareLink")}
-          </button>
+        <button
+          onClick={createShare}
+          disabled={creating}
+          className="w-full inline-flex items-center justify-center gap-2 bg-navy-900 hover:bg-navy-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition-colors disabled:opacity-60"
+        >
+          {creating ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}
+          {tt("createNewShareLink")}
+        </button>
 
-          <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{tt("activeLinks")}</p>
-            {isLoading ? (
-              <div className="py-6 text-center"><Loader2 size={18} className="animate-spin text-slate-300 mx-auto" /></div>
-            ) : activeShares.length === 0 ? (
-              <p className="text-xs text-slate-400">{tt("noActiveShareLinks")}</p>
-            ) : (
-              <div className="space-y-2">
-                {activeShares.map((s) => {
-                  const url = shareUrl(s.token);
-                  return (
-                    <div key={s.id} className="border border-slate-200 rounded-xl p-3">
-                      <div className="flex items-center gap-2 mb-2">
-                        <input readOnly value={url} onFocus={(e) => e.target.select()} className="input-base !text-xs !py-1.5 flex-1 font-mono truncate" />
-                        <button onClick={() => copyLink(s.id, url)} className="btn-outline !py-1.5 !px-2.5 flex-shrink-0">
-                          {copiedId === s.id ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
-                        </button>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <p className="text-[10px] text-slate-400">{tt("createdOn", { date: formatDate(s.created_at) })}</p>
-                        <button onClick={() => revoke(s.id)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-500 hover:text-red-700">
-                          <Ban size={11} /> {tt("revoke")}
-                        </button>
-                      </div>
-                      <img
-                        src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(url)}`}
-                        alt="QR code"
-                        width={80}
-                        height={80}
-                        className="rounded-lg border border-slate-200 mt-2"
-                      />
+        <div>
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{tt("activeLinks")}</p>
+          {isLoading ? (
+            <div className="py-6 text-center"><Loader2 size={18} className="animate-spin text-slate-300 mx-auto" /></div>
+          ) : activeShares.length === 0 ? (
+            <p className="text-xs text-slate-400">{tt("noActiveShareLinks")}</p>
+          ) : (
+            <div className="space-y-2">
+              {activeShares.map((s) => {
+                const url = shareUrl(s.token);
+                return (
+                  <div key={s.id} className="border border-slate-200 rounded-xl p-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <input readOnly value={url} onFocus={(e) => e.target.select()} className="input-base !text-xs !py-1.5 flex-1 font-mono truncate" />
+                      <button type="button" onClick={() => copyLink(s.id, url)} aria-label={tt("copyLink")} className="btn-outline !py-1.5 !px-2.5 flex-shrink-0">
+                        {copiedId === s.id ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {shareList.some((s) => s.status === "revoked") && (
-            <div>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{tt("revoked")}</p>
-              <div className="space-y-1">
-                {shareList.filter((s) => s.status === "revoked").map((s) => (
-                  <p key={s.id} className="text-[11px] text-slate-400 font-mono truncate">{tt("revokedLink", { url: shareUrl(s.token) })}</p>
-                ))}
-              </div>
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] text-slate-400">{tt("createdOn", { date: formatDate(s.created_at) })}</p>
+                      <button onClick={() => revoke(s.id)} className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-500 hover:text-red-700">
+                        <Ban size={11} /> {tt("revoke")}
+                      </button>
+                    </div>
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(url)}`}
+                      alt="QR code"
+                      width={80}
+                      height={80}
+                      className="rounded-lg border border-slate-200 mt-2"
+                    />
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
+
+        {shareList.some((s) => s.status === "revoked") && (
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{tt("revoked")}</p>
+            <div className="space-y-1">
+              {shareList.filter((s) => s.status === "revoked").map((s) => (
+                <p key={s.id} className="text-[11px] text-slate-400 font-mono truncate">{tt("revokedLink", { url: shareUrl(s.token) })}</p>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }
 

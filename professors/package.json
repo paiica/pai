@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@paii/course-builder": "*",
+    "@paii/ui": "*",
     "@tiptap/extension-color": "^2.27.2",
     "@tiptap/extension-font-family": "^2.27.2",
     "@tiptap/extension-link": "^2.27.2",

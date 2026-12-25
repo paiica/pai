@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
@@ -32,6 +32,7 @@ function slugify(title: string) {
 }
 
 export default function AdminEventsPage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const router = useRouter();
 
@@ -91,17 +92,17 @@ export default function AdminEventsPage() {
         <form onSubmit={handleCreate} className="card p-6 mb-6 border-navy-200 bg-navy-50/30 space-y-4">
           <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">New Event</p>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title <span className="text-red-500">*</span></label>
-            <input className="input-base" placeholder="The Future of AI in the Workplace" value={title} onChange={(e) => setTitle(e.target.value)} required />
+            <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title <span className="text-red-500">*</span></label>
+            <input id={`${fieldId}-title`} className="input-base" placeholder="The Future of AI in the Workplace" value={title} onChange={(e) => setTitle(e.target.value)} required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Starts <span className="text-red-500">*</span></label>
-              <input className="input-base" type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} required />
+              <label htmlFor={`${fieldId}-starts`} className="block text-xs font-semibold text-slate-700 mb-1.5">Starts <span className="text-red-500">*</span></label>
+              <input id={`${fieldId}-starts`} className="input-base" type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Ends <span className="text-red-500">*</span></label>
-              <input className="input-base" type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} required />
+              <label htmlFor={`${fieldId}-ends`} className="block text-xs font-semibold text-slate-700 mb-1.5">Ends <span className="text-red-500">*</span></label>
+              <input id={`${fieldId}-ends`} className="input-base" type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} required />
             </div>
           </div>
           <p className="text-xs text-slate-400">Everything else — description, speakers, agenda, location, price — is set in the editor after creating.</p>

@@ -196,7 +196,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                 <div className="flex items-center gap-2">
                   {!token ? (
                     <Link
-                      href={`/login?redirect=/tools/course/${slug}`}
+                      href={`/login?redirect=/courses/${slug}`}
                       className="px-6 py-2.5 bg-navy-900 hover:bg-navy-700 text-white text-sm font-bold rounded-full transition-colors inline-flex items-center gap-2"
                     >
                       <ShoppingCart size={14} />

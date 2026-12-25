@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
@@ -61,6 +61,7 @@ function fmt(iso: string) {
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 export default function MarkingPage() {
+  const fieldId = useId();
   const { attemptId } = useParams<{ attemptId: string }>();
   const router = useRouter();
   const { accessToken } = useAuthStore();
@@ -308,8 +309,9 @@ export default function MarkingPage() {
           <h2 className="text-white font-semibold text-sm mb-4">Override Score</h2>
           <form onSubmit={handleOverride} className="flex flex-wrap items-end gap-4">
             <div className="flex-1 min-w-[140px]">
-              <label className="label">Score (%)</label>
+              <label htmlFor={`${fieldId}-score`} className="label">Score (%)</label>
               <input
+                id={`${fieldId}-score`}
                 type="number" min={0} max={100} step={0.01}
                 className="input"
                 value={overrideScore}
@@ -318,8 +320,9 @@ export default function MarkingPage() {
               />
             </div>
             <div className="flex-1 min-w-[140px]">
-              <label className="label">Pass/Fail</label>
+              <label htmlFor={`${fieldId}-pass-fail`} className="label">Pass/Fail</label>
               <select
+                id={`${fieldId}-pass-fail`}
                 className="input"
                 value={overridePassed === null ? "" : overridePassed ? "true" : "false"}
                 onChange={(e) => setOverridePassed(e.target.value === "" ? null : e.target.value === "true")}

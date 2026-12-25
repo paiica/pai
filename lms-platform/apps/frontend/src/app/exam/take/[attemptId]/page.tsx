@@ -12,6 +12,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
+import { Dialog, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -402,35 +403,36 @@ export default function ExamTakePage() {
 
       {/* Unanswered confirm modal */}
       {showConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div
-            className="bg-navy-900 border border-white/20 rounded-2xl p-6 max-w-sm w-full text-center space-y-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="unanswered-dialog-title"
-          >
-            <AlertTriangle size={32} className="text-amber-400 mx-auto" />
-            <h3 id="unanswered-dialog-title" className="text-white font-bold text-lg">{t("unansweredTitle")}</h3>
-            <p className="text-white/60 text-sm">
-              {t("unansweredBody", { count: totalQ - answeredCount })}
-            </p>
-            <div className="flex gap-3">
-              <button
-                autoFocus
-                onClick={() => setShowConfirm(false)}
-                className="flex-1 py-2.5 border border-white/20 text-white rounded-xl text-sm font-semibold hover:bg-white/10 transition-colors"
-              >
-                {t("goBack")}
-              </button>
-              <button
-                onClick={() => { setShowConfirm(false); handleSubmit(true); }}
-                className="flex-1 py-2.5 bg-gold-500 text-white rounded-xl text-sm font-bold hover:bg-gold-400 transition-colors"
-              >
-                {t("submitAnyway")}
-              </button>
-            </div>
+        <Dialog
+          open
+          onClose={() => setShowConfirm(false)}
+          role="alertdialog"
+          overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="bg-navy-900 border border-white/20 rounded-2xl p-6 max-w-sm w-full text-center space-y-4 outline-none"
+        >
+          <AlertTriangle size={32} className="text-amber-400 mx-auto" aria-hidden="true" />
+          <DialogTitle as="h3" className="text-white font-bold text-lg">{t("unansweredTitle")}</DialogTitle>
+          <DialogDescription className="text-white/60 text-sm">
+            {t("unansweredBody", { count: totalQ - answeredCount })}
+          </DialogDescription>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setShowConfirm(false)}
+              className="flex-1 py-2.5 border border-white/20 text-white rounded-xl text-sm font-semibold hover:bg-white/10 transition-colors"
+            >
+              {t("goBack")}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setShowConfirm(false); handleSubmit(true); }}
+              className="flex-1 py-2.5 bg-gold-500 text-white rounded-xl text-sm font-bold hover:bg-gold-400 transition-colors"
+            >
+              {t("submitAnyway")}
+            </button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

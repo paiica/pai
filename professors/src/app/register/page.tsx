@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { Eye, EyeOff, Loader2, CheckCircle2, ArrowRight } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/auth.store";
 
 export default function ProfessorRegisterPage() {
+  const fieldId = useId();
   const register = useAuthStore((s) => s.register);
   const isLoading = useAuthStore((s) => s.isLoading);
 
@@ -77,18 +78,19 @@ export default function ProfessorRegisterPage() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">First Name</label>
-                    <input className="input-base" placeholder="Jane" required value={form.first_name} onChange={(e) => setField("first_name", e.target.value)} />
+                    <label htmlFor={`${fieldId}-first-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">First Name</label>
+                    <input id={`${fieldId}-first-name`} className="input-base" placeholder="Jane" required value={form.first_name} onChange={(e) => setField("first_name", e.target.value)} />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">Last Name</label>
-                    <input className="input-base" placeholder="Doe" required value={form.last_name} onChange={(e) => setField("last_name", e.target.value)} />
+                    <label htmlFor={`${fieldId}-last-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">Last Name</label>
+                    <input id={`${fieldId}-last-name`} className="input-base" placeholder="Doe" required value={form.last_name} onChange={(e) => setField("last_name", e.target.value)} />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+                  <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
                   <input
+                    id={`${fieldId}-email-address`}
                     type="email"
                     className="input-base"
                     placeholder="professor@example.com"
@@ -100,10 +102,11 @@ export default function ProfessorRegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label htmlFor={`${fieldId}-phone-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Phone <span className="normal-case font-normal text-slate-400">(optional)</span>
                   </label>
                   <input
+                    id={`${fieldId}-phone-optional`}
                     type="tel"
                     className="input-base"
                     placeholder="+1 (555) 000-0000"
@@ -113,9 +116,10 @@ export default function ProfessorRegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                  <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
                   <div className="relative">
                     <input
+                      id={`${fieldId}-password`}
                       type={showPw ? "text" : "password"}
                       className="input-base pr-11"
                       placeholder="Min. 8 characters"
@@ -135,8 +139,9 @@ export default function ProfessorRegisterPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
+                  <label htmlFor={`${fieldId}-confirm-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
                   <input
+                    id={`${fieldId}-confirm-password`}
                     type={showPw ? "text" : "password"}
                     className="input-base"
                     placeholder="Re-enter password"

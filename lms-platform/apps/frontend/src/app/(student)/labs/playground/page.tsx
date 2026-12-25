@@ -10,6 +10,7 @@ import { ArrowLeft, Play, Square, Loader2, Plus, Trash2, Globe, Cloud, FlaskConi
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { createPyodideInterpreter, runPyodideCell, type CellOutput } from "@/lib/lab-runtime";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -40,6 +41,7 @@ function getStripe(publishableKey: string) {
 // stay unrestricted since those are already covered by course enrollment;
 // this gate applies only to this standalone Playground.
 export default function LabPlaygroundPage() {
+  const confirm = useConfirm();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = useAuthStore((s) => s.accessToken) ?? "";
@@ -92,7 +94,7 @@ export default function LabPlaygroundPage() {
   }
 
   async function cancelSubscription() {
-    if (!confirm("Stop auto-renewal? You'll keep Cloud Sandbox access until the end of the current billing period.")) return;
+    if (!(await confirm({ description: "Stop auto-renewal? You'll keep Cloud Sandbox access until the end of the current billing period.", danger: true }))) return;
     setUpdatingSub(true);
     try {
       await api.post<any>("/payments/lab-sandbox-subscription/cancel", {}, token);

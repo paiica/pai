@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, Suspense, useId } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, Loader2, Lock, CheckCircle } from "lucide-react";
@@ -8,6 +8,7 @@ import toast from "react-hot-toast";
 import { api } from "@/lib/api";
 
 function ResetPasswordForm() {
+  const fieldId = useId();
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -52,17 +53,17 @@ function ResetPasswordForm() {
       <p className="text-slate-500 text-sm mb-7">Choose a strong password for your account</p>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
+          <label htmlFor={`${fieldId}-new-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">New Password</label>
           <div className="relative">
-            <input className="input-base pr-12" type={showPw ? "text" : "password"} placeholder="Min. 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <input id={`${fieldId}-new-password`} className="input-base pr-12" type={showPw ? "text" : "password"} placeholder="Min. 8 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
             <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
-          <input className="input-base" type={showPw ? "text" : "password"} placeholder="Re-enter password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+          <label htmlFor={`${fieldId}-confirm-password`} className="block text-xs font-semibold text-slate-700 mb-1.5">Confirm Password</label>
+          <input id={`${fieldId}-confirm-password`} className="input-base" type={showPw ? "text" : "password"} placeholder="Re-enter password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         </div>
         <button type="submit" disabled={loading} className="btn-primary w-full !py-3">
           {loading ? <Loader2 size={16} className="animate-spin" /> : <Lock size={16} />}

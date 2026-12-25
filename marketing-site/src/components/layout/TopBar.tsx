@@ -235,7 +235,7 @@ export default function TopBar({
               <ShoppingCart size={16} />
               <span className="hidden sm:inline">{t("cart")}</span>
               {count > 0 && (
-                <span className="absolute -top-2 -end-2.5 min-w-[18px] h-[18px] rounded-full bg-teal-500 text-white text-[10px] font-bold flex items-center justify-center px-0.5">
+                <span className="absolute -top-2 -end-2.5 min-w-[18px] h-[18px] rounded-full bg-teal-700 text-white text-[10px] font-bold flex items-center justify-center px-0.5">
                   {count}
                 </span>
               )}
@@ -252,7 +252,7 @@ export default function TopBar({
                   onClick={() => setMenuOpen((v) => !v)}
                   className="flex items-center gap-2 text-white/70 hover:text-white text-[13px] font-medium transition-colors"
                 >
-                  <div className="w-6 h-6 rounded-full bg-teal-500 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">
+                  <div className="w-6 h-6 rounded-full bg-teal-700 flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">
                     {initial}
                   </div>
                   <span className="hidden sm:inline max-w-[100px] truncate">{displayName}</span>

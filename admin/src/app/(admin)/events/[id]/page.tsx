@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useEffect } from "react";
+import { Fragment, useState, useEffect, useId } from "react";
 import { useParams, useRouter } from "next/navigation";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -13,6 +13,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 import { cn, formatDate } from "@/lib/utils";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { FormField as Field } from "@/components/FormField";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r: any) => r.data ?? r);
@@ -23,16 +24,6 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v
 type Speaker = { id: string; name: string; title: string; company: string; bio: string; photo_url: string };
 type AgendaItem = { id: string; day_label: string; time: string; title: string; description: string };
 type Language = { code: string; name: string; native_name: string; is_rtl: boolean };
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
-      {hint && <p className="text-[10px] text-slate-400 mb-1.5">{hint}</p>}
-      {children}
-    </div>
-  );
-}
 
 function uid() {
   return Math.random().toString(36).slice(2);
@@ -92,6 +83,7 @@ function PhotoUpload({ url, onChange, token }: { url: string; onChange: (url: st
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function EventEditorPage() {
+  const fieldId = useId();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { accessToken, refreshTokens } = useAuthStore();
@@ -451,36 +443,36 @@ export default function EventEditorPage() {
           <div className="card p-5 space-y-4">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Identity</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
-              <input className="input-base" value={title} onChange={(e) => setTitle(e.target.value)} />
+              <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+              <input id={`${fieldId}-title`} className="input-base" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
-              <input className="input-base" value={slug} onChange={(e) => setSlug(e.target.value)} />
+              <label htmlFor={`${fieldId}-slug`} className="block text-xs font-semibold text-slate-700 mb-1.5">Slug</label>
+              <input id={`${fieldId}-slug`} className="input-base" value={slug} onChange={(e) => setSlug(e.target.value)} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
-              <input className="input-base" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Short tagline shown under the title" />
+              <label htmlFor={`${fieldId}-subtitle`} className="block text-xs font-semibold text-slate-700 mb-1.5">Subtitle</label>
+              <input id={`${fieldId}-subtitle`} className="input-base" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Short tagline shown under the title" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Summary</label>
-              <textarea className="input-base h-16 resize-none" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="One to two sentences for event cards and email announcements" />
+              <label htmlFor={`${fieldId}-summary`} className="block text-xs font-semibold text-slate-700 mb-1.5">Summary</label>
+              <textarea id={`${fieldId}-summary`} className="input-base h-16 resize-none" value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="One to two sentences for event cards and email announcements" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
-              <textarea className="input-base h-32 resize-none" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Full description shown on the event detail page" />
+              <label htmlFor={`${fieldId}-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+              <textarea id={`${fieldId}-description`} className="input-base h-32 resize-none" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Full description shown on the event detail page" />
             </div>
           </div>
 
           <div className="card p-5 space-y-4">
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Media</p>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Cover Image URL</label>
-              <input className="input-base" value={coverImage} onChange={(e) => setCoverImage(e.target.value)} placeholder="https://…" />
+              <label htmlFor={`${fieldId}-cover-image-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">Cover Image URL</label>
+              <input id={`${fieldId}-cover-image-url`} className="input-base" value={coverImage} onChange={(e) => setCoverImage(e.target.value)} placeholder="https://…" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Promo / Recap Video URL</label>
-              <input className="input-base" value={promoVideo} onChange={(e) => setPromoVideo(e.target.value)} placeholder="YouTube or direct video URL" />
+              <label htmlFor={`${fieldId}-promo-recap-video-url`} className="block text-xs font-semibold text-slate-700 mb-1.5">Promo / Recap Video URL</label>
+              <input id={`${fieldId}-promo-recap-video-url`} className="input-base" value={promoVideo} onChange={(e) => setPromoVideo(e.target.value)} placeholder="YouTube or direct video URL" />
             </div>
           </div>
 
@@ -488,8 +480,8 @@ export default function EventEditorPage() {
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Format & Location</p>
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Event Nature</label>
-                <select className="input-base" value={eventNature} onChange={(e) => setEventNature(e.target.value as any)}>
+                <label htmlFor={`${fieldId}-event-nature`} className="block text-xs font-semibold text-slate-700 mb-1.5">Event Nature</label>
+                <select id={`${fieldId}-event-nature`} className="input-base" value={eventNature} onChange={(e) => setEventNature(e.target.value as any)}>
                   <option value="">Select…</option>
                   <option value="training">Training</option>
                   <option value="seminar">Seminar</option>
@@ -501,35 +493,35 @@ export default function EventEditorPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Type</label>
-                <select className="input-base" value={eventType} onChange={(e) => setEventType(e.target.value as any)}>
+                <label htmlFor={`${fieldId}-type`} className="block text-xs font-semibold text-slate-700 mb-1.5">Type</label>
+                <select id={`${fieldId}-type`} className="input-base" value={eventType} onChange={(e) => setEventType(e.target.value as any)}>
                   <option value="online">Online</option>
                   <option value="in_person">In Person</option>
                   <option value="hybrid">Hybrid</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Timezone</label>
-                <input className="input-base" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="America/Toronto" />
+                <label htmlFor={`${fieldId}-timezone`} className="block text-xs font-semibold text-slate-700 mb-1.5">Timezone</label>
+                <input id={`${fieldId}-timezone`} className="input-base" value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="America/Toronto" />
               </div>
             </div>
             {eventType !== "online" && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">City</label>
-                  <input className="input-base" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Toronto" />
+                  <label htmlFor={`${fieldId}-city`} className="block text-xs font-semibold text-slate-700 mb-1.5">City</label>
+                  <input id={`${fieldId}-city`} className="input-base" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Toronto" />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Address</label>
-                  <input className="input-base" value={locationAddress} onChange={(e) => setLocationAddress(e.target.value)} placeholder="123 Main St, ON M5V 2T6" />
+                  <label htmlFor={`${fieldId}-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">Address</label>
+                  <input id={`${fieldId}-address`} className="input-base" value={locationAddress} onChange={(e) => setLocationAddress(e.target.value)} placeholder="123 Main St, ON M5V 2T6" />
                 </div>
               </div>
             )}
             {eventType !== "in_person" && (
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Meeting Platform</label>
-                  <select className="input-base" value={meetingPlatform} onChange={(e) => setMeetingPlatform(e.target.value as any)}>
+                  <label htmlFor={`${fieldId}-meeting-platform`} className="block text-xs font-semibold text-slate-700 mb-1.5">Meeting Platform</label>
+                  <select id={`${fieldId}-meeting-platform`} className="input-base" value={meetingPlatform} onChange={(e) => setMeetingPlatform(e.target.value as any)}>
                     <option value="">Select…</option>
                     <option value="zoom">Zoom</option>
                     <option value="teams">Microsoft Teams</option>
@@ -538,19 +530,19 @@ export default function EventEditorPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Meeting Link</label>
-                  <input className="input-base" value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} placeholder="https://zoom.us/…" />
+                  <label htmlFor={`${fieldId}-meeting-link`} className="block text-xs font-semibold text-slate-700 mb-1.5">Meeting Link</label>
+                  <input id={`${fieldId}-meeting-link`} className="input-base" value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} placeholder="https://zoom.us/…" />
                 </div>
               </div>
             )}
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Starts</label>
-                <input className="input-base" type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+                <label htmlFor={`${fieldId}-starts`} className="block text-xs font-semibold text-slate-700 mb-1.5">Starts</label>
+                <input id={`${fieldId}-starts`} className="input-base" type="datetime-local" value={startAt} onChange={(e) => setStartAt(e.target.value)} />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Ends</label>
-                <input className="input-base" type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
+                <label htmlFor={`${fieldId}-ends`} className="block text-xs font-semibold text-slate-700 mb-1.5">Ends</label>
+                <input id={`${fieldId}-ends`} className="input-base" type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
               </div>
             </div>
           </div>
@@ -559,16 +551,16 @@ export default function EventEditorPage() {
             <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Settings</p>
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
-                <input className="input-base" type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0 = free" />
+                <label htmlFor={`${fieldId}-price-usd`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price (USD)</label>
+                <input id={`${fieldId}-price-usd`} className="input-base" type="number" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0 = free" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Capacity</label>
-                <input className="input-base" type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="Unlimited" />
+                <label htmlFor={`${fieldId}-capacity`} className="block text-xs font-semibold text-slate-700 mb-1.5">Capacity</label>
+                <input id={`${fieldId}-capacity`} className="input-base" type="number" min="1" value={capacity} onChange={(e) => setCapacity(e.target.value)} placeholder="Unlimited" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
-                <select className="input-base" value={status} onChange={(e) => setStatus(e.target.value as any)}>
+                <label htmlFor={`${fieldId}-status`} className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+                <select id={`${fieldId}-status`} className="input-base" value={status} onChange={(e) => setStatus(e.target.value as any)}>
                   <option value="draft">Draft</option>
                   <option value="published">Published</option>
                   <option value="cancelled">Cancelled</option>
@@ -577,8 +569,8 @@ export default function EventEditorPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Topics (comma-separated)</label>
-              <input className="input-base" value={topicsInput} onChange={(e) => setTopicsInput(e.target.value)} placeholder="AI Strategy, Leadership, Automation" />
+              <label htmlFor={`${fieldId}-topics-comma-separated`} className="block text-xs font-semibold text-slate-700 mb-1.5">Topics (comma-separated)</label>
+              <input id={`${fieldId}-topics-comma-separated`} className="input-base" value={topicsInput} onChange={(e) => setTopicsInput(e.target.value)} placeholder="AI Strategy, Leadership, Automation" />
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} className="rounded" />

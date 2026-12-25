@@ -87,7 +87,7 @@ function ProgramCard({ program, idx, t }: { program: any; idx: number; t: Progra
             {t("badge")}
           </span>
           {program.is_featured && (
-            <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-500 text-white border-0">
+            <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-700 text-white border-0">
               {t("featured")}
             </span>
           )}
@@ -136,7 +136,7 @@ export default async function ProgramsListPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} />

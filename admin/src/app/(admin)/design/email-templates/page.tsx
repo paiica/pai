@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import dynamic from "next/dynamic";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -1008,6 +1008,7 @@ interface CardProps {
 }
 
 function TemplateCard({ tpl, subject, enabled, customHtml, expanded, onToggleExpand, onSubjectChange, onEnabledChange, onHtmlChange, onSendTest, testing }: CardProps) {
+  const fieldId = useId();
   const [showEditor, setShowEditor] = useState(false);
   const [mode, setMode] = useState<"code" | "visual" | "preview">("preview");
 
@@ -1079,8 +1080,9 @@ function TemplateCard({ tpl, subject, enabled, customHtml, expanded, onToggleExp
       <div className="px-5 pb-5 pl-[52px] space-y-4 border-t border-slate-100 pt-4">
         {/* Subject line */}
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Subject Line</label>
+          <label htmlFor={`${fieldId}-subject-line`} className="block text-xs font-semibold text-slate-700 mb-1.5">Subject Line</label>
           <input
+            id={`${fieldId}-subject-line`}
             type="text"
             value={subject}
             onChange={(e) => onSubjectChange(e.target.value)}

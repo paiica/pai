@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import Link from "next/link";
 import { Loader2, CheckCircle2, ArrowLeft } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 
 export default function AdminForgotPasswordPage() {
+  const fieldId = useId();
   const [email, setEmail]     = useState("");
   const [loading, setLoading] = useState(false);
   const [done, setDone]       = useState(false);
@@ -54,8 +55,9 @@ export default function AdminForgotPasswordPage() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
+                <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
                 <input
+                  id={`${fieldId}-email-address`}
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}

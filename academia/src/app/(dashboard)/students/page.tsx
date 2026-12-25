@@ -213,6 +213,7 @@ export default function StudentsPage() {
 // finished YOUR program. PAII has no way to know that; only you do. Hidden
 // entirely when there's nothing waiting, rather than showing an empty card.
 function PendingExemptionsSection() {
+  const confirm = useConfirm();
   const { accessToken, currentInstitutionId } = useAuthStore();
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
@@ -226,7 +227,7 @@ function PendingExemptionsSection() {
     const prompt = isResubmit
       ? `Resubmit ${studentName}'s completion to PAII for review?`
       : `Confirm that ${studentName} finished your program for this certification? This sends it to PAII for review before their certificate is issued.`;
-    if (!window.confirm(prompt)) return;
+    if (!(await confirm({ description: prompt }))) return;
     setConfirmingId(enrollmentId);
     try {
       await api.post(`/institutions/${currentInstitutionId}/pending-exemptions/${enrollmentId}/confirm`, {}, accessToken!);

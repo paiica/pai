@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Shield, Search, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 
@@ -9,6 +9,7 @@ export default function VerifyForm({ initialId }: { initialId: string }) {
   const [certId, setCertId] = useState(initialId);
   const [status, setStatus] = useState<"idle" | "loading" | "found" | "not_found">("idle");
   const [showSample, setShowSample] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<null | {
     name: string;
     cert: string;
@@ -50,6 +51,14 @@ export default function VerifyForm({ initialId }: { initialId: string }) {
   useEffect(() => {
     if (initialId) verify(initialId);
   }, []);
+
+  // Bring the result into view once a lookup finishes; the live region
+  // below announces it to screen readers.
+  useEffect(() => {
+    if (status === "found" || status === "not_found") {
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [status]);
 
   async function handleVerify(e: React.FormEvent) {
     e.preventDefault();
@@ -128,6 +137,7 @@ export default function VerifyForm({ initialId }: { initialId: string }) {
         </div>
       )}
 
+      <div ref={resultRef} aria-live="polite" role="status">
       {status === "found" && result && (
         <div className="mt-6 bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
           <div className="flex items-center gap-2 mb-4">
@@ -165,6 +175,7 @@ export default function VerifyForm({ initialId }: { initialId: string }) {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

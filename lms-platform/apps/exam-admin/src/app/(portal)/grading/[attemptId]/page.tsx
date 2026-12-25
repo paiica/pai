@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
@@ -47,6 +47,7 @@ function renderAnswer(a: StudentAnswer) {
 }
 
 export default function GradingDetailPage() {
+  const fieldId = useId();
   const { attemptId } = useParams<{ attemptId: string }>();
   const router = useRouter();
   const { accessToken } = useAuthStore();
@@ -143,8 +144,9 @@ export default function GradingDetailPage() {
             )}
 
             <div className="flex items-center gap-3">
-              <label className="text-xs text-slate-400">Points awarded</label>
+              <label htmlFor={`${fieldId}-points-awarded-${i}`} className="text-xs text-slate-400">Points awarded</label>
               <input
+                id={`${fieldId}-points-awarded-${i}`}
                 type="number"
                 min={0}
                 max={a.question.points}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Loader2, ArrowRight, CheckCircle2, ShieldCheck } from "lucide-react";
@@ -11,6 +11,7 @@ const inputCls =
   "w-full h-12 px-4 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder:text-sand-500 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100 transition-all text-sm";
 
 export default function RegisterPage() {
+  const fieldId = useId();
   const router = useRouter();
   const register = useAuthStore((s) => s.register);
   const isLoading = useAuthStore((s) => s.isLoading);
@@ -85,31 +86,31 @@ export default function RegisterPage() {
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">First Name</label>
-            <input className={inputCls} placeholder="John" value={form.first_name} onChange={(e) => setField("first_name", e.target.value)} required />
+            <label htmlFor={`${fieldId}-first-name`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">First Name</label>
+            <input id={`${fieldId}-first-name`} className={inputCls} placeholder="John" value={form.first_name} onChange={(e) => setField("first_name", e.target.value)} required />
           </div>
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Last Name</label>
-            <input className={inputCls} placeholder="Smith" value={form.last_name} onChange={(e) => setField("last_name", e.target.value)} required />
+            <label htmlFor={`${fieldId}-last-name`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Last Name</label>
+            <input id={`${fieldId}-last-name`} className={inputCls} placeholder="Smith" value={form.last_name} onChange={(e) => setField("last_name", e.target.value)} required />
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Email Address</label>
-          <input className={inputCls} type="email" placeholder="you@example.com" value={form.email} onChange={(e) => setField("email", e.target.value)} required autoComplete="email" />
+          <label htmlFor={`${fieldId}-email-address`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Email Address</label>
+          <input id={`${fieldId}-email-address`} className={inputCls} type="email" placeholder="you@example.com" value={form.email} onChange={(e) => setField("email", e.target.value)} required autoComplete="email" />
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
+          <label htmlFor={`${fieldId}-phone-optional`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">
             Phone <span className="normal-case font-normal text-sand-400">(optional)</span>
           </label>
-          <input className={inputCls} type="tel" placeholder="+1 (555) 000-0000" value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
+          <input id={`${fieldId}-phone-optional`} className={inputCls} type="tel" placeholder="+1 (555) 000-0000" value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Password</label>
+          <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Password</label>
           <div className="relative">
-            <input className={`${inputCls} pr-12`} type={showPw ? "text" : "password"} placeholder="Min. 8 characters" value={form.password} onChange={(e) => setField("password", e.target.value)} required autoComplete="new-password" />
+            <input id={`${fieldId}-password`} className={`${inputCls} pr-12`} type={showPw ? "text" : "password"} placeholder="Min. 8 characters" value={form.password} onChange={(e) => setField("password", e.target.value)} required autoComplete="new-password" />
             <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sand-400 hover:text-ink-600 transition-colors p-1">
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -117,8 +118,8 @@ export default function RegisterPage() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Confirm Password</label>
-          <input className={inputCls} type={showPw ? "text" : "password"} placeholder="Re-enter password" value={form.confirm_password} onChange={(e) => setField("confirm_password", e.target.value)} required autoComplete="new-password" />
+          <label htmlFor={`${fieldId}-confirm-password`} className="block text-xs font-semibold text-ink-700 uppercase tracking-wide">Confirm Password</label>
+          <input id={`${fieldId}-confirm-password`} className={inputCls} type={showPw ? "text" : "password"} placeholder="Re-enter password" value={form.confirm_password} onChange={(e) => setField("confirm_password", e.target.value)} required autoComplete="new-password" />
           {form.confirm_password && form.password !== form.confirm_password && (
             <p className="text-xs text-red-500 font-medium">Passwords do not match</p>
           )}

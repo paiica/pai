@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
 import toast from "react-hot-toast";
@@ -14,6 +14,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { parseIntOrDefault } from "@/lib/utils";
 import { CertIcon, CertIconPicker } from "@/lib/cert-icons";
+import { FormField as Field } from "@/components/FormField";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -111,19 +112,10 @@ function safeMeta(val: unknown): MarketingMeta {
 
 // ── Sub-components ─────────────────────────────────────────────────────────
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
-      {hint && <p className="text-[10px] text-slate-400 mb-1.5">{hint}</p>}
-      {children}
-    </div>
-  );
-}
-
 function StringListEditor({
   label, values, onChange, placeholder, hint,
 }: { label: string; values: string[]; onChange: (v: string[]) => void; placeholder?: string; hint?: string }) {
+  const fieldId = useId();
   const [draft, setDraft] = useState("");
   function add() {
     const t = draft.trim();
@@ -133,12 +125,13 @@ function StringListEditor({
   }
   return (
     <div>
-      <label className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
+      <label htmlFor={`${fieldId}-field`} className="block text-xs font-semibold text-slate-700 mb-1.5">{label}</label>
       {hint && <p className="text-[10px] text-slate-400 mb-2">{hint}</p>}
       <div className="space-y-1.5 mb-2">
         {values.map((v, i) => (
           <div key={i} className="flex items-center gap-2 group">
             <input
+              id={`${fieldId}-field`}
               className="input-base flex-1 !py-1.5 !text-sm"
               value={v}
               onChange={(e) => { const n = [...values]; n[i] = e.target.value; onChange(n); }}
@@ -226,6 +219,7 @@ function FaqEditor({ items, onChange }: { items: FaqItem[]; onChange: (v: FaqIte
 }
 
 function TestimonialsEditor({ items, onChange }: { items: Testimonial[]; onChange: (v: Testimonial[]) => void }) {
+  const fieldId = useId();
   function update(i: number, f: keyof Testimonial, v: string) {
     const n = [...items]; n[i] = { ...n[i], [f]: v }; onChange(n);
   }
@@ -248,22 +242,22 @@ function TestimonialsEditor({ items, onChange }: { items: Testimonial[]; onChang
           />
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Full Name</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Jane Smith" value={item.name} onChange={(e) => update(i, "name", e.target.value)} />
+              <label htmlFor={`${fieldId}-full-name-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Full Name</label>
+              <input id={`${fieldId}-full-name-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Jane Smith" value={item.name} onChange={(e) => update(i, "name", e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Role / Title</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Product Manager" value={item.role} onChange={(e) => update(i, "role", e.target.value)} />
+              <label htmlFor={`${fieldId}-role-title-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Role / Title</label>
+              <input id={`${fieldId}-role-title-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Product Manager" value={item.role} onChange={(e) => update(i, "role", e.target.value)} />
             </div>
             <div>
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Company</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="Accenture" value={item.company} onChange={(e) => update(i, "company", e.target.value)} />
+              <label htmlFor={`${fieldId}-company-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Company</label>
+              <input id={`${fieldId}-company-${i}`} className="input-base !py-1.5 !text-sm" placeholder="Accenture" value={item.company} onChange={(e) => update(i, "company", e.target.value)} />
             </div>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Avatar Initials (shown if no photo)</label>
-              <input className="input-base !py-1.5 !text-sm" placeholder="JS" maxLength={3} value={item.avatar_initials} onChange={(e) => update(i, "avatar_initials", e.target.value.toUpperCase())} />
+              <label htmlFor={`${fieldId}-avatar-initials-shown-if-${i}`} className="block text-[10px] font-semibold text-slate-500 mb-1">Avatar Initials (shown if no photo)</label>
+              <input id={`${fieldId}-avatar-initials-shown-if-${i}`} className="input-base !py-1.5 !text-sm" placeholder="JS" maxLength={3} value={item.avatar_initials} onChange={(e) => update(i, "avatar_initials", e.target.value.toUpperCase())} />
             </div>
             {item.avatar_initials && (
               <div className="w-10 h-10 rounded-full bg-navy-700 text-white flex items-center justify-center text-sm font-bold flex-shrink-0 mt-4">

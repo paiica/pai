@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -85,6 +85,7 @@ function MultiSelectPicker({ label, items, selected, onChange, getLabel }: {
 }
 
 function GeneralCodesTab() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
 
   const { data: raw, mutate } = useSWR(
@@ -226,43 +227,43 @@ function GeneralCodesTab() {
         <div>
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
-              <input value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
+              <label htmlFor={`${fieldId}-code`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
+              <input id={`${fieldId}-code`} value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
                 className="input-base text-sm font-mono" placeholder="SAVE20" disabled={!!editId} />
               <FieldError message={fieldErrors.code} />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
-              <input value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              <label htmlFor={`${fieldId}-description`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
+              <input id={`${fieldId}-description`} value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                 className="input-base text-sm" placeholder="Summer sale 20% off" />
               <FieldError message={fieldErrors.description} />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Discount Type</label>
-              <select value={form.discount_type} onChange={(e) => setForm((p) => ({ ...p, discount_type: e.target.value }))} className="input-base text-sm">
+              <label htmlFor={`${fieldId}-discount-type`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Discount Type</label>
+              <select id={`${fieldId}-discount-type`} value={form.discount_type} onChange={(e) => setForm((p) => ({ ...p, discount_type: e.target.value }))} className="input-base text-sm">
                 <option value="percentage">Percentage (%)</option>
                 <option value="fixed">Fixed Amount ($)</option>
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
+              <label htmlFor={`${fieldId}-value`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
                 Value {form.discount_type === "percentage" ? "(%)" : "($)"} *
               </label>
-              <input type="number" min={0} max={form.discount_type === "percentage" ? 100 : undefined}
+              <input id={`${fieldId}-value`} type="number" min={0} max={form.discount_type === "percentage" ? 100 : undefined}
                 value={form.discount_value} onChange={(e) => setForm((p) => ({ ...p, discount_value: e.target.value }))}
                 className="input-base text-sm" placeholder={form.discount_type === "percentage" ? "20" : "50"} />
               <FieldError message={fieldErrors.discount_value} />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Uses (blank = unlimited)</label>
-              <input type="number" min={1} value={form.max_uses}
+              <label htmlFor={`${fieldId}-max-uses-blank-unlimited`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Uses (blank = unlimited)</label>
+              <input id={`${fieldId}-max-uses-blank-unlimited`} type="number" min={1} value={form.max_uses}
                 onChange={(e) => setForm((p) => ({ ...p, max_uses: e.target.value }))}
                 className="input-base text-sm" placeholder="100" />
               <FieldError message={fieldErrors.max_uses} />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Expires At (optional)</label>
-              <input type="date" value={form.expires_at}
+              <label htmlFor={`${fieldId}-expires-at-optional`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Expires At (optional)</label>
+              <input id={`${fieldId}-expires-at-optional`} type="date" value={form.expires_at}
                 onChange={(e) => setForm((p) => ({ ...p, expires_at: e.target.value }))}
                 className="input-base text-sm" />
               <FieldError message={fieldErrors.expires_at} />
@@ -384,6 +385,7 @@ const EMPTY_AFFILIATE = {
 };
 
 function AffiliateCodesTab() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
 
   const [page, setPage] = useState(1);
@@ -516,10 +518,10 @@ function AffiliateCodesTab() {
           <p className="font-semibold text-navy-900 text-sm mb-4">New Affiliate Promo Code</p>
           <form onSubmit={handleCreate} className="space-y-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
+              <label htmlFor={`${fieldId}-assign-to-sales-rep`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
                 Assign to Sales Rep *
               </label>
-              <select required className="input-base" value={form.affiliate_id}
+              <select id={`${fieldId}-assign-to-sales-rep`} required className="input-base" value={form.affiliate_id}
                 onChange={(e) => setForm((f) => ({ ...f, affiliate_id: e.target.value }))}>
                 <option value="">— Select a rep —</option>
                 {reps.filter((r) => r.status === "approved").map((r) => (
@@ -532,38 +534,38 @@ function AffiliateCodesTab() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
-                <input required className="input-base font-mono uppercase" placeholder="SAVE20REP"
+                <label htmlFor={`${fieldId}-code`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Code *</label>
+                <input id={`${fieldId}-code`} required className="input-base font-mono uppercase" placeholder="SAVE20REP"
                   value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Type</label>
-                <select className="input-base" value={form.discount_type}
+                <label htmlFor={`${fieldId}-type`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Type</label>
+                <select id={`${fieldId}-type`} className="input-base" value={form.discount_type}
                   onChange={(e) => setForm((f) => ({ ...f, discount_type: e.target.value }))}>
                   <option value="percentage">Percent (%)</option>
                   <option value="fixed">Fixed ($)</option>
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
+                <label htmlFor={`${fieldId}-value`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
                   Value {form.discount_type === "percentage" ? "(%)" : "($)"} *
                 </label>
-                <input required type="number" min="0" className="input-base"
+                <input id={`${fieldId}-value`} required type="number" min="0" className="input-base"
                   value={form.discount_value} onChange={(e) => setForm((f) => ({ ...f, discount_value: e.target.value }))} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Uses</label>
-                <input type="number" min="1" className="input-base" placeholder="Unlimited"
+                <label htmlFor={`${fieldId}-max-uses`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Uses</label>
+                <input id={`${fieldId}-max-uses`} type="number" min="1" className="input-base" placeholder="Unlimited"
                   value={form.max_uses} onChange={(e) => setForm((f) => ({ ...f, max_uses: e.target.value }))} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Expires At</label>
-                <input type="date" className="input-base"
+                <label htmlFor={`${fieldId}-expires-at`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Expires At</label>
+                <input id={`${fieldId}-expires-at`} type="date" className="input-base"
                   value={form.expires_at} onChange={(e) => setForm((f) => ({ ...f, expires_at: e.target.value }))} />
               </div>
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
-                <input className="input-base" placeholder="Optional"
+                <label htmlFor={`${fieldId}-description`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Description</label>
+                <input id={`${fieldId}-description`} className="input-base" placeholder="Optional"
                   value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
               </div>
             </div>

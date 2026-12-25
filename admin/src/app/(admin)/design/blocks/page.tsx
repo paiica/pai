@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import useSWR from "swr";
@@ -118,11 +118,13 @@ function BlockTranslationPanel({ block, token, locale, lang, refreshTokens, onSa
 function Field({ label, value, onChange, textarea = false, placeholder = "" }: {
   label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">{label}</label>
+      <label htmlFor={id} className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">{label}</label>
       {textarea ? (
         <textarea
+          id={id}
           className="input-base resize-none h-20 text-sm"
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
@@ -130,6 +132,7 @@ function Field({ label, value, onChange, textarea = false, placeholder = "" }: {
         />
       ) : (
         <input
+          id={id}
           className="input-base text-sm"
           value={value ?? ""}
           onChange={(e) => onChange(e.target.value)}
@@ -1930,6 +1933,7 @@ const BLOCK_TEMPLATES = [
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function PageBlocksPage() {
+  const fieldId = useId();
   const { accessToken, refreshTokens } = useAuthStore();
   const { data, error, isLoading, mutate } = useSWR(
     accessToken ? ["/page-blocks", accessToken] : null,
@@ -2119,8 +2123,9 @@ export default function PageBlocksPage() {
           <p className="text-xs font-bold text-navy-900 uppercase tracking-widest mb-4">New Block</p>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Block Type</label>
+              <label htmlFor={`${fieldId}-block-type`} className="block text-xs font-semibold text-slate-600 mb-1.5">Block Type</label>
               <select
+                id={`${fieldId}-block-type`}
                 value={newType}
                 onChange={(e) => handleTypeChange(e.target.value)}
                 className="input-base"
@@ -2134,8 +2139,9 @@ export default function PageBlocksPage() {
 
             {newType === "custom" && (
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Block Key <span className="text-slate-400 font-normal">(unique, no spaces)</span></label>
+                <label htmlFor={`${fieldId}-block-key-unique-no`} className="block text-xs font-semibold text-slate-600 mb-1.5">Block Key <span className="text-slate-400 font-normal">(unique, no spaces)</span></label>
                 <input
+                  id={`${fieldId}-block-key-unique-no`}
                   type="text"
                   value={newKey}
                   onChange={(e) => setNewKey(e.target.value.toLowerCase().replace(/\s+/g, "_"))}
@@ -2146,8 +2152,9 @@ export default function PageBlocksPage() {
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">Label <span className="text-slate-400 font-normal">(shown in this panel)</span></label>
+              <label htmlFor={`${fieldId}-label-shown-in-this`} className="block text-xs font-semibold text-slate-600 mb-1.5">Label <span className="text-slate-400 font-normal">(shown in this panel)</span></label>
               <input
+                id={`${fieldId}-label-shown-in-this`}
                 type="text"
                 value={newLabel}
                 onChange={(e) => setNewLabel(e.target.value)}
