@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -170,7 +170,7 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
             )}
           >
             <span className="inline-block origin-left transition-transform duration-200 group-hover:scale-105">{t("learnMore")}</span>
-            <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-1" />
+            <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
           </Link>
         </div>
       </div>
@@ -252,7 +252,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
           <div className="max-w-sm">
             <p className="text-ink-900 text-[24px] leading-relaxed mb-5">{description}</p>
             <Link href="/certifications" className="inline-flex items-center gap-1.5 text-ink-900 font-bold text-sm hover:text-ink-900 transition-colors border-b border-ink-300 pb-0.5">
-              {t("defaultCtaCardLabel")} <ArrowRight size={13} />
+              {t("defaultCtaCardLabel")} <ArrowRight size={13} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>
@@ -289,7 +289,9 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
               <div key={i} className={cn("h-1.5 rounded-full transition-all", i === 0 ? "w-5 bg-ink-700" : "w-1.5 bg-sand-300")} />
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          {/* Physical left/right scroll buttons (scrollBy ±x): pinned to LTR so
+              the left arrow stays on the left in Arabic too. */}
+          <div className="flex items-center gap-2" dir="ltr">
             <button onClick={() => scroll("left")} aria-label={t("scrollLeft")} className="w-10 h-10 rounded-full border border-sand-300 flex items-center justify-center text-ink-900 hover:text-ink-900 hover:border-ink-300 transition-colors">
               <ChevronLeft size={18} />
             </button>

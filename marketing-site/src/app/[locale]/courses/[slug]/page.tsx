@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import {
@@ -184,9 +184,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-navy-700/60 text-xs font-semibold mb-5">
               <Link href="/" className="hover:text-navy-900 transition-colors">{tc("home")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/courses" className="hover:text-navy-900 transition-colors">{t("coursesBreadcrumb")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <span className="text-navy-800 truncate max-w-xs">{course.title}</span>
             </div>
 
@@ -512,7 +512,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                             : `${r.resolved_price?.symbol ?? "$"}${(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}`}
                         </span>
                         <Link href={`/courses/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs flex items-center gap-1">
-                          {t("learnMore")} <ArrowRight size={12} />
+                          {t("learnMore")} <ArrowRight size={12} className="rtl:-scale-x-100" />
                         </Link>
                       </div>
                     </div>

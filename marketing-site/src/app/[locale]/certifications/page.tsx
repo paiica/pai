@@ -123,7 +123,7 @@ export default async function CertificationsListPage() {
             <div className="container-lg relative">
               <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
                 <Link href="/" className="hover:text-white transition-colors">{tc("home")}</Link>
-                <ChevronRight size={12} />
+                <ChevronRight size={12} className="rtl:-scale-x-100" />
                 <span className="text-white">{t("breadcrumb")}</span>
               </div>
               <span className="badge-dark mb-5">{t("heroBadge")}</span>

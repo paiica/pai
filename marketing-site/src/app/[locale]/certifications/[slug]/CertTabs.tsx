@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CheckCircle2, BookOpen, ArrowRight, ChevronDown } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import type { PageTabsData } from "./cert-types";
 
 type TFunc = (key: string, values?: Record<string, any>) => string;
@@ -302,7 +302,7 @@ function RightForYouTab({
             </div>
           )}
           <a href={applyUrl} className="btn-primary !py-3 !px-8 !text-sm inline-flex mt-2">
-            {t("applyNow")} <ArrowRight size={16} />
+            {t("applyNow")} <ArrowRight size={16} className="rtl:-scale-x-100" />
           </a>
         </>
       }
@@ -313,7 +313,7 @@ function RightForYouTab({
               <h3 className="text-lg font-display font-bold text-ink-900 mb-3">{t("notReadyYet")}</h3>
               <p className="text-sm text-ink-900 leading-relaxed mb-6">{notReadyText}</p>
               <Link href={notReadyHref} className="btn-outline !py-2.5 !px-6 !text-sm inline-flex">
-                {t("exploreOptions")} <ArrowRight size={14} />
+                {t("exploreOptions")} <ArrowRight size={14} className="rtl:-scale-x-100" />
               </Link>
             </>
           ) : (
@@ -324,7 +324,7 @@ function RightForYouTab({
               </p>
               <div className="mt-6">
                 <a href={applyUrl} className="btn-outline !py-2.5 !px-6 !text-sm inline-flex">
-                  {t("startYourApplication")} <ArrowRight size={14} />
+                  {t("startYourApplication")} <ArrowRight size={14} className="rtl:-scale-x-100" />
                 </a>
               </div>
             </>
@@ -423,7 +423,7 @@ function PathTab({
                 href={notReadyHref || "/certifications"}
                 className="inline-flex items-center gap-2 border-2 border-ink-900 text-ink-900 font-semibold text-sm px-5 py-2.5 rounded-full hover:bg-ink-900 hover:text-white transition-colors"
               >
-                {t("exploreOptions")} <ArrowRight size={14} />
+                {t("exploreOptions")} <ArrowRight size={14} className="rtl:-scale-x-100" />
               </Link>
             </div>
           )}
@@ -446,14 +446,14 @@ function PathTab({
               disabled={activeStep === 0}
               className="w-9 h-9 rounded-full border border-slate-300 flex items-center justify-center text-slate-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              <ArrowRight size={16} className="rotate-180" />
+              <ArrowRight size={16} className="rotate-180 rtl:rotate-0" />
             </button>
             <button
               onClick={() => setActiveStep((s) => Math.min(displaySteps.length - 1, s + 1))}
               disabled={activeStep === displaySteps.length - 1}
               className="w-9 h-9 rounded-full border border-slate-300 flex items-center justify-center text-slate-500 hover:border-ink-900 hover:text-ink-900 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
-              <ArrowRight size={16} />
+              <ArrowRight size={16} className="rtl:-scale-x-100" />
             </button>
           </div>
         </div>

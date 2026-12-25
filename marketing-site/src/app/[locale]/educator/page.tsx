@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
@@ -166,13 +166,13 @@ export default async function EducatorPage() {
                   rel="noopener noreferrer"
                   className="btn-primary !py-4 !px-8 !text-base"
                 >
-                  Apply to Become a Partner <ArrowRight size={16} />
+                  Apply to Become a Partner <ArrowRight size={16} className="rtl:-scale-x-100" />
                 </a>
                 <Link
                   href="#how-it-works"
                   className="inline-flex items-center gap-2 text-white hover:text-white font-semibold text-sm transition-colors"
                 >
-                  See how it works →
+                  See how it works <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                 </Link>
               </div>
             </div>
@@ -211,7 +211,7 @@ export default async function EducatorPage() {
                 rel="noopener noreferrer"
                 className="btn-primary !py-4 !px-8 inline-flex items-center gap-2"
               >
-                Apply Now at sales.paii.ca <ArrowRight size={16} />
+                Apply Now at sales.paii.ca <ArrowRight size={16} className="rtl:-scale-x-100" />
               </a>
             </div>
           </div>
@@ -267,7 +267,7 @@ export default async function EducatorPage() {
                       href={cert.href}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-ink-900 hover:text-teal-600 transition-colors"
                     >
-                      View certification <ArrowRight size={12} />
+                      View certification <ArrowRight size={12} className="rtl:-scale-x-100" />
                     </Link>
                   </div>
                 </div>
@@ -324,7 +324,7 @@ export default async function EducatorPage() {
               rel="noopener noreferrer"
               className="btn-primary !py-4 !px-10 !text-base inline-flex items-center gap-2"
             >
-              Apply at sales.paii.ca <ArrowRight size={16} />
+              Apply at sales.paii.ca <ArrowRight size={16} className="rtl:-scale-x-100" />
             </a>
             <p className="text-white text-xs mt-4">
               Questions? Email us at{" "}

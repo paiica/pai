@@ -14,7 +14,10 @@
     "certSpecialized": "Spécialisé",
     "certExecutive": "Direction",
     "certOther": "Autres",
-    "certResources": "Ressources de certification"
+    "certResources": "Ressources de certification",
+    "previousSlide": "Diapositive précédente",
+    "nextSlide": "Diapositive suivante",
+    "goToSlide": "Aller à la diapositive {number}"
   },
   "TopBar": {
     "tagline": "Professional Artificial Intelligence Institute — Programmes de Certification en IA",
@@ -25,7 +28,9 @@
     "language": "Langue",
     "english": "English",
     "arabic": "العربية",
-    "french": "Français"
+    "french": "Français",
+    "currency": "Devise",
+    "account": "Compte"
   },
   "Footer": {
     "contact": "Contact",
@@ -50,7 +55,11 @@
     "linkEducatorProgram": "Programme partenaire éducateur",
     "linkBecomeAffiliate": "Devenir affilié",
     "linkPrivacyPolicy": "Politique de confidentialité",
-    "linkTermsOfService": "Conditions d'utilisation"
+    "linkTermsOfService": "Conditions d'utilisation",
+    "linkStatus": "État du service",
+    "linkAcademicPartnerships": "Partenariats académiques",
+    "linkForEmployers": "Pour les employeurs",
+    "email": "E-mail"
   },
   "Navbar": {
     "navCertifications": "Certifications",
@@ -58,7 +67,9 @@
     "navLearning": "Apprentissage",
     "navResources": "Ressources",
     "navForOrganizations": "Pour les organisations",
-    "navAboutPaii": "À propos de PAII"
+    "navAboutPaii": "À propos de PAII",
+    "navAcademicPartnerships": "Partenariats académiques",
+    "navForEmployers": "Pour les employeurs"
   },
   "Certifications": {
     "badge": "Certification",
@@ -651,5 +662,11 @@
     "signIn": "Se connecter",
     "noAccount": "Vous n'avez pas de compte ?",
     "signUpAtPortal": "Inscrivez-vous sur le portail"
+  },
+  "BlogSection": {
+    "defaultBadge": "Blog et analyses",
+    "defaultTitle": "À la une du blog",
+    "viewAllArticles": "Voir tous les articles",
+    "viewAllArticlesButton": "Voir tous les articles"
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { Clock, Search, X, ArrowRight } from "lucide-react";
@@ -200,7 +200,7 @@ export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) 
                         href={`/courses/${course.slug}`}
                         className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-teal-600 transition-colors"
                       >
-                        {t("viewCourse")} <ArrowRight size={14} />
+                        {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" />
                       </Link>
                     </div>
                   </div>

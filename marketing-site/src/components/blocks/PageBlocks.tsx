@@ -1,6 +1,6 @@
 import * as Icons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { Link } from "@/i18n/navigation";
+import Link from "@/components/LocaleLink";
 import HeroSection from "@/components/sections/HeroSection";
 import IdentitySection from "@/components/sections/IdentitySection";
 import WhyPAISection from "@/components/sections/WhyPAISection";

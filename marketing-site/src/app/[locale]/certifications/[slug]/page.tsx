@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -193,9 +193,9 @@ export default async function CertificationDetailPage({ params }: { params: Prom
           <div className="container-lg relative">
             <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-3">
               <Link href="/" className="hover:text-white">{tc("home")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/certifications" className="hover:text-white">{t("certificationsBreadcrumb")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <span className="text-white">{cert.acronym}</span>
             </div>
             {prerequisites && <p className="text-xs text-white/60 mb-4 font-medium">{prerequisites}</p>}
@@ -294,7 +294,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                     price={certPrice}
                   />
                   <Link href="/corporate" className="w-full flex items-center justify-center gap-1.5 text-ink-900/60 font-medium py-2 text-xs transition-colors hover:text-ink-900">
-                    {t("corporateGroupPricing")} →
+                    {t("corporateGroupPricing")} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                   </Link>
                   <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
                     🔒 {t("secureCheckoutGuarantee")}
@@ -443,7 +443,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                         {r.resolved_price?.symbol ?? "$"}{(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}
                       </span>
                       <Link href={`/certifications/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs">
-                        {t("learnMore")} <ArrowRight size={12} />
+                        {t("learnMore")} <ArrowRight size={12} className="rtl:-scale-x-100" />
                       </Link>
                     </div>
                   </div>

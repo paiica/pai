@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ArrowRight } from "lucide-react";
@@ -108,7 +108,7 @@ export default async function AdvisoryBoardPage() {
                   PAII&apos;s Founder &amp; President and Executive Leadership Team.
                 </p>
                 <Link href="/leadership" className="btn-primary !py-4 !px-8 !text-base">
-                  See Our Leadership &amp; Governance <ArrowRight size={16} />
+                  See Our Leadership &amp; Governance <ArrowRight size={16} className="rtl:-scale-x-100" />
                 </Link>
               </div>
             </section>

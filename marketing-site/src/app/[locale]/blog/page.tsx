@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -119,7 +119,7 @@ export default async function BlogPage() {
                       <h2 className="text-2xl font-display font-bold text-ink-900 mb-3 leading-tight">{featured.title}</h2>
                       {featured.excerpt && <p className="text-ink-900 text-sm leading-relaxed mb-4">{featured.excerpt}</p>}
                       <Link href={`/blog/${featured.slug}`} className="btn-dark !py-2.5 !px-5 !text-sm">
-                        {t("readArticle")} <ArrowRight size={13} />
+                        {t("readArticle")} <ArrowRight size={13} className="rtl:-scale-x-100" />
                       </Link>
                       <div className="flex items-center gap-3 text-xs text-ink-900 mt-4">
                         {(featured.published_at || featured.created_at) && (

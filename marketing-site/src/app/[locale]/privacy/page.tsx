@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
@@ -69,7 +69,7 @@ export default async function PrivacyPage() {
                     <p className="text-ink-900 leading-relaxed text-sm">{content}</p>
                     {title.startsWith("Your Rights") && (
                       <Link href="/privacy-request" className="inline-block mt-3 text-sm font-semibold text-teal-700 underline">
-                        Submit a privacy request &rarr;
+                        Submit a privacy request <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                       </Link>
                     )}
                   </div>

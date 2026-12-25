@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ArrowRight } from "lucide-react";
@@ -15,7 +15,7 @@ export default function NotFound() {
             The page you're looking for doesn't exist or has been moved.
           </p>
           <Link href="/" className="btn-primary !py-3.5 !px-8">
-            Back to Homepage <ArrowRight size={14} />
+            Back to Homepage <ArrowRight size={14} className="rtl:-scale-x-100" />
           </Link>
         </div>
       </main>

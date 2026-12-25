@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { BookOpen, ChevronRight } from "lucide-react";
@@ -68,7 +68,7 @@ export default async function CoursesListPage() {
             <div className="container-lg relative">
               <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
                 <Link href="/" className="hover:text-white transition-colors">{tc("home")}</Link>
-                <ChevronRight size={12} />
+                <ChevronRight size={12} className="rtl:-scale-x-100" />
                 <span className="text-white">{t("breadcrumb")}</span>
               </div>
               <span className="badge-dark mb-5">{t("prepCoursesBadge")}</span>

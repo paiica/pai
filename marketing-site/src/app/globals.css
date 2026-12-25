@@ -52,13 +52,13 @@
 
   /* Eyebrows — a verification-tag mark, not a pill: a short rule + small-caps mono label */
   .badge {
-    @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-ink-900 uppercase tracking-[0.15em] pl-3 border-l-2 border-sand-400;
+    @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-ink-900 uppercase tracking-[0.15em] ps-3 border-s-2 border-sand-400;
   }
   .badge-dark {
-    @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-white uppercase tracking-[0.15em] pl-3 border-l-2 border-teal-400;
+    @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-white uppercase tracking-[0.15em] ps-3 border-s-2 border-teal-400;
   }
   .badge-teal {
-    @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-700 uppercase tracking-[0.15em] pl-3 border-l-2 border-teal-500;
+    @apply inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-700 uppercase tracking-[0.15em] ps-3 border-s-2 border-teal-500;
   }
 
   /* Buttons */
@@ -87,6 +87,31 @@
   .input-base {
     @apply w-full px-4 py-3 rounded-lg border border-sand-300 bg-white text-ink-900 placeholder-sand-500 focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-100 transition-all;
   }
+}
+
+/* ── Arabic (RTL) typography ─────────────────────────────────────────────
+   Arabic is a joined script: any letter-spacing pulls the letters of a word
+   apart and breaks the joins, and the mono/uppercase eyebrow style has no
+   meaning for it. Under Arabic the eyebrows use the normal sans stack with
+   no tracking, and every tracking-* utility / heading letter-spacing is
+   reset so nav labels, headings and buttons render as connected words.
+   Scoped with :lang(ar) so English and French keep the existing look. */
+:lang(ar) .badge,
+:lang(ar) .badge-dark,
+:lang(ar) .badge-teal {
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12px;
+}
+:lang(ar) h1,
+:lang(ar) h2,
+:lang(ar) h3,
+:lang(ar) h4,
+:lang(ar) h5,
+:lang(ar) h6,
+:lang(ar) [class*="tracking-"] {
+  letter-spacing: 0 !important;
 }
 
 /* Teal gradient — reserved for the one emphasized phrase per section */

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ProgramCTAButton from "@/components/ProgramCTAButton";
@@ -155,9 +155,9 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
           <div className="container-lg relative">
             <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
               <Link href="/" className="hover:text-white">{tc("home")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/programs" className="hover:text-white">{t("programsBreadcrumb")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <span className="text-white">{program.title}</span>
             </div>
 
