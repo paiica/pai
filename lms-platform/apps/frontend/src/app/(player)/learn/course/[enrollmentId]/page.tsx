@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
+import LoadError from "@/components/player/lesson/LoadError";
 import { BookOpen, Clock, Play, ChevronRight, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -16,7 +17,7 @@ export default function CoursePrepOverviewPage() {
   const { enrollmentId } = useParams<{ enrollmentId: string }>();
   const token = useAuthStore((s) => s.accessToken)!;
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     token ? [`/prep-courses/learn/${enrollmentId}`, token] : null,
     ([url, t]) => fetcher(url, t)
   );
@@ -29,6 +30,7 @@ export default function CoursePrepOverviewPage() {
     );
   }
 
+  if (error && !data) return <LoadError error={error} onRetry={() => mutate()} />;
   if (!data) return null;
 
   const modules: any[] = Array.isArray(data.modules) ? data.modules : [];

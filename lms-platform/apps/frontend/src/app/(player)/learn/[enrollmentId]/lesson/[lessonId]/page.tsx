@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import SublessonOverlay from "@/components/SublessonOverlay";
 import LessonFrame from "@/components/player/lesson/LessonFrame";
 import LessonLoading from "@/components/player/lesson/LessonLoading";
+import LoadError from "@/components/player/lesson/LoadError";
 import ReadingContent from "@/components/player/lesson/ReadingContent";
 import VideoLesson from "@/components/player/lesson/VideoLesson";
 import DownloadLesson from "@/components/player/lesson/DownloadLesson";
@@ -245,7 +246,7 @@ export default function LessonPage() {
   const router = useRouter();
   const token = useAuthStore((s) => s.accessToken)!;
 
-  const { data, mutate } = useSWR(
+  const { data, error, mutate } = useSWR(
     token ? [`/learn/${enrollmentId}/lesson/${lessonId}`, token] as const : null,
     ([url, t]) => fetcher(url, t)
   );
@@ -256,6 +257,7 @@ export default function LessonPage() {
     fetcher,
   );
 
+  if (error && !data) return <LoadError error={error} onRetry={() => mutate()} />;
   if (!data) return <LessonLoading />;
 
   const { lesson, progress, submission, submission_attempts: submissionAttempts } = data;
