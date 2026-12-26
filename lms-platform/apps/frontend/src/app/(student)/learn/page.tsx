@@ -171,7 +171,7 @@ function CertBannerCard({
           </span>
           <div className="flex items-center gap-2">
             <Link
-              href={isSuspended ? `/certificates/${certId ?? ""}` : `/learn/${enrollment.id}`}
+              href={isSuspended ? `/certificates/${certId ?? ""}` : isCompleted ? `/learn/${enrollment.id}` : `/learn/${enrollment.id}/continue`}
               target={isSuspended ? undefined : "_blank"}
               rel={isSuspended ? undefined : "noopener noreferrer"}
               onClick={(e) => e.stopPropagation()}
@@ -282,7 +282,7 @@ function CertBannerCard({
                                 </Link>
                               ) : prepEnrollment ? (
                                 <Link
-                                  href={`/learn/course/${prepEnrollment.id}`}
+                                  href={isDone ? `/learn/course/${prepEnrollment.id}` : `/learn/course/${prepEnrollment.id}/continue`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={(e) => e.stopPropagation()}
@@ -397,7 +397,7 @@ function PrepCourseBanner({ enrollment }: { enrollment: any }) {
 
   return (
     <Link
-      href={`/learn/course/${enrollment.id}`}
+      href={pct >= 100 ? `/learn/course/${enrollment.id}` : `/learn/course/${enrollment.id}/continue`}
       target="_blank"
       rel="noopener noreferrer"
       className="flex items-center gap-4 px-5 py-4 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-slate-300 transition-all group"
@@ -504,7 +504,7 @@ function CatalogCourseCard({
           </span>
           {isEnrolled ? (
             <Link
-              href={`/learn/course/${enrollmentId}`}
+              href={`/learn/course/${enrollmentId}/continue`}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs text-emerald-600 font-semibold hover:text-emerald-700 transition-colors"

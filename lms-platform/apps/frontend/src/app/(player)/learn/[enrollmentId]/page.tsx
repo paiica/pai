@@ -352,7 +352,11 @@ export default function CourseOverviewPage() {
   const linkedCourses: any[] = data.linked_courses ?? [];
   const allLessons = (modules ?? []).flatMap((m: any) => m?.lessons ?? []);
   const completedCount = allLessons.filter((l: any) => l.completed).length;
-  const firstIncomplete = allLessons.find((l: any) => !l.completed);
+  // Where they stopped (the last lesson opened, or the next unfinished one
+  // after it), from the server; the first unfinished lesson as a fallback.
+  const firstIncomplete =
+    allLessons.find((l: any) => l.id === data.resume_lesson_id) ??
+    allLessons.find((l: any) => !l.completed);
   const pct = enrollment.progress_percentage ?? 0;
 
   // Build per-course entries — always separate, even for single-course certs.
