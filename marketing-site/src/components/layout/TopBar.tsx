@@ -226,7 +226,8 @@ export default function TopBar({
               </div>
             )}
 
-            {/* Cart */}
+            {/* Cart — signed out, ssoLink is a plain link to the portal's
+                /cart, which shows the guest cart kept in that browser */}
             <button
               onClick={async () => { window.location.href = await ssoLink("/cart"); }}
               className="relative flex items-center gap-2 text-white/60 hover:text-white text-[13px] font-medium transition-colors"

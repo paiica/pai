@@ -340,7 +340,6 @@
     "applyNowPrice": "Postuler maintenant — {price}",
     "viewAllCertifications": "Voir toutes les certifications",
     "applyNow": "Postuler maintenant",
-    "signInToApply": "Se connecter pour postuler",
     "checkingStatus": "Vérification du statut…",
     "applicationUnderReview": "Candidature en cours d'examen",
     "inCartViewCart": "Dans le panier — Voir le panier",
@@ -425,12 +424,9 @@
     "readyToStart": "Prêt à commencer ?",
     "joinThousands": "Étudiez en ligne à votre rythme, avec une attestation de réussite vérifiable",
     "enrollFree": "S'inscrire gratuitement",
-    "getStartedPrice": "Commencer — {price}",
+    "enroll": "S'inscrire",
     "viewAllCourses": "Voir tous les cours",
-    "getStarted": "Commencer",
     "inCartViewCart": "Dans le panier — Voir le panier",
-    "signInToEnroll": "Se connecter pour s'inscrire",
-    "addToCart": "Ajouter au panier",
     "redirecting": "Redirection…"
   },
   "EventsPage": {

@@ -6,10 +6,8 @@ import { sendGAEvent } from "@next/third-parties/google";
 import { Award, ShoppingCart, Clock, Loader2, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useCart } from "@/contexts/cart-context";
-import LoginModal from "@/components/LoginModal";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-const LMS = process.env.NEXT_PUBLIC_LMS_URL  || "https://learn.paii.ca";
 
 type AppStatus = "pending_payment" | "pending_review" | "approved" | "rejected" | "withdrawn";
 
@@ -29,7 +27,6 @@ export default function CertCTAButton({
   const t = useTranslations("CertificationDetail");
   const { user, accessToken, hydrated, ssoLink } = useAuth();
   const { addItem, hasItem }            = useCart();
-  const [showLogin, setShowLogin]       = useState(false);
   const [appStatus, setAppStatus]       = useState<AppStatus | null>(null);
   const [checking,  setChecking]        = useState(false);
   const [submitting, setSubmitting]     = useState(false);
@@ -39,6 +36,8 @@ export default function CertCTAButton({
 
   // A ticket is only valid for 60s, so it has to be minted at click time,
   // not pre-computed once at render and left to go stale before the click.
+  // Signed out, ssoLink is a plain link to the apply form (with any
+  // referral code), which creates the account as part of applying.
   async function goToApply() {
     setSubmitting(true);
     try {
@@ -89,16 +88,14 @@ export default function CertCTAButton({
     );
   }
 
+  // Same destination as every other apply link on the page (sticky bar,
+  // tabs, bottom call-to-action): the apply form, signed in or not.
   if (!user) {
     return (
-      <>
-        <button onClick={() => setShowLogin(true)} className={base}>
-          <Award size={18} /> {t("signInToApply")}
-        </button>
-        {showLogin && (
-          <LoginModal onClose={() => setShowLogin(false)} />
-        )}
-      </>
+      <button onClick={goToApply} disabled={submitting} className={`${base} disabled:opacity-60`}>
+        {submitting ? <Loader2 size={18} className="animate-spin" /> : <Award size={18} />}
+        {submitting ? t("redirecting") : t("applyNow")}
+      </button>
     );
   }
 

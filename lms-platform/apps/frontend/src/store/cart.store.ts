@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
+import { mergeGuestCart } from "@/store/guest-cart.store";
 
 export interface CartItem {
   id: string;               // course/certification id — kept as the primary key for back-compat with hasItem()/removeItem(item.id) call sites
@@ -116,16 +117,25 @@ export const useCartStore = create<CartState>()((set, get) => ({
 }));
 
 // Keep the cart in sync with login/logout: fetch the account's real cart
-// once a token appears (login, or hydrating an existing session), and clear
-// the local view when it disappears (logout) — the backend cart itself is
-// untouched, so signing back in re-fetches it correctly.
+// once a token appears (login, sign-up then login, SSO hand-off, or
+// hydrating an existing session), and clear the local view when it
+// disappears (logout) — the backend cart itself is untouched, so signing
+// back in re-fetches it correctly. Anything the visitor put in the guest
+// cart while signed out is moved into the account cart first.
+function syncAfterSignIn() {
+  mergeGuestCart().finally(() => useCartStore.getState().fetchCart());
+}
+
 if (typeof window !== "undefined") {
   let lastToken = useAuthStore.getState().accessToken;
   useAuthStore.subscribe((state) => {
     if (state.accessToken === lastToken) return;
+    const wasSignedIn = !!lastToken;
     lastToken = state.accessToken;
-    if (state.accessToken) useCartStore.getState().fetchCart();
-    else useCartStore.getState().clearLocal();
+    if (!state.accessToken) useCartStore.getState().clearLocal();
+    // A refreshed token only needs the cart re-read, not a merge.
+    else if (wasSignedIn) useCartStore.getState().fetchCart();
+    else syncAfterSignIn();
   });
-  if (lastToken) useCartStore.getState().fetchCart();
+  if (lastToken) syncAfterSignIn();
 }

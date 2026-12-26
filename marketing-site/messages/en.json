@@ -340,7 +340,6 @@
     "applyNowPrice": "Apply Now — {price}",
     "viewAllCertifications": "View All Certifications",
     "applyNow": "Apply Now",
-    "signInToApply": "Sign In to Apply",
     "checkingStatus": "Checking status…",
     "applicationUnderReview": "Application Under Review",
     "inCartViewCart": "In Cart — View Cart",
@@ -425,12 +424,9 @@
     "readyToStart": "Ready to Get Started?",
     "joinThousands": "Study online at your own pace, with a verifiable record of completion",
     "enrollFree": "Enroll Free",
-    "getStartedPrice": "Get Started — {price}",
+    "enroll": "Enroll",
     "viewAllCourses": "View All Courses",
-    "getStarted": "Get Started",
     "inCartViewCart": "In Cart — View Cart",
-    "signInToEnroll": "Sign In to Enroll",
-    "addToCart": "Add to Cart",
     "redirecting": "Redirecting…"
   },
   "EventsPage": {

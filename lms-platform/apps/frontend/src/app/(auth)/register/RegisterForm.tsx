@@ -7,10 +7,13 @@ import { Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { ApiError } from "@/lib/api";
 import { getRefCookie } from "@/lib/referral";
+import { withRedirect } from "@/lib/redirect";
 import { COUNTRIES } from "@/lib/countries";
 
 
-export default function RegisterForm({ initialRef }: { initialRef?: string }) {
+export default function RegisterForm({ initialRef, redirectTo }: { initialRef?: string; redirectTo?: string }) {
+  // Where to go after signing in — e.g. back to /cart from the guest cart.
+  const loginHref = withRedirect("/login", redirectTo);
   const t = useTranslations("Register");
   const register = useAuthStore((s) => s.register);
   const isLoading = useAuthStore((s) => s.isLoading);
@@ -72,7 +75,7 @@ export default function RegisterForm({ initialRef }: { initialRef?: string }) {
         <p className="text-sm mb-5" style={{ color: "#948e84" }}>
           {t.rich("accountCreatedBody", { email: () => <strong style={{ color: "#171527" }}>{form.email}</strong> })}
         </p>
-        <Link href="/login" className="btn-primary !py-3 w-full justify-center">
+        <Link href={loginHref} className="btn-primary !py-3 w-full justify-center">
           {t("goToLogin")}
         </Link>
       </div>
@@ -244,7 +247,7 @@ export default function RegisterForm({ initialRef }: { initialRef?: string }) {
 
       <div className="mt-5 pt-5 border-t border-slate-100 text-center text-sm text-slate-500">
         {t("haveAccount")}{" "}
-        <Link href="/login" className="text-navy-700 font-semibold hover:text-navy-900">{t("signIn")}</Link>
+        <Link href={loginHref} className="text-navy-700 font-semibold hover:text-navy-900">{t("signIn")}</Link>
       </div>
     </div>
   );

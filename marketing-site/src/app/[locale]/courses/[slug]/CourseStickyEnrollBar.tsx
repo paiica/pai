@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import Link from "@/components/LocaleLink";
+import EnrollButton from "@/components/EnrollButton";
 
 export default function CourseStickyEnrollBar({
-  title, price, lmsEnrollUrl, currencySymbol = "$",
+  courseId, courseSlug, title, price, level, currencySymbol = "$",
 }: {
-  title: string; price: number; lmsEnrollUrl: string; currencySymbol?: string;
+  courseId: string; courseSlug: string; title: string; price: number; level?: string; currencySymbol?: string;
 }) {
   const t = useTranslations("CourseDetail");
   const [visible, setVisible] = useState(false);
@@ -33,9 +33,16 @@ export default function CourseStickyEnrollBar({
           <span className="text-white font-display font-black text-lg">
             {price === 0 ? t("free") : `${currencySymbol}${price.toLocaleString()}`}
           </span>
-          <Link href={lmsEnrollUrl} className="btn-primary !py-2 !px-5 !text-sm">
-            {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: `${currencySymbol}${price.toLocaleString()}` })}
-          </Link>
+          {/* Same action as the main Enroll button, not a separate path */}
+          <EnrollButton
+            courseId={courseId}
+            courseSlug={courseSlug}
+            title={title}
+            price={price}
+            level={level}
+            iconSize={14}
+            className="btn-primary !py-2 !px-5 !text-sm flex items-center gap-1.5"
+          />
         </div>
       </div>
     </div>
