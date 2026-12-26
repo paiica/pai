@@ -113,7 +113,7 @@ async function bootstrap() {
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Refresh-Token"],
-    exposedHeaders: ["X-Access-Token"],
+    exposedHeaders: ["X-Access-Token", "Content-Disposition"],
   });
 
   // API versioning
