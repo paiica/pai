@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { GraduationCap } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -21,10 +21,21 @@ export default function CertificationPlayerLayout({ children }: { children: Reac
   const { enrollmentId } = useParams<{ enrollmentId: string }>();
   const token = useAuthStore((s) => s.accessToken)!;
 
-  const { data } = useSWR(
+  const { data, mutate } = useSWR(
     token && enrollmentId ? [`/learn/${enrollmentId}`, token] : null,
     ([url, t]) => fetcher(url, t)
   );
+  const { mutate: mutateGlobal } = useSWRConfig();
+
+  // Used when the student moves on with Next: marks the lesson being left
+  // complete, then refreshes the outline (sidebar ticks, percentage) and
+  // that lesson's own cached page so going back shows it as completed.
+  const completeLesson = useCallback(async (lessonId: string) => {
+    const lessonUrl = `/learn/${enrollmentId}/lesson/${lessonId}`;
+    await api.post<any>(`${lessonUrl}/complete`, {}, token);
+    mutate();
+    mutateGlobal([lessonUrl, token]);
+  }, [enrollmentId, token, mutate, mutateGlobal]);
 
   const cert = data?.certification;
   const modules: PlayerModule[] = data?.modules ?? [];
@@ -76,6 +87,7 @@ export default function CertificationPlayerLayout({ children }: { children: Reac
       modules={modules}
       groups={groups}
       showCompletion
+      completeLesson={completeLesson}
     >
       {children}
     </PlayerShell>

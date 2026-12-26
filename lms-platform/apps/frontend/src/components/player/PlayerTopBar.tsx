@@ -11,7 +11,7 @@ export default function PlayerTopBar({
   title, titleIcon: TitleIcon, backLinks,
   onToggleSidebar, notesOpen, onToggleNotes, isFullscreen, onToggleFullscreen, zoom,
   currentLessonId, currentIdx, totalLessons, prevLesson, nextLesson,
-  overviewHref, lessonHref, progressPct,
+  overviewHref, lessonHref, progressPct, onAdvance,
 }: {
   title: string | undefined;
   titleIcon: React.ElementType;
@@ -31,6 +31,8 @@ export default function PlayerTopBar({
   lessonHref: (lessonId: string) => string;
   /** Overall completion; null when this player can't compute it. */
   progressPct: number | null;
+  /** Called when the student moves forward (next arrow or Finish). */
+  onAdvance?: () => void;
 }) {
   const iconBtn = "w-8 h-8 rounded-lg flex items-center justify-center transition-colors";
 
@@ -124,6 +126,7 @@ export default function PlayerTopBar({
           {nextLesson ? (
             <Link
               href={lessonHref(nextLesson.id)}
+              onClick={onAdvance}
               className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
               title="Next lesson"
               aria-label="Next lesson"
@@ -133,6 +136,7 @@ export default function PlayerTopBar({
           ) : (
             <Link
               href={overviewHref}
+              onClick={onAdvance}
               className="h-8 px-3 rounded-lg bg-teal-500 hover:bg-teal-400 flex items-center justify-center text-white text-xs font-semibold transition-colors"
             >
               Finish
