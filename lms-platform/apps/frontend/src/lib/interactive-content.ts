@@ -115,8 +115,42 @@ export function enhanceSortingExercises(container: HTMLElement): () => void {
       place(dragged, zone);
     };
 
+    // Results line under the buttons. Created on first Check so lessons that
+    // never use it get no extra element; reused across Check/Reset rounds.
+    let result: HTMLElement | null = null;
+    const showResult = (text: string) => {
+      if (!result) {
+        result = document.createElement("p");
+        result.className = "pv-sort-result";
+        result.setAttribute("role", "status");
+        result.setAttribute("aria-live", "polite");
+        const row = checkBtn.parentElement ?? exercise;
+        row.insertAdjacentElement("afterend", result);
+      }
+      result.textContent = text;
+    };
+
+    // A visible tick or cross on each placed item, so the result never
+    // depends on colour alone. Screen readers get the word instead.
+    const addMark = (item: HTMLElement, symbol: string, word: string) => {
+      const mark = document.createElement("span");
+      mark.className = "pv-sort-mark";
+      mark.setAttribute("aria-hidden", "true");
+      mark.textContent = symbol;
+      const sr = document.createElement("span");
+      sr.className = "pv-sort-sr";
+      sr.textContent = ` (${word})`;
+      item.append(mark, sr);
+    };
+    const removeMarks = () => {
+      exercise.querySelectorAll(".pv-sort-mark, .pv-sort-sr").forEach((el) => el.remove());
+    };
+
     const onCheck = () => {
       const items = exercise.querySelectorAll<HTMLElement>("[data-sort-item]");
+      let right = 0;
+      let unplaced = 0;
+      removeMarks();
       items.forEach((item) => {
         const parentCategory = item.closest<HTMLElement>("[data-sort-category]");
         const correct = parentCategory?.dataset.categoryId === item.dataset.correctCategory;
@@ -126,6 +160,8 @@ export function enhanceSortingExercises(container: HTMLElement): () => void {
         item.classList.remove("pv-sort-selected");
         if (parentCategory) {
           item.classList.add(correct ? "pv-sort-correct" : "pv-sort-incorrect");
+          addMark(item, correct ? "\u2713" : "\u2717", correct ? "correct" : "incorrect");
+          if (correct) right++;
           if (!correct) {
             item.classList.add("pv-sort-shake");
             item.addEventListener("animationend", () => item.classList.remove("pv-sort-shake"), { once: true });
@@ -133,8 +169,13 @@ export function enhanceSortingExercises(container: HTMLElement): () => void {
         } else {
           // Never placed anywhere — flag it without claiming right/wrong.
           item.classList.add("pv-sort-unplaced");
+          unplaced++;
         }
       });
+      const total = items.length;
+      let text = right === total ? `All ${total} right. Well done.` : `You got ${right} of ${total} right.`;
+      if (unplaced > 0) text += ` ${unplaced} not placed yet.`;
+      showResult(text);
       clearSelection();
       checkBtn.style.display = "none";
       resetBtn.hidden = false;
@@ -142,6 +183,7 @@ export function enhanceSortingExercises(container: HTMLElement): () => void {
 
     const onReset = () => {
       const items = exercise.querySelectorAll<HTMLElement>("[data-sort-item]");
+      removeMarks();
       items.forEach((item) => {
         delete item.dataset.locked;
         item.style.pointerEvents = "";
@@ -149,6 +191,7 @@ export function enhanceSortingExercises(container: HTMLElement): () => void {
         item.classList.remove("pv-sort-correct", "pv-sort-incorrect", "pv-sort-unplaced");
         bank.appendChild(item);
       });
+      if (result) result.textContent = "";
       clearSelection();
       checkBtn.style.display = "";
       resetBtn.hidden = true;
@@ -172,6 +215,8 @@ export function enhanceSortingExercises(container: HTMLElement): () => void {
       exercise.removeEventListener("drop", onDrop as EventListener);
       checkBtn.removeEventListener("click", onCheck);
       resetBtn.removeEventListener("click", onReset);
+      removeMarks();
+      result?.remove();
     });
   });
 
