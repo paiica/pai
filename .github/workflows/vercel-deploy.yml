@@ -1,0 +1,66 @@
+name: Deploy changed sites to Vercel
+
+# Vercel's own Git deploys are off for the nine sites (git.deploymentEnabled:
+# false in each site's vercel.json). This deploys only the sites a push to main
+# changed, so an untouched site uses none of the 100 deployments a day.
+# Run it by hand from the Actions tab to redeploy chosen sites.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: "Sites to deploy, comma-separated (pai-marketing, admin-panel, professors, org, academia, affiliate, student, paiiexams, exam-admin), or all"
+        required: true
+        default: all
+
+concurrency:
+  group: vercel-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Pick changed sites
+    runs-on: ubuntu-latest
+    outputs:
+      sites: ${{ steps.pick.outputs.sites }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT: ${{ github.event.inputs.sites }}
+        run: node .github/scripts/vercel-changed-sites.mjs
+
+  deploy:
+    name: Deploy ${{ matrix.site.name }}
+    needs: plan
+    if: needs.plan.outputs.sites != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      # The free plan builds one site at a time anyway.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        site: ${{ fromJson(needs.plan.outputs.sites) }}
+    env:
+      VERCEL_ORG_ID: team_NeCidLm1itR3fsvTlPYhGlMi
+      VERCEL_PROJECT_ID: ${{ matrix.site.id }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+      # Runs from the repository root: each project's Root Directory setting
+      # on Vercel picks the site's folder, and Vercel builds it as before.
+      - name: Deploy to production
+        run: vercel deploy --prod --yes --token="$VERCEL_TOKEN"
