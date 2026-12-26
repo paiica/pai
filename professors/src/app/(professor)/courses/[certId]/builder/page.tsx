@@ -1209,7 +1209,7 @@ function StudentCourseView({ modules, course, token }: { modules: Module[]; cour
             <p className="text-xs text-slate-400 mb-1">{lesson.moduleName}</p>
             <h1 className="text-3xl font-bold text-navy-900 mb-6">{lesson.title}</h1>
           </div>
-          <div className={lesson.type === "html" ? "" : "max-w-3xl mx-auto"}>
+          <div className={lesson.type === "html" && lesson.external_url ? "" : "max-w-3xl mx-auto"}>
 
             {lesson.type === "video" && lesson.video_url && (
               <div className="rounded-xl overflow-hidden border border-slate-200 aspect-video mb-6">
@@ -1223,7 +1223,7 @@ function StudentCourseView({ modules, course, token }: { modules: Module[]; cour
 
             {(lesson.type === "reading" || lesson.type === "live_session" || lesson.type === "video") && lesson.content && (
               (lesson.content as string).trim().startsWith("<") ? (
-                <ReadingContent html={lesson.content} className="prose prose-sm max-w-none text-slate-700 leading-relaxed mb-6" />
+                <ReadingContent html={lesson.content} className="prose prose-slate prose-lg max-w-none text-slate-700 leading-relaxed mb-6" />
               ) : (
                 <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap mb-6">{lesson.content}</p>
               )
@@ -1249,8 +1249,12 @@ function StudentCourseView({ modules, course, token }: { modules: Module[]; cour
                   <iframe key={lesson.id} src={lesson.external_url} className="w-full h-full" title={lesson.title} sandbox="allow-scripts allow-same-origin" style={{ border: "none" }} />
                 </div>
               ) : (
-                <div key={lesson.id} className="rounded-xl overflow-hidden border border-slate-200 mb-6" style={{ width: "100%", height: "calc(100vh - 260px)", minHeight: 500 }}>
-                  <iframe key={lesson.id} srcDoc={lesson.content ?? ""} className="w-full h-full" title={lesson.title} sandbox="allow-scripts" style={{ border: "none" }} />
+                // Rendered the way the student course player shows it
+                // (cleaned HTML, lesson scripts removed, shared sorting
+                // enhancer), not in a script-running iframe, so the preview
+                // matches what learners actually get.
+                <div key={lesson.id} className="mb-6">
+                  <ReadingContent html={lesson.content ?? ""} className="prose prose-slate prose-lg max-w-none text-slate-700 leading-relaxed" />
                 </div>
               )
             )}

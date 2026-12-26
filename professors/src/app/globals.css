@@ -45,3 +45,18 @@
   pointer-events: none;
   height: 0;
 }
+
+/* Sort-the-items exercise feedback (enhanceSortingExercises in
+   interactive-content.ts). Lessons from the current importer carry their own
+   copy of these colours; older lessons set inline styles on every item and
+   carry none, so the state colours here use !important to win over those
+   inline backgrounds. Matched on the data attribute, not the pv-sort-item
+   class, because older lessons don't have that class. */
+[data-sort-item].pv-sort-selected { outline: 2px solid #171527 !important; outline-offset: 1px; }
+[data-sort-item].pv-sort-correct { background: #dcfce7 !important; border-color: #22c55e !important; color: #166534 !important; }
+[data-sort-item].pv-sort-incorrect { background: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b !important; }
+[data-sort-item].pv-sort-unplaced { background: #fef9c3 !important; border-color: #eab308 !important; color: #854d0e !important; }
+[data-sort-item] .pv-sort-mark { margin-left: 6px; font-weight: 700; }
+[data-sort-item] .pv-sort-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+[data-sort-exercise] .pv-sort-result { margin: 12px 0 0; font-weight: 600; font-size: 14px; color: #171527; }
+[data-sort-exercise] .pv-sort-result:empty { display: none; }

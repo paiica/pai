@@ -39,13 +39,15 @@ function adminLessonPaths(courseId: string, moduleId: string, lessonId: string):
 
 // Wraps a dangerouslySetInnerHTML render with the click-to-categorize sorting
 // enhancer (accordion/tabs/flashcards need no JS — this is only for sorting).
+// Same cleaning, enhancer and text size as the student course player's
+// ReadingContent, so the preview shows what learners actually get.
 function ReadingContent({ html }: { html: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
     return enhanceSortingExercises(ref.current);
   }, [html]);
-  return <div ref={ref} className="prose prose-sm max-w-none text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
+  return <div ref={ref} className="prose prose-slate prose-lg max-w-none text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 const MonacoEditor = dynamic(
@@ -1081,14 +1083,16 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
                     sandbox="allow-scripts allow-same-origin"
                   />
                 ) : (
-                  <iframe
-                    key={lesson.id}
-                    srcDoc={lesson.content ?? ""}
-                    className="flex-1 w-full"
-                    title={lesson.title}
-                    style={{ border: "none" }}
-                    sandbox="allow-scripts"
-                  />
+                  // Rendered the way the student course player shows it
+                  // (cleaned HTML, lesson scripts removed, shared sorting
+                  // enhancer), not in a script-running iframe, so a lesson
+                  // that only works with its own scripts looks broken here
+                  // too instead of only for learners.
+                  <div key={lesson.id} className="flex-1 overflow-y-auto">
+                    <div className="max-w-3xl mx-auto px-8 py-8">
+                      <ReadingContent html={lesson.content ?? ""} />
+                    </div>
+                  </div>
                 )
               ) : (
                 <iframe

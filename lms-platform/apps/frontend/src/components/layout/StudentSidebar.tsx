@@ -514,14 +514,15 @@ export default function StudentSidebar() {
       {/* Bottom: user + logout */}
       <div className="p-3 border-t border-slate-100 space-y-1">
         {(user?.role === "admin" || user?.role === "super_admin") && (
-          <Link
-            href="/admin"
+          // The admin panel is its own site; this portal has no /admin page.
+          <a
+            href={process.env.NEXT_PUBLIC_ADMIN_URL || "https://admin.paii.ca"}
             className={cn("sidebar-link text-xs text-teal-700 hover:bg-teal-50", collapsed && "justify-center !px-2")}
             title={collapsed ? t("adminPanel") : undefined}
           >
             <Shield size={16} className="flex-shrink-0" />
             {!collapsed && <span>{t("adminPanel")}</span>}
-          </Link>
+          </a>
         )}
         <Link
           href={process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca"}
