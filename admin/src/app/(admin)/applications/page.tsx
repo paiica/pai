@@ -7,6 +7,7 @@ import {
   ClipboardList, CheckCircle2, XCircle, Loader2, Eye, X,
   User, Briefcase, GraduationCap, FileText, Paperclip,
   ToggleLeft, ToggleRight, Download, Trash2, AlertTriangle, BadgeCheck, Ban, UserCheck,
+  FileDown, CreditCard,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -35,14 +36,53 @@ const STATUS_LABELS: Record<string, string> = {
 
 const FILTERS = ["", "pending_payment", "payment_submitted", "pending_review", "approved", "rejected"];
 
+// Every field is listed, filled in or not, so a reviewer can see exactly
+// what the applicant gave and what they left empty.
 function DetailRow({ label, value }: { label: string; value?: string | number | null }) {
-  if (!value && value !== 0) return null;
+  const empty = value === null || value === undefined || value === "";
   return (
     <div className="flex gap-3 text-sm">
       <span className="text-slate-400 w-36 flex-shrink-0 text-xs mt-0.5">{label}</span>
-      <span className="text-slate-800 font-medium">{String(value)}</span>
+      {empty
+        ? <span className="text-xs text-slate-300 mt-0.5">Not provided</span>
+        : <span className="text-slate-800 font-medium break-words min-w-0">{String(value)}</span>}
     </div>
   );
+}
+
+const PAYMENT_LABELS: Record<string, string> = {
+  pending:            "Pending",
+  succeeded:          "Paid",
+  failed:             "Failed",
+  refunded:           "Refunded",
+  partially_refunded: "Partially refunded",
+};
+
+function money(v: unknown) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return isNaN(n) ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+}
+
+function dateTime(v: unknown) {
+  if (!v) return null;
+  const d = new Date(v as string);
+  return isNaN(d.getTime()) ? null : d.toLocaleString("en-CA", { dateStyle: "medium", timeStyle: "short" });
+}
+
+// "2019 to 2023", "2021 to Present", or one side when only one is known.
+function span(start?: string, end?: string, isCurrent?: boolean) {
+  const s = (start ?? "").trim();
+  const e = isCurrent ? "Present" : (end ?? "").trim();
+  if (s && e) return `${s} to ${e}`;
+  if (s) return `From ${s}`;
+  if (e) return isCurrent ? "Present" : `Until ${e}`;
+  return "Dates not provided";
+}
+
+function fileSize(bytes?: number | null) {
+  if (!bytes) return "";
+  return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 function Section({ title, icon: Icon, children }: { title: string; icon: any; children: React.ReactNode }) {
@@ -75,6 +115,8 @@ function ApplicationDrawer({
   const [docMessage,      setDocMessage]      = useState(app.documents_request_message ?? "");
   const [editingDocMsg,   setEditingDocMsg]   = useState(false);
   const [togglingDocs,    setTogglingDocs]    = useState(false);
+  const [downloading,     setDownloading]     = useState<string | null>(null);
+  const { accessToken } = useAuthStore();
 
   const isActionable  = app.status !== "withdrawn";
   const docsRequested = app.documents_requested ?? false;
@@ -83,6 +125,30 @@ function ApplicationDrawer({
   // in answer to a document request.
   const resume = allDocs.filter((d) => d.kind === "resume").slice(-1)[0] ?? null;
   const docs: any[]    = allDocs.filter((d) => d.kind !== "resume");
+  const education: any[]  = Array.isArray(app.education_entries)  ? app.education_entries  : [];
+  const experience: any[] = Array.isArray(app.experience_entries) ? app.experience_entries : [];
+
+  // Files go through the API with the admin's token, never a public link.
+  async function downloadDocument(doc: any) {
+    setDownloading(doc.id);
+    try {
+      await api.download(`/applications/${app.id}/documents/${doc.id}/download`, doc.file_name || "document", accessToken!);
+    } catch (err: any) {
+      toast.error(err.message || "Download failed");
+    }
+    setDownloading(null);
+  }
+
+  async function downloadPdf() {
+    setDownloading("pdf");
+    try {
+      const name = `application-${app.certification?.acronym ?? ""}-${app.full_name ?? ""}`.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      await api.download(`/applications/${app.id}/pdf`, `${name}.pdf`, accessToken!);
+    } catch (err: any) {
+      toast.error(err.message || "Could not create the PDF");
+    }
+    setDownloading(null);
+  }
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -107,9 +173,20 @@ function ApplicationDrawer({
             <h2 className="font-display font-black text-navy-900 text-base">{app.full_name}</h2>
             <p className="text-xs text-slate-400">{app.email}</p>
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={downloadPdf}
+              disabled={downloading === "pdf"}
+              className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-white transition-colors disabled:opacity-50"
+              title="Download the full application as a PDF"
+            >
+              {downloading === "pdf" ? <Loader2 size={12} className="animate-spin" /> : <FileDown size={12} />}
+              Download PDF
+            </button>
+            <button onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors">
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 px-6 py-5 space-y-6">
@@ -143,6 +220,8 @@ function ApplicationDrawer({
 
           {/* Personal */}
           <Section title="Personal" icon={User}>
+            <DetailRow label="Full Name"     value={app.full_name} />
+            <DetailRow label="Email"         value={app.email} />
             <DetailRow label="Phone"         value={app.phone} />
             <DetailRow label="Date of Birth" value={app.date_of_birth ? new Date(app.date_of_birth).toLocaleDateString("en-CA", { dateStyle: "long" }) : null} />
             <DetailRow label="Gender"        value={app.gender} />
@@ -160,43 +239,92 @@ function ApplicationDrawer({
             <div className="flex gap-3 text-sm">
               <span className="text-slate-400 w-36 flex-shrink-0 text-xs mt-0.5">Resume</span>
               {resume ? (
-                <a
-                  href={resume.file_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-navy-700 hover:underline min-w-0"
-                  title={resume.file_name}
+                <button
+                  type="button"
+                  onClick={() => downloadDocument(resume)}
+                  disabled={downloading === resume.id}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-navy-700 hover:underline min-w-0 disabled:opacity-50"
+                  title={`Download ${resume.file_name}`}
                 >
-                  <Download size={12} className="flex-shrink-0" />
+                  {downloading === resume.id ? <Loader2 size={12} className="animate-spin flex-shrink-0" /> : <Download size={12} className="flex-shrink-0" />}
                   <span className="truncate">{resume.file_name}</span>
-                </a>
+                </button>
               ) : (
-                <span className="text-xs text-slate-300">Not provided</span>
+                <span className="text-xs font-semibold text-red-500">Not attached</span>
               )}
             </div>
           </Section>
 
           {/* Education */}
-          <Section title="Education" icon={GraduationCap}>
+          <Section title={`Education (${education.length})`} icon={GraduationCap}>
             <DetailRow label="University"      value={app.university} />
             <DetailRow label="Degree"          value={app.degree_program} />
             <DetailRow label="Graduation Year" value={app.graduation_year} />
+            {education.length === 0 ? (
+              <p className="text-xs text-slate-300">No education entries added</p>
+            ) : (
+              <div className="space-y-2 pt-1">
+                {education.map((ed: any, i: number) => (
+                  <div key={ed.id ?? i} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <p className="text-sm font-semibold text-navy-900">
+                      {[ed.degree, ed.field_of_study].filter(Boolean).join(", ") || <span className="text-slate-400 font-normal">Degree not provided</span>}
+                    </p>
+                    <p className="text-xs text-slate-600">{ed.institution || "Institution not provided"}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">{span(ed.start_year, ed.end_year, ed.is_current)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Section>
+
+          <Section title={`Work Experience (${experience.length})`} icon={Briefcase}>
+            {experience.length === 0 ? (
+              <p className="text-xs text-slate-300">No work experience entries added</p>
+            ) : (
+              <div className="space-y-2">
+                {experience.map((ex: any, i: number) => (
+                  <div key={ex.id ?? i} className="rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <p className="text-sm font-semibold text-navy-900">
+                      {[ex.title, ex.company].filter(Boolean).join(" at ") || <span className="text-slate-400 font-normal">Role not provided</span>}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      {[span(ex.start_date, ex.end_date, ex.is_current), ex.location].filter(Boolean).join(" · ")}
+                    </p>
+                    {ex.description
+                      ? <p className="text-xs text-slate-700 leading-relaxed mt-1.5 whitespace-pre-line">{ex.description}</p>
+                      : <p className="text-xs text-slate-300 mt-1.5">No description provided</p>}
+                  </div>
+                ))}
+              </div>
+            )}
           </Section>
 
           {/* Motivation */}
-          {app.motivation && (
-            <div>
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Motivation</span>
-              <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-4">{app.motivation}</p>
-            </div>
-          )}
+          <div>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Motivation</span>
+            {app.motivation
+              ? <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-4 whitespace-pre-line">{app.motivation}</p>
+              : <p className="text-xs text-slate-300">Not provided</p>}
+          </div>
 
-          {app.how_heard && (
-            <div>
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">How They Heard</span>
-              <p className="text-sm text-slate-600">{app.how_heard}</p>
-            </div>
-          )}
+          <div>
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1">How They Heard</span>
+            {app.how_heard
+              ? <p className="text-sm text-slate-600">{app.how_heard}</p>
+              : <p className="text-xs text-slate-300">Not provided</p>}
+          </div>
+
+          {/* Payment and review */}
+          <Section title="Payment & Review" icon={CreditCard}>
+            <DetailRow label="Status"         value={STATUS_LABELS[app.status] || app.status} />
+            <DetailRow label="Payment Status" value={PAYMENT_LABELS[app.payment_status] || app.payment_status} />
+            <DetailRow label="Amount Paid"    value={money(app.amount_paid)} />
+            <DetailRow label="Paid On"        value={dateTime(app.paid_at)} />
+            <DetailRow label="Promo Code"     value={app.promo_code ? `${app.promo_code}${app.promo_affiliate ? ` (${app.promo_affiliate.name}'s code)` : ""}` : null} />
+            <DetailRow label="Refund"         value={app.refunded_at ? `${money(app.refund_amount) ?? ""} on ${dateTime(app.refunded_at)}` : null} />
+            <DetailRow label="Reviewed On"    value={dateTime(app.reviewed_at)} />
+            <DetailRow label="Last Updated"   value={dateTime(app.updated_at)} />
+          </Section>
 
           {app.referred_by && (
             <div>
@@ -309,17 +437,18 @@ function ApplicationDrawer({
                     <FileText size={14} className="text-slate-400 flex-shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-navy-900 truncate">{doc.file_name}</p>
-                      <p className="text-[10px] text-slate-400">{formatDate(doc.uploaded_at)}{doc.file_size ? ` · ${(doc.file_size / 1024).toFixed(0)} KB` : ""}</p>
+                      <p className="text-[10px] text-slate-400">{formatDate(doc.uploaded_at)}{doc.file_size ? ` · ${fileSize(doc.file_size)}` : ""}</p>
                     </div>
-                    <a
-                      href={doc.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-1.5 text-slate-400 hover:text-navy-700 transition-colors opacity-0 group-hover:opacity-100"
-                      title="Download"
+                    <button
+                      type="button"
+                      onClick={() => downloadDocument(doc)}
+                      disabled={downloading === doc.id}
+                      className="p-1.5 text-slate-500 hover:text-navy-700 transition-colors disabled:opacity-50"
+                      title={`Download ${doc.file_name}`}
+                      aria-label={`Download ${doc.file_name}`}
                     >
-                      <Download size={13} />
-                    </a>
+                      {downloading === doc.id ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                    </button>
                   </div>
                 ))}
               </div>
@@ -327,7 +456,11 @@ function ApplicationDrawer({
               <div className="px-4 py-3 border-t border-slate-100 text-center">
                 <p className="text-xs text-slate-400">Waiting for student to upload documents…</p>
               </div>
-            ) : null}
+            ) : (
+              <div className="px-4 py-3 border-t border-slate-100">
+                <p className="text-xs text-slate-400">No supporting documents attached</p>
+              </div>
+            )}
           </div>
         </div>
 

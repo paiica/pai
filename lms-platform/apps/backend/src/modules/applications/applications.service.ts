@@ -6,7 +6,9 @@ import { ApplicationStatus } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
+import { UploadsService } from "../uploads/uploads.service";
 import { CreateApplicationDto } from "./dto/create-application.dto";
+import { applicationPdfFilename } from "./application-pdf-helpers";
 
 // What the uploads service reports for a resume after sniffing the file's
 // bytes: PDF or Word (.docx).
@@ -19,7 +21,12 @@ const RESUME_MIME_TYPES = [
 export class ApplicationsService {
   private readonly logger = new Logger(ApplicationsService.name);
 
-  constructor(private prisma: PrismaService, private mail: MailService, private auditLog: AuditLogService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mail: MailService,
+    private auditLog: AuditLogService,
+    private uploads: UploadsService,
+  ) {}
 
   async create(userId: string, dto: CreateApplicationDto) {
     const cert = await this.prisma.certification.findUnique({ where: { slug: dto.certification_slug } });
@@ -643,6 +650,82 @@ export class ApplicationsService {
 
     await (this.prisma as any).applicationDocument.delete({ where: { id: documentId } });
     return { message: "Document removed" };
+  }
+
+  // ── Admin downloads ──────────────────────────────────────────────────────────
+
+  // The application's attached file, read with the storage credentials so an
+  // admin download never depends on the file's public link. Only a document
+  // that belongs to this application can be fetched through it.
+  async getDocumentFile(applicationId: string, documentId: string, adminId: string) {
+    const doc = await this.prisma.applicationDocument.findFirst({
+      where: { id: documentId, application_id: applicationId },
+    });
+    if (!doc) throw new NotFoundException("Document not found");
+
+    const file = await this.uploads.readStoredFile({ s3_key: doc.s3_key, file_url: doc.file_url });
+    if (!file) throw new NotFoundException("This file could not be found in storage");
+
+    await this.auditLog.log({
+      userId: adminId,
+      action: "application.document_downloaded",
+      entityType: "Application",
+      entityId: applicationId,
+      newValue: { document_id: doc.id, file_name: doc.file_name },
+    }).catch(() => {});
+
+    return {
+      buffer: file.buffer,
+      contentType: doc.mime_type || file.contentType || "application/octet-stream",
+      filename: doc.file_name || "document",
+    };
+  }
+
+  // The whole application as a PDF: every field, each education and
+  // experience entry, payment and review status, and a document checklist.
+  async generateApplicationPdf(applicationId: string, adminId: string) {
+    const app = await this.prisma.application.findUnique({
+      where: { id: applicationId },
+      include: {
+        certification: { select: { acronym: true, title: true, min_years_experience: true, min_training_hours: true, required_documents: true } },
+        documents: { orderBy: { uploaded_at: "asc" } },
+      },
+    });
+    if (!app) throw new NotFoundException("Application not found");
+
+    const [withReferral] = await this.attachReferrals([app]);
+    const [full] = await this.attachPromoAffiliate([withReferral]);
+
+    const nameOf = (u: { email: string; profile?: { first_name?: string | null; last_name?: string | null } | null } | null) =>
+      u ? (`${u.profile?.first_name ?? ""} ${u.profile?.last_name ?? ""}`.trim() || u.email) : null;
+    const [reviewer, admin] = await Promise.all([
+      app.reviewed_by
+        ? this.prisma.user.findUnique({ where: { id: app.reviewed_by }, include: { profile: true } })
+        : Promise.resolve(null),
+      this.prisma.user.findUnique({ where: { id: adminId }, include: { profile: true } }),
+    ]);
+
+    const now = new Date();
+    // Lazy import: @react-pdf/renderer is ESM-only and breaks Jest's CJS
+    // transform when imported at the top (see memberships.service.ts).
+    const { renderApplicationPdf } = await import("./application-pdf");
+    const buffer = await renderApplicationPdf({
+      application: full,
+      reviewerName: nameOf(reviewer as any),
+      referredBy: (full as any).referred_by ?? null,
+      promoAffiliate: (full as any).promo_affiliate ?? null,
+      generatedByName: nameOf(admin as any) ?? "an admin",
+      generatedAt: now,
+    });
+
+    await this.auditLog.log({
+      userId: adminId,
+      action: "application.pdf_downloaded",
+      entityType: "Application",
+      entityId: applicationId,
+    }).catch(() => {});
+
+    return { buffer, filename: applicationPdfFilename(app, now) };
   }
 
   async adminDelete(applicationId: string) {
