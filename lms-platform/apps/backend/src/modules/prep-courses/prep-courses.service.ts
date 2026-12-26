@@ -109,14 +109,18 @@ export class PrepCoursesService {
             'id', l.id, 'title', l.title, 'type', l.type::text,
             'duration_minutes', l.duration_minutes::int,
             'is_free_preview', l.is_free_preview::bool,
-            'sort_order', l.sort_order::int
+            'sort_order', l.sort_order::int,
+            'completed', EXISTS (
+              SELECT 1 FROM lms.lesson_progress lp
+              WHERE lp.lesson_id = l.id AND lp.user_id = $2 AND lp.completed = true
+            )
           ) ORDER BY l.sort_order)
           FROM lms.lessons l WHERE l.module_id = m.id AND l.is_published = true AND l.visible_in_structure = true
         ), '[]'::json) AS lessons
       FROM lms.modules m
       WHERE m.course_id = $1 AND m.is_published = true
       ORDER BY m.sort_order ASC
-    `, enrollment.course_id);
+    `, enrollment.course_id, userId);
 
     // If this course is bundled into a Program the student is enrolled in
     // (most commonly a capstone/internship course), surface that so the
@@ -162,6 +166,13 @@ export class PrepCoursesService {
       where: { lesson_id: lessonId },
       orderBy: { sort_order: "asc" },
     });
+
+    // The player shows "Completed" and hides "Mark as complete" from this.
+    const progress = await this.prisma.lessonProgress.findUnique({
+      where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+      select: { completed: true, completed_at: true, quiz_score: true, quiz_passed: true, quiz_attempts: true },
+    });
+    lesson.progress = progress ?? null;
 
     if (lesson.type === 'quiz') {
       // Do NOT expose correct_index/explanation here — this is the
@@ -527,13 +538,22 @@ export class PrepCoursesService {
             },
           },
         },
-        lesson_progress: { where: { completed: true }, select: { lesson_id: true } },
       },
     });
     if (!enrollment) return;
 
-    const totalLessons = enrollment.course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
-    const completedLessons = enrollment.lesson_progress.length;
+    // Counted by student + lesson, not by course_enrollment_id: LessonProgress
+    // is one row per user and lesson (@@unique([user_id, lesson_id])), so a
+    // lesson first completed somewhere else (the certification player, for
+    // a course that's also bundled into a certification) keeps that other
+    // enrollment's id on its row and was never counted here.
+    const lessonIds = enrollment.course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    const totalLessons = lessonIds.length;
+    const completedLessons = totalLessons
+      ? await this.prisma.lessonProgress.count({
+          where: { user_id: enrollment.user_id, lesson_id: { in: lessonIds }, completed: true },
+        })
+      : 0;
     const pct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
     const justCompleted = pct === 100 && !enrollment.completed_at;
@@ -1182,13 +1202,13 @@ export class PrepCoursesService {
         (
           SELECT COUNT(*) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
-          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
           WHERE m.course_id = c.id AND l.is_published = true
         )::int AS completed_lessons,
         (
           SELECT MAX(lp.completed_at) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
-          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
           WHERE m.course_id = c.id AND l.is_published = true
         ) AS last_completed_at,
         (
@@ -1199,7 +1219,7 @@ export class PrepCoursesService {
           WHERE m.course_id = c.id AND l.is_published = true
             AND NOT EXISTS (
               SELECT 1 FROM lms.lesson_progress lp
-              WHERE lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+              WHERE lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
             )
           ORDER BY m.sort_order ASC, l.sort_order ASC
           LIMIT 1

@@ -9,8 +9,8 @@ import RichContent from "./RichContent";
  *
  * Completion is optional and supplied by the route adapter: when
  * `postComplete` is given, the student gets a mark-complete button and a
- * native video completes itself at 90% watched. Prep-course videos don't
- * pass it today (that player has never recorded completion).
+ * native video completes itself at 90% watched. Both players pass it; the
+ * prep-course player leaves it out once the lesson is already complete.
  */
 export default function VideoLesson({
   lesson, onInternalLesson, postComplete, onComplete,

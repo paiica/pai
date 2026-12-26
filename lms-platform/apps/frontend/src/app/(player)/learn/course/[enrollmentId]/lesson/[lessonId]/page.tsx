@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import toast from "react-hot-toast";
 import { CheckCircle, XCircle, RotateCcw, Award } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
@@ -26,11 +26,12 @@ import { useScormBridge } from "@/components/player/lesson/useScormBridge";
 // answer-revealing quiz, and "html" lessons rendered through the reading
 // view (external_url in an unsandboxed iframe, content_body as prose).
 //
-// TODO(player): this player never records lesson completion from the
-// lesson page (no "Mark as Read/Watched"), though the backend has
-// POST /prep-courses/learn/:id/lesson/:id/complete. Wiring it up is a
-// behaviour + API change, so it was left out of the player merge; the
-// "You're viewing this lesson" banner below stands in for it.
+// Completion: reading, html and download lessons get a "Mark as complete"
+// button (POST /prep-courses/learn/:id/lesson/:id/complete), videos their
+// own mark-watched button, quizzes complete when passed, assignments on
+// submit and SCORM packages through the bridge. Until this was wired up the
+// page only showed "You're viewing this lesson", so reading-only courses
+// stayed at 0% however much a student read.
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -262,13 +263,23 @@ export default function CoursePrepLessonPage() {
     token,
     fetcher,
   );
+  const { mutate: mutateGlobal } = useSWRConfig();
 
   if (isLoading) return <LessonLoading />;
   if (!lesson) return null;
 
   const goToLesson = (id: string) => router.push(`/learn/course/${enrollmentId}/lesson/${id}`);
-  const refresh = () => mutate();
+  // The lesson itself and the sidebar outline (the layout's SWR key), so the
+  // tick and the course percentage update without a reload.
+  const refresh = () => {
+    mutate();
+    mutateGlobal([`/prep-courses/learn/${enrollmentId}`, token]);
+  };
+  const lessonUrl = `/prep-courses/learn/${enrollmentId}/lesson/${lesson.id}`;
+  const postComplete = (body: Record<string, unknown> = {}) => api.post<any>(`${lessonUrl}/complete`, body, token);
+  const completed = !!lesson.progress?.completed;
   const submission = lesson.submission;
+  const hasMarkComplete = ["reading", "html", "download"].includes(lesson.type);
 
   // Preserve-mode ("Preserve Original Design") html lessons embed a whole
   // hosted course via iframe — full width, not the narrow reading column.
@@ -282,14 +293,36 @@ export default function CoursePrepLessonPage() {
         overviewHref={`/learn/course/${enrollmentId}`}
         overviewLabel="Course Overview"
         moduleTitle={lesson.module_title}
-        footer={
-          <div className="flex items-center gap-2 text-sm text-emerald-600 font-medium p-4 bg-emerald-50 rounded-xl">
-            <CheckCircle size={16} />
-            You&apos;re viewing this lesson
-          </div>
-        }
+        completed={completed}
+        footer={hasMarkComplete ? (
+          completed ? (
+            <div className="flex items-center gap-2 text-sm text-emerald-600 font-medium p-4 bg-emerald-50 rounded-xl">
+              <CheckCircle size={16} />
+              You&apos;ve completed this lesson
+            </div>
+          ) : (
+            <button
+              onClick={() => toast.promise(
+                postComplete().then(refresh),
+                // A required Sublesson that hasn't been opened yet blocks
+                // completion with its own message (assertRequiredSublessonsViewed).
+                { loading: "Saving…", success: "Marked complete!", error: (err: any) => err?.message || "Failed" }
+              )}
+              className="btn-primary w-full justify-center"
+            >
+              <CheckCircle size={16} /> Mark as complete
+            </button>
+          )
+        ) : undefined}
       >
-        {lesson.type === "video" && <VideoLesson lesson={lesson} onInternalLesson={goToLesson} />}
+        {lesson.type === "video" && (
+          <VideoLesson
+            lesson={lesson}
+            onInternalLesson={goToLesson}
+            postComplete={completed ? undefined : (watchSeconds) => postComplete({ watch_seconds: watchSeconds })}
+            onComplete={refresh}
+          />
+        )}
         {(lesson.type === "reading" || lesson.type === "html") && (
           <ReadingLesson
             lesson={lesson}

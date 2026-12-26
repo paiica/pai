@@ -182,13 +182,13 @@ export class UsersService {
         (
           SELECT COUNT(*) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
-          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
           WHERE m.course_id = c.id AND l.is_published = true
         )::int AS completed_lessons,
         (
           SELECT MAX(lp.completed_at) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
-          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
           WHERE m.course_id = c.id AND l.is_published = true
         ) AS last_completed_at
       FROM lms.enrollments e

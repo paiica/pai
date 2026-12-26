@@ -12,8 +12,8 @@ import type { PlayerBackLink, PlayerGroup, PlayerModule } from "@/components/pla
 // Prep-course player — adapter over the shared PlayerShell. Fetches the
 // course outline (GET /prep-courses/learn/:enrollmentId, unchanged) and maps
 // it into the shell's shapes: one course, so one group. Notes and the AI
-// Professor use /prep-courses/learn. The outline has no per-lesson
-// completion yet, so the sidebar shows lesson counts instead of ticks.
+// Professor use /prep-courses/learn. Each outline lesson carries
+// `completed`, so the sidebar shows ticks and the course percentage.
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -59,7 +59,7 @@ export default function CoursePrepPlayerLayout({ children }: { children: React.R
       backLinks={backLinks}
       modules={modules}
       groups={groups}
-      showCompletion={false}
+      showCompletion
     >
       {children}
     </PlayerShell>
