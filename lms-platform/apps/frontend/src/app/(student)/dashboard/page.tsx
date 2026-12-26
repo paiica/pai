@@ -77,7 +77,9 @@ function CertCard({ enrollment, certificate }: { enrollment: any; certificate: a
   let statusColor = "bg-white/10 text-white/70";
   let body = t("throughCourseMaterial", { pct });
   let ctaLabel = pct > 0 ? t("continueLearning") : t("startLearning");
-  let ctaHref = `/learn/${enrollment.id}`;
+  // Straight into the lesson they stopped at (the course overview once
+  // every lesson is done); see app/(player)/learn/[enrollmentId]/continue.
+  let ctaHref = `/learn/${enrollment.id}/continue`;
 
   if (hasCert) {
     statusLabel = t("certifiedCheck");
@@ -158,7 +160,7 @@ function LearningCard({ enrollment }: { enrollment: any }) {
 
   return (
     <Link
-      href={`/learn/${enrollment.id}`}
+      href={`/learn/${enrollment.id}/continue`}
       target="_blank"
       rel="noopener noreferrer"
       className="card p-5 flex gap-4 hover:shadow-md transition-shadow group"

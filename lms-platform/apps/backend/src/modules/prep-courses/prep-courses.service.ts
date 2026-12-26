@@ -4,6 +4,7 @@ import {
 // ─── Types ───────────────────────────────────────────────────────────────────
 import { Role } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { pickResumeLesson } from "../learning/resume-lesson";
 import { NotificationsService } from "../notifications/notifications.service";
 import { MailService } from "../mail/mail.service";
 import { SubmitAssignmentDto } from "../learning/dto/submit-assignment.dto";
@@ -132,7 +133,17 @@ export class PrepCoursesService {
       select: { program: { select: { id: true, title: true } } },
     });
 
-    return { ...enrollment, modules, program: programEnrollment?.program ?? null };
+    // Where "Continue" takes the student; null once every lesson is done.
+    const outlineLessonIds: string[] = modules.flatMap((m: any) => (Array.isArray(m.lessons) ? m.lessons : []).map((l: any) => l.id));
+    const userProgress = outlineLessonIds.length
+      ? await this.prisma.lessonProgress.findMany({
+          where: { user_id: userId, lesson_id: { in: outlineLessonIds } },
+          select: { lesson_id: true, completed: true, updated_at: true },
+        })
+      : [];
+    const resume_lesson_id = pickResumeLesson(outlineLessonIds, userProgress);
+
+    return { ...enrollment, modules, resume_lesson_id, program: programEnrollment?.program ?? null };
   }
 
   async getCourseLessonContent(enrollmentId: string, lessonId: string, userId: string) {
@@ -168,8 +179,13 @@ export class PrepCoursesService {
     });
 
     // The player shows "Completed" and hides "Mark as complete" from this.
-    const progress = await this.prisma.lessonProgress.findUnique({
+    // Upserting also records that the student opened the lesson: touching
+    // the row's updated_at is what "Continue" goes by to bring them back
+    // here (see learning/resume-lesson.ts). Never a completion.
+    const progress = await this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+      create: { user_id: userId, course_enrollment_id: enrollmentId, lesson_id: lessonId },
+      update: { updated_at: new Date() },
       select: { completed: true, completed_at: true, quiz_score: true, quiz_passed: true, quiz_attempts: true },
     });
     lesson.progress = progress ?? null;

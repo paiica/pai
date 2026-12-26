@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AiService } from "../ai/ai.service";
 import { stripHtmlExcerpt } from "../content-import/rise-html-blocks";
+import { pickResumeLesson } from "./resume-lesson";
 import { CompleteLessonDto } from "./dto/complete-lesson.dto";
 import { SubmitQuizDto } from "./dto/submit-quiz.dto";
 import { SubmitAssignmentDto } from "./dto/submit-assignment.dto";
@@ -154,6 +155,20 @@ export class LearningService {
       rawModules = [...rawModules, ...perCourse.flat()] as any;
     }
 
+    // Completion and "where they stopped" are read by student and lesson,
+    // whichever player recorded them: a free required course's lessons can
+    // be done in that course's own player, whose rows carry the course
+    // enrollment's id rather than this one's.
+    const outlineLessonIds: string[] = rawModules.flatMap((m: any) => m.lessons.map((l: any) => l.id));
+    const userProgress = outlineLessonIds.length
+      ? await this.prisma.lessonProgress.findMany({
+          where: { user_id: userId, lesson_id: { in: outlineLessonIds } },
+          select: { lesson_id: true, completed: true, updated_at: true },
+        })
+      : [];
+    for (const p of userProgress) if (p.completed) completedLessonIds.add(p.lesson_id);
+    const resumeLessonId = pickResumeLesson(outlineLessonIds, userProgress);
+
     const modules = rawModules.map((mod: any) => ({
       ...mod,
       lessons: mod.lessons.map((lesson: any) => ({
@@ -206,6 +221,8 @@ export class LearningService {
       linked_courses: freeCourses.map((c) => ({ id: c.id, title: c.title, slug: c.slug, ai_professor_enabled: c.ai_professor_enabled })),
       locked_courses: lockedCourses,
       modules,
+      // Where "Continue" takes the student; null once every lesson is done.
+      resume_lesson_id: resumeLessonId,
       last_attempt: enrollment.exam_attempts[0] ?? null,
       certificate: enrollment.certificate ?? null,
     };
@@ -271,9 +288,13 @@ export class LearningService {
       passing_score: enrollment.certification.passing_score,
     };
 
-    // Load student's progress for this lesson
-    const progress = await this.prisma.lessonProgress.findUnique({
+    // Load student's progress for this lesson, recording that they opened
+    // it: touching the row's updated_at is what "Continue" goes by to bring
+    // them back here (see resume-lesson.ts). Never a completion.
+    const progress = await this.prisma.lessonProgress.upsert({
       where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+      create: { user_id: userId, enrollment_id: enrollmentId, lesson_id: lessonId },
+      update: { updated_at: new Date() },
     });
 
     // Load assignment submission (+ full attempt history) if applicable
