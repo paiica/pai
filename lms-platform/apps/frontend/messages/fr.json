@@ -651,7 +651,7 @@
     "processing": "Traitement en cours…",
     "completeEnrollment": "Finaliser l'inscription",
     "proceedToCheckout": "Procéder au paiement",
-    "currencyNote": "Les prix ci-dessus sont affichés en {base} à titre indicatif — vous serez facturé en {currency} au moment du paiement, le montant indiqué à côté de chaque prix.",
+    "currencyNote": "Les prix sont affichés en {currency}, la devise dans laquelle vous serez facturé au moment du paiement. Le montant en {base} est indiqué à titre de référence.",
     "trustSsl": "Paiement sécurisé SSL",
     "trustVerified": "Identifiants PAII vérifiés",
     "trustInstant": "Accès instantané à l'inscription",

@@ -651,7 +651,7 @@
     "processing": "Processing…",
     "completeEnrollment": "Complete Enrollment",
     "proceedToCheckout": "Proceed to Checkout",
-    "currencyNote": "Prices above are shown in {base} for reference — you'll be charged in {currency} at checkout, the amount shown next to each price.",
+    "currencyNote": "Prices are shown in {currency}, the currency you will be charged in at checkout. The {base} amount is shown for reference.",
     "trustSsl": "Secure SSL checkout",
     "trustVerified": "Verified PAII credentials",
     "trustInstant": "Instant access on enrollment",
