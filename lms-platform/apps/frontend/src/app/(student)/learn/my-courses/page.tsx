@@ -42,6 +42,9 @@ function CourseRow({ enrollment }: { enrollment: any }) {
   const meta = STATUS_META[status];
   const statusLabel = status === "completed" ? t("statusCompleted") : status === "started" ? t("statusInProgress") : t("statusNotStarted");
   const isBundled = enrollment.source === "certification";
+  // A direct enrollment can duplicate a course a certification of theirs
+  // already includes (bought before the certification) — badge it too.
+  const includedAcronym: string | null = isBundled ? enrollment.cert_acronym : (enrollment.included_with_acronym ?? null);
   // Bundled courses have no player of their own — their lessons live inside
   // the certification's player. Link straight to the resume lesson within
   // that course (not the certification's general overview page), so this
@@ -74,9 +77,9 @@ function CourseRow({ enrollment }: { enrollment: any }) {
             <span className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", meta.dot)} />
             {statusLabel}
           </span>
-          {isBundled && (
+          {includedAcronym && (
             <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 border border-violet-100">
-              {t("includedWith", { acronym: enrollment.cert_acronym })}
+              {t("includedWith", { acronym: includedAcronym })}
             </span>
           )}
         </div>

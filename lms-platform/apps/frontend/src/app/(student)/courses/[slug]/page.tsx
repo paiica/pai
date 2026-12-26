@@ -63,8 +63,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
     token ? [`/prep-courses/${slug}`, token] : `/prep-courses/${slug}`,
     (key: string | [string, string]) => Array.isArray(key) ? authFetcher(key[0], key[1]) : fetcher(key)
   );
-  const { data: myEnrollmentsRaw } = useSWR(
-    token ? ["/prep-courses/my/enrollments", token] : null,
+  // Every course the student has, including free required courses that a
+  // certification enrollment of theirs already includes (source
+  // "certification") — those show "Included with …" instead of a Buy button.
+  const { data: myCoursesRaw } = useSWR(
+    token ? ["/prep-courses/my/all-courses", token] : null,
     ([url, t]) => authFetcher(url, t)
   );
 
@@ -91,10 +94,17 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
   const price     = Number(course.price);
   const modules: any[] = Array.isArray(course.modules) ? course.modules : [];
   const totalLessons = modules.reduce((s: number, m: any) => s + (Array.isArray(m.lessons) ? m.lessons.length : 0), 0);
-  const enrollments: any[] = Array.isArray(myEnrollmentsRaw) ? myEnrollmentsRaw : [];
-  const enrollment = enrollments.find(e => e.course_id === course.id);
+  const myCourses: any[] = Array.isArray(myCoursesRaw) ? myCoursesRaw : [];
+  const enrollment = myCourses.find(e => e.course_id === course.id && e.source !== "certification");
+  const bundled    = !enrollment ? myCourses.find(e => e.course_id === course.id && e.source === "certification") : undefined;
   const enrolled   = !!enrollment;
   const inCart     = hasItem(course.id);
+  // Bundled courses play inside the certification's player.
+  const bundledHref = bundled
+    ? (bundled.resume_lesson_id
+        ? `/learn/${bundled.cert_enrollment_id}/lesson/${bundled.resume_lesson_id}`
+        : `/learn/${bundled.cert_enrollment_id}`)
+    : null;
 
   const tabs = [
     { label: "Overview",    ref: overviewRef,   show: !!course.description },
@@ -202,6 +212,10 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                       <ShoppingCart size={14} />
                       {price === 0 ? "Enroll Free" : "Get Started"}
                     </Link>
+                  ) : bundled && bundledHref ? (
+                    <Link href={bundledHref} target="_blank" rel="noopener noreferrer" className="px-6 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold rounded-full transition-colors inline-flex items-center gap-2">
+                      <CheckCircle size={14} /> Included with {bundled.cert_acronym}
+                    </Link>
                   ) : enrolled ? (
                     <Link href={`/learn/course/${enrollment.id}`} target="_blank" rel="noopener noreferrer" className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-full transition-colors inline-flex items-center gap-2">
                       <CheckCircle size={14} /> Access Course
@@ -292,7 +306,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
                               {lesson.duration_minutes > 0 && (
                                 <span className="text-xs text-slate-400">{lesson.duration_minutes}m</span>
                               )}
-                              {!lesson.is_free_preview && !enrolled && (
+                              {!lesson.is_free_preview && !enrolled && !bundled && (
                                 <Lock size={12} className="text-slate-300" />
                               )}
                             </div>

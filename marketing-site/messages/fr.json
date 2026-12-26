@@ -427,7 +427,9 @@
     "enroll": "S'inscrire",
     "viewAllCourses": "Voir tous les cours",
     "inCartViewCart": "Dans le panier — Voir le panier",
-    "redirecting": "Redirection…"
+    "redirecting": "Redirection…",
+    "includedWith": "Inclus avec {acronym}",
+    "goToCourse": "Accéder au cours"
   },
   "EventsPage": {
     "eventsBadge": "Événements",

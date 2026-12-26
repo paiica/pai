@@ -427,7 +427,9 @@
     "enroll": "سجّل الآن",
     "viewAllCourses": "عرض جميع الدورات",
     "inCartViewCart": "في السلة — عرض السلة",
-    "redirecting": "جارٍ إعادة التوجيه…"
+    "redirecting": "جارٍ إعادة التوجيه…",
+    "includedWith": "مضمّن مع {acronym}",
+    "goToCourse": "الانتقال إلى الدورة"
   },
   "EventsPage": {
     "eventsBadge": "الفعاليات",

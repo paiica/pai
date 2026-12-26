@@ -283,15 +283,19 @@ function CourseCard({ enrollment, token, studentName, onRefresh }: {
 }) {
   const course = enrollment.course;
   const isBundled = enrollment.source === "certification";
+  // A direct enrollment in a course a certification of theirs also includes
+  // (e.g. bought before the certification) keeps its own card and Delete
+  // button, but still shows which certification includes it.
+  const includedAcronym: string | null = isBundled ? enrollment.cert_acronym : (enrollment.included_with_acronym ?? null);
   return (
     <div className="border border-slate-200 rounded-2xl p-5">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="font-display font-bold text-navy-900 text-sm">{course?.title}</p>
-            {isBundled && (
+            {includedAcronym && (
               <span className="badge bg-violet-50 text-violet-600 border border-violet-100">
-                Included with {enrollment.cert_acronym}
+                Included with {includedAcronym}
               </span>
             )}
           </div>
