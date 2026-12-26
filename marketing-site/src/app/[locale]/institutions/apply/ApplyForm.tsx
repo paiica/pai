@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { sendGAEvent } from "@next/third-parties/google";
 import { CheckCircle2, Loader2, Upload, FileText, X } from "lucide-react";
+import Link from "@/components/LocaleLink";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -348,7 +349,7 @@ export default function ApplyForm() {
       <div className="space-y-3 pt-6 border-t border-sand-200">
         <label className="flex items-start gap-2.5 text-sm text-ink-900/80 cursor-pointer">
           <input type="checkbox" checked={consentPrivacy} onChange={(e) => setConsentPrivacy(e.target.checked)} className="rounded mt-0.5" required />
-          I have read and agree to PAII's <a href="/privacy" target="_blank" className="font-semibold text-ink-900 underline">Privacy Policy</a>.
+          I have read and agree to PAII's <Link href="/privacy" target="_blank" className="font-semibold text-ink-900 underline">Privacy Policy</Link>.
         </label>
         <label className="flex items-start gap-2.5 text-sm text-ink-900/80 cursor-pointer">
           <input type="checkbox" checked={consentAccurate} onChange={(e) => setConsentAccurate(e.target.checked)} className="rounded mt-0.5" required />

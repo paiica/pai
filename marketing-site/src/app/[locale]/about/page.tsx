@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { Shield, Globe2, Users2, Award, CheckCircle2, ArrowRight } from "lucide-react";
@@ -176,7 +176,7 @@ export default async function AboutPage() {
                   best practices.
                 </p>
                 <Link href="/certifications" className="btn-primary !py-4 !px-8 !text-base">
-                  Explore Certifications <ArrowRight size={16} />
+                  Explore Certifications <ArrowRight size={16} className="rtl:-scale-x-100" />
                 </Link>
               </div>
             </section>

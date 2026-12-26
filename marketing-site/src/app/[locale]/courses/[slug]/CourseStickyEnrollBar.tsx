@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 
 export default function CourseStickyEnrollBar({
   title, price, lmsEnrollUrl, currencySymbol = "$",

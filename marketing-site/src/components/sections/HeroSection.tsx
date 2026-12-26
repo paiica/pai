@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import Link from "@/components/LocaleLink";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion";
@@ -39,6 +40,7 @@ type SlideData = {
 export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
   const slides: SlideData[] = (cmsContent?.slides as SlideData[]) ?? [];
 
+  const tc = useTranslations("Common");
   const [current, setCurrent]     = useState(0);
   const [animating, setAnimating] = useState(false);
   const reduceMotion = usePrefersReducedMotion();
@@ -172,7 +174,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
         )}>
 
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-300 pl-3 border-l-2 border-teal-400 uppercase tracking-[0.15em] mb-5">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-300 ps-3 border-s-2 border-teal-400 uppercase tracking-[0.15em] mb-5">
             {slide.badge}
           </div>
 
@@ -194,10 +196,10 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-8">
             <Link href={slide.cta_href} className="btn-primary !py-4 !px-8 !text-base gap-2.5">
-              {slide.cta_label} <ArrowRight size={16} />
+              {slide.cta_label} <ArrowRight size={16} className="rtl:-scale-x-100" />
             </Link>
             <Link href={slide.cta2_href} className="inline-flex items-center gap-1.5 text-white text-sm font-semibold transition-colors">
-              {slide.cta2_label} →
+              {slide.cta2_label} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
             </Link>
           </div>
 
@@ -239,7 +241,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
                 <button
                   key={i}
                   onClick={() => go(i)}
-                  aria-label={`Go to slide ${i + 1}`}
+                  aria-label={tc("goToSlide", { number: i + 1 })}
                   className={cn(
                     "rounded-full transition-all duration-300",
                     i === current ? "w-6 h-2 bg-teal-400" : "w-2 h-2 bg-white/30 hover:bg-white/50"
@@ -248,12 +250,12 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
               ))}
             </div>
 
-            <div className="flex items-center gap-2 ml-4">
-              <button onClick={prev} aria-label="Previous slide" className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
-                <ChevronLeft size={17} />
+            <div className="flex items-center gap-2 ms-4">
+              <button onClick={prev} aria-label={tc("previousSlide")} className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
+                <ChevronLeft size={17} className="rtl:-scale-x-100" />
               </button>
-              <button onClick={next} aria-label="Next slide" className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
-                <ChevronRight size={17} />
+              <button onClick={next} aria-label={tc("nextSlide")} className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
+                <ChevronRight size={17} className="rtl:-scale-x-100" />
               </button>
             </div>
 

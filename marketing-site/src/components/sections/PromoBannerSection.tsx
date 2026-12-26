@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { ArrowRight } from "lucide-react";
 
 export default function PromoBannerSection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
@@ -39,7 +39,7 @@ export default function PromoBannerSection({ cmsContent = {} }: { cmsContent?: R
                 href={ctaHref}
                 className="inline-flex items-center gap-2 bg-white text-ink-900 font-bold rounded-full px-6 py-3.5 hover:bg-teal-50 transition-colors"
               >
-                {ctaLabel} <ArrowRight size={16} />
+                {ctaLabel} <ArrowRight size={16} className="rtl:-scale-x-100" />
               </Link>
             )}
           </div>

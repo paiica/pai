@@ -160,7 +160,7 @@ export default function PathFinderQuiz() {
           </div>
           {step > 0 && (
             <button onClick={() => setStep(step - 1)} className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-ink-900">
-              <ArrowLeft size={14} /> {t("back")}
+              <ArrowLeft size={14} className="rtl:-scale-x-100" /> {t("back")}
             </button>
           )}
         </div>
@@ -200,7 +200,7 @@ export default function PathFinderQuiz() {
 
         <div className="grid sm:grid-cols-3 gap-3 mb-8">
           <Link href={`/certifications/${result.slug}`} className="btn-primary !py-3 !text-sm justify-center">
-            {t("viewCertification")} <ArrowRight size={14} />
+            {t("viewCertification")} <ArrowRight size={14} className="rtl:-scale-x-100" />
           </Link>
           <Link href="/study-guides" className="btn-outline !py-3 !text-sm justify-center">
             {t("studyGuide")}

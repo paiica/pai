@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { ArrowRight } from "lucide-react";
 
 const STEPS = [
@@ -76,7 +76,7 @@ export default function HowItWorksSection() {
 
         <div className="text-center mt-12">
           <Link href="/certifications/caip" className="btn-primary !py-4 !px-8 !text-base">
-            Begin Your Application <ArrowRight size={16} />
+            Begin Your Application <ArrowRight size={16} className="rtl:-scale-x-100" />
           </Link>
           <p className="text-sm text-ink-900 mt-4">
             10-day refund before your exam attempt · No prerequisites for CAIP
