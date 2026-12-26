@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -69,7 +69,7 @@ function FeaturedCard({ card, idx }: { card: UpdateCard; idx: number }) {
               className="static inline-flex items-center gap-2 w-fit bg-ink-900 text-white font-bold rounded-lg py-3 px-6 text-sm no-underline transition-colors duration-200 after:absolute after:inset-0 group-hover:bg-teal-700"
             >
               <span className="inline-block origin-left transition-transform duration-200 group-hover:scale-105">{card.cta_label}</span>
-              <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" />
+              <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
             </Link>
           )}
         </div>
@@ -94,7 +94,7 @@ function SecondaryCard({ card }: { card: UpdateCard }) {
             className="static inline-flex items-center gap-2 w-fit bg-ink-900 text-white font-bold rounded-lg py-3 px-6 text-sm no-underline transition-colors duration-200 after:absolute after:inset-0 group-hover:bg-teal-700"
           >
             <span className="inline-block origin-left transition-transform duration-200 group-hover:scale-105">{card.cta_label}</span>
-            <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1" />
+            <ArrowRight size={15} className="transition-transform duration-200 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
           </Link>
         )}
       </div>

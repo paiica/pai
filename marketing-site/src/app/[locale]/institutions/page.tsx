@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -352,7 +352,7 @@ export default async function InstitutionsListPage() {
               Join an international network committed to advancing artificial intelligence education. Submit your institution's application — PAII staff review every one personally, and you'll get a reference number to track it.
             </p>
             <Link href="/institutions/apply" className="btn-primary inline-flex items-center gap-2">
-              Apply Now <ArrowRight size={16} />
+              Apply Now <ArrowRight size={16} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </section>
@@ -368,7 +368,7 @@ export default async function InstitutionsListPage() {
               Sign in to manage your institution's PAII access — seats, students, faculty, and any certification deals in place for your program.
             </p>
             <a href={ACADEMIA_LOGIN_URL} className="btn-dark inline-flex items-center gap-2">
-              Access Academic Portal <ArrowRight size={16} />
+              Access Academic Portal <ArrowRight size={16} className="rtl:-scale-x-100" />
             </a>
           </div>
         </section>
@@ -407,7 +407,7 @@ export default async function InstitutionsListPage() {
                       )}
                       <div className="mt-auto pt-4 border-t border-sand-200 flex items-center justify-end">
                         <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900">
-                          View <ArrowRight size={14} />
+                          View <ArrowRight size={14} className="rtl:-scale-x-100" />
                         </span>
                       </div>
                     </Link>
@@ -462,7 +462,7 @@ export default async function InstitutionsListPage() {
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link href="/institutions/apply" className="btn-primary inline-flex items-center gap-2">
-                Become an Academic Partner <ArrowRight size={16} />
+                Become an Academic Partner <ArrowRight size={16} className="rtl:-scale-x-100" />
               </Link>
               <a href={ACADEMIA_LOGIN_URL} className="btn-outline-white inline-flex items-center gap-2">
                 Access Academic Portal

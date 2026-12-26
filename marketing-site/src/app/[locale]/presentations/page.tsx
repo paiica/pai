@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { PRESENTATIONS } from "./data";
@@ -85,7 +85,7 @@ export default async function PresentationsPage() {
                       {p.description}
                     </p>
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700">
-                      View Presentation <ArrowRight size={14} />
+                      View Presentation <ArrowRight size={14} className="rtl:-scale-x-100" />
                     </span>
                   </Link>
                 );

@@ -11,6 +11,12 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
 import { ExamsService } from "../exams/exams.service";
+import { AuditLogService } from "../audit-log/audit-log.service";
+import {
+  MAX_EXTRA_TIME_MINUTES,
+  normalizeExtraTimeMinutes,
+  sessionLinkExpiryMs,
+} from "../exams/exam-timing";
 
 @Injectable()
 export class ExamSessionsService {
@@ -21,6 +27,7 @@ export class ExamSessionsService {
     private mail: MailService,
     private prepCourses: PrepCoursesService,
     private examsService: ExamsService,
+    private auditLog: AuditLogService,
   ) {}
 
   // ── Admin: CRUD ────────────────────────────────────────────────────────────
@@ -313,7 +320,7 @@ export class ExamSessionsService {
             exam_attempts: {
               orderBy: { attempt_number: "desc" },
               take: 1,
-              select: { id: true, status: true, score_percentage: true, passed: true, submitted_at: true },
+              select: { id: true, status: true, score_percentage: true, passed: true, submitted_at: true, extra_time_minutes: true },
             },
           },
         },
@@ -371,6 +378,7 @@ export class ExamSessionsService {
           { paid_retakes: enrollment.paid_retakes, certification: { max_retakes_included: cert.max_retakes_included } },
           structuredExam,
           session.duration_minutes * 60,
+          booking.extra_time_minutes ?? 0,
         );
         return { attemptId: attempt.id };
       }
@@ -406,6 +414,7 @@ export class ExamSessionsService {
       { paid_retakes: enrollment.paid_retakes, certification: cert },
       shuffled,
       session.duration_minutes * 60, // booked sessions use the session's own duration, not the cert default
+      booking.extra_time_minutes ?? 0,
     );
 
     return { attemptId: attempt.id };
@@ -431,7 +440,7 @@ export class ExamSessionsService {
     }
 
     const graceMinutes: number = (session.certification?.marketing_meta as any)?.link_grace_minutes ?? 30;
-    const sessionEnd = new Date(session.scheduled_at).getTime() + session.duration_minutes * 60 * 1000 + graceMinutes * 60 * 1000;
+    const sessionEnd = sessionLinkExpiryMs(session.scheduled_at, session.duration_minutes, booking.extra_time_minutes, graceMinutes);
     const expiresAt = Math.floor(sessionEnd / 1000);
 
     const token = this.jwtService.sign(
@@ -508,7 +517,7 @@ export class ExamSessionsService {
     if (!booking) throw new NotFoundException("Booking not found");
 
     const session = booking.exam_session;
-    const sessionEnd = new Date(session.scheduled_at).getTime() + session.duration_minutes * 60 * 1000 + 30 * 60 * 1000;
+    const sessionEnd = sessionLinkExpiryMs(session.scheduled_at, session.duration_minutes, booking.extra_time_minutes, 30);
     const expiresAt = Math.floor(sessionEnd / 1000);
 
     const token = this.jwtService.sign(
@@ -537,6 +546,54 @@ export class ExamSessionsService {
     });
   }
 
+  // ── Admin: per-candidate extra time (accommodation) ───────────────────────
+  // Applies when the candidate's attempt is created (folded into that
+  // attempt's time_limit_seconds), so set it before they start. An attempt
+  // already in progress keeps the limit it started with: its countdown is
+  // already running in the candidate's browser, and silently moving the
+  // server deadline under it would let the client timer auto-submit early
+  // while the server still allowed more time. The response says so, so
+  // exam-admin can warn the staff member.
+  async adminSetExtraTime(bookingId: string, extraTimeMinutes: number, adminId: string) {
+    if (!Number.isInteger(extraTimeMinutes) || extraTimeMinutes < 0 || extraTimeMinutes > MAX_EXTRA_TIME_MINUTES) {
+      throw new BadRequestException(`Extra time must be a whole number of minutes from 0 to ${MAX_EXTRA_TIME_MINUTES}`);
+    }
+    const booking = await (this.prisma as any).examBooking.findUnique({ where: { id: bookingId } });
+    if (!booking) throw new NotFoundException("Booking not found");
+    if (booking.status !== "confirmed") throw new BadRequestException("Booking is not confirmed");
+
+    const previous = normalizeExtraTimeMinutes(booking.extra_time_minutes);
+    const updated = await (this.prisma as any).examBooking.update({
+      where: { id: bookingId },
+      data: { extra_time_minutes: extraTimeMinutes },
+    });
+
+    if (previous !== extraTimeMinutes) {
+      // Student-affecting admin action — logged against the student, per
+      // AuditLogService's convention, so it shows up in their history.
+      await this.auditLog.log({
+        userId: adminId,
+        action: "exam_booking.extra_time_set",
+        entityType: "User",
+        entityId: booking.user_id,
+        oldValue: { booking_id: bookingId, extra_time_minutes: previous },
+        newValue: { booking_id: bookingId, extra_time_minutes: extraTimeMinutes },
+      });
+    }
+
+    const inProgress = await this.prisma.examAttempt.findFirst({
+      where: { enrollment_id: booking.enrollment_id, status: "in_progress" },
+      select: { id: true, extra_time_minutes: true },
+    });
+
+    return {
+      ...updated,
+      in_progress_attempt: inProgress
+        ? { id: inProgress.id, extra_time_minutes: inProgress.extra_time_minutes }
+        : null,
+    };
+  }
+
   // ── Admin: get all bookings with attempt status ────────────────────────────
 
   async adminGetBookingsWithStatus(sessionId: string) {
@@ -551,7 +608,7 @@ export class ExamSessionsService {
             exam_attempts: {
               orderBy: { attempt_number: "desc" },
               take: 1,
-              select: { id: true, status: true, score_percentage: true, passed: true, submitted_at: true },
+              select: { id: true, status: true, score_percentage: true, passed: true, submitted_at: true, extra_time_minutes: true },
             },
           },
         },

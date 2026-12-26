@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { ArrowRight, Shield } from "lucide-react";
 
 export default function CTASection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
@@ -45,7 +45,7 @@ export default function CTASection({ cmsContent = {} }: { cmsContent?: Record<st
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
           {ctaLabel && (
             <Link href={ctaHref} className="btn-primary !py-4 !px-10 !text-base">
-              {ctaLabel} <ArrowRight size={16} />
+              {ctaLabel} <ArrowRight size={16} className="rtl:-scale-x-100" />
             </Link>
           )}
           {cta2Label && (

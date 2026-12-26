@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -103,7 +103,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
               href={`/courses/${course.slug}`}
               className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-teal-600 transition-colors"
             >
-              {t("viewCourse")} <ArrowRight size={14} />
+              {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>
@@ -187,7 +187,7 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
           <div className="max-w-sm">
             <p className="text-ink-900/70 leading-relaxed mb-5">{description}</p>
             <Link href="/courses" className="inline-flex items-center gap-1.5 text-ink-900 font-bold text-sm hover:text-teal-600 transition-colors border-b border-sand-300 pb-0.5">
-              {t("viewAllCourses")} <ArrowRight size={13} />
+              {t("viewAllCourses")} <ArrowRight size={13} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>
@@ -220,7 +220,9 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
               <div key={i} className={cn("h-1.5 rounded-full transition-all", i === 0 ? "w-5 bg-ink-700" : "w-1.5 bg-sand-300")} />
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          {/* Physical left/right scroll buttons (scrollBy ±x): pinned to LTR so
+              the left arrow stays on the left in Arabic too. */}
+          <div className="flex items-center gap-2" dir="ltr">
             <button onClick={() => scroll("left")} aria-label={t("scrollLeft")} className="w-10 h-10 rounded-full border border-sand-300 flex items-center justify-center text-ink-900 hover:border-ink-300 transition-colors">
               <ChevronLeft size={18} />
             </button>

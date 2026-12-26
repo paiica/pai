@@ -47,7 +47,7 @@ export default async function CommunityEventsLiveSection({ cmsContent }: { cmsCo
             <p className="text-xs text-slate-500 leading-relaxed mb-3">{event.description}</p>
             {event.link_url && (
               <a href={event.link_url} target="_blank" rel="noopener noreferrer" aria-label={`${t("join")} ${event.title}`} className="text-xs font-semibold text-teal-700 inline-flex items-center gap-1 hover:underline">
-                {t("join")} <ArrowRight size={12} aria-hidden="true" />
+                {t("join")} <ArrowRight size={12} aria-hidden="true" className="rtl:-scale-x-100" />
               </a>
             )}
           </div>

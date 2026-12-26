@@ -179,7 +179,7 @@ export default function NavbarClient({
                           <CertificationsMegaMenu categories={certCategories} resourceLinks={item.children} />
                           <div className="mx-5 mb-4 pt-3 border-t border-sand-200">
                             <Link href={item.href} className="inline-block text-xs font-semibold text-ink-900 hover:text-ink-900 transition-colors">
-                              {t("viewAll")} →
+                              {t("viewAll")} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                             </Link>
                           </div>
                         </>
@@ -201,7 +201,7 @@ export default function NavbarClient({
                           ))}
                           <div className="mx-3 mt-1 pt-2 border-t border-sand-200">
                             <Link href={item.href} className="block text-xs font-semibold text-ink-900 py-2 hover:text-ink-900 transition-colors">
-                              {t("viewAll")} →
+                              {t("viewAll")} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                             </Link>
                           </div>
                         </>
@@ -345,7 +345,7 @@ export default function NavbarClient({
                             </>
                           )}
                           <Link href={item.href} onClick={closeMenu} className="block px-3 py-2 text-sm font-bold text-ink-900 hover:bg-teal-100 rounded-lg transition-colors">
-                            {t("viewAll")} →
+                            {t("viewAll")} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                           </Link>
                         </>
                       ) : item.children.some((c) => c.group_label) ? (

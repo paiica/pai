@@ -137,7 +137,7 @@ export default function TopBar({
     ?? "U";
   const displayName = user?.profile?.first_name
     ?? user?.email?.split("@")[0]
-    ?? "Account";
+    ?? t("account");
 
   return (
     <>
@@ -203,7 +203,7 @@ export default function TopBar({
               <div className="relative" ref={currRef}>
                 <button
                   onClick={() => setCurrOpen((v) => !v)}
-                  aria-label="Currency"
+                  aria-label={t("currency")}
                   className="flex items-center gap-1.5 text-white/60 hover:text-white text-[13px] font-medium transition-colors"
                 >
                   <DollarSign size={15} />

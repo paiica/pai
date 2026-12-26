@@ -10,6 +10,7 @@ import { RolesGuard } from "../../common/guards/roles.guard";
 import { ExamAnswerAccessGuard } from "../../common/guards/exam-answer-access.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { SetExtraTimeDto } from "./dto/set-extra-time.dto";
 
 @ApiTags("Exam Sessions")
 @ApiBearerAuth()
@@ -85,6 +86,18 @@ export class ExamSessionsController {
   @ApiOperation({ summary: "Admin: cancel a student exam booking (bypasses 24h rule)" })
   adminCancelBooking(@Param("bookingId", ParseUUIDPipe) bookingId: string) {
     return this.service.adminCancelBooking(bookingId);
+  }
+
+  @Patch("admin/bookings/:bookingId/extra-time")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Admin: set a candidate's extra time (minutes) for an approved accommodation" })
+  adminSetExtraTime(
+    @Param("bookingId", ParseUUIDPipe) bookingId: string,
+    @Body() dto: SetExtraTimeDto,
+    @CurrentUser("id") adminId: string,
+  ) {
+    return this.service.adminSetExtraTime(bookingId, dto.extra_time_minutes, adminId);
   }
 
   @Post("admin/bookings/:bookingId/exam-link")

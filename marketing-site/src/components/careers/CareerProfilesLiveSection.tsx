@@ -58,7 +58,7 @@ export default async function CareerProfilesLiveSection({ cmsContent }: { cmsCon
                 {profile.related_cert_acronyms.map((acronym) =>
                   certBySlug[acronym] ? (
                     <Link key={acronym} href={`/certifications/${certBySlug[acronym]}`} className="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full inline-flex items-center gap-1 hover:bg-teal-100">
-                      {acronym} <ArrowRight size={10} aria-hidden="true" />
+                      {acronym} <ArrowRight size={10} aria-hidden="true" className="rtl:-scale-x-100" />
                     </Link>
                   ) : (
                     <span key={acronym} className="text-[11px] font-semibold text-slate-400 bg-sand-100 px-2.5 py-1 rounded-full">{acronym}</span>

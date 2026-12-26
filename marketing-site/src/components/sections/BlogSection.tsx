@@ -1,5 +1,6 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
+import { getTranslations } from "next-intl/server";
 import { ArrowRight, Calendar, Clock } from "lucide-react";
 
 type Post = {
@@ -30,8 +31,9 @@ function formatDate(dateStr: string | null) {
 }
 
 export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
-  const badge = cmsContent.badge || "Blog & Insights";
-  const title = cmsContent.title || "From the Blog";
+  const t = await getTranslations("BlogSection");
+  const badge = cmsContent.badge || t("defaultBadge");
+  const title = cmsContent.title || t("defaultTitle");
 
   const allPosts = await getPosts();
 
@@ -65,7 +67,7 @@ export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Re
             href="/blog"
             className="hidden sm:inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-ink-900 border-b border-ink-300 pb-0.5 transition-colors"
           >
-            View all articles <ArrowRight size={13} />
+            {t("viewAllArticles")} <ArrowRight size={13} className="rtl:-scale-x-100" />
           </Link>
         </div>
 
@@ -118,7 +120,7 @@ export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Re
 
         <div className="sm:hidden text-center mt-8">
           <Link href="/blog" className="btn-dark !py-3 !px-6 !text-sm">
-            View All Articles <ArrowRight size={14} />
+            {t("viewAllArticlesButton")} <ArrowRight size={14} className="rtl:-scale-x-100" />
           </Link>
         </div>
       </div>

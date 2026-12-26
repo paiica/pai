@@ -4,6 +4,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PrivacyRequestForm from "@/components/sections/PrivacyRequestForm";
+import Link from "@/components/LocaleLink";
 
 export const metadata: Metadata = {
   title: "Privacy Request | PAII",
@@ -24,7 +25,7 @@ export default async function PrivacyRequestPage() {
           <p className="text-ink-900 text-sm mb-10 max-w-xl">
             Use this form to exercise your privacy rights — access, correction, deletion, portability, or opting out of
             marketing email. We acknowledge every request within 5 business days and resolve it within 30 days. See our{" "}
-            <a href="/privacy" className="underline font-semibold">Privacy Policy</a> for details.
+            <Link href="/privacy" className="underline font-semibold">Privacy Policy</Link> for details.
           </p>
           <PrivacyRequestForm />
         </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { Building2, Users2, BarChart3, Award, CheckCircle2, ArrowRight, Mail, ClipboardList, MessageSquareText, UserPlus, LineChart } from "lucide-react";
@@ -121,7 +121,7 @@ export default async function CorporatePage() {
                   <Mail size={16} /> Get a Custom Quote
                 </a>
                 <Link href="#pricing" className="inline-flex items-center gap-2 text-white hover:text-white font-semibold text-sm transition-colors">
-                  View pricing tiers →
+                  View pricing tiers <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                 </Link>
               </div>
 
@@ -244,7 +244,7 @@ export default async function CorporatePage() {
                             : "bg-ink-900 hover:bg-ink-800 text-white"
                         }`}
                       >
-                        {tier.cta} <ArrowRight size={14} />
+                        {tier.cta} <ArrowRight size={14} className="rtl:-scale-x-100" />
                       </a>
                     </div>
                   ))}

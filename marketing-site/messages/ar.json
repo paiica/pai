@@ -15,6 +15,9 @@
     "certExecutive": "تنفيذية",
     "certOther": "أخرى",
     "certResources": "موارد الشهادات",
+    "previousSlide": "الشريحة السابقة",
+    "nextSlide": "الشريحة التالية",
+    "goToSlide": "الانتقال إلى الشريحة {number}",
     "skipToContent": "انتقل إلى المحتوى"
   },
   "TopBar": {
@@ -26,7 +29,9 @@
     "language": "اللغة",
     "english": "English",
     "arabic": "العربية",
-    "french": "Français"
+    "french": "Français",
+    "currency": "العملة",
+    "account": "الحساب"
   },
   "Footer": {
     "contact": "تواصل معنا",
@@ -51,7 +56,11 @@
     "linkEducatorProgram": "برنامج شراكة المعلمين",
     "linkBecomeAffiliate": "كن شريكاً تابعاً",
     "linkPrivacyPolicy": "سياسة الخصوصية",
-    "linkTermsOfService": "شروط الخدمة"
+    "linkTermsOfService": "شروط الخدمة",
+    "linkStatus": "حالة الخدمة",
+    "linkAcademicPartnerships": "الشراكات الأكاديمية",
+    "linkForEmployers": "لأصحاب العمل",
+    "email": "البريد الإلكتروني"
   },
   "Navbar": {
     "navCertifications": "الشهادات",
@@ -59,7 +68,9 @@
     "navLearning": "التعلّم",
     "navResources": "الموارد",
     "navForOrganizations": "للمؤسسات",
-    "navAboutPaii": "عن PAII"
+    "navAboutPaii": "عن PAII",
+    "navAcademicPartnerships": "الشراكات الأكاديمية",
+    "navForEmployers": "لأصحاب العمل"
   },
   "Certifications": {
     "badge": "شهادة",
@@ -687,5 +698,11 @@
     "signIn": "تسجيل الدخول",
     "noAccount": "ليس لديك حساب؟",
     "signUpAtPortal": "سجّل عبر البوابة"
+  },
+  "BlogSection": {
+    "defaultBadge": "المدونة والتحليلات",
+    "defaultTitle": "من المدونة",
+    "viewAllArticles": "عرض جميع المقالات",
+    "viewAllArticlesButton": "عرض جميع المقالات"
   }
 }
