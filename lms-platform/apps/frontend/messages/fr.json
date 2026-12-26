@@ -614,7 +614,7 @@
     "completeEnrollment": "Finaliser l'inscription",
     "proceedToCheckout": "Procéder au paiement",
     "multipleItemsNote": "Les articles payants multiples sont traités un à la fois. Vous effectuerez un paiement pour chacun.",
-    "currencyNote": "Les prix ci-dessus sont affichés en USD à titre indicatif — vous serez facturé en {currency} au moment du paiement, le montant indiqué à côté de chaque prix.",
+    "currencyNote": "Les prix sont affichés en {currency}, la devise dans laquelle vous serez facturé au moment du paiement. Le montant en USD est indiqué à titre de référence.",
     "trustSsl": "Paiement sécurisé SSL",
     "trustVerified": "Identifiants PAII vérifiés",
     "trustInstant": "Accès instantané à l'inscription",

@@ -78,10 +78,54 @@ export default function CartPage() {
   const activeCurrency = currencies.find((c) => c.code === currency);
   const isDefaultCurrency = !activeCurrency || activeCurrency.is_default;
 
-  function convert(usdAmount: number): string {
-    if (isDefaultCurrency || !activeCurrency) return "";
-    const amount = Math.round(usdAmount * Number(activeCurrency.fx_rate) * 100) / 100;
-    return `≈ ${activeCurrency.symbol}${amount.toFixed(2)} ${activeCurrency.code}`;
+  // Each item's undiscounted price in the selected currency, as resolved by
+  // the backend (admin-set regional price if there is one, else FX) — the
+  // same figure checkout charges from, so the cart shows the real amount
+  // rather than a rough client-side conversion. Keyed by cart item id.
+  const [localPrices, setLocalPrices] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (isDefaultCurrency) { setLocalPrices({}); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const [certs, courses] = await Promise.all([
+          fetch(`${API_BASE}/courses?currency=${currency}`).then(r => r.json()).then(d => (d?.data ?? d ?? []) as any[]).catch(() => []),
+          fetch(`${API_BASE}/prep-courses?currency=${currency}`).then(r => r.json()).then(d => (d?.data ?? d ?? []) as any[]).catch(() => []),
+        ]);
+        const map: Record<string, number> = {};
+        for (const item of items) {
+          const live = item.type === "certification"
+            ? certs.find((c: any) => c.slug === item.slug || c.id === (item.certification_id ?? item.id))
+            : courses.find((c: any) => c.id === item.course_id);
+          if (live?.resolved_price && live.resolved_price.currency_code === currency) {
+            map[item.id] = Number(live.resolved_price.price);
+          }
+        }
+        if (!cancelled) setLocalPrices(map);
+      } catch { /* fall back to FX conversion below */ }
+    })();
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currency, isDefaultCurrency, items.length]);
+
+  const currencyCode = isDefaultCurrency || !activeCurrency ? "USD" : activeCurrency.code;
+
+  function money(amount: number): string {
+    const symbol = isDefaultCurrency || !activeCurrency ? "$" : activeCurrency.symbol;
+    return `${symbol}${amount.toFixed(2)}`;
+  }
+
+  // Converts a USD amount belonging to `item` into the selected currency,
+  // scaling the item's resolved local price by the same ratio checkout uses
+  // (discountRatio), so member/promo discounts carry over proportionally.
+  function toLocal(item: CartItem, usdAmount: number): number {
+    if (isDefaultCurrency || !activeCurrency) return usdAmount;
+    const base = localPrices[item.id];
+    const amount = base != null && item.price > 0
+      ? base * (usdAmount / item.price)
+      : usdAmount * Number(activeCurrency.fx_rate);
+    return Math.round(amount * 100) / 100;
   }
 
   // Sync prices from API on mount so stale localStorage prices are corrected
@@ -123,7 +167,7 @@ export default function CartPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [promoCode, setPromoCode]     = useState("");
-  const [promoResult, setPromoResult] = useState<{ valid: boolean; discount_amount: number; message: string; promo_id?: string } | null>(null);
+  const [promoResult, setPromoResult] = useState<{ valid: boolean; discount_amount: number; message: string; promo_id?: string; item_discounts?: Record<string, number> } | null>(null);
   const [validatingPromo, setValidatingPromo] = useState(false);
   const [checkingOut,   setCheckingOut]   = useState(false);
   const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
@@ -132,6 +176,13 @@ export default function CartPage() {
   const subtotal   = items.reduce((s, i) => s + effectivePrice(i), 0);
   const discount   = promoResult?.valid ? promoResult.discount_amount : 0;
   const total      = Math.max(0, subtotal - discount);
+  // Same totals in the selected currency (identical to the USD ones when
+  // USD is selected).
+  const localSubtotal = Math.round(items.reduce((s, i) => s + toLocal(i, effectivePrice(i)), 0) * 100) / 100;
+  const localDiscount = discount > 0
+    ? Math.round(items.reduce((s, i) => s + toLocal(i, promoResult?.item_discounts?.[i.id] ?? 0), 0) * 100) / 100
+    : 0;
+  const localTotal = Math.max(0, Math.round((localSubtotal - localDiscount) * 100) / 100);
   const freeItems  = items.filter(i => effectivePrice(i) === 0);
   const paidItems  = items.filter(i => effectivePrice(i) > 0);
 
@@ -152,8 +203,10 @@ export default function CartPage() {
         return (data?.data ?? data) as { valid: boolean; discount_amount: number; message: string; promo_id?: string };
       }));
       const valid = results.filter((r) => r?.valid);
+      const item_discounts: Record<string, number> = {};
+      results.forEach((r, i) => { if (r?.valid) item_discounts[paidItems[i].id] = Number(r.discount_amount || 0); });
       const result = valid.length > 0
-        ? { ...valid[0], discount_amount: valid.reduce((s, r) => s + Number(r.discount_amount || 0), 0) }
+        ? { ...valid[0], discount_amount: valid.reduce((s, r) => s + Number(r.discount_amount || 0), 0), item_discounts }
         : (results[0] ?? { valid: false, discount_amount: 0, message: t("toastPromoFailed") });
       setPromoResult(result);
       if (result.valid) toast.success(result.message);
@@ -338,14 +391,14 @@ export default function CartPage() {
                     <div>
                       <span className="font-black text-navy-900 text-base flex items-center gap-2">
                         {!!item.member_discount_percentage && (
-                          <span className="text-slate-400 font-semibold text-xs line-through">${item.price.toFixed(2)}</span>
+                          <span className="text-slate-400 font-semibold text-xs line-through">{money(toLocal(item, item.price))}</span>
                         )}
                         {effectivePrice(item) === 0
                           ? <span className="text-emerald-600 font-bold text-sm">{t("free")}</span>
-                          : `$${effectivePrice(item).toFixed(2)} USD`}
+                          : `${money(toLocal(item, effectivePrice(item)))} ${currencyCode}`}
                       </span>
                       {effectivePrice(item) > 0 && !isDefaultCurrency && (
-                        <span className="text-[11px] text-slate-400 block">{convert(effectivePrice(item))}</span>
+                        <span className="text-[11px] text-slate-400 block">${effectivePrice(item).toFixed(2)} USD</span>
                       )}
                     </div>
                     <button
@@ -439,7 +492,7 @@ export default function CartPage() {
                         )}
                       </span>
                       <span className="text-xs font-semibold text-slate-700 flex-shrink-0">
-                        {effectivePrice(item) === 0 ? t("free") : `$${effectivePrice(item).toFixed(2)}`}
+                        {effectivePrice(item) === 0 ? t("free") : money(toLocal(item, effectivePrice(item)))}
                       </span>
                     </div>
                   ))}
@@ -449,20 +502,20 @@ export default function CartPage() {
                 <div className="border-t border-slate-100 pt-3 space-y-2">
                   <div className="flex justify-between text-sm text-slate-500">
                     <span>{t("subtotal")}</span>
-                    <span>${subtotal.toFixed(2)} USD</span>
+                    <span>{money(localSubtotal)} {currencyCode}</span>
                   </div>
                   {discount > 0 && (
                     <div className="flex justify-between text-sm text-emerald-600 font-semibold">
                       <span>{t("promoDiscount")}</span>
-                      <span>−${discount.toFixed(2)}</span>
+                      <span>−{money(localDiscount)}</span>
                     </div>
                   )}
                   <div className="flex justify-between items-baseline font-black text-navy-900 text-xl pt-2 border-t border-slate-100">
                     <span>{t("total")}</span>
                     <span className="text-end">
-                      ${total.toFixed(2)} <span className="text-xs">USD</span>
+                      {money(localTotal)} <span className="text-xs">{currencyCode}</span>
                       {!isDefaultCurrency && total > 0 && (
-                        <span className="block text-[11px] font-semibold text-slate-400">{convert(total)}</span>
+                        <span className="block text-[11px] font-semibold text-slate-400">${total.toFixed(2)} USD</span>
                       )}
                     </span>
                   </div>
