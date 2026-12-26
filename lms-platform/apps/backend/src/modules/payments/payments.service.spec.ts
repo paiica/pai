@@ -608,7 +608,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
     });
 
     // Session side: createCartCheckoutSession.
-    function buildCartService(opts: { promo?: (code: string, subtotal: number, ctx: any) => any; promoUsesLeft?: number; currencyCode?: string; memberDiscount?: number } = {}) {
+    function buildCartService(opts: { promo?: (code: string, subtotal: number, ctx: any) => any; promoUsesLeft?: number; currencyCode?: string; memberDiscount?: number; includedCourses?: Record<string, string>; certIncludes?: { course_title: string; acronym: string } } = {}) {
       const courses: Record<string, any> = {
         "course-1": { id: "course-1", title: "Intro to AI", subtitle: "Start here", price: "50.00", is_listed: true, created_by: null, category: null, regional_prices: null },
         "course-free": { id: "course-free", title: "Free Primer", price: "0", is_listed: true, created_by: null, category: null, regional_prices: null },
@@ -618,6 +618,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
       };
       const prisma: any = {
         $queryRawUnsafe: jest.fn().mockImplementation((sql: string, id: string) => {
+          if (sql.includes("FROM lms.course_cert_recommendations")) return Promise.resolve(opts.certIncludes ? [opts.certIncludes] : []);
           if (sql.includes("FROM lms.courses")) return Promise.resolve(courses[id] ? [courses[id]] : []);
           return Promise.resolve([]); // not already enrolled
         }),
@@ -640,6 +641,12 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
       const prepCourses = {
         canViewPrivateCourse: jest.fn().mockResolvedValue(true),
         assertPrerequisitesMet: jest.fn().mockResolvedValue(undefined),
+        assertNotIncludedInCertification: jest.fn().mockImplementation((_userId: string, courseId: string) => {
+          const acronym = opts.includedCourses?.[courseId];
+          return acronym
+            ? Promise.reject(new BadRequestException(`This course is already included with your ${acronym} enrollment, so there's nothing to buy.`))
+            : Promise.resolve(undefined);
+        }),
         getMemberDiscount: jest.fn().mockResolvedValue({ percentage: opts.memberDiscount ?? 0, certification: null }),
       } as any;
       const institutions = {
@@ -665,8 +672,34 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
         prisma, config, promoCodes, mail, settings, stub, prepCourses, stub,
         stub, institutions, stub, currencyService, memberships,
       );
-      return { service, prisma, promoCodes, mail, currencyService };
+      return { service, prisma, promoCodes, mail, currencyService, prepCourses };
     }
+
+    it("refuses to sell a course that a certification the student is enrolled in already includes", async () => {
+      const { service, prisma } = buildCartService({ includedCourses: { "course-1": "CAIP" } });
+
+      await expect(service.createCourseCheckoutSession("user-1", "course-1"))
+        .rejects.toThrow("already included with your CAIP enrollment");
+      expect(mockSessionsCreate).not.toHaveBeenCalled();
+      expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    });
+
+    it("refuses a free enrollment in a course that a certification already includes", async () => {
+      const { service, prisma, mail } = buildCartService({ includedCourses: { "course-free": "CAIP" } });
+
+      await expect(service.createCourseCheckoutSession("user-1", "course-free"))
+        .rejects.toThrow("already included with your CAIP enrollment");
+      expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+      expect(mail.sendFreeEnrollmentConfirmation).not.toHaveBeenCalled();
+    });
+
+    it("refuses a cart holding a certification and a course that certification includes", async () => {
+      const { service } = buildCartService({ certIncludes: { course_title: "Intro to AI", acronym: "AIP" } });
+
+      await expect(service.createCartCheckoutSession("user-1", { course_ids: ["course-1"], certification_slugs: ["aip"] }))
+        .rejects.toThrow('"Intro to AI" is included with AIP');
+      expect(mockSessionsCreate).not.toHaveBeenCalled();
+    });
 
     it("puts a certification and a course into one session, one line item each", async () => {
       const { service } = buildCartService();

@@ -27,6 +27,7 @@ export class CartService {
       if (!dto.course_id) throw new BadRequestException("course_id is required");
       const course = await this.prisma.course.findUnique({ where: { id: dto.course_id } });
       if (!course) throw new NotFoundException("Course not found");
+      await this.prepCourses.assertNotIncludedInCertification(userId, dto.course_id);
       await this.prisma.cartItem.upsert({
         where: { user_id_course_id: { user_id: userId, course_id: dto.course_id } },
         create: { user_id: userId, type: "course", course_id: dto.course_id },

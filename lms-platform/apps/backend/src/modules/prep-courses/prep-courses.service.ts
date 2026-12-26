@@ -1142,6 +1142,32 @@ export class PrepCoursesService {
     };
   }
 
+  // The certification, if any, that already gives this student this course:
+  // a free required course of a certification they hold an active
+  // enrollment in is part of that enrollment (its lessons play inside the
+  // certification player — see getMyAllCourses), so buying it again, or
+  // free-enrolling in it, would only duplicate access they already have.
+  async getIncludingCertification(userId: string, courseId: string): Promise<{ id: string; acronym: string; title: string; enrollment_id: string } | null> {
+    const rows = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT cert.id, cert.acronym, cert.title, e.id AS enrollment_id
+      FROM lms.enrollments e
+      JOIN lms.certifications cert ON cert.id = e.certification_id
+      JOIN lms.course_cert_recommendations ccr
+        ON ccr.certification_id = e.certification_id AND ccr.is_required = true AND ccr.is_free = true
+      WHERE e.user_id = $1 AND e.status = 'active' AND ccr.course_id = $2
+      ORDER BY e.enrolled_at ASC
+      LIMIT 1
+    `, userId, courseId);
+    return rows[0] ?? null;
+  }
+
+  async assertNotIncludedInCertification(userId: string, courseId: string) {
+    const including = await this.getIncludingCertification(userId, courseId);
+    if (including) {
+      throw new BadRequestException(`This course is already included with your ${including.acronym} enrollment, so there's nothing to buy.`);
+    }
+  }
+
   // ─── Public ──────────────────────────────────────────────────────────
 
   async getMyEnrollments(userId: string) {
@@ -1244,7 +1270,17 @@ export class PrepCoursesService {
         };
       });
 
-    const directMapped = direct.map((d) => ({ ...d, source: "direct" as const }));
+    // A course the student enrolled in directly that a certification of
+    // theirs also includes (bought before the certification, or before the
+    // checkout refused that): keep its own row, progress and player, but say
+    // it's included so it doesn't read as a separate purchase.
+    const includedBy = new Map<string, { acronym: string; title: string }>();
+    for (const b of bundled) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, { acronym: b.cert_acronym, title: b.cert_title });
+    const directMapped = direct.map((d) => ({
+      ...d,
+      source: "direct" as const,
+      included_with_acronym: includedBy.get(d.course_id)?.acronym ?? null,
+    }));
 
     return [...directMapped, ...bundledMapped].sort(
       (a, b) => new Date(b.enrolled_at).getTime() - new Date(a.enrolled_at).getTime(),

@@ -204,6 +204,9 @@ export class PaymentsService {
     );
     if (existing.length) throw new BadRequestException("You are already enrolled in this course");
 
+    // Also covers free enrollment and the cart, which price through here.
+    await this.prepCourses.assertNotIncludedInCertification(userId, courseId);
+
     await this.prepCourses.assertPrerequisitesMet(userId, courseId);
 
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
@@ -716,6 +719,27 @@ export class PaymentsService {
   // only discounts its own items), never to more items than the code has
   // redemptions left, and the request is refused only when the code fits
   // none of the items — the same message a single-item checkout would give.
+  // A certification and one of its free required courses in the same cart:
+  // the certification enrollment will already include that course, so
+  // charging for it too would make the student pay twice. (A course included
+  // in a certification the student is already enrolled in is caught per
+  // item by quoteCourse.)
+  private async assertNoCourseIncludedInCartCertification(certSlugs: string[], courseIds: string[]) {
+    if (!certSlugs.length || !courseIds.length) return;
+    const overlap = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT c.title AS course_title, cert.acronym
+      FROM lms.course_cert_recommendations ccr
+      JOIN lms.certifications cert ON cert.id = ccr.certification_id
+      JOIN lms.courses c ON c.id = ccr.course_id
+      WHERE ccr.is_required = true AND ccr.is_free = true
+        AND cert.slug = ANY($1::text[]) AND ccr.course_id = ANY($2::text[])
+      LIMIT 1
+    `, certSlugs, courseIds);
+    if (overlap.length) {
+      throw new BadRequestException(`"${overlap[0].course_title}" is included with ${overlap[0].acronym}. Please remove it from your cart and check out again.`);
+    }
+  }
+
   async createCartCheckoutSession(
     userId: string,
     items: { course_ids?: string[]; certification_slugs?: string[] },
@@ -731,6 +755,7 @@ export class PaymentsService {
     if (requested.length > PaymentsService.CART_MAX_ITEMS) {
       throw new BadRequestException(`One checkout can hold up to ${PaymentsService.CART_MAX_ITEMS} items. Please remove some and check them out separately.`);
     }
+    await this.assertNoCourseIncludedInCartCertification(items.certification_slugs ?? [], items.course_ids ?? []);
 
     const code = promoCode?.trim() || undefined;
     let promoUsesLeft = code ? await this.promoCodes.remainingUses(code, userId) : 0;
