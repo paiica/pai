@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
             </span>
           </div>
           {course.featured === "true" && (
-            <span className="text-[10px] font-mono font-semibold text-sand-500 uppercase tracking-widest">{t("featured")}</span>
+            <span className="text-[10px] font-mono font-semibold text-sand-600 uppercase tracking-widest">{t("featured")}</span>
           )}
         </div>
 
@@ -73,7 +73,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
             ))}
           </div>
         )}
-        <div className="flex items-center gap-3 text-xs text-sand-500 mb-5">
+        <div className="flex items-center gap-3 text-xs text-sand-600 mb-5">
           {modules > 0 && <span>{t("moduleCount", { count: modules })}</span>}
           {course.duration_hours > 0 && (
             <span className="flex items-center gap-1"><Clock size={11} /> {course.duration_hours}h</span>
@@ -83,27 +83,27 @@ function CourseCardItem({ course }: { course: CourseCard }) {
         <div className="pt-4 border-t border-sand-200">
           {isLaunchPricing && (
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-500 text-white border-0">
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
                 {t("launchPricing")}
               </span>
-              <span className="text-[11px] text-sand-500">{t("limitedTime")}</span>
+              <span className="text-[11px] text-sand-600">{t("limitedTime")}</span>
             </div>
           )}
           <div className="flex items-center justify-between">
             <span className="flex items-baseline gap-2">
               {isLaunchPricing && (
-                <span className="text-sm font-mono text-sand-400 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
+                <span className="text-sm font-mono text-sand-600 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
               )}
               <span className="text-xl font-mono font-bold text-ink-900">
                 {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
               </span>
-              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-400">{currencyCode}</span>}
+              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>}
             </span>
             <Link
               href={`/courses/${course.slug}`}
               className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-teal-600 transition-colors"
             >
-              {t("viewCourse")} <ArrowRight size={14} />
+              {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>
@@ -181,13 +181,13 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
             <h2 className="section-title">
               {title}
               <br />
-              <span className="text-gradient">{titleHighlight}</span>
+              <span className="text-gradient-light">{titleHighlight}</span>
             </h2>
           </div>
           <div className="max-w-sm">
             <p className="text-ink-900/70 leading-relaxed mb-5">{description}</p>
             <Link href="/courses" className="inline-flex items-center gap-1.5 text-ink-900 font-bold text-sm hover:text-teal-600 transition-colors border-b border-sand-300 pb-0.5">
-              {t("viewAllCourses")} <ArrowRight size={13} />
+              {t("viewAllCourses")} <ArrowRight size={13} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>
@@ -220,7 +220,9 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
               <div key={i} className={cn("h-1.5 rounded-full transition-all", i === 0 ? "w-5 bg-ink-700" : "w-1.5 bg-sand-300")} />
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          {/* Physical left/right scroll buttons (scrollBy ±x): pinned to LTR so
+              the left arrow stays on the left in Arabic too. */}
+          <div className="flex items-center gap-2" dir="ltr">
             <button onClick={() => scroll("left")} aria-label={t("scrollLeft")} className="w-10 h-10 rounded-full border border-sand-300 flex items-center justify-center text-ink-900 hover:border-ink-300 transition-colors">
               <ChevronLeft size={18} />
             </button>

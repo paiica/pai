@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
+import { ConfirmDialogProvider } from "@/components/ConfirmDialog";
 
 const NAV = [
   {
@@ -275,7 +276,7 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
         </header>
 
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
-          {children}
+          <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
         </main>
       </div>
     </div>

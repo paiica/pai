@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 interface Cert { id: string; title: string; acronym?: string; }
 interface ExamOption { id: string; title: string; version?: string | null; status: string; }
@@ -72,6 +73,8 @@ const inputCls = "w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-
 const labelCls = "block text-xs font-semibold text-slate-400 uppercase tracking-wide mb-1.5";
 
 export default function SessionsPage() {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const { accessToken } = useAuthStore();
   const [certs, setCerts] = useState<Cert[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -171,7 +174,7 @@ export default function SessionsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this session? All bookings will be removed.")) return;
+    if (!(await confirm({ description: "Delete this session? All bookings will be removed.", danger: true }))) return;
     setDeletingId(id);
     try {
       await api.delete<any>(`/exam-sessions/admin/${id}`, accessToken!);
@@ -217,8 +220,9 @@ export default function SessionsPage() {
       {/* Filter */}
       {certs.length > 0 && (
         <div className="flex items-center gap-3">
-          <label className="text-slate-500 text-xs font-medium shrink-0">Filter by cert:</label>
+          <label htmlFor={`${fieldId}-filter-by-cert`} className="text-slate-500 text-xs font-medium shrink-0">Filter by cert:</label>
           <select
+            id={`${fieldId}-filter-by-cert`}
             value={filterCert}
             onChange={(e) => setFilterCert(e.target.value)}
             className="bg-slate-900 border border-slate-700 text-slate-300 text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-navy-500 transition-colors"
@@ -343,8 +347,9 @@ export default function SessionsPage() {
             {/* Modal body */}
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
               <div>
-                <label className={labelCls}>Certification *</label>
+                <label htmlFor={`${fieldId}-certification`} className={labelCls}>Certification *</label>
                 <select
+                  id={`${fieldId}-certification`}
                   value={form.certification_id}
                   onChange={(e) => setForm({ ...form, certification_id: e.target.value, structured_exam_id: "" })}
                   className={inputCls}
@@ -359,11 +364,12 @@ export default function SessionsPage() {
               </div>
 
               <div>
-                <label className={labelCls}>
+                <label htmlFor={`${fieldId}-structured-exam-optional`} className={labelCls}>
                   Structured Exam
                   <span className="text-slate-600 normal-case font-normal ml-1">(optional)</span>
                 </label>
                 <select
+                  id={`${fieldId}-structured-exam-optional`}
                   value={form.structured_exam_id}
                   onChange={(e) => setForm({ ...form, structured_exam_id: e.target.value })}
                   className={inputCls}
@@ -381,8 +387,9 @@ export default function SessionsPage() {
               </div>
 
               <div>
-                <label className={labelCls}>Session Title <span className="text-slate-600 normal-case font-normal">(optional)</span></label>
+                <label htmlFor={`${fieldId}-session-title-optional`} className={labelCls}>Session Title <span className="text-slate-600 normal-case font-normal">(optional)</span></label>
                 <input
+                  id={`${fieldId}-session-title-optional`}
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g. CAIP Exam — June Cohort"
@@ -392,8 +399,9 @@ export default function SessionsPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className={labelCls}>Date & Time *</label>
+                  <label htmlFor={`${fieldId}-date-time`} className={labelCls}>Date & Time *</label>
                   <input
+                    id={`${fieldId}-date-time`}
                     type="datetime-local"
                     value={form.scheduled_at}
                     onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
@@ -401,8 +409,9 @@ export default function SessionsPage() {
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Duration (minutes)</label>
+                  <label htmlFor={`${fieldId}-duration-minutes`} className={labelCls}>Duration (minutes)</label>
                   <input
+                    id={`${fieldId}-duration-minutes`}
                     type="number"
                     value={form.duration_minutes}
                     min={10}
@@ -414,8 +423,9 @@ export default function SessionsPage() {
               </div>
 
               <div>
-                <label className={labelCls}>Max Seats <span className="text-slate-600 normal-case font-normal">(blank = unlimited)</span></label>
+                <label htmlFor={`${fieldId}-max-seats-blank-unlimited`} className={labelCls}>Max Seats <span className="text-slate-600 normal-case font-normal">(blank = unlimited)</span></label>
                 <input
+                  id={`${fieldId}-max-seats-blank-unlimited`}
                   type="number"
                   value={form.max_seats}
                   onChange={(e) => setForm({ ...form, max_seats: e.target.value })}
@@ -425,8 +435,9 @@ export default function SessionsPage() {
               </div>
 
               <div>
-                <label className={labelCls}>Meeting / Exam Link</label>
+                <label htmlFor={`${fieldId}-meeting-exam-link`} className={labelCls}>Meeting / Exam Link</label>
                 <input
+                  id={`${fieldId}-meeting-exam-link`}
                   value={form.meeting_link}
                   onChange={(e) => setForm({ ...form, meeting_link: e.target.value })}
                   placeholder="https://…"
@@ -435,8 +446,9 @@ export default function SessionsPage() {
               </div>
 
               <div>
-                <label className={labelCls}>Notes for students</label>
+                <label htmlFor={`${fieldId}-notes-for-students`} className={labelCls}>Notes for students</label>
                 <textarea
+                  id={`${fieldId}-notes-for-students`}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                   rows={2}

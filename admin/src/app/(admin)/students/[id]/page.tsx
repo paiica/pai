@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import useSWR from "swr";
@@ -283,15 +283,19 @@ function CourseCard({ enrollment, token, studentName, onRefresh }: {
 }) {
   const course = enrollment.course;
   const isBundled = enrollment.source === "certification";
+  // A direct enrollment in a course a certification of theirs also includes
+  // (e.g. bought before the certification) keeps its own card and Delete
+  // button, but still shows which certification includes it.
+  const includedAcronym: string | null = isBundled ? enrollment.cert_acronym : (enrollment.included_with_acronym ?? null);
   return (
     <div className="border border-slate-200 rounded-2xl p-5">
       <div className="flex items-start justify-between gap-4 flex-wrap mb-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <p className="font-display font-bold text-navy-900 text-sm">{course?.title}</p>
-            {isBundled && (
+            {includedAcronym && (
               <span className="badge bg-violet-50 text-violet-600 border border-violet-100">
-                Included with {enrollment.cert_acronym}
+                Included with {includedAcronym}
               </span>
             )}
           </div>
@@ -490,6 +494,7 @@ function toDateInput(iso: string | null | undefined) {
 }
 
 function PersonalInfoSection({ userId, profile, email, token, onSaved }: { userId: string; profile: any; email: string; token: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Record<string, any>>({});
@@ -523,8 +528,9 @@ function PersonalInfoSection({ userId, profile, email, token, onSaved }: { userI
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-5">
         {fields.map((f) => editing ? (
           <div key={f.key}>
-            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{f.label}</label>
+            <label htmlFor={`${fieldId}-${f.key}`} className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{f.label}</label>
             <input
+              id={`${fieldId}-${f.key}`}
               className="input-base !py-1.5 !text-sm"
               type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
               value={form[f.key] ?? ""}
@@ -796,6 +802,7 @@ function SupportTicketRow({ ticket, token, onUpdated }: { ticket: any; token: st
 // ── Section: PAII Membership tab (own lazy fetch) ──────────────────────────────
 
 function PaiiMembershipTab({ userId, token }: { userId: string; token: string }) {
+  const fieldId = useId();
   const { data: membership, isLoading, mutate } = useSWR(
     [`/admin/users/${userId}/membership`, token],
     // Every backend response is wrapped as { success, data } by
@@ -850,8 +857,8 @@ function PaiiMembershipTab({ userId, token }: { userId: string; token: string })
       <div className="card p-6 space-y-4 max-w-md">
         <p className="text-sm font-display font-bold text-navy-900">Grant a PAII Membership</p>
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Plan</label>
-          <select className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+          <label htmlFor={`${fieldId}-plan`} className="block text-xs font-semibold text-slate-700 mb-1.5">Plan</label>
+          <select id={`${fieldId}-plan`} className="input-base" value={planId} onChange={(e) => setPlanId(e.target.value)}>
             <option value="">Select a plan…</option>
             {plans.map((p: any) => <option key={p.id} value={p.id}>{p.name} — ${Number(p.price).toFixed(2)}</option>)}
           </select>
@@ -861,8 +868,8 @@ function PaiiMembershipTab({ userId, token }: { userId: string; token: string })
         </label>
         {complimentary && (
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
-            <input className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Scholarship recipient" />
+            <label htmlFor={`${fieldId}-reason`} className="block text-xs font-semibold text-slate-700 mb-1.5">Reason *</label>
+            <input id={`${fieldId}-reason`} className="input-base" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Scholarship recipient" />
           </div>
         )}
         <button onClick={grant} disabled={busy} className="btn-primary !py-2 !px-4 !text-xs">

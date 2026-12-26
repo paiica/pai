@@ -44,7 +44,7 @@ function getDefaultColumns(t: TFunc): FooterColumn[] {
         { label: t("linkVerifyCertificate"), href: "/verify" },
         { label: t("linkFaqs"), href: "/faq" },
         { label: t("linkSupport"), href: "/support" },
-        { label: "Status", href: "/status" },
+        { label: t("linkStatus"), href: "/status" },
       ],
     },
     {
@@ -54,8 +54,8 @@ function getDefaultColumns(t: TFunc): FooterColumn[] {
         { label: t("linkVolumePricing"), href: "/corporate#pricing" },
         { label: t("linkEducatorProgram"), href: "/educator" },
         { label: t("linkBecomeAffiliate"), href: "https://sales.paii.ca" },
-        { label: "Academic Partnerships", href: "/institutions" },
-        { label: "For Employers", href: "/employers" },
+        { label: t("linkAcademicPartnerships"), href: "/institutions" },
+        { label: t("linkForEmployers"), href: "/employers" },
       ],
     },
   ];
@@ -159,7 +159,7 @@ export default async function Footer() {
                 </a>
               )}
               {socialEmail && (
-                <a href={socialEmail} aria-label="Email"
+                <a href={socialEmail} aria-label={t("email")}
                   className="w-9 h-9 bg-ink-800 hover:bg-ink-700 rounded-lg flex items-center justify-center transition-colors">
                   <Mail size={15} className="text-white" />
                 </a>

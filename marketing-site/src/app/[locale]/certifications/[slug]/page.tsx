@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -13,6 +13,7 @@ import {
   Shield, Quote, Tag,
 } from "lucide-react";
 import CertCTAButton from "@/components/CertCTAButton";
+import FormattedDescription from "@/components/FormattedDescription";
 import InstructorCard from "@/components/InstructorCard";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 import { localizedAlternates, jsonLdScript } from "@/lib/seo";
@@ -151,6 +152,19 @@ export default async function CertificationDetailPage({ params }: { params: Prom
     ? curriculumRaw
     : modulesRaw.map((m: any) => ({ title: m.title, description: m.description ?? "" }));
 
+  // Modules across the certification's courses. curriculum_overview groups
+  // them (e.g. "required pathway" / "recommended extension"), so its length
+  // isn't a module count — it showed "110 lessons across 2 modules" for CAIP.
+  const moduleCount = modulesRaw.length > 0
+    ? modulesRaw.length
+    : curriculumRaw.reduce((n, c) => n + (Array.isArray(c.modules) ? c.modules.length : 0), 0);
+
+  // Fees are stored in the same base currency as the price, so convert them
+  // at the price's rate; showing the raw number beside a converted price's
+  // symbol mislabelled it.
+  const priceRate = resolved?.is_converted && Number(cert.price) > 0 ? certPrice / Number(cert.price) : 1;
+  const retakeFee = Math.round(Number(cert.retake_fee) * priceRate * 100) / 100;
+
   const meta               = cert.marketing_meta;
   const socialProof        = meta?.social_proof        || "";
   const heroBadgeLabel     = meta?.hero_badge_label    || t("defaultHeroBadge");
@@ -185,7 +199,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
       <Navbar />
       {!isComingSoon && <StickyEnrollBar title={cert.title} acronym={cert.acronym} price={certPrice} applyUrl={applyUrl} currencySymbol={currencySymbol} />}
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* ── HERO ── */}
         <section className="pb-32 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <div className="absolute inset-0 opacity-[0.06]"
@@ -193,9 +207,9 @@ export default async function CertificationDetailPage({ params }: { params: Prom
           <div className="container-lg relative">
             <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-3">
               <Link href="/" className="hover:text-white">{tc("home")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/certifications" className="hover:text-white">{t("certificationsBreadcrumb")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <span className="text-white">{cert.acronym}</span>
             </div>
             {prerequisites && <p className="text-xs text-white/60 mb-4 font-medium">{prerequisites}</p>}
@@ -223,7 +237,10 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                   </div>
                 </div>
 
-                <p className="text-lg text-white leading-relaxed max-w-2xl mb-5">{cert.long_description || cert.description}</p>
+                <FormattedDescription
+                  text={cert.long_description || cert.description}
+                  className="text-lg text-white leading-relaxed max-w-2xl mb-5"
+                />
 
                 {/* Skills tags */}
                 {skills.length > 0 && (
@@ -276,7 +293,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                   <div className="space-y-2.5 mb-6">
                     {[
                       cert.total_hours > 0 ? t("hoursOfContent", { count: cert.total_hours }) : null,
-                      cert.total_lessons > 0 && curriculum.length > 0 ? t("lessonsAcrossModules", { lessons: cert.total_lessons, modules: curriculum.length }) : cert.total_lessons > 0 ? t("lessonsCount", { count: cert.total_lessons }) : null,
+                      cert.total_lessons > 0 && moduleCount > 0 ? t("lessonsAcrossModules", { lessons: cert.total_lessons, modules: moduleCount }) : cert.total_lessons > 0 ? t("lessonsCount", { count: cert.total_lessons }) : null,
                       cert.exam_duration_minutes > 0 ? t("minOnlineProctoredExam", { count: cert.exam_duration_minutes }) : null,
                       cert.validity_years > 0 ? t("yearCredentialValidity", { count: cert.validity_years }) : null,
                       ...enrollmentIncludes,
@@ -294,7 +311,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                     price={certPrice}
                   />
                   <Link href="/corporate" className="w-full flex items-center justify-center gap-1.5 text-ink-900/60 font-medium py-2 text-xs transition-colors hover:text-ink-900">
-                    {t("corporateGroupPricing")} →
+                    {t("corporateGroupPricing")} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                   </Link>
                   <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
                     🔒 {t("secureCheckoutGuarantee")}
@@ -336,7 +353,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                 {
                   label: t("retakesLabel"),
                   value: cert.max_retakes_included > 0 ? t("retakesIncluded", { count: cert.max_retakes_included }) : t("contactUs"),
-                  note: Number(cert.retake_fee) > 0 ? t("retakeFeeNote", { price: `${currencySymbol}${Number(cert.retake_fee).toLocaleString()}` }) : null,
+                  note: retakeFee > 0 ? t("retakeFeeNote", { price: `${currencySymbol}${retakeFee.toLocaleString()} ${currencyCode}` }) : null,
                 },
               ].map((item) => (
                 <div key={item.label}>
@@ -443,7 +460,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                         {r.resolved_price?.symbol ?? "$"}{(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}
                       </span>
                       <Link href={`/certifications/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs">
-                        {t("learnMore")} <ArrowRight size={12} />
+                        {t("learnMore")} <ArrowRight size={12} className="rtl:-scale-x-100" />
                       </Link>
                     </div>
                   </div>

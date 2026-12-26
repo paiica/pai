@@ -14,7 +14,11 @@
     "certSpecialized": "Specialized",
     "certExecutive": "Executive",
     "certOther": "Other",
-    "certResources": "Certification Resources"
+    "certResources": "Certification Resources",
+    "previousSlide": "Previous slide",
+    "nextSlide": "Next slide",
+    "goToSlide": "Go to slide {number}",
+    "skipToContent": "Skip to content"
   },
   "TopBar": {
     "tagline": "Professional Artificial Intelligence Institute — AI Certification Programs",
@@ -25,7 +29,9 @@
     "language": "Language",
     "english": "English",
     "arabic": "العربية",
-    "french": "Français"
+    "french": "Français",
+    "currency": "Currency",
+    "account": "Account"
   },
   "Footer": {
     "contact": "Contact",
@@ -50,7 +56,11 @@
     "linkEducatorProgram": "Educator Partner Program",
     "linkBecomeAffiliate": "Become an Affiliate",
     "linkPrivacyPolicy": "Privacy Policy",
-    "linkTermsOfService": "Terms of Service"
+    "linkTermsOfService": "Terms of Service",
+    "linkStatus": "Status",
+    "linkAcademicPartnerships": "Academic Partnerships",
+    "linkForEmployers": "For Employers",
+    "email": "Email"
   },
   "Navbar": {
     "navCertifications": "Certifications",
@@ -58,7 +68,9 @@
     "navLearning": "Learning",
     "navResources": "Resources",
     "navForOrganizations": "For Organizations",
-    "navAboutPaii": "About PAII"
+    "navAboutPaii": "About PAII",
+    "navAcademicPartnerships": "Academic Partnerships",
+    "navForEmployers": "For Employers"
   },
   "Certifications": {
     "badge": "Certification",
@@ -103,7 +115,8 @@
     "heroHeading": "Learn at Your Own Pace.",
     "heroHeadingHighlight": "Pass with Confidence.",
     "heroBody": "Self-paced courses built to develop practical AI skills and prepare you for certification exams.",
-    "noCoursesAvailable": "No courses available yet — check back soon."
+    "noCoursesAvailable": "No courses available yet — check back soon.",
+    "clearSearch": "Clear search"
   },
   "CoursesSection": {
     "courseBadge": "Course",
@@ -211,6 +224,7 @@
     "enrollNowPrice": "Enroll Now — {price}"
   },
   "InstructorCard": {
+    "close": "Close",
     "leadInstructor": "Lead Instructor",
     "viewFullProfile": "View full profile",
     "yearsExperience": "{count}+ years of experience",
@@ -221,24 +235,59 @@
   "CertificationsPage": {
     "breadcrumb": "Certifications",
     "heroBadge": "Certification Programs",
-    "heroHeading": "Become a Certified",
-    "heroHeadingHighlight": "AI Professional.",
-    "heroBody": "Globally recognized credentials for every career stage. From core practitioner to domain expert — your AI career starts here.",
+    "heroHeading": "Choose your",
+    "heroHeadingHighlight": "AI certification.",
+    "heroBody": "Compare our programs side by side — who each one is for, prerequisites, hours of content, exam format and price — then pick the one that fits your role.",
     "loadErrorHeading": "We're having trouble loading certifications right now.",
     "loadErrorBody": "Please refresh the page — if this keeps happening, contact support.",
     "noCertsPublished": "No certifications published yet — check back soon.",
-    "groupPreCertificateLabel": "Pre-Certification",
-    "groupPreCertificateDesc": "Start your AI journey — no prior experience required.",
-    "groupFoundationLabel": "Foundation",
-    "groupFoundationDesc": "Core credentials for professionals entering the AI field.",
-    "groupAdvancedLabel": "Advanced",
-    "groupAdvancedDesc": "Advanced specializations for experienced AI practitioners.",
-    "groupSpecialistLabel": "Specialist",
-    "groupSpecialistDesc": "Focused specialist tracks for niche AI domains.",
-    "groupExecutiveLabel": "Executive",
-    "groupExecutiveDesc": "Executive and leadership-level AI credentials.",
-    "groupOtherLabel": "Other Certifications",
-    "groupOtherDesc": "Specialized programs that don't fit our standard tracks."
+    "gridHeading": "All certifications",
+    "gridHint": "Tick Compare on up to {max} certifications to see them side by side.",
+    "compareLabel": "Compare",
+    "compareLimitShort": "Limit of {max} reached",
+    "barLabel": "Certifications selected for comparison",
+    "barCount": "{count} of {max} selected",
+    "removeFromCompare": "Remove {name} from comparison",
+    "clearAll": "Clear",
+    "compareButton": "Compare ({count})",
+    "pickOneMore": "Pick at least 2 certifications to compare.",
+    "limitReached": "You can compare up to {max} at a time on this screen. Remove one to add another.",
+    "comparisonHeading": "Side-by-side comparison",
+    "comparisonHint": "Change your picks with the Compare boxes below. Copy this page's link to share this comparison.",
+    "comparisonCaption": "Comparison of {names}",
+    "closeComparison": "Close comparison",
+    "announceAdded": "{name} added to comparison. {count} of {max} selected.",
+    "announceRemoved": "{name} removed from comparison.",
+    "announceCleared": "Comparison cleared.",
+    "announceShowing": "Showing comparison of {names}.",
+    "announceClosed": "Comparison closed.",
+    "notListed": "Not listed",
+    "rowAudience": "Who it's for",
+    "rowPrerequisites": "Prerequisites",
+    "rowCourses": "Required modules & lessons",
+    "rowHours": "Hours of content",
+    "rowExam": "Exam",
+    "rowRetakes": "Retakes",
+    "rowValidity": "Credential validity",
+    "rowPrice": "Price",
+    "rowApply": "Apply",
+    "moreCount": "+{count} more",
+    "none": "None",
+    "prereqYears": "{count, plural, one {# year} other {# years}} of experience",
+    "prereqTraining": "{count, plural, one {# hour} other {# hours}} of AI training",
+    "modulesCount": "{count, plural, one {# module} other {# modules}}",
+    "lessonsCount": "{count, plural, one {# lesson} other {# lessons}}",
+    "hoursValue": "{count, plural, one {# hour} other {# hours}}",
+    "examQuestions": "{count, plural, one {# question} other {# questions}}",
+    "examMinutes": "{count, plural, one {# minute} other {# minutes}}",
+    "examPassMark": "Pass mark {score}%",
+    "retakesIncluded": "{count, plural, =0 {No retakes included} one {# retake included} other {# retakes included}}",
+    "retakeFee": "then {price} per retake",
+    "validityYears": "{count, plural, one {# year} other {# years}}",
+    "approx": "approx.",
+    "free": "Free",
+    "apply": "Apply",
+    "viewDetails": "View details"
   },
   "CertificationDetail": {
     "defaultHeroBadge": "Professional Certification",
@@ -291,7 +340,6 @@
     "applyNowPrice": "Apply Now — {price}",
     "viewAllCertifications": "View All Certifications",
     "applyNow": "Apply Now",
-    "signInToApply": "Sign In to Apply",
     "checkingStatus": "Checking status…",
     "applicationUnderReview": "Application Under Review",
     "inCartViewCart": "In Cart — View Cart",
@@ -374,15 +422,14 @@
     "moreCoursesToAdvance": "More courses to advance your AI skills",
     "learnMore": "Learn More",
     "readyToStart": "Ready to Get Started?",
-    "joinThousands": "Join thousands of professionals advancing their AI skills",
+    "joinThousands": "Study online at your own pace, with a verifiable record of completion",
     "enrollFree": "Enroll Free",
-    "getStartedPrice": "Get Started — {price}",
+    "enroll": "Enroll",
     "viewAllCourses": "View All Courses",
-    "getStarted": "Get Started",
     "inCartViewCart": "In Cart — View Cart",
-    "signInToEnroll": "Sign In to Enroll",
-    "addToCart": "Add to Cart",
-    "redirecting": "Redirecting…"
+    "redirecting": "Redirecting…",
+    "includedWith": "Included with {acronym}",
+    "goToCourse": "Go to Course"
   },
   "EventsPage": {
     "eventsBadge": "Events",
@@ -426,6 +473,7 @@
     "allPosts": "All Posts"
   },
   "BlogSubscribePopup": {
+    "emailLabel": "Email address",
     "close": "Close",
     "subscribed": "You're subscribed",
     "newPostsInInbox": "New posts will land in your inbox.",
@@ -644,12 +692,19 @@
   "LoginModal": {
     "loginFailed": "Login failed. Please check your credentials.",
     "close": "Close",
-    "welcomeBack": "Welcome back",
+    "title": "Sign in",
     "signInToAccount": "Sign in to your PAII account",
     "emailLabel": "Email",
     "passwordLabel": "Password",
+    "forgotPassword": "Forgot password?",
     "signIn": "Sign In",
     "noAccount": "Don't have an account?",
     "signUpAtPortal": "Sign up at the portal"
+  },
+  "BlogSection": {
+    "defaultBadge": "Blog & Insights",
+    "defaultTitle": "From the Blog",
+    "viewAllArticles": "View all articles",
+    "viewAllArticlesButton": "View All Articles"
   }
 }

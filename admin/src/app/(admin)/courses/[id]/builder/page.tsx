@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, useId } from "react";
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -24,6 +24,18 @@ import ClearBuildButton from "@/components/ClearBuildButton";
 import { enhanceSortingExercises } from "@/lib/interactive-content";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import "@/lib/course-builder-setup";
+import {
+  VideoEditor, QuizEditor, HtmlEditor, AssignmentEditor, LessonSettings, type LessonPaths, type QuizQuestion,
+} from "@paii/course-builder";
+
+function adminLessonPaths(courseId: string, moduleId: string, lessonId: string): LessonPaths {
+  return {
+    lesson: `/admin/courses/${courseId}/modules/${moduleId}/lessons/${lessonId}`,
+    lessonRoot: `/admin/courses/lessons/${lessonId}`,
+    updateMethod: "patch",
+  };
+}
 
 // Wraps a dangerouslySetInnerHTML render with the click-to-categorize sorting
 // enhancer (accordion/tabs/flashcards need no JS — this is only for sorting).
@@ -49,11 +61,6 @@ const RichTextEditor = dynamic(
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-
-type QuizQuestion = {
-  id: string; lesson_id: string; question_text: string; question_type: string;
-  options: string[]; correct_index: number; explanation?: string; points: number; sort_order: number;
-};
 
 type Lesson = {
   id: string; module_id: string; title: string; type: string; description?: string;
@@ -101,16 +108,6 @@ type LabCell = {
   prompt?: string;
   test_code?: string;
 };
-
-type LessonResource = { id: string; title: string; url: string; file_name?: string; file_type?: string };
-
-const ACCEPTED_FILE_TYPE_OPTIONS = [
-  { ext: ".pdf", label: "PDF" }, { ext: ".doc", label: "Word (.doc)" }, { ext: ".docx", label: "Word (.docx)" },
-  { ext: ".ppt", label: "PowerPoint (.ppt)" }, { ext: ".pptx", label: "PowerPoint (.pptx)" },
-  { ext: ".xls", label: "Excel (.xls)" }, { ext: ".xlsx", label: "Excel (.xlsx)" },
-  { ext: ".jpg", label: "Image (.jpg)" }, { ext: ".png", label: "Image (.png)" },
-  { ext: ".txt", label: "Text (.txt)" }, { ext: ".zip", label: "Zip Archive" },
-];
 
 type Module = { id: string; title: string; description?: string; is_published: boolean; order_index: number; lessons: Lesson[] };
 
@@ -569,6 +566,7 @@ function LabCellsEditor({ cells, onChange, token }: { cells: LabCell[]; onChange
 }
 
 function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void; sublessons?: Lesson[] }) {
+  const fieldId = useId();
   const [content, setContent] = useState(lesson.content ?? "");
   const [labEnabled, setLabEnabled] = useState(Array.isArray(lesson.lab_cells_json) && lesson.lab_cells_json.length > 0);
   const [cells, setCells] = useState<LabCell[]>(lesson.lab_cells_json ?? []);
@@ -754,8 +752,8 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
           <p className="text-xs font-bold text-teal-700 uppercase tracking-widest mb-3">Sublesson Settings</p>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Type</label>
-              <select value={sublessonKind} onChange={e => setSublessonKind(e.target.value as SublessonKind | "")} className="input-base text-sm">
+              <label htmlFor={`${fieldId}-type`} className="text-xs font-semibold text-slate-600 mb-1.5 block">Type</label>
+              <select id={`${fieldId}-type`} value={sublessonKind} onChange={e => setSublessonKind(e.target.value as SublessonKind | "")} className="input-base text-sm">
                 <option value="">— Select —</option>
                 {(Object.keys(SUBLESSON_KIND_LABEL) as SublessonKind[]).map(k => (
                   <option key={k} value={k}>{SUBLESSON_KIND_LABEL[k]}</option>
@@ -763,8 +761,8 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
               </select>
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Open Behavior</label>
-              <select value={openBehavior} onChange={e => setOpenBehavior(e.target.value as typeof openBehavior)} className="input-base text-sm">
+              <label htmlFor={`${fieldId}-open-behavior`} className="text-xs font-semibold text-slate-600 mb-1.5 block">Open Behavior</label>
+              <select id={`${fieldId}-open-behavior`} value={openBehavior} onChange={e => setOpenBehavior(e.target.value as typeof openBehavior)} className="input-base text-sm">
                 <option value="modal">Modal (overlay on the lesson)</option>
                 <option value="dedicated">Dedicated content view</option>
                 <option value="same_page">Same page (inline expand)</option>
@@ -811,98 +809,10 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
   );
 }
 
-// ─── Video Editor ─────────────────────────────────────────────────────────────
-
-function VideoEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
-  const [url, setUrl] = useState(lesson.video_url ?? "");
-  const [content, setContent] = useState(lesson.content ?? "");
-  const [contentMode, setContentMode] = useState<"text" | "html">(
-    (lesson.content ?? "").trim().startsWith("<") ? "html" : "text"
-  );
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    setUrl(lesson.video_url ?? "");
-    setContent(lesson.content ?? "");
-    setContentMode((lesson.content ?? "").trim().startsWith("<") ? "html" : "text");
-  }, [lesson.id, lesson.content]);
-
-  async function save() {
-    setSaving(true);
-    try {
-      await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}`, { video_url: url, content_body: content }, token);
-      toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
-    finally { setSaving(false); }
-  }
-
-  const isYoutube = url.includes("youtube.com") || url.includes("youtu.be");
-  const embedUrl = isYoutube ? url.replace("watch?v=", "embed/").replace("youtu.be/", "www.youtube.com/embed/") : url;
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Video URL</label>
-        <input value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://youtube.com/watch?v=... or direct video URL" />
-      </div>
-      {url && isYoutube && (
-        <div className="rounded-xl overflow-hidden border border-slate-200 aspect-video">
-          <iframe src={embedUrl} className="w-full h-full" allowFullScreen title="Video preview" />
-        </div>
-      )}
-      {url && !isYoutube && (
-        <div className="rounded-xl overflow-hidden border border-slate-200 bg-black aspect-video">
-          <video src={url} controls className="w-full h-full" />
-        </div>
-      )}
-
-      {/* Text below video */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Text Below Video</label>
-          <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
-            <button
-              onClick={() => setContentMode("text")}
-              className={cn("px-3 py-1 transition-colors", contentMode === "text" ? "bg-blue-600 text-white" : "bg-white text-slate-600 hover:bg-slate-50")}
-            >
-              Text
-            </button>
-            <button
-              onClick={() => setContentMode("html")}
-              className={cn("px-3 py-1 transition-colors border-l border-slate-200", contentMode === "html" ? "bg-blue-600 text-white" : "bg-white text-slate-600 hover:bg-slate-50")}
-            >
-              HTML
-            </button>
-          </div>
-        </div>
-        {contentMode === "html" ? (
-          <textarea
-            value={content}
-            onChange={e => setContent(e.target.value)}
-            className="w-full h-48 font-mono text-sm border border-slate-200 rounded-xl p-4 resize-none focus:outline-none focus:ring-2 focus:ring-blue-200 bg-slate-950 text-emerald-400"
-            placeholder={"<p>Write your HTML here…</p>"}
-            spellCheck={false}
-          />
-        ) : (
-          <textarea
-            value={content}
-            onChange={e => setContent(e.target.value)}
-            className="w-full h-36 input-base resize-none text-sm leading-relaxed"
-            placeholder="Add supplementary text, notes, or a description below the video…"
-          />
-        )}
-      </div>
-
-      <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
-        {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
-      </button>
-    </div>
-  );
-}
-
 // ─── Download Editor ──────────────────────────────────────────────────────────
 
 function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
+  const fieldId = useId();
   const [url, setUrl] = useState(lesson.download_url ?? "");
   const [allowDownload, setAllowDownload] = useState(lesson.allow_download ?? true);
   const [content, setContent] = useState(lesson.content ?? "");
@@ -985,8 +895,8 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
         </div>
       )}
       <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Or paste URL</label>
-        <input value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://..." />
+        <label htmlFor={`${fieldId}-or-paste-url`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Or paste URL</label>
+        <input id={`${fieldId}-or-paste-url`} value={url} onChange={e => setUrl(e.target.value)} className="input-base text-sm" placeholder="https://..." />
       </div>
 
       {/* Explanation shown to students alongside the download */}
@@ -1053,1345 +963,10 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
   );
 }
 
-// ─── Quiz Editor ──────────────────────────────────────────────────────────────
-
-function QuizEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
-  const confirm = useConfirm();
-  const questionsKey = token ? [`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/questions`, token] : null;
-  const { data: qRaw, mutate: mutateQ } = useSWR(questionsKey, ([url, t]) => api.get<any>(url, t), { dedupingInterval: 0 });
-  const questions: QuizQuestion[] = (() => { try { const d = (qRaw as any)?.data ?? qRaw; return Array.isArray(d) ? d : []; } catch { return []; } })();
-
-  const [adding, setAdding] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState({ question_text: "", options: ["", "", "", ""], correct_index: 0, explanation: "", question_type: "multiple_choice" });
-  const [saving, setSaving] = useState(false);
-
-  // quiz settings
-  const [passingScore, setPassingScore] = useState(lesson.passing_score ?? 70);
-  const [maxAttempts, setMaxAttempts] = useState(lesson.max_attempts ?? 3);
-  const [settingsSaving, setSettingsSaving] = useState(false);
-
-  useEffect(() => { setPassingScore(lesson.passing_score ?? 70); setMaxAttempts(lesson.max_attempts ?? 3); }, [lesson.id]);
-
-  async function saveSettings() {
-    setSettingsSaving(true);
-    try {
-      await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}`, { passing_score: passingScore, max_attempts: maxAttempts }, token);
-      toast.success("Settings saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
-    finally { setSettingsSaving(false); }
-  }
-
-  function resetForm() { setForm({ question_text: "", options: ["", "", "", ""], correct_index: 0, explanation: "", question_type: "multiple_choice" }); setAdding(false); setEditId(null); }
-
-  async function submitQuestion() {
-    if (!form.question_text.trim()) { toast.error("Question text required"); return; }
-    const opts = form.options.filter(o => o.trim());
-    if (form.question_type === "multiple_choice" && opts.length < 2) { toast.error("Add at least 2 options"); return; }
-    setSaving(true);
-    try {
-      const payload = { ...form, options: form.question_type === "true_false" ? ["True", "False"] : opts, sort_order: questions.length };
-      if (editId) { await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/questions/${editId}`, payload, token); }
-      else { await api.post(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/questions`, payload, token); }
-      toast.success(editId ? "Question updated" : "Question added");
-      mutateQ(); resetForm();
-    } catch { toast.error("Failed to save question"); }
-    finally { setSaving(false); }
-  }
-
-  async function deleteQuestion(qId: string) {
-    if (!(await confirm({ description: "Delete this question?", danger: true }))) return;
-    await toast.promise(
-      api.delete(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/questions/${qId}`, token).then(() => mutateQ()),
-      { loading: "Deleting…", success: "Deleted", error: "Failed" }
-    );
-  }
-
-  function startEdit(q: QuizQuestion) {
-    setForm({ question_text: q.question_text, options: q.options.length >= 4 ? q.options : [...q.options, ...Array(4 - q.options.length).fill("")], correct_index: q.correct_index, explanation: q.explanation ?? "", question_type: q.question_type });
-    setEditId(q.id); setAdding(true);
-  }
-
-  return (
-    <div className="space-y-5">
-      {/* Settings row */}
-      <div className="flex items-end gap-4 p-4 bg-purple-50 rounded-xl border border-purple-100">
-        <div>
-          <label className="text-xs font-semibold text-purple-700 mb-1 block">Passing Score (%)</label>
-          <input type="number" min={0} max={100} value={passingScore} onChange={e => setPassingScore(+e.target.value)} className="input-base w-24 text-sm" />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-purple-700 mb-1 block">Max Attempts</label>
-          <input type="number" min={1} max={10} value={maxAttempts} onChange={e => setMaxAttempts(+e.target.value)} className="input-base w-24 text-sm" />
-        </div>
-        <button onClick={saveSettings} disabled={settingsSaving} className="btn-primary !py-2 !px-3 !text-xs disabled:opacity-60">
-          {settingsSaving ? <Loader2 size={11} className="animate-spin" /> : <Save size={11} />} Save Settings
-        </button>
-      </div>
-
-      {/* Questions list */}
-      <div className="space-y-2">
-        {questions.map((q, i) => (
-          <div key={q.id} className="p-4 border border-slate-200 rounded-xl bg-white">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-800">{i + 1}. {q.question_text}</p>
-                <div className="mt-2 space-y-1">
-                  {q.options.map((opt, oi) => (
-                    <div key={oi} className={cn("flex items-center gap-2 text-xs px-3 py-1.5 rounded-lg", oi === q.correct_index ? "bg-emerald-50 text-emerald-700 font-medium" : "text-slate-600")}>
-                      {oi === q.correct_index ? <CheckCircle size={12} /> : <div className="w-3 h-3 rounded-full border border-slate-300" />}
-                      {opt}
-                    </div>
-                  ))}
-                </div>
-                {q.explanation && <p className="text-xs text-slate-400 mt-2 italic">"{q.explanation}"</p>}
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
-                <button onClick={() => startEdit(q)} className="p-1.5 rounded hover:bg-slate-100 text-slate-400 hover:text-navy-700"><Edit3 size={13} /></button>
-                <button onClick={() => deleteQuestion(q.id)} className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600"><Trash2 size={13} /></button>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Add/Edit question form */}
-      {adding ? (
-        <div className="p-4 border-2 border-purple-200 rounded-xl bg-purple-50 space-y-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-purple-700 uppercase tracking-wide">{editId ? "Edit Question" : "New Question"}</p>
-            <select value={form.question_type} onChange={e => setForm(p => ({ ...p, question_type: e.target.value }))} className="input-base py-1 text-xs w-40">
-              <option value="multiple_choice">Multiple Choice</option>
-              <option value="true_false">True / False</option>
-            </select>
-          </div>
-          <textarea value={form.question_text} onChange={e => setForm(p => ({ ...p, question_text: e.target.value }))} className="input-base text-sm h-16 resize-none" placeholder="Question text…" autoFocus />
-          {form.question_type === "multiple_choice" && (
-            <div className="space-y-2">
-              {form.options.map((opt, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <button onClick={() => setForm(p => ({ ...p, correct_index: i }))} className={cn("w-5 h-5 rounded-full border-2 flex-shrink-0 transition-colors", form.correct_index === i ? "border-emerald-500 bg-emerald-500" : "border-slate-300 hover:border-emerald-400")} />
-                  <input value={opt} onChange={e => setForm(p => { const o = [...p.options]; o[i] = e.target.value; return { ...p, options: o }; })} className="input-base py-1.5 text-sm flex-1" placeholder={`Option ${i + 1}`} />
-                </div>
-              ))}
-            </div>
-          )}
-          {form.question_type === "true_false" && (
-            <div className="flex gap-3">
-              {["True", "False"].map((opt, i) => (
-                <button key={i} onClick={() => setForm(p => ({ ...p, correct_index: i }))} className={cn("flex-1 py-2 rounded-lg border-2 text-sm font-medium transition-colors", form.correct_index === i ? "border-emerald-500 bg-emerald-50 text-emerald-700" : "border-slate-200 text-slate-600 hover:border-slate-300")}>
-                  {opt}
-                </button>
-              ))}
-            </div>
-          )}
-          <input value={form.explanation} onChange={e => setForm(p => ({ ...p, explanation: e.target.value }))} className="input-base py-1.5 text-sm" placeholder="Explanation (optional — shown after answer)" />
-          <div className="flex gap-2">
-            <button onClick={submitQuestion} disabled={saving} className="btn-primary !py-1.5 !px-3 !text-xs disabled:opacity-60">
-              {saving ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />} {editId ? "Update" : "Add Question"}
-            </button>
-            <button onClick={resetForm} className="btn-outline !py-1.5 !px-3 !text-xs">Cancel</button>
-          </div>
-        </div>
-      ) : (
-        <button onClick={() => setAdding(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-purple-200 hover:border-purple-400 text-purple-600 hover:bg-purple-50 transition-all text-sm font-medium">
-          <Plus size={14} /> Add Question
-        </button>
-      )}
-    </div>
-  );
-}
-
-// ─── Block Builder ───────────────────────────────────────────────────────────
-// Composes a lesson page from a palette of blocks — each block's shape
-// matches the Rise export schema exactly (confirmed while building the
-// redesign/migrations earlier this session), so it renders through the
-// same shared backend dispatch (`renderBlockItems` in rise-html-blocks.ts)
-// used for Rise imports. No new rendering logic, just a UI that produces
-// the same item shapes by hand.
-
-type LessonBlock = { _id: string; type: string; [key: string]: any };
-
-function newBlockId(): string {
-  return `blk${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-}
-
-const BLOCK_TYPES: Array<{ key: string; label: string; icon: React.ElementType; create: () => LessonBlock }> = [
-  { key: "text", label: "Text", icon: Type, create: () => ({ _id: newBlockId(), type: "text", items: [{ heading: "", paragraph: "" }] }) },
-  { key: "list", label: "List", icon: List, create: () => ({ _id: newBlockId(), type: "list", variant: "bulleted", items: [{ paragraph: "" }] }) },
-  { key: "image", label: "Image", icon: ImageIcon, create: () => ({ _id: newBlockId(), type: "image", url: "", alt: "" }) },
-  { key: "divider", label: "Divider", icon: Minus, create: () => ({ _id: newBlockId(), type: "divider" }) },
-  { key: "flashcards", label: "Flashcards", icon: Layers, create: () => ({ _id: newBlockId(), type: "interactive", family: "flashcard", items: [{ front: { description: "" }, back: { description: "" } }] }) },
-  { key: "accordion", label: "Accordion", icon: Layers, create: () => ({ _id: newBlockId(), type: "interactive", family: "interactive", variant: "accordion", items: [{ title: "", description: "" }] }) },
-  { key: "tabs", label: "Tabs", icon: Columns, create: () => ({ _id: newBlockId(), type: "interactive", family: "interactive", variant: "tabs", items: [{ title: "", description: "" }] }) },
-  { key: "timeline", label: "Timeline", icon: Milestone, create: () => ({ _id: newBlockId(), type: "interactive", family: "interactive-fullscreen", variant: "timeline", items: [{ date: "", title: "", description: "" }] }) },
-  { key: "process", label: "Process", icon: ListChecks, create: () => ({ _id: newBlockId(), type: "interactive", family: "interactive-fullscreen", variant: "process", items: [{ type: "step", title: "", description: "" }] }) },
-  { key: "sorting", label: "Sorting", icon: Shuffle, create: () => ({ _id: newBlockId(), type: "interactive", family: "interactive-fullscreen", variant: "sorting", piles: [{ id: newBlockId(), title: "" }], items: [] }) },
-  { key: "knowledgeCheck", label: "Knowledge Check", icon: HelpCircle, create: () => ({ _id: newBlockId(), type: "knowledgeCheck", items: [{ title: "", answers: [{ title: "", correct: true, feedback: "" }, { title: "", correct: false, feedback: "" }] }] }) },
-  { key: "video", label: "Video", icon: Video, create: () => ({ _id: newBlockId(), type: "video", url: "", caption: "" }) },
-  { key: "callout", label: "Callout", icon: Info, create: () => ({ _id: newBlockId(), type: "callout", variant: "note", text: "" }) },
-  { key: "code", label: "Code", icon: Code2, create: () => ({ _id: newBlockId(), type: "code", language: "", code: "" }) },
-];
-
-function blockTypeMeta(block: LessonBlock) {
-  if (block.type === "interactive") {
-    const key = block.family === "flashcard" ? "flashcards" : block.variant;
-    return BLOCK_TYPES.find((t) => t.key === key);
-  }
-  return BLOCK_TYPES.find((t) => t.key === block.type);
-}
-
-function BlockField({ label, value, onChange, textarea, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; textarea?: boolean; placeholder?: string;
-}) {
-  return (
-    <div>
-      <label className="text-xs font-semibold text-slate-500 mb-1 block">{label}</label>
-      {textarea ? (
-        <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="input-base text-sm resize-none h-20" />
-      ) : (
-        <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="input-base text-sm" />
-      )}
-    </div>
-  );
-}
-
-function TextBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  const item = block.items?.[0] ?? {};
-  function update(patch: any) { onChange({ ...block, items: [{ ...item, ...patch }] }); }
-  return (
-    <div className="space-y-3">
-      <BlockField label="Heading (optional)" value={item.heading ?? ""} onChange={(v) => update({ heading: v })} placeholder="Section heading" />
-      <div>
-        <label className="text-xs font-semibold text-slate-500 mb-1 block">Paragraph</label>
-        <RichTextEditor
-          value={item.paragraph ?? ""}
-          onChange={(html) => update({ paragraph: html })}
-          placeholder="Write the paragraph text…"
-          minHeight={140}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-xs text-slate-600">
-        <input type="checkbox" checked={block.variant === "b"} onChange={(e) => onChange({ ...block, variant: e.target.checked ? "b" : undefined })} />
-        Style as pull-quote
-      </label>
-    </div>
-  );
-}
-
-function VideoBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  return (
-    <div className="space-y-3">
-      <BlockField label="Video URL (YouTube, Vimeo, or direct .mp4)" value={block.url ?? ""} onChange={(v) => onChange({ ...block, url: v })} placeholder="https://youtube.com/watch?v=…" />
-      <BlockField label="Caption (optional)" value={block.caption ?? ""} onChange={(v) => onChange({ ...block, caption: v })} placeholder="Shown below the video" />
-    </div>
-  );
-}
-
-const CALLOUT_VARIANTS = [
-  { key: "note", label: "Note" },
-  { key: "tip", label: "Tip" },
-  { key: "warning", label: "Warning" },
-];
-
-function CalloutBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  return (
-    <div className="space-y-3">
-      <select value={block.variant ?? "note"} onChange={(e) => onChange({ ...block, variant: e.target.value })} className="input-base text-sm">
-        {CALLOUT_VARIANTS.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
-      </select>
-      <BlockField label="Text" value={block.text ?? ""} onChange={(v) => onChange({ ...block, text: v })} textarea placeholder="Write the callout text…" />
-    </div>
-  );
-}
-
-function CodeBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  return (
-    <div className="space-y-3">
-      <BlockField label="Language (optional)" value={block.language ?? ""} onChange={(v) => onChange({ ...block, language: v })} placeholder="e.g. Python, TypeScript" />
-      <div>
-        <label className="text-xs font-semibold text-slate-500 mb-1 block">Code</label>
-        <textarea
-          value={block.code ?? ""}
-          onChange={(e) => onChange({ ...block, code: e.target.value })}
-          placeholder={"def hello():\n    print(\"Hello, world!\")"}
-          className="w-full font-mono text-sm border border-slate-200 rounded-lg p-3 resize-none h-32 bg-slate-950 text-emerald-400 focus:outline-none"
-          spellCheck={false}
-        />
-      </div>
-    </div>
-  );
-}
-
-function ListBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  const items: any[] = block.items ?? [];
-  function updateItem(i: number, paragraph: string) {
-    const next = [...items]; next[i] = { paragraph }; onChange({ ...block, items: next });
-  }
-  function addItem() { onChange({ ...block, items: [...items, { paragraph: "" }] }); }
-  function removeItem(i: number) { onChange({ ...block, items: items.filter((_, idx) => idx !== i) }); }
-  return (
-    <div className="space-y-3">
-      <select value={block.variant ?? "bulleted"} onChange={(e) => onChange({ ...block, variant: e.target.value })} className="input-base text-sm">
-        <option value="bulleted">Bulleted</option>
-        <option value="numbered">Numbered</option>
-      </select>
-      {items.map((it, i) => (
-        <div key={i} className="flex items-center gap-2">
-          <input value={it.paragraph ?? ""} onChange={(e) => updateItem(i, e.target.value)} className="input-base text-sm flex-1" placeholder={`Item ${i + 1}`} />
-          <button onClick={() => removeItem(i)} className="text-slate-400 hover:text-red-500"><X size={14} /></button>
-        </div>
-      ))}
-      <button onClick={addItem} className="text-xs font-medium text-navy-700 hover:text-navy-900 flex items-center gap-1"><Plus size={12} /> Add item</button>
-    </div>
-  );
-}
-
-function ImageBlockForm({ block, onChange, token }: { block: LessonBlock; onChange: (b: LessonBlock) => void; token: string }) {
-  const [uploading, setUploading] = useState(false);
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const uploadUrl = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1"}/uploads/content-image`;
-      let activeToken = token;
-      let res = await fetch(uploadUrl, { method: "POST", headers: { Authorization: `Bearer ${activeToken}` }, body: formData });
-      if (res.status === 401) {
-        const refreshed = await useAuthStore.getState().refreshTokens();
-        if (!refreshed) throw new Error("Session expired");
-        activeToken = useAuthStore.getState().accessToken!;
-        res = await fetch(uploadUrl, { method: "POST", headers: { Authorization: `Bearer ${activeToken}` }, body: formData });
-      }
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.message ?? "Upload failed");
-      const url = json?.data?.url ?? json?.url;
-      onChange({ ...block, url });
-    } catch (err: any) { toast.error(err?.message ?? "Upload failed"); }
-    finally { setUploading(false); }
-  }
-  return (
-    <div className="space-y-3">
-      {block.url && <img src={block.url} alt="" className="max-h-40 rounded-lg border border-slate-200" />}
-      <label className="flex items-center gap-2 text-xs font-medium text-navy-700 cursor-pointer w-fit">
-        <Upload size={13} /> {uploading ? "Uploading…" : block.url ? "Replace image" : "Upload image"}
-        <input type="file" accept="image/*" className="hidden" onChange={handleFile} disabled={uploading} />
-      </label>
-      <BlockField label="Alt text (optional)" value={block.alt ?? ""} onChange={(v) => onChange({ ...block, alt: v })} placeholder="Describe the image" />
-    </div>
-  );
-}
-
-function EntriesListForm({ block, onChange, showDate, showStepType }: {
-  block: LessonBlock; onChange: (b: LessonBlock) => void; showDate?: boolean; showStepType?: boolean;
-}) {
-  const items: any[] = block.items ?? [];
-  function updateItem(i: number, patch: any) {
-    const next = [...items]; next[i] = { ...next[i], ...patch }; onChange({ ...block, items: next });
-  }
-  function addItem() {
-    onChange({ ...block, items: [...items, showStepType ? { type: "step", title: "", description: "" } : { title: "", description: "" }] });
-  }
-  function removeItem(i: number) { onChange({ ...block, items: items.filter((_, idx) => idx !== i) }); }
-  return (
-    <div className="space-y-3">
-      {items.map((it, i) => (
-        <div key={i} className="border border-slate-200 rounded-lg p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Entry {i + 1}</span>
-            <button onClick={() => removeItem(i)} className="text-slate-400 hover:text-red-500"><X size={13} /></button>
-          </div>
-          {showStepType && (
-            <select value={it.type ?? "step"} onChange={(e) => updateItem(i, { type: e.target.value })} className="input-base text-sm">
-              <option value="intro">Intro</option>
-              <option value="step">Step</option>
-              <option value="summary">Summary</option>
-            </select>
-          )}
-          {showDate && (
-            <input value={it.date ?? ""} onChange={(e) => updateItem(i, { date: e.target.value })} className="input-base text-sm" placeholder="Date (e.g. 2024)" />
-          )}
-          <input value={it.title ?? ""} onChange={(e) => updateItem(i, { title: e.target.value })} className="input-base text-sm" placeholder="Title" />
-          <textarea value={it.description ?? ""} onChange={(e) => updateItem(i, { description: e.target.value })} className="input-base text-sm resize-none h-16" placeholder="Description" />
-        </div>
-      ))}
-      <button onClick={addItem} className="text-xs font-medium text-navy-700 hover:text-navy-900 flex items-center gap-1"><Plus size={12} /> Add entry</button>
-    </div>
-  );
-}
-
-function FlashcardsBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  const items: any[] = block.items ?? [];
-  function updateItem(i: number, side: "front" | "back", description: string) {
-    const next = [...items]; next[i] = { ...next[i], [side]: { description } }; onChange({ ...block, items: next });
-  }
-  function addItem() { onChange({ ...block, items: [...items, { front: { description: "" }, back: { description: "" } }] }); }
-  function removeItem(i: number) { onChange({ ...block, items: items.filter((_, idx) => idx !== i) }); }
-  return (
-    <div className="space-y-3">
-      {items.map((it, i) => (
-        <div key={i} className="border border-slate-200 rounded-lg p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400">Card {i + 1}</span>
-            <button onClick={() => removeItem(i)} className="text-slate-400 hover:text-red-500"><X size={13} /></button>
-          </div>
-          <input value={it.front?.description ?? ""} onChange={(e) => updateItem(i, "front", e.target.value)} className="input-base text-sm" placeholder="Front" />
-          <input value={it.back?.description ?? ""} onChange={(e) => updateItem(i, "back", e.target.value)} className="input-base text-sm" placeholder="Back" />
-        </div>
-      ))}
-      <button onClick={addItem} className="text-xs font-medium text-navy-700 hover:text-navy-900 flex items-center gap-1"><Plus size={12} /> Add card</button>
-    </div>
-  );
-}
-
-function SortingBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  const piles: any[] = block.piles ?? [];
-  const items: any[] = block.items ?? [];
-
-  function updatePile(i: number, title: string) {
-    const next = [...piles]; next[i] = { ...next[i], title }; onChange({ ...block, piles: next });
-  }
-  function addPile() { onChange({ ...block, piles: [...piles, { id: newBlockId(), title: "" }] }); }
-  function removePile(i: number) {
-    const removed = piles[i];
-    onChange({ ...block, piles: piles.filter((_, idx) => idx !== i), items: items.filter((it) => it.pileId !== removed.id) });
-  }
-  function updateSortItem(i: number, patch: any) {
-    const next = [...items]; next[i] = { ...next[i], ...patch }; onChange({ ...block, items: next });
-  }
-  function addSortItem() { onChange({ ...block, items: [...items, { title: "", pileId: piles[0]?.id ?? "" }] }); }
-  function removeSortItem(i: number) { onChange({ ...block, items: items.filter((_, idx) => idx !== i) }); }
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-xs font-semibold text-slate-500 mb-2">Categories</p>
-        <div className="space-y-2">
-          {piles.map((p, i) => (
-            <div key={p.id} className="flex items-center gap-2">
-              <input value={p.title ?? ""} onChange={(e) => updatePile(i, e.target.value)} className="input-base text-sm flex-1" placeholder={`Category ${i + 1}`} />
-              <button onClick={() => removePile(i)} className="text-slate-400 hover:text-red-500"><X size={14} /></button>
-            </div>
-          ))}
-        </div>
-        <button onClick={addPile} className="text-xs font-medium text-navy-700 hover:text-navy-900 flex items-center gap-1 mt-2"><Plus size={12} /> Add category</button>
-      </div>
-      <div>
-        <p className="text-xs font-semibold text-slate-500 mb-2">Items to sort</p>
-        <div className="space-y-2">
-          {items.map((it, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <input value={it.title ?? ""} onChange={(e) => updateSortItem(i, { title: e.target.value })} className="input-base text-sm flex-1" placeholder="Item text" />
-              <select value={it.pileId ?? ""} onChange={(e) => updateSortItem(i, { pileId: e.target.value })} className="input-base text-sm w-40">
-                <option value="">Category…</option>
-                {piles.map((p) => <option key={p.id} value={p.id}>{p.title || "Untitled"}</option>)}
-              </select>
-              <button onClick={() => removeSortItem(i)} className="text-slate-400 hover:text-red-500"><X size={14} /></button>
-            </div>
-          ))}
-        </div>
-        <button onClick={addSortItem} disabled={!piles.length} className="text-xs font-medium text-navy-700 hover:text-navy-900 flex items-center gap-1 mt-2 disabled:opacity-40"><Plus size={12} /> Add item</button>
-      </div>
-    </div>
-  );
-}
-
-function KnowledgeCheckBlockForm({ block, onChange }: { block: LessonBlock; onChange: (b: LessonBlock) => void }) {
-  const q = block.items?.[0] ?? { title: "", answers: [] };
-  const answers: any[] = q.answers ?? [];
-
-  function updateQuestion(title: string) { onChange({ ...block, items: [{ ...q, title }] }); }
-  function updateAnswer(i: number, patch: any) {
-    const next = [...answers]; next[i] = { ...next[i], ...patch }; onChange({ ...block, items: [{ ...q, answers: next }] });
-  }
-  function setCorrect(i: number) {
-    onChange({ ...block, items: [{ ...q, answers: answers.map((a, idx) => ({ ...a, correct: idx === i })) }] });
-  }
-  function addAnswer() { onChange({ ...block, items: [{ ...q, answers: [...answers, { title: "", correct: false, feedback: "" }] }] }); }
-  function removeAnswer(i: number) { onChange({ ...block, items: [{ ...q, answers: answers.filter((_, idx) => idx !== i) }] }); }
-
-  return (
-    <div className="space-y-3">
-      <BlockField label="Question" value={q.title ?? ""} onChange={updateQuestion} placeholder="Which of the following…?" />
-      <p className="text-xs font-semibold text-slate-500">Answer options (select the correct one)</p>
-      {answers.map((a, i) => (
-        <div key={i} className="border border-slate-200 rounded-lg p-3 space-y-2">
-          <div className="flex items-center gap-2">
-            <input type="radio" checked={!!a.correct} onChange={() => setCorrect(i)} title="Correct answer" />
-            <input value={a.title ?? ""} onChange={(e) => updateAnswer(i, { title: e.target.value })} className="input-base text-sm flex-1" placeholder={`Option ${i + 1}`} />
-            <button onClick={() => removeAnswer(i)} className="text-slate-400 hover:text-red-500"><X size={14} /></button>
-          </div>
-          <input value={a.feedback ?? ""} onChange={(e) => updateAnswer(i, { feedback: e.target.value })} className="input-base text-sm" placeholder="Feedback shown for this option" />
-        </div>
-      ))}
-      <button onClick={addAnswer} className="text-xs font-medium text-navy-700 hover:text-navy-900 flex items-center gap-1"><Plus size={12} /> Add option</button>
-    </div>
-  );
-}
-
-function BlockForm({ block, onChange, token }: { block: LessonBlock; onChange: (b: LessonBlock) => void; token: string }) {
-  if (block.type === "text") return <TextBlockForm block={block} onChange={onChange} />;
-  if (block.type === "list") return <ListBlockForm block={block} onChange={onChange} />;
-  if (block.type === "image") return <ImageBlockForm block={block} onChange={onChange} token={token} />;
-  if (block.type === "divider") return <p className="text-xs text-slate-400 italic">A horizontal divider — no content needed.</p>;
-  if (block.type === "knowledgeCheck") return <KnowledgeCheckBlockForm block={block} onChange={onChange} />;
-  if (block.type === "video") return <VideoBlockForm block={block} onChange={onChange} />;
-  if (block.type === "callout") return <CalloutBlockForm block={block} onChange={onChange} />;
-  if (block.type === "code") return <CodeBlockForm block={block} onChange={onChange} />;
-  if (block.type === "interactive") {
-    if (block.family === "flashcard") return <FlashcardsBlockForm block={block} onChange={onChange} />;
-    if (block.variant === "accordion" || block.variant === "tabs") return <EntriesListForm block={block} onChange={onChange} />;
-    if (block.variant === "timeline") return <EntriesListForm block={block} onChange={onChange} showDate />;
-    if (block.variant === "process") return <EntriesListForm block={block} onChange={onChange} showStepType />;
-    if (block.variant === "sorting") return <SortingBlockForm block={block} onChange={onChange} />;
-  }
-  return <p className="text-xs text-slate-400">Unknown block type.</p>;
-}
-
-function BlockCard({ block, index, total, onChange, onRemove, onMoveUp, onMoveDown, token }: {
-  block: LessonBlock; index: number; total: number;
-  onChange: (b: LessonBlock) => void; onRemove: () => void; onMoveUp: () => void; onMoveDown: () => void;
-  token: string;
-}) {
-  const [open, setOpen] = useState(true);
-  const meta = blockTypeMeta(block);
-  const Icon = meta?.icon ?? Type;
-  return (
-    <div className="border border-slate-200 rounded-xl bg-white overflow-hidden">
-      <div className="flex items-center gap-2 px-3 py-2.5 bg-slate-50 border-b border-slate-100">
-        <GripVertical size={14} className="text-slate-300 flex-shrink-0" />
-        <Icon size={14} className="text-navy-600 flex-shrink-0" />
-        <button onClick={() => setOpen((o) => !o)} className="text-xs font-semibold text-navy-800 flex-1 text-left">
-          {meta?.label ?? block.type}
-        </button>
-        <button onClick={onMoveUp} disabled={index === 0} aria-label="Move up" className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronUp size={14} /></button>
-        <button onClick={onMoveDown} disabled={index === total - 1} aria-label="Move down" className="text-slate-400 hover:text-navy-700 disabled:opacity-30 p-1"><ChevronDown size={14} /></button>
-        <button onClick={onRemove} aria-label="Remove block" className="text-slate-400 hover:text-red-500 p-1"><Trash2 size={14} /></button>
-      </div>
-      {open && <div className="p-3">
-        <BlockForm block={block} onChange={onChange} token={token} />
-      </div>}
-    </div>
-  );
-}
-
-function BlocksEditor({ lesson, courseId, moduleId, token, onSaved, onContentSaved }: {
-  lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void; onContentSaved: (html: string) => void;
-}) {
-  const [blocks, setBlocks] = useState<LessonBlock[]>(() => (lesson.blocks_json ?? []).map((b: any) => ({ _id: b._id ?? newBlockId(), ...b })));
-  const [saving, setSaving] = useState(false);
-  const [showPalette, setShowPalette] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
-  const [previewHtml, setPreviewHtml] = useState("");
-
-  useEffect(() => {
-    setBlocks((lesson.blocks_json ?? []).map((b: any) => ({ _id: b._id ?? newBlockId(), ...b })));
-  }, [lesson.id]);
-
-  useEffect(() => {
-    if (!showPreview) return;
-    const t = setTimeout(async () => {
-      try {
-        const res: any = await api.post(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/blocks/preview`, { blocks }, token);
-        setPreviewHtml(res?.data?.content_body ?? res?.content_body ?? "");
-      } catch { /* preview is best-effort */ }
-    }, 600);
-    return () => clearTimeout(t);
-  }, [blocks, lesson.id, courseId, moduleId, token, showPreview]);
-
-  function addBlock(key: string) {
-    const meta = BLOCK_TYPES.find((t) => t.key === key);
-    if (!meta) return;
-    setBlocks((prev) => [...prev, meta.create()]);
-    setShowPalette(false);
-  }
-  function updateBlock(i: number, next: LessonBlock) { setBlocks((prev) => prev.map((b, idx) => (idx === i ? next : b))); }
-  function removeBlock(i: number) { setBlocks((prev) => prev.filter((_, idx) => idx !== i)); }
-  function moveBlock(i: number, dir: -1 | 1) {
-    setBlocks((prev) => {
-      const next = [...prev];
-      const j = i + dir;
-      if (j < 0 || j >= next.length) return prev;
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
-  }
-
-  async function save() {
-    setSaving(true);
-    try {
-      const res: any = await api.put(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}/blocks`, { blocks }, token);
-      const html = res?.data?.content_body ?? res?.content_body ?? "";
-      onContentSaved(html);
-      toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
-    finally { setSaving(false); }
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-end">
-        <button onClick={() => setShowPreview((p) => !p)} className={cn("text-xs px-3 py-1 rounded-lg border transition-colors", showPreview ? "bg-orange-50 border-orange-200 text-orange-700" : "border-slate-200 text-slate-600 hover:border-slate-300")}>
-          {showPreview ? "Hide Preview" : "Show Preview"}
-        </button>
-      </div>
-
-      {blocks.length === 0 && (
-        <div className="text-center py-8 border-2 border-dashed border-slate-200 rounded-xl text-slate-400 text-sm">
-          No blocks yet — add one below to start building this page.
-        </div>
-      )}
-      <div className="space-y-3">
-        {blocks.map((b, i) => (
-          <BlockCard
-            key={b._id}
-            block={b}
-            index={i}
-            total={blocks.length}
-            token={token}
-            onChange={(next) => updateBlock(i, next)}
-            onRemove={() => removeBlock(i)}
-            onMoveUp={() => moveBlock(i, -1)}
-            onMoveDown={() => moveBlock(i, 1)}
-          />
-        ))}
-      </div>
-
-      <div className="relative">
-        <button onClick={() => setShowPalette((p) => !p)} className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-navy-200 hover:border-navy-400 text-navy-600 hover:bg-navy-50 transition-all text-sm font-medium">
-          <Plus size={14} /> Add block
-        </button>
-        {showPalette && (
-          <div className="absolute z-10 mt-1 w-full bg-white border border-slate-200 rounded-xl shadow-lg p-2 grid grid-cols-2 gap-1.5">
-            {BLOCK_TYPES.map((t) => {
-              const TIcon = t.icon;
-              return (
-                <button key={t.key} onClick={() => addBlock(t.key)} className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-slate-50 text-sm text-slate-700 text-left">
-                  <TIcon size={14} className="text-navy-500 flex-shrink-0" /> {t.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {showPreview && (
-        <div className="border border-slate-200 rounded-xl overflow-hidden" style={{ height: 400 }}>
-          <iframe srcDoc={previewHtml} className="w-full h-full" title="Block Preview" sandbox="allow-scripts" style={{ border: "none" }} />
-        </div>
-      )}
-
-      <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
-        {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
-      </button>
-    </div>
-  );
-}
-
-// ─── HTML Editor ─────────────────────────────────────────────────────────────
-
-function VisualToolbarButton({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onClick}
-      title={title}
-      className="flex items-center justify-center w-7 h-7 rounded-md text-slate-600 hover:bg-slate-100 transition-colors"
-    >
-      {children}
-    </button>
-  );
-}
-
-function HtmlEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
-  const [code, setCode] = useState(lesson.content ?? "");
-  const [mode, setMode] = useState<"blocks" | "code" | "visual" | "preview">(
-    () => (lesson.blocks_json?.length || !lesson.content) ? "blocks" : "code"
-  );
-  const [saving, setSaving] = useState(false);
-  const liveRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setCode(lesson.content ?? "");
-    setMode((lesson.blocks_json?.length || !lesson.content) ? "blocks" : "code");
-  }, [lesson.id]);
-
-  // Visual mode edits the exact same markup Preview renders, in place —
-  // not a schema-based editor like TipTap (which only knows headings/
-  // paragraphs/lists/links and silently drops anything else), so Rise-
-  // imported checkpoints (tabs, knowledge checks, sorting) and custom
-  // styling survive untouched; only the text nodes the professor actually
-  // edits change. Scripts don't execute via innerHTML (browsers block
-  // that), so the sorting exercise's click-to-categorize is re-wired via
-  // the same enhancer used everywhere else content renders this way —
-  // tabs/knowledge-check need no JS at all (pure CSS + radio inputs).
-  useEffect(() => {
-    if (mode !== "visual" || !liveRef.current) return;
-    liveRef.current.innerHTML = code;
-    return enhanceSortingExercises(liveRef.current);
-  }, [mode, lesson.id]);
-
-  function exec(command: string, value?: string) {
-    liveRef.current?.focus();
-    document.execCommand(command, false, value);
-  }
-
-  async function save() {
-    const finalCode = mode === "visual" && liveRef.current ? liveRef.current.innerHTML : code;
-    if (mode === "visual") setCode(finalCode);
-    setSaving(true);
-    try {
-      await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}`, { content_body: finalCode }, token);
-      toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
-    finally { setSaving(false); }
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
-          {mode === "blocks" ? "Blocks" : mode === "code" ? "HTML Code" : mode === "visual" ? "Visual Editor" : "Preview"}
-        </label>
-        <div className="flex items-center gap-1.5">
-          <button onClick={() => setMode("blocks")} className={cn("text-xs px-3 py-1 rounded-lg border transition-colors flex items-center gap-1", mode === "blocks" ? "bg-orange-50 border-orange-200 text-orange-700" : "border-slate-200 text-slate-600 hover:border-slate-300")}>
-            <LayoutGrid size={11} /> Blocks
-          </button>
-          <button onClick={() => setMode("code")} className={cn("text-xs px-3 py-1 rounded-lg border transition-colors", mode === "code" ? "bg-orange-50 border-orange-200 text-orange-700" : "border-slate-200 text-slate-600 hover:border-slate-300")}>
-            Code
-          </button>
-          <button onClick={() => setMode("visual")} className={cn("text-xs px-3 py-1 rounded-lg border transition-colors", mode === "visual" ? "bg-orange-50 border-orange-200 text-orange-700" : "border-slate-200 text-slate-600 hover:border-slate-300")}>
-            Visual
-          </button>
-          <button onClick={() => setMode("preview")} className={cn("text-xs px-3 py-1 rounded-lg border transition-colors", mode === "preview" ? "bg-orange-50 border-orange-200 text-orange-700" : "border-slate-200 text-slate-600 hover:border-slate-300")}>
-            Preview
-          </button>
-        </div>
-      </div>
-      {mode === "blocks" ? (
-        <BlocksEditor
-          lesson={lesson}
-          courseId={courseId}
-          moduleId={moduleId}
-          token={token}
-          onSaved={onSaved}
-          onContentSaved={(html) => setCode(html)}
-        />
-      ) : mode === "preview" ? (
-        <div className="border border-slate-200 rounded-xl overflow-hidden" style={{ height: 500 }}>
-          <iframe srcDoc={code} className="w-full h-full" title="HTML Preview" sandbox="allow-scripts" style={{ border: "none" }} />
-        </div>
-      ) : mode === "visual" ? (
-        <div>
-          <div className="flex items-center gap-1 flex-wrap p-1.5 border border-slate-200 border-b-0 rounded-t-xl bg-slate-50">
-            <VisualToolbarButton title="Bold" onClick={() => exec("bold")}><Bold size={14} /></VisualToolbarButton>
-            <VisualToolbarButton title="Italic" onClick={() => exec("italic")}><Italic size={14} /></VisualToolbarButton>
-            <div className="w-px h-5 bg-slate-200 mx-0.5" />
-            <VisualToolbarButton title="Heading" onClick={() => exec("formatBlock", "<h2>")}><span className="text-xs font-bold px-0.5">H2</span></VisualToolbarButton>
-            <VisualToolbarButton title="Subheading" onClick={() => exec("formatBlock", "<h3>")}><span className="text-xs font-bold px-0.5">H3</span></VisualToolbarButton>
-            <VisualToolbarButton title="Paragraph" onClick={() => exec("formatBlock", "<p>")}><span className="text-xs font-bold px-0.5">P</span></VisualToolbarButton>
-            <div className="w-px h-5 bg-slate-200 mx-0.5" />
-            <VisualToolbarButton title="Bullet list" onClick={() => exec("insertUnorderedList")}><List size={14} /></VisualToolbarButton>
-            <VisualToolbarButton title="Numbered list" onClick={() => exec("insertOrderedList")}><ListOrdered size={14} /></VisualToolbarButton>
-            <VisualToolbarButton title="Link" onClick={() => { const url = window.prompt("URL", "https://"); if (url) exec("createLink", url); }}><Link2 size={14} /></VisualToolbarButton>
-          </div>
-          <div
-            ref={liveRef}
-            contentEditable
-            suppressContentEditableWarning
-            className="border border-slate-200 rounded-b-xl p-4 overflow-y-auto focus:outline-none"
-            style={{ height: 500 }}
-          />
-        </div>
-      ) : (
-        <textarea
-          value={code}
-          onChange={e => setCode(e.target.value)}
-          className="w-full font-mono text-sm border border-slate-200 rounded-xl p-4 resize-none focus:outline-none focus:ring-2 focus:ring-orange-200 bg-slate-950 text-emerald-400"
-          style={{ height: 500 }}
-          placeholder={"<h1>Hello World</h1>\n<p>Write your HTML here…</p>"}
-          spellCheck={false}
-        />
-      )}
-      {mode !== "blocks" && (
-        <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
-          {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
-        </button>
-      )}
-    </div>
-  );
-}
-
-// ─── Assignment Editor ────────────────────────────────────────────────────────
-
-// Small labeled toggle switch, shared across the settings sections below.
-function ToggleRow({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <div>
-        <p className="text-sm font-medium text-slate-700">{label}</p>
-        {hint && <p className="text-xs text-slate-500">{hint}</p>}
-      </div>
-      <button
-        type="button"
-        onClick={() => onChange(!checked)}
-        className={cn("relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none flex-shrink-0", checked ? "bg-amber-500" : "bg-slate-300")}
-      >
-        <span className={cn("inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform", checked ? "translate-x-6" : "translate-x-1")} />
-      </button>
-    </div>
-  );
-}
-
-function toLocalDatetimeInput(iso?: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-// Computed client-side from the same settings the admin is editing — mirrors
-// exactly what the student will see (see the student player's availability logic).
-function assignmentStatus(l: {
-  accept_submissions?: boolean; available_from?: string | null; due_date?: string | null;
-  allow_late_submissions?: boolean; late_submission_deadline?: string | null;
-}) {
-  const now = new Date();
-  if (l.accept_submissions === false) return { label: "Submissions Currently Disabled", color: "bg-red-50 text-red-700 border-red-200" };
-  if (l.available_from && now < new Date(l.available_from)) return { label: "Not Yet Open", color: "bg-slate-100 text-slate-600 border-slate-200" };
-  if (l.due_date && now > new Date(l.due_date)) {
-    if (l.allow_late_submissions && (!l.late_submission_deadline || now <= new Date(l.late_submission_deadline))) {
-      return { label: "Late Submission Period", color: "bg-amber-50 text-amber-700 border-amber-200" };
-    }
-    return { label: "Submission Period Closed", color: "bg-slate-100 text-slate-600 border-slate-200" };
-  }
-  return { label: "Accepting Submissions", color: "bg-emerald-50 text-emerald-700 border-emerald-200" };
-}
-
-function AssignmentEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
-  const [desc, setDesc] = useState(lesson.content ?? "");
-  const [maxScore, setMaxScore] = useState(lesson.max_score ?? 100);
-  const [dueDate, setDueDate] = useState(lesson.due_date ? lesson.due_date.split("T")[0] : "");
-  const [allowText, setAllowText] = useState(lesson.allow_text_response ?? true);
-  const [wordLimit, setWordLimit] = useState<number | "">(lesson.text_word_limit ?? "");
-  const [saving, setSaving] = useState(false);
-  const [htmlMode, setHtmlMode] = useState(() => (lesson.content ?? "").trim().startsWith("<"));
-  const [preview, setPreview] = useState(false);
-
-  // Availability
-  const [availableFrom, setAvailableFrom] = useState(toLocalDatetimeInput(lesson.available_from));
-  const [acceptSubmissions, setAcceptSubmissions] = useState(lesson.accept_submissions ?? true);
-  const [allowLate, setAllowLate] = useState(lesson.allow_late_submissions ?? false);
-  const [lateDeadline, setLateDeadline] = useState(toLocalDatetimeInput(lesson.late_submission_deadline));
-  const [latePenaltyType, setLatePenaltyType] = useState<"none" | "percentage" | "points">(lesson.late_penalty_type ?? "none");
-  const [latePenaltyValue, setLatePenaltyValue] = useState<number | "">(lesson.late_penalty_value ?? "");
-
-  // Submission
-  const [allowFileUpload, setAllowFileUpload] = useState(lesson.allow_file_upload ?? true);
-  const [maxFiles, setMaxFiles] = useState(lesson.max_files ?? 1);
-  const [acceptedTypes, setAcceptedTypes] = useState<string[]>(lesson.accepted_file_types ?? []);
-  const [maxFileSizeMb, setMaxFileSizeMb] = useState(lesson.max_file_size_mb ?? 10);
-
-  // Attempts (reuses the Lesson.max_attempts field already built for quizzes)
-  const [maxAttempts, setMaxAttempts] = useState(lesson.max_attempts ?? 1);
-
-  // Rubric — simple reference list shown while grading, not auto-summed
-  const [rubric, setRubric] = useState<{ criterion: string; description?: string; points: number }[]>(lesson.rubric_json ?? []);
-
-  const [duplicating, setDuplicating] = useState(false);
-
-  useEffect(() => {
-    setDesc(lesson.content ?? "");
-    setMaxScore(lesson.max_score ?? 100);
-    setDueDate(lesson.due_date ? lesson.due_date.split("T")[0] : "");
-    setAllowText(lesson.allow_text_response ?? true);
-    setWordLimit(lesson.text_word_limit ?? "");
-    setHtmlMode((lesson.content ?? "").trim().startsWith("<"));
-    setPreview(false);
-    setAvailableFrom(toLocalDatetimeInput(lesson.available_from));
-    setAcceptSubmissions(lesson.accept_submissions ?? true);
-    setAllowLate(lesson.allow_late_submissions ?? false);
-    setLateDeadline(toLocalDatetimeInput(lesson.late_submission_deadline));
-    setLatePenaltyType(lesson.late_penalty_type ?? "none");
-    setLatePenaltyValue(lesson.late_penalty_value ?? "");
-    setAllowFileUpload(lesson.allow_file_upload ?? true);
-    setMaxFiles(lesson.max_files ?? 1);
-    setAcceptedTypes(lesson.accepted_file_types ?? []);
-    setMaxFileSizeMb(lesson.max_file_size_mb ?? 10);
-    setMaxAttempts(lesson.max_attempts ?? 1);
-    setRubric(lesson.rubric_json ?? []);
-  }, [lesson.id]);
-
-  async function save() {
-    setSaving(true);
-    try {
-      await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}`, {
-        content_body: desc,
-        max_score: maxScore,
-        due_date: dueDate ? new Date(dueDate).toISOString() : null,
-        allow_text_response: allowText,
-        text_word_limit: wordLimit !== "" ? Number(wordLimit) : null,
-        available_from: availableFrom ? new Date(availableFrom).toISOString() : null,
-        accept_submissions: acceptSubmissions,
-        allow_late_submissions: allowLate,
-        late_submission_deadline: allowLate && lateDeadline ? new Date(lateDeadline).toISOString() : null,
-        late_penalty_type: latePenaltyType === "none" ? null : latePenaltyType,
-        late_penalty_value: latePenaltyType !== "none" && latePenaltyValue !== "" ? Number(latePenaltyValue) : null,
-        allow_file_upload: allowFileUpload,
-        max_files: maxFiles,
-        accepted_file_types: acceptedTypes,
-        max_file_size_mb: maxFileSizeMb,
-        max_attempts: maxAttempts,
-        rubric_json: rubric.length ? rubric : null,
-      }, token);
-      toast.success("Saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
-    finally { setSaving(false); }
-  }
-
-  async function duplicate() {
-    setDuplicating(true);
-    try {
-      await api.post(`/admin/courses/lessons/${lesson.id}/duplicate`, {}, token);
-      toast.success("Assignment duplicated as a draft");
-      onSaved();
-    } catch { toast.error("Failed to duplicate"); }
-    finally { setDuplicating(false); }
-  }
-
-  const status = assignmentStatus({ accept_submissions: acceptSubmissions, available_from: availableFrom, due_date: dueDate, allow_late_submissions: allowLate, late_submission_deadline: lateDeadline });
-
-  return (
-    <div className="space-y-5">
-      {/* Status summary strip */}
-      <div className={cn("flex items-center justify-between gap-3 flex-wrap px-4 py-3 rounded-xl border text-xs", status.color)}>
-        <span className="font-semibold">{status.label}</span>
-        <div className="flex items-center gap-3 text-[11px] opacity-80">
-          {dueDate && <span>Due {new Date(dueDate).toLocaleDateString()}</span>}
-          {allowLate && lateDeadline && <span>Late until {new Date(lateDeadline).toLocaleDateString()}</span>}
-          <span>{maxAttempts} attempt{maxAttempts !== 1 ? "s" : ""}</span>
-          <span>Max {maxScore}</span>
-        </div>
-      </div>
-
-      <div>
-        {/* Header row */}
-        <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Assignment Instructions</label>
-          <div className="flex items-center gap-1">
-            {htmlMode && (
-              <button
-                type="button"
-                onClick={() => setPreview((v) => !v)}
-                className={cn(
-                  "flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors",
-                  preview ? "bg-navy-100 text-navy-700" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                )}
-              >
-                <Eye size={11} /> {preview ? "Editor" : "Preview"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => { setHtmlMode((v) => !v); setPreview(false); }}
-              className={cn(
-                "flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium transition-colors",
-                htmlMode ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-              )}
-            >
-              <Code2 size={11} /> {htmlMode ? "HTML" : "Rich Text"}
-            </button>
-          </div>
-        </div>
-
-        {/* Editor */}
-        {htmlMode ? (
-          preview ? (
-            <div
-              className="min-h-[180px] rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 leading-relaxed
-                [&_h1]:text-xl [&_h1]:font-bold [&_h1]:mb-3 [&_h1]:mt-2
-                [&_h2]:text-base [&_h2]:font-bold [&_h2]:mb-2 [&_h2]:mt-4
-                [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-3
-                [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-3
-                [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-3 [&_li]:mb-1
-                [&_strong]:font-semibold [&_a]:text-navy-600 [&_a]:underline"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(desc) }}
-            />
-          ) : (
-            <div className="rounded-xl overflow-hidden border border-slate-200">
-              <MonacoEditor
-                height={260}
-                language="html"
-                value={desc}
-                onChange={(v) => setDesc(v ?? "")}
-                options={{
-                  minimap: { enabled: false },
-                  fontSize: 13,
-                  lineNumbers: "off",
-                  wordWrap: "on",
-                  scrollBeyondLastLine: false,
-                  padding: { top: 10, bottom: 10 },
-                  folding: false,
-                  glyphMargin: false,
-                  lineDecorationsWidth: 8,
-                  renderLineHighlight: "none",
-                  overviewRulerLanes: 0,
-                }}
-              />
-            </div>
-          )
-        ) : (
-          <RichTextEditor value={desc} onChange={setDesc} placeholder="Describe what students need to do…" minHeight={200} token={token} />
-        )}
-        <p className="text-[11px] text-slate-400 mt-1">
-          {htmlMode
-            ? "HTML mode — use <h2>, <p>, <ul>, <ol>, <li>, <strong> tags for rich formatting."
-            : "Rich text — headings, bold/italic, lists, links. Switch to HTML for full control."}
-        </p>
-      </div>
-
-      {/* ── Availability ─────────────────────────────────────────────── */}
-      <div>
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Availability</p>
-        <div className="grid grid-cols-2 gap-4 mb-3">
-          <div>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Start Date</label>
-            <input type="datetime-local" value={availableFrom} onChange={e => setAvailableFrom(e.target.value)} className="input-base text-sm" />
-          </div>
-          <div>
-            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Due Date</label>
-            <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="input-base text-sm" />
-          </div>
-        </div>
-        <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
-          <ToggleRow label="Accept Submissions" hint="Manual override — independent of the dates above" checked={acceptSubmissions} onChange={setAcceptSubmissions} />
-          <ToggleRow label="Allow Late Submissions" hint="Let students submit after the due date" checked={allowLate} onChange={setAllowLate} />
-          {allowLate && (
-            <div className="px-4 py-3 space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Late Submission Deadline</label>
-                <input type="datetime-local" value={lateDeadline} onChange={e => setLateDeadline(e.target.value)} className="input-base text-sm" />
-                <p className="text-[11px] text-slate-400 mt-1">Leave blank to allow late submissions indefinitely.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Late Penalty</label>
-                  <select value={latePenaltyType} onChange={e => setLatePenaltyType(e.target.value as any)} className="input-base text-sm">
-                    <option value="none">No penalty</option>
-                    <option value="percentage">Percentage per day</option>
-                    <option value="points">Points per day</option>
-                  </select>
-                </div>
-                {latePenaltyType !== "none" && (
-                  <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">
-                      {latePenaltyType === "percentage" ? "% per day" : "Points per day"}
-                    </label>
-                    <input type="number" min={0} value={latePenaltyValue} onChange={e => setLatePenaltyValue(e.target.value === "" ? "" : +e.target.value)} className="input-base text-sm" />
-                  </div>
-                )}
-              </div>
-              {latePenaltyType !== "none" && (
-                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
-                  This penalty is shown as a reminder to whoever grades this assignment — it is not automatically subtracted from the grade entered.
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Submission ────────────────────────────────────────────────── */}
-      <div>
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Submission</p>
-        <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
-          <ToggleRow label="Written Response Box" hint="Show a text field for students to type their answer" checked={allowText} onChange={setAllowText} />
-          {allowText && (
-            <div className="flex items-center justify-between px-4 py-3">
-              <div>
-                <p className="text-sm font-medium text-slate-700">Word Limit</p>
-                <p className="text-xs text-slate-500">Leave blank for no limit</p>
-              </div>
-              <input
-                type="number" min={1} value={wordLimit}
-                onChange={e => setWordLimit(e.target.value === "" ? "" : +e.target.value)}
-                placeholder="e.g. 500" className="input-base text-sm w-28 text-right"
-              />
-            </div>
-          )}
-          <ToggleRow label="File Upload" hint="Students can attach one or more files" checked={allowFileUpload} onChange={setAllowFileUpload} />
-          {allowFileUpload && (
-            <div className="px-4 py-3 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Files</label>
-                  <input type="number" min={1} max={10} value={maxFiles} onChange={e => setMaxFiles(+e.target.value)} className="input-base text-sm" />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max File Size (MB)</label>
-                  <input type="number" min={1} value={maxFileSizeMb} onChange={e => setMaxFileSizeMb(+e.target.value)} className="input-base text-sm" />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Accepted File Types</label>
-                <p className="text-[11px] text-slate-400 mb-2">Leave all unchecked to accept the platform's default document types.</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {ACCEPTED_FILE_TYPE_OPTIONS.map(({ ext, label }) => {
-                    const checked = acceptedTypes.includes(ext);
-                    return (
-                      <button
-                        key={ext} type="button"
-                        onClick={() => setAcceptedTypes((prev) => checked ? prev.filter((t) => t !== ext) : [...prev, ext])}
-                        className={cn(
-                          "text-[11px] font-medium px-2.5 py-1.5 rounded-lg border transition-colors",
-                          checked ? "bg-amber-100 border-amber-300 text-amber-800" : "bg-white border-slate-200 text-slate-500 hover:border-slate-300"
-                        )}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Attempts ──────────────────────────────────────────────────── */}
-      <div>
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Attempts</p>
-        <div className="max-w-xs">
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Attempts Allowed</label>
-          <select value={maxAttempts} onChange={e => setMaxAttempts(+e.target.value)} className="input-base text-sm">
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-            <option value={999}>Unlimited</option>
-          </select>
-          <p className="text-[11px] text-slate-400 mt-1">
-            {maxAttempts > 1 ? "Students can resubmit a new version until they use up their attempts." : "Students get one submission — no resubmission."}
-          </p>
-        </div>
-      </div>
-
-      {/* ── Grading ───────────────────────────────────────────────────── */}
-      <div>
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Grading</p>
-        <div className="max-w-xs mb-3">
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Max Score</label>
-          <input type="number" min={1} value={maxScore} onChange={e => setMaxScore(+e.target.value)} className="input-base text-sm" />
-        </div>
-        <RubricEditor rubric={rubric} onChange={setRubric} />
-      </div>
-
-      <div className="flex items-center gap-2">
-        <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
-          {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
-        </button>
-        <button onClick={duplicate} disabled={duplicating} className="btn-outline !py-2 !px-4 !text-xs disabled:opacity-60">
-          {duplicating ? <Loader2 size={12} className="animate-spin" /> : <Copy size={12} />} Duplicate
-        </button>
-      </div>
-
-      {/* ── Resources ─────────────────────────────────────────────────── */}
-      <div>
-        <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Resources</p>
-        <LessonResourcesEditor lessonId={lesson.id} token={token} />
-      </div>
-    </div>
-  );
-}
-
-function RubricEditor({ rubric, onChange }: { rubric: { criterion: string; description?: string; points: number }[]; onChange: (r: { criterion: string; description?: string; points: number }[]) => void }) {
-  function update(i: number, patch: Partial<{ criterion: string; description?: string; points: number }>) {
-    onChange(rubric.map((r, idx) => idx === i ? { ...r, ...patch } : r));
-  }
-  const total = rubric.reduce((sum, r) => sum + (r.points || 0), 0);
-  return (
-    <div className="border border-slate-200 rounded-xl p-3 space-y-2">
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold text-slate-600">Rubric <span className="text-slate-400 font-normal">(optional — shown as a reference while grading)</span></p>
-        {rubric.length > 0 && <span className="text-[11px] text-slate-400">{total} pts total</span>}
-      </div>
-      {rubric.map((r, i) => (
-        <div key={i} className="flex items-start gap-2 bg-slate-50 rounded-lg p-2">
-          <div className="flex-1 space-y-1">
-            <input
-              value={r.criterion} onChange={e => update(i, { criterion: e.target.value })}
-              placeholder="Criterion (e.g. Analysis)" className="input-base !py-1.5 text-sm w-full"
-            />
-            <input
-              value={r.description ?? ""} onChange={e => update(i, { description: e.target.value })}
-              placeholder="Description (optional)" className="input-base !py-1.5 text-xs w-full"
-            />
-          </div>
-          <input
-            type="number" min={0} value={r.points} onChange={e => update(i, { points: +e.target.value })}
-            className="input-base !py-1.5 text-sm w-20 text-right flex-shrink-0"
-          />
-          <button type="button" onClick={() => onChange(rubric.filter((_, idx) => idx !== i))} className="text-red-400 hover:text-red-600 flex-shrink-0 mt-1.5">
-            <Trash2 size={13} />
-          </button>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => onChange([...rubric, { criterion: "", description: "", points: 10 }])}
-        className="btn-outline !py-1.5 !px-3 !text-xs w-full"
-      >
-        <Plus size={12} /> Add Criterion
-      </button>
-    </div>
-  );
-}
-
-function LessonResourcesEditor({ lessonId, token }: { lessonId: string; token: string }) {
-  const confirm = useConfirm();
-  const { data: resourcesRaw, mutate } = useSWR(
-    token && lessonId ? [`/admin/courses/lessons/${lessonId}/resources`, token] as const : null,
-    ([url, t]) => api.get<any>(url, t)
-  );
-  const resources: LessonResource[] = (() => {
-    const d = (resourcesRaw as any)?.data ?? resourcesRaw;
-    return Array.isArray(d) ? d : [];
-  })();
-  const [uploading, setUploading] = useState(false);
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-
-  async function uploadFiles(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
-    e.target.value = "";
-    setUploading(true);
-    try {
-      for (const file of files) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch(`${API_BASE}/uploads/local?purpose=lesson_attachment`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
-        if (!res.ok) throw new Error(`Upload failed: ${res.status}`);
-        const data = await res.json();
-        const fileUrl: string = data?.url ?? data?.data?.url;
-        if (!fileUrl) throw new Error("No URL in response");
-        await api.post(`/admin/courses/lessons/${lessonId}/resources`, {
-          title: file.name.replace(/\.[^/.]+$/, ""),
-          url: fileUrl,
-          file_name: file.name,
-        }, token);
-      }
-      toast.success(files.length > 1 ? `${files.length} resources added` : "Resource added");
-      mutate();
-    } catch (err: any) {
-      toast.error(err?.message ?? "Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function deleteResource(r: LessonResource) {
-    if (!(await confirm({ description: `Delete "${r.title}"?`, danger: true }))) return;
-    await toast.promise(
-      api.delete(`/admin/courses/lessons/${lessonId}/resources/${r.id}`, token).then(() => mutate()),
-      { loading: "Deleting…", success: "Deleted", error: "Failed" }
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      <p className="text-[11px] text-slate-400 -mt-1 mb-1">Files students can download before submitting — instructions, datasets, templates.</p>
-      {resources.length === 0 ? (
-        <p className="text-xs text-slate-400">No resources yet.</p>
-      ) : (
-        <div className="space-y-1.5">
-          {resources.map((r) => (
-            <div key={r.id} className="flex items-center gap-3 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-              <div className="w-7 h-7 rounded-lg bg-navy-100 flex items-center justify-center flex-shrink-0">
-                <Paperclip size={12} className="text-navy-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-slate-800 truncate">{r.title}</p>
-              </div>
-              <a href={r.url} target="_blank" rel="noreferrer" className="p-1.5 rounded hover:bg-slate-200 text-slate-400 hover:text-navy-700" title="Download">
-                <Download size={13} />
-              </a>
-              <button onClick={() => deleteResource(r)} className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600" title="Delete">
-                <Trash2 size={13} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      <label className={cn("btn-outline !py-1.5 !px-3 !text-xs w-fit cursor-pointer", uploading && "opacity-60 pointer-events-none")}>
-        {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />} Add Resource
-        <input type="file" multiple className="hidden" onChange={uploadFiles} disabled={uploading} />
-      </label>
-    </div>
-  );
-}
-
-// ─── Lesson Settings Panel ────────────────────────────────────────────────────
-
-function LessonSettings({ lesson, courseId, moduleId, token, onSaved }: { lesson: Lesson; courseId: string; moduleId: string; token: string; onSaved: () => void }) {
-  const [title, setTitle] = useState(lesson.title);
-  const [type, setType] = useState(lesson.type);
-  const [duration, setDuration] = useState(lesson.duration_minutes);
-  const [published, setPublished] = useState(lesson.is_published);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => { setTitle(lesson.title); setType(lesson.type); setDuration(lesson.duration_minutes); setPublished(lesson.is_published); }, [lesson.id]);
-
-  async function save() {
-    setSaving(true);
-    try {
-      await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}`, { title, type, duration_minutes: duration, is_published: published }, token);
-      toast.success("Settings saved"); onSaved();
-    } catch { toast.error("Failed to save"); }
-    finally { setSaving(false); }
-  }
-
-  return (
-    <div className="space-y-4">
-      <div>
-        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Lesson Title</label>
-        <input value={title} onChange={e => setTitle(e.target.value)} className="input-base text-sm" />
-      </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Type</label>
-          <select value={type} onChange={e => setType(e.target.value)} className="input-base text-sm">
-            <option value="reading">Reading</option>
-            <option value="video">Video</option>
-            <option value="html">HTML Page</option>
-            <option value="download">Download / PDF</option>
-            <option value="quiz">Quiz</option>
-            <option value="assignment">Assignment</option>
-            <option value="live_session">Live Session</option>
-          </select>
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Duration (min)</label>
-          <input type="number" min={0} value={duration} onChange={e => setDuration(+e.target.value)} className="input-base text-sm" />
-        </div>
-      </div>
-      <label className="flex items-center gap-2 cursor-pointer">
-        <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} className="rounded" />
-        <span className="text-sm text-slate-700">Published (visible to students)</span>
-      </label>
-      <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
-        {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Settings
-      </button>
-    </div>
-  );
-}
-
 // ─── Student View ─────────────────────────────────────────────────────────────
 
 function StudentCourseView({ modules, course, onExit }: { modules: Module[]; course: any; onExit: () => void }) {
+  const fieldId = useId();
   const token = useAuthStore(s => s.accessToken) ?? "";
   const allLessons = modules.flatMap(m => m.lessons.map(l => ({ ...l, moduleName: m.title, moduleId: m.id })));
   const [selectedId, setSelectedId] = useState<string | null>(allLessons[0]?.id ?? null);
@@ -2661,8 +1236,8 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
                   </p>
                 )}
                 <div>
-                  <label className="text-sm font-semibold text-slate-700 mb-2 block">Written Response <span className="text-slate-400 font-normal">(optional)</span></label>
-                  <textarea className="w-full h-32 border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none" placeholder="Write your response here…" readOnly />
+                  <label htmlFor={`${fieldId}-written-response-optional`} className="text-sm font-semibold text-slate-700 mb-2 block">Written Response <span className="text-slate-400 font-normal">(optional)</span></label>
+                  <textarea id={`${fieldId}-written-response-optional`} className="w-full h-32 border border-slate-200 rounded-xl p-3 text-sm resize-none focus:outline-none" placeholder="Write your response here…" readOnly />
                 </div>
                 <label className="flex flex-col items-center justify-center gap-2 h-20 border-2 border-dashed border-slate-200 rounded-xl cursor-not-allowed opacity-60">
                   <Upload size={16} className="text-slate-400" />
@@ -2739,6 +1314,7 @@ function AiAssistantPanel({
   onRefresh: () => Promise<void>;
   onClose: () => void;
 }) {
+  const fieldId = useId();
   const [tab, setTab] = useState<AiTab>("lesson");
 
   // ── Lesson tab ────────────────────────────────────────────────────────────
@@ -3054,8 +1630,9 @@ function AiAssistantPanel({
                   </div>
 
                   <div>
-                    <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Topic / Focus</label>
+                    <label htmlFor={`${fieldId}-topic-focus`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Topic / Focus</label>
                     <textarea
+                      id={`${fieldId}-topic-focus`}
                       value={lessonTopic}
                       onChange={e => setLessonTopic(e.target.value)}
                       placeholder={`What should this ${selectedLesson.lesson.type} lesson cover? Be specific for better results.`}
@@ -3065,16 +1642,17 @@ function AiAssistantPanel({
 
                   {selectedLesson.lesson.type === "quiz" ? (
                     <div>
-                      <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions to Generate</label>
-                      <input type="number" min={1} max={20} value={numQ}
+                      <label htmlFor={`${fieldId}-questions-to-generate`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions to Generate</label>
+                      <input id={`${fieldId}-questions-to-generate`} type="number" min={1} max={20} value={numQ}
                         onChange={e => setNumQ(Math.max(1, Math.min(20, +e.target.value)))}
                         className="input-base w-24 text-sm" />
                     </div>
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       <div>
-                        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Word Count</label>
+                        <label htmlFor={`${fieldId}-word-count`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Word Count</label>
                         <input
+                          id={`${fieldId}-word-count`}
                           type="number" min={100} max={5000} step={50}
                           value={wordCount}
                           onChange={e => setWordCount(Math.max(100, Math.min(5000, +e.target.value)))}
@@ -3082,8 +1660,8 @@ function AiAssistantPanel({
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tone</label>
-                        <select value={tone} onChange={e => setTone(e.target.value)} className="input-base text-sm w-full">
+                        <label htmlFor={`${fieldId}-tone`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Tone</label>
+                        <select id={`${fieldId}-tone`} value={tone} onChange={e => setTone(e.target.value)} className="input-base text-sm w-full">
                           <option value="professional">Professional</option>
                           <option value="academic">Academic</option>
                           <option value="conversational">Conversational</option>
@@ -3091,8 +1669,8 @@ function AiAssistantPanel({
                         </select>
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Level</label>
-                        <select value={level} onChange={e => setLevel(e.target.value)} className="input-base text-sm w-full">
+                        <label htmlFor={`${fieldId}-level`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Level</label>
+                        <select id={`${fieldId}-level`} value={level} onChange={e => setLevel(e.target.value)} className="input-base text-sm w-full">
                           <option value="beginner">Beginner</option>
                           <option value="intermediate">Intermediate</option>
                           <option value="advanced">Advanced</option>
@@ -3134,8 +1712,8 @@ function AiAssistantPanel({
               </p>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Target Module</label>
-                <select value={modTarget} onChange={e => setModTarget(e.target.value)} className="input-base text-sm">
+                <label htmlFor={`${fieldId}-target-module`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Target Module</label>
+                <select id={`${fieldId}-target-module`} value={modTarget} onChange={e => setModTarget(e.target.value)} className="input-base text-sm">
                   {modules.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
                   <option value="new">+ Create new module</option>
                 </select>
@@ -3143,16 +1721,17 @@ function AiAssistantPanel({
 
               {modTarget === "new" && (
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">New Module Title</label>
-                  <input value={modNewTitle} onChange={e => setModNewTitle(e.target.value)}
+                  <label htmlFor={`${fieldId}-new-module-title`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">New Module Title</label>
+                  <input id={`${fieldId}-new-module-title`} value={modNewTitle} onChange={e => setModNewTitle(e.target.value)}
                     placeholder="e.g. Module 3: Advanced AI Applications"
                     className="input-base text-sm" />
                 </div>
               )}
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">What should this module cover?</label>
+                <label htmlFor={`${fieldId}-what-should-this-module`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">What should this module cover?</label>
                 <textarea
+                  id={`${fieldId}-what-should-this-module`}
                   value={modTopic}
                   onChange={e => setModTopic(e.target.value)}
                   placeholder="Describe the topics, learning goals, and what students should know by the end of this module…"
@@ -3162,14 +1741,14 @@ function AiAssistantPanel({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Number of Lessons</label>
-                  <input type="number" min={1} max={12} value={modNumLessons}
+                  <label htmlFor={`${fieldId}-number-of-lessons`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Number of Lessons</label>
+                  <input id={`${fieldId}-number-of-lessons`} type="number" min={1} max={12} value={modNumLessons}
                     onChange={e => setModNumLessons(Math.max(1, Math.min(12, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions/Quiz</label>
-                  <input type="number" min={1} max={20} value={numQ}
+                  <label htmlFor={`${fieldId}-questions-quiz`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions/Quiz</label>
+                  <input id={`${fieldId}-questions-quiz`} type="number" min={1} max={20} value={numQ}
                     onChange={e => setNumQ(Math.max(1, Math.min(20, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
@@ -3198,8 +1777,9 @@ function AiAssistantPanel({
               </p>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Course Topic & Goals</label>
+                <label htmlFor={`${fieldId}-course-topic-goals`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Course Topic & Goals</label>
                 <textarea
+                  id={`${fieldId}-course-topic-goals`}
                   value={courseTopic}
                   onChange={e => setCourseTopic(e.target.value)}
                   placeholder="What is this course about? Who is the audience? What will students be able to do after completing it?"
@@ -3209,14 +1789,14 @@ function AiAssistantPanel({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Modules</label>
-                  <input type="number" min={1} max={10} value={courseNumMods}
+                  <label htmlFor={`${fieldId}-modules`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Modules</label>
+                  <input id={`${fieldId}-modules`} type="number" min={1} max={10} value={courseNumMods}
                     onChange={e => setCourseNumMods(Math.max(1, Math.min(10, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Lessons / Module</label>
-                  <input type="number" min={1} max={10} value={courseLPM}
+                  <label htmlFor={`${fieldId}-lessons-module`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Lessons / Module</label>
+                  <input id={`${fieldId}-lessons-module`} type="number" min={1} max={10} value={courseLPM}
                     onChange={e => setCourseLPM(Math.max(1, Math.min(10, +e.target.value)))}
                     className="input-base text-sm" />
                 </div>
@@ -3228,8 +1808,8 @@ function AiAssistantPanel({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions per Quiz</label>
-                <input type="number" min={1} max={20} value={numQ}
+                <label htmlFor={`${fieldId}-questions-per-quiz`} className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5 block">Questions per Quiz</label>
+                <input id={`${fieldId}-questions-per-quiz`} type="number" min={1} max={20} value={numQ}
                   onChange={e => setNumQ(Math.max(1, Math.min(20, +e.target.value)))}
                   className="input-base w-24 text-sm" />
               </div>
@@ -3522,17 +2102,17 @@ export default function CourseBuilderPage() {
                 {activeTab === "content" && (
                   <>
                     {selectedLesson.lesson.type === "reading" && <ReadingEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} sublessons={modules.find(m => m.id === selectedLesson.module.id)?.lessons.filter(l => l.parent_lesson_id === selectedLesson.lesson.id) ?? []} />}
-                    {selectedLesson.lesson.type === "video" && <VideoEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} />}
-                    {selectedLesson.lesson.type === "html" && <HtmlEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} />}
+                    {selectedLesson.lesson.type === "video" && <VideoEditor lesson={selectedLesson.lesson} paths={adminLessonPaths(courseId, selectedLesson.module.id, selectedLesson.lesson.id)} token={token} onSaved={mutate} />}
+                    {selectedLesson.lesson.type === "html" && <HtmlEditor lesson={selectedLesson.lesson} paths={adminLessonPaths(courseId, selectedLesson.module.id, selectedLesson.lesson.id)} token={token} onSaved={mutate} />}
                     {selectedLesson.lesson.type === "download" && <DownloadEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} />}
-                    {selectedLesson.lesson.type === "quiz" && <QuizEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} />}
-                    {selectedLesson.lesson.type === "assignment" && <AssignmentEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} />}
+                    {selectedLesson.lesson.type === "quiz" && <QuizEditor lesson={selectedLesson.lesson} paths={adminLessonPaths(courseId, selectedLesson.module.id, selectedLesson.lesson.id)} token={token} onSaved={mutate} />}
+                    {selectedLesson.lesson.type === "assignment" && <AssignmentEditor lesson={selectedLesson.lesson} paths={adminLessonPaths(courseId, selectedLesson.module.id, selectedLesson.lesson.id)} token={token} onSaved={mutate} />}
                     {selectedLesson.lesson.type === "live_session" && <ReadingEditor lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} sublessons={modules.find(m => m.id === selectedLesson.module.id)?.lessons.filter(l => l.parent_lesson_id === selectedLesson.lesson.id) ?? []} />}
                   </>
                 )}
 
                 {activeTab === "settings" && (
-                  <LessonSettings lesson={selectedLesson.lesson} courseId={courseId} moduleId={selectedLesson.module.id} token={token} onSaved={mutate} />
+                  <LessonSettings lesson={selectedLesson.lesson} paths={adminLessonPaths(courseId, selectedLesson.module.id, selectedLesson.lesson.id)} token={token} onSaved={mutate} />
                 )}
               </div>
             ) : (

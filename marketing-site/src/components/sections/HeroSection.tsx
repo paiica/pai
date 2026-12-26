@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useTranslations } from "next-intl";
+import Link from "@/components/LocaleLink";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion";
 
 const SLIDE_ACCENTS = [
   "from-[#0e1e3d] via-[#152e5e] to-[#1e4080]",
@@ -38,8 +40,11 @@ type SlideData = {
 export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
   const slides: SlideData[] = (cmsContent?.slides as SlideData[]) ?? [];
 
+  const tc = useTranslations("Common");
   const [current, setCurrent]     = useState(0);
   const [animating, setAnimating] = useState(false);
+  const reduceMotion = usePrefersReducedMotion();
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   const go = useCallback((idx: number) => {
     if (animating) return;
@@ -53,11 +58,28 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
   const prev = () => go((current - 1 + slides.length) % slides.length);
   const next = useCallback(() => go((current + 1) % slides.length), [current, slides.length, go]);
 
+  // No auto-advance under prefers-reduced-motion — visitors move between
+  // slides with the dots/arrows instead.
   useEffect(() => {
-    if (slides.length <= 1) return;
+    if (slides.length <= 1 || reduceMotion) return;
     const t = setInterval(next, 6000);
     return () => clearInterval(t);
-  }, [next, slides.length]);
+  }, [next, slides.length, reduceMotion]);
+
+  // The background video is started from here rather than with the autoPlay
+  // attribute, so a visitor with prefers-reduced-motion never sees it move:
+  // it stays paused on its poster frame (the slide's image). matchMedia is
+  // read directly too, because the hook's state is still false on the first
+  // pass after mount.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    if (reduceMotion || prefersReducedMotion()) {
+      v.pause();
+      return;
+    }
+    v.play().catch(() => {});
+  }, [reduceMotion, current]);
 
   if (slides.length === 0) return null;
 
@@ -87,13 +109,14 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
       {slides.map((s, i) => (
         <div
           key={i}
-          className={cn("absolute inset-0 transition-opacity duration-700", i === current ? "opacity-100" : "opacity-0")}
+          className={cn("absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none", i === current ? "opacity-100" : "opacity-0")}
         >
           {s.video_url && i === current ? (
             <>
               <video
                 key={s.video_url}
-                autoPlay muted loop playsInline
+                ref={videoRef}
+                muted loop playsInline
                 poster={s.image_url || undefined}
                 className="absolute inset-0 w-full h-full object-cover"
                 style={{ objectPosition: s.image_position || "50% 50%" }}
@@ -145,13 +168,13 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
       {/* Content */}
       <div className="relative max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 w-full flex-1 flex flex-col justify-center py-10 lg:py-14">
         <div className={cn(
-          "transition-opacity duration-[220ms] max-w-3xl",
+          "transition-opacity duration-[220ms] motion-reduce:transition-none max-w-3xl",
           animating ? "opacity-0" : "opacity-100",
           slide.align_right && "ml-auto",
         )}>
 
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-300 pl-3 border-l-2 border-teal-400 uppercase tracking-[0.15em] mb-5">
+          <div className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-300 ps-3 border-s-2 border-teal-400 uppercase tracking-[0.15em] mb-5">
             {slide.badge}
           </div>
 
@@ -173,10 +196,10 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
           {/* CTAs */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-8">
             <Link href={slide.cta_href} className="btn-primary !py-4 !px-8 !text-base gap-2.5">
-              {slide.cta_label} <ArrowRight size={16} />
+              {slide.cta_label} <ArrowRight size={16} className="rtl:-scale-x-100" />
             </Link>
             <Link href={slide.cta2_href} className="inline-flex items-center gap-1.5 text-white text-sm font-semibold transition-colors">
-              {slide.cta2_label} →
+              {slide.cta2_label} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
             </Link>
           </div>
 
@@ -218,7 +241,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
                 <button
                   key={i}
                   onClick={() => go(i)}
-                  aria-label={`Go to slide ${i + 1}`}
+                  aria-label={tc("goToSlide", { number: i + 1 })}
                   className={cn(
                     "rounded-full transition-all duration-300",
                     i === current ? "w-6 h-2 bg-teal-400" : "w-2 h-2 bg-white/30 hover:bg-white/50"
@@ -227,18 +250,20 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
               ))}
             </div>
 
-            <div className="flex items-center gap-2 ml-4">
-              <button onClick={prev} aria-label="Previous slide" className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
-                <ChevronLeft size={17} />
+            <div className="flex items-center gap-2 ms-4">
+              <button onClick={prev} aria-label={tc("previousSlide")} className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
+                <ChevronLeft size={17} className="rtl:-scale-x-100" />
               </button>
-              <button onClick={next} aria-label="Next slide" className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
-                <ChevronRight size={17} />
+              <button onClick={next} aria-label={tc("nextSlide")} className="w-9 h-9 rounded-full border border-white/20 flex items-center justify-center text-white hover:border-white/40 transition-colors">
+                <ChevronRight size={17} className="rtl:-scale-x-100" />
               </button>
             </div>
 
-            <div className="flex-1 max-w-32 h-0.5 bg-white/10 rounded-full overflow-hidden">
-              <div key={current} className="h-full bg-teal-400 rounded-full animate-hero-progress" />
-            </div>
+            {!reduceMotion && (
+              <div className="flex-1 max-w-32 h-0.5 bg-white/10 rounded-full overflow-hidden">
+                <div key={current} className="h-full bg-teal-400 rounded-full animate-hero-progress" />
+              </div>
+            )}
           </div>
         )}
       </div>

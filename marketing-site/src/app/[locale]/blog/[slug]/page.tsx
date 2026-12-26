@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -83,7 +83,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(articleJsonLd) }} />
       <Navbar />
-      <main className="bg-white">
+      <main id="main-content" tabIndex={-1} className="bg-white">
         {/* Hero */}
         <div className="pb-10 bg-hero-dark" style={{ paddingTop: "calc(var(--header-height, 88px) + 32px)" }}>
           <div className="container-md text-center">
@@ -162,7 +162,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 <ShareButtons url={postUrl} title={post.title} />
                 <div className="mt-5 pt-5 border-t border-sand-200">
                   <Link href="/blog" className="flex items-center gap-1.5 text-xs font-semibold text-ink-900 hover:text-ink-900 transition-colors">
-                    <ArrowLeft size={12} /> {t("allPosts")}
+                    <ArrowLeft size={12} className="rtl:-scale-x-100" /> {t("allPosts")}
                   </Link>
                 </div>
                 <div className="mt-5 pt-5 border-t border-sand-200">

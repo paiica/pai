@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { Activity, Loader2, Plus, Trash2, Eye, EyeOff, FlaskConical } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Component = { id: string; name: string; status: string; sort_order: number };
 type Incident = {
@@ -34,6 +35,8 @@ function emptyIncidentForm() {
 }
 
 export default function StatusCompliancePage() {
+  const fieldId = useId();
+  const confirm = useConfirm();
   const { accessToken, refreshTokens } = useAuthStore();
   const { data: components, mutate: mutateComponents } = useSWR<Component[]>(
     accessToken ? ["/status/components", accessToken] : null, ([url, t]: [string, string]) => fetcher(url, t)
@@ -82,7 +85,7 @@ export default function StatusCompliancePage() {
   }
 
   async function removeComponent(c: Component) {
-    if (!confirm(`Remove "${c.name}" from the status page?`)) return;
+    if (!(await confirm({ description: `Remove "${c.name}" from the status page?`, danger: true }))) return;
     try {
       await callWithRefresh((token) => api.delete<any>(`/status/components/${c.id}`, token));
       await mutateComponents();
@@ -182,12 +185,12 @@ export default function StatusCompliancePage() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Detected at</label>
-                <input type="datetime-local" value={incidentForm.detected_at} onChange={(e) => setIncidentForm({ ...incidentForm, detected_at: e.target.value })} className="input-base" />
+                <label htmlFor={`${fieldId}-detected-at`} className="block text-xs font-semibold text-slate-700 mb-1">Detected at</label>
+                <input id={`${fieldId}-detected-at`} type="datetime-local" value={incidentForm.detected_at} onChange={(e) => setIncidentForm({ ...incidentForm, detected_at: e.target.value })} className="input-base" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Resolved at (optional)</label>
-                <input type="datetime-local" value={incidentForm.resolved_at} onChange={(e) => setIncidentForm({ ...incidentForm, resolved_at: e.target.value })} className="input-base" />
+                <label htmlFor={`${fieldId}-resolved-at-optional`} className="block text-xs font-semibold text-slate-700 mb-1">Resolved at (optional)</label>
+                <input id={`${fieldId}-resolved-at-optional`} type="datetime-local" value={incidentForm.resolved_at} onChange={(e) => setIncidentForm({ ...incidentForm, resolved_at: e.target.value })} className="input-base" />
               </div>
             </div>
             <textarea value={incidentForm.internal_description} onChange={(e) => setIncidentForm({ ...incidentForm, internal_description: e.target.value })}

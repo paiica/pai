@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,7 @@ const EMPTY_FORM = {
 };
 
 export default function MembershipPlansPage() {
+  const fieldId = useId();
   const { accessToken } = useAuthStore();
   const router = useRouter();
   const confirm = useConfirm();
@@ -118,43 +119,43 @@ export default function MembershipPlansPage() {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Name *</label>
-              <input className="input-base" value={form.name} onChange={(e) => set("name", e.target.value)} required />
+              <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold text-slate-700 mb-1.5">Name *</label>
+              <input id={`${fieldId}-name`} className="input-base" value={form.name} onChange={(e) => set("name", e.target.value)} required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Price *</label>
-              <input className="input-base" type="number" step="0.01" min="0" value={form.price} onChange={(e) => set("price", e.target.value)} required />
+              <label htmlFor={`${fieldId}-price`} className="block text-xs font-semibold text-slate-700 mb-1.5">Price *</label>
+              <input id={`${fieldId}-price`} className="input-base" type="number" step="0.01" min="0" value={form.price} onChange={(e) => set("price", e.target.value)} required />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Currency</label>
-              <input className="input-base" value={form.currency} onChange={(e) => set("currency", e.target.value.toUpperCase())} maxLength={3} />
+              <label htmlFor={`${fieldId}-currency`} className="block text-xs font-semibold text-slate-700 mb-1.5">Currency</label>
+              <input id={`${fieldId}-currency`} className="input-base" value={form.currency} onChange={(e) => set("currency", e.target.value.toUpperCase())} maxLength={3} />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Billing Frequency</label>
-              <select className="input-base" value={form.billing_frequency} onChange={(e) => set("billing_frequency", e.target.value)}>
+              <label htmlFor={`${fieldId}-billing-frequency`} className="block text-xs font-semibold text-slate-700 mb-1.5">Billing Frequency</label>
+              <select id={`${fieldId}-billing-frequency`} className="input-base" value={form.billing_frequency} onChange={(e) => set("billing_frequency", e.target.value)}>
                 {BILLING_FREQUENCIES.map((f) => <option key={f} value={f}>{f.replace("_", " ")}</option>)}
               </select>
             </div>
             {form.billing_frequency === "custom" && (
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (days)</label>
-                <input className="input-base" type="number" min="1" value={form.duration_days} onChange={(e) => set("duration_days", e.target.value)} />
+                <label htmlFor={`${fieldId}-duration-days`} className="block text-xs font-semibold text-slate-700 mb-1.5">Duration (days)</label>
+                <input id={`${fieldId}-duration-days`} className="input-base" type="number" min="1" value={form.duration_days} onChange={(e) => set("duration_days", e.target.value)} />
               </div>
             )}
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Promotional Price</label>
-              <input className="input-base" type="number" step="0.01" min="0" value={form.promotional_price} onChange={(e) => set("promotional_price", e.target.value)} placeholder="None" />
+              <label htmlFor={`${fieldId}-promotional-price`} className="block text-xs font-semibold text-slate-700 mb-1.5">Promotional Price</label>
+              <input id={`${fieldId}-promotional-price`} className="input-base" type="number" step="0.01" min="0" value={form.promotional_price} onChange={(e) => set("promotional_price", e.target.value)} placeholder="None" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Visibility</label>
-              <select className="input-base" value={form.visibility} onChange={(e) => set("visibility", e.target.value)}>
+              <label htmlFor={`${fieldId}-visibility`} className="block text-xs font-semibold text-slate-700 mb-1.5">Visibility</label>
+              <select id={`${fieldId}-visibility`} className="input-base" value={form.visibility} onChange={(e) => set("visibility", e.target.value)}>
                 <option value="public">Public</option>
                 <option value="hidden">Hidden</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
-              <select className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
+              <label htmlFor={`${fieldId}-status`} className="block text-xs font-semibold text-slate-700 mb-1.5">Status</label>
+              <select id={`${fieldId}-status`} className="input-base" value={form.status} onChange={(e) => set("status", e.target.value)}>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
               </select>
@@ -164,12 +165,12 @@ export default function MembershipPlansPage() {
               <label htmlFor="new-recommended" className="text-xs font-semibold text-slate-700">Highlight as recommended plan</label>
             </div>
             <div className="col-span-4">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
-              <textarea className="input-base h-16 resize-none" value={form.description} onChange={(e) => set("description", e.target.value)} />
+              <label htmlFor={`${fieldId}-description`} className="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+              <textarea id={`${fieldId}-description`} className="input-base h-16 resize-none" value={form.description} onChange={(e) => set("description", e.target.value)} />
             </div>
             <div className="col-span-4">
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Terms & Conditions</label>
-              <textarea className="input-base h-16 resize-none" value={form.terms_and_conditions} onChange={(e) => set("terms_and_conditions", e.target.value)} />
+              <label htmlFor={`${fieldId}-terms-conditions`} className="block text-xs font-semibold text-slate-700 mb-1.5">Terms & Conditions</label>
+              <textarea id={`${fieldId}-terms-conditions`} className="input-base h-16 resize-none" value={form.terms_and_conditions} onChange={(e) => set("terms_and_conditions", e.target.value)} />
             </div>
           </div>
           <div className="flex items-center gap-2">

@@ -111,7 +111,7 @@ export default function VideoSection({ cmsContent = {} }: { cmsContent?: Record<
             {total > 2 && (
               <div className="flex items-center gap-3 mt-2">
                 <button onClick={prev} className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors">
-                  <ChevronLeft size={16} />
+                  <ChevronLeft size={16} className="rtl:-scale-x-100" />
                 </button>
                 <div className="flex gap-1.5">
                   {activeVideos.map((_, i) => (
@@ -128,7 +128,7 @@ export default function VideoSection({ cmsContent = {} }: { cmsContent?: Record<
                   ))}
                 </div>
                 <button onClick={next} className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors">
-                  <ChevronRight size={16} />
+                  <ChevronRight size={16} className="rtl:-scale-x-100" />
                 </button>
               </div>
             )}

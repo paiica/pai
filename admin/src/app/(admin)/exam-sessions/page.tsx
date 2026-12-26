@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import useSWR from "swr";
 import {
   CalendarDays, Plus, Trash2, Edit3, Users, ExternalLink,
@@ -39,6 +39,7 @@ function seatsLabel(session: any) {
 }
 
 export default function ExamSessionsPage() {
+  const fieldId = useId();
   const token = useAuthStore((s) => s.accessToken)!;
   const confirm = useConfirm();
 
@@ -178,9 +179,10 @@ export default function ExamSessionsPage() {
 
       {/* Filter */}
       <div className="flex items-center gap-3">
-        <label className="text-sm font-medium text-navy-700">Filter by certification:</label>
+        <label htmlFor={`${fieldId}-filter-by-certification`} className="text-sm font-medium text-navy-700">Filter by certification:</label>
         <div className="relative">
           <select
+            id={`${fieldId}-filter-by-certification`}
             value={filterCert}
             onChange={(e) => setFilterCert(e.target.value)}
             className="pl-3 pr-8 py-2 text-sm border border-navy-200 rounded-xl bg-white text-navy-800 appearance-none focus:outline-none focus:ring-2 focus:ring-gold-500/30"
@@ -291,8 +293,9 @@ export default function ExamSessionsPage() {
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-navy-600 mb-1">Certification *</label>
+                <label htmlFor={`${fieldId}-certification`} className="block text-xs font-semibold text-navy-600 mb-1">Certification *</label>
                 <select
+                  id={`${fieldId}-certification`}
                   value={form.certification_id}
                   onChange={(e) => setForm({ ...form, certification_id: e.target.value })}
                   className="w-full px-3 py-2 border border-navy-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-gold-500/30"
@@ -304,8 +307,9 @@ export default function ExamSessionsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-navy-600 mb-1">Session Title (optional)</label>
+                <label htmlFor={`${fieldId}-session-title-optional`} className="block text-xs font-semibold text-navy-600 mb-1">Session Title (optional)</label>
                 <input
+                  id={`${fieldId}-session-title-optional`}
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g. CAIP Exam — June Cohort"
@@ -314,8 +318,9 @@ export default function ExamSessionsPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-navy-600 mb-1">Date & Time *</label>
+                  <label htmlFor={`${fieldId}-date-time`} className="block text-xs font-semibold text-navy-600 mb-1">Date & Time *</label>
                   <input
+                    id={`${fieldId}-date-time`}
                     type="datetime-local"
                     value={form.scheduled_at}
                     onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
@@ -323,8 +328,9 @@ export default function ExamSessionsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-navy-600 mb-1">Duration (minutes)</label>
+                  <label htmlFor={`${fieldId}-duration-minutes`} className="block text-xs font-semibold text-navy-600 mb-1">Duration (minutes)</label>
                   <input
+                    id={`${fieldId}-duration-minutes`}
                     type="number"
                     value={form.duration_minutes}
                     onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
@@ -333,8 +339,9 @@ export default function ExamSessionsPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-navy-600 mb-1">Max Seats (leave blank = unlimited)</label>
+                <label htmlFor={`${fieldId}-max-seats-leave-blank`} className="block text-xs font-semibold text-navy-600 mb-1">Max Seats (leave blank = unlimited)</label>
                 <input
+                  id={`${fieldId}-max-seats-leave-blank`}
                   type="number"
                   value={form.max_seats}
                   onChange={(e) => setForm({ ...form, max_seats: e.target.value })}
@@ -343,8 +350,9 @@ export default function ExamSessionsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-navy-600 mb-1">Meeting / Exam Link</label>
+                <label htmlFor={`${fieldId}-meeting-exam-link`} className="block text-xs font-semibold text-navy-600 mb-1">Meeting / Exam Link</label>
                 <input
+                  id={`${fieldId}-meeting-exam-link`}
                   value={form.meeting_link}
                   onChange={(e) => setForm({ ...form, meeting_link: e.target.value })}
                   placeholder="https://..."
@@ -352,8 +360,9 @@ export default function ExamSessionsPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-navy-600 mb-1">Notes for students</label>
+                <label htmlFor={`${fieldId}-notes-for-students`} className="block text-xs font-semibold text-navy-600 mb-1">Notes for students</label>
                 <textarea
+                  id={`${fieldId}-notes-for-students`}
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
                   rows={2}

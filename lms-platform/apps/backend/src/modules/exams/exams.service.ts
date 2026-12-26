@@ -13,11 +13,13 @@ import {
   seededShuffle,
 } from "./structured-exam-grading";
 
-// Buffer added on top of the stored time limit to absorb network/render latency
-// around the moment a client submits — NOT extra thinking time. The deadline is
-// derived from `started_at` (server-set, immutable), so it cannot be extended by
-// tampering with the client-side countdown.
-const EXAM_GRACE_SECONDS = 60;
+import {
+  attemptDeadlineMs,
+  attemptTimeLimitSeconds,
+  isPastDeadline,
+  normalizeExtraTimeMinutes,
+  remainingSeconds,
+} from "./exam-timing";
 
 @Injectable()
 export class ExamsService {
@@ -49,11 +51,9 @@ export class ExamsService {
       where: { enrollment_id: enrollmentId, status: ExamAttemptStatus.in_progress },
     });
     if (inProgress) {
-      const limitSeconds = inProgress.time_limit_seconds;
-      const deadlineMs = limitSeconds != null
-        ? inProgress.started_at.getTime() + limitSeconds * 1000 + EXAM_GRACE_SECONDS * 1000
-        : Infinity;
-      if (Date.now() <= deadlineMs) return inProgress;
+      // time_limit_seconds already includes any extra-time accommodation
+      // (folded in at creation), so this one check covers both.
+      if (Date.now() <= attemptDeadlineMs(inProgress.started_at, inProgress.time_limit_seconds)) return inProgress;
       // Time ran out and it was never submitted — close it out so the student can start a fresh attempt.
       await this.prisma.examAttempt.update({
         where: { id: inProgress.id },
@@ -129,7 +129,12 @@ export class ExamsService {
     enrollment: { paid_retakes: number; certification: { max_retakes_included: number; exam_questions_count: number; passing_score: number; exam_duration_minutes: number } },
     questions: any[],
     durationSecondsOverride?: number,
+    // Per-candidate accommodation from the booking (ExamBooking.extra_time_minutes).
+    // Self-serve starts have no booking and pass nothing.
+    extraTimeMinutes: number = 0,
   ) {
+    const extra = normalizeExtraTimeMinutes(extraTimeMinutes);
+    const baseSeconds = durationSecondsOverride ?? enrollment.certification.exam_duration_minutes * 60;
     try {
       return await this.prisma.$transaction(async (tx) => {
         const existingAttempts = await this.checkRetakeCapTx(tx, enrollmentId, enrollment);
@@ -142,7 +147,8 @@ export class ExamsService {
             status: ExamAttemptStatus.in_progress,
             total_questions: questions.length,
             passing_score: enrollment.certification.passing_score,
-            time_limit_seconds: durationSecondsOverride ?? enrollment.certification.exam_duration_minutes * 60,
+            time_limit_seconds: attemptTimeLimitSeconds(baseSeconds, extra),
+            extra_time_minutes: extra,
             answers: { questions },
           },
         });
@@ -168,7 +174,9 @@ export class ExamsService {
     enrollment: { paid_retakes: number; certification: { max_retakes_included: number } },
     structuredExam: { id: string; passing_score: number; sections: Array<{ questions: Array<{ id: string }> }> },
     durationSecondsOverride: number,
+    extraTimeMinutes: number = 0,
   ) {
+    const extra = normalizeExtraTimeMinutes(extraTimeMinutes);
     const totalQuestions = structuredExam.sections.reduce((sum, s) => sum + s.questions.length, 0);
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -182,7 +190,8 @@ export class ExamsService {
             status: ExamAttemptStatus.in_progress,
             total_questions: totalQuestions,
             passing_score: structuredExam.passing_score,
-            time_limit_seconds: durationSecondsOverride,
+            time_limit_seconds: attemptTimeLimitSeconds(durationSecondsOverride, extra),
+            extra_time_minutes: extra,
             answers: { is_structured: true, exam_id: structuredExam.id, timed_out: false },
           },
         });
@@ -229,9 +238,10 @@ export class ExamsService {
 
     // Server-side deadline, derived from the immutable started_at + time_limit_seconds
     // stored at attempt creation — the client's own countdown is never trusted.
-    const elapsedSeconds = Math.floor((Date.now() - attempt.started_at.getTime()) / 1000);
-    const limitSeconds = attempt.time_limit_seconds;
-    const timedOut = limitSeconds != null && elapsedSeconds > limitSeconds + EXAM_GRACE_SECONDS;
+    // time_limit_seconds already includes the candidate's extra time, if any.
+    const now = Date.now();
+    const elapsedSeconds = Math.floor((now - attempt.started_at.getTime()) / 1000);
+    const timedOut = isPastDeadline(attempt.started_at, attempt.time_limit_seconds, now);
     // Record the true elapsed time rather than clamping to the limit — the grace
     // window is only meant to forgive submission latency for the pass/fail cutoff
     // above, not to hide how much time was actually used from the stored record.
@@ -397,11 +407,18 @@ export class ExamsService {
     });
     if (!attempt) throw new NotFoundException("Exam attempt not found");
 
+    // Server-computed so a reload resumes the countdown where it really is
+    // instead of restarting at the full limit (or trusting the client clock).
+    const withTiming = {
+      ...attempt,
+      remaining_seconds: remainingSeconds(attempt.started_at, attempt.time_limit_seconds),
+    };
+
     const meta = attempt.answers as any;
     if (meta?.is_structured) {
-      return this.getStructuredAttemptView(attempt, meta.exam_id);
+      return this.getStructuredAttemptView(withTiming, meta.exam_id);
     }
-    return attempt;
+    return withTiming;
   }
 
   // ── Structured exams: real student submission & grading ──────────────────
@@ -516,9 +533,9 @@ export class ExamsService {
 
     // Same server-side deadline pattern as the flat path — only the overall
     // exam deadline is enforced; per-section timers are client-side pacing.
-    const elapsedSeconds = Math.floor((Date.now() - attempt.started_at.getTime()) / 1000);
-    const limitSeconds = attempt.time_limit_seconds;
-    const timedOut = limitSeconds != null && elapsedSeconds > limitSeconds + EXAM_GRACE_SECONDS;
+    const now = Date.now();
+    const elapsedSeconds = Math.floor((now - attempt.started_at.getTime()) / 1000);
+    const timedOut = isPastDeadline(attempt.started_at, attempt.time_limit_seconds, now);
     const timeUsedSeconds = elapsedSeconds;
 
     const studentAnswerRows: Prisma.StudentAnswerCreateManyInput[] = [];

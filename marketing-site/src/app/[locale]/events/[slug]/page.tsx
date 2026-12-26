@@ -108,7 +108,7 @@ export default async function EventDetailPage({
   return (
     <>
       <Navbar />
-      <main className="bg-white">
+      <main id="main-content" tabIndex={-1} className="bg-white">
         {/* Hero */}
         <div className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 32px)" }}>
           <div className="container-md relative">
@@ -177,7 +177,7 @@ export default async function EventDetailPage({
                   {agenda.map((item) => (
                     <div key={item.id} className="flex gap-5 p-6 rounded-2xl border border-sand-200 bg-sand-50/40">
                       <div className="flex-shrink-0 w-28 text-sm font-bold text-teal-700 pt-0.5">
-                        {item.day_label && <div className="text-sand-500 font-medium mb-1">{item.day_label}</div>}
+                        {item.day_label && <div className="text-sand-600 font-medium mb-1">{item.day_label}</div>}
                         {item.time}
                       </div>
                       <div className="flex-1">
@@ -223,10 +223,10 @@ export default async function EventDetailPage({
                 hasEnded={new Date(event.end_at) < new Date()}
               />
               <div className="rounded-2xl border border-sand-200 p-4 space-y-2.5 text-sm text-ink-500">
-                <div className="flex items-center gap-2"><Calendar size={14} className="text-sand-400 flex-shrink-0" /> {formatDateTime(event.start_at, event.end_at, event.timezone)}</div>
+                <div className="flex items-center gap-2"><Calendar size={14} className="text-sand-500 flex-shrink-0" /> {formatDateTime(event.start_at, event.end_at, event.timezone)}</div>
                 {event.event_type !== "online" && (
                   <div className="flex items-start gap-2">
-                    <MapPin size={14} className="text-sand-400 flex-shrink-0 mt-0.5" />
+                    <MapPin size={14} className="text-sand-500 flex-shrink-0 mt-0.5" />
                     <span>
                       {event.city && <span className="font-semibold text-ink-900">{event.city}</span>}
                       {event.city && event.location_address && ", "}
@@ -237,7 +237,7 @@ export default async function EventDetailPage({
                 )}
                 {event.event_type !== "in_person" && (
                   <div className="flex items-center gap-2">
-                    <Globe size={14} className="text-sand-400 flex-shrink-0" />
+                    <Globe size={14} className="text-sand-500 flex-shrink-0" />
                     {event.meeting_platform
                       ? `via ${PLATFORM_LABELS[event.meeting_platform]} — link sent after registration`
                       : "Online — link sent after registration"}

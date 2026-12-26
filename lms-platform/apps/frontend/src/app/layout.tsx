@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import "./globals.css";
 import ReferralCapture from "@/components/ReferralCapture";
+import { ConfirmDialogProvider } from "@/components/ConfirmDialog";
 
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", weight: ["400","500","600","700","800"], display: "swap" });
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", weight: ["500","600","700","900"], display: "swap" });
@@ -25,7 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <NextIntlClientProvider>
           <ReferralCapture />
-          {children}
+          <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
           <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
         </NextIntlClientProvider>
       </body>

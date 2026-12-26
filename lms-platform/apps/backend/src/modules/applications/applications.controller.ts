@@ -146,7 +146,7 @@ export class ApplicationsController {
   addDocument(
     @Param("id", ParseUUIDPipe) id: string,
     @CurrentUser("id") userId: string,
-    @Body() dto: { file_url: string; s3_key: string; file_name: string; mime_type?: string; file_size?: number },
+    @Body() dto: { file_url: string; s3_key: string; file_name: string; mime_type?: string; file_size?: number; kind?: string },
   ) {
     return this.applicationsService.addDocument(id, userId, dto);
   }

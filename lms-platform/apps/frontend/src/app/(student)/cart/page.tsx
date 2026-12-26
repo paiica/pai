@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   ShoppingCart, Tag, CheckCircle, ArrowRight, X, Loader2,
@@ -10,6 +11,8 @@ import {
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore, CartItem } from "@/store/cart.store";
 import { useCurrencyStore } from "@/store/currency.store";
+import { useGuestCartStore, parseAddParam, mergeGuestCart } from "@/store/guest-cart.store";
+import GuestCart from "./GuestCart";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import toast from "react-hot-toast";
@@ -59,6 +62,48 @@ function AcronymBadge({ acronym }: { acronym: string }) {
 }
 
 export default function CartPage() {
+  return (
+    <Suspense fallback={null}>
+      <CartRouter />
+    </Suspense>
+  );
+}
+
+// /cart is open to signed-out visitors (see AuthGuard): they get the guest
+// cart kept in this browser; signed-in students get their account cart.
+// The marketing site links here as /cart?add=course:<slug> to add a course
+// for a visitor who isn't signed in there.
+function CartRouter() {
+  const token = useAuthStore((s) => s.accessToken);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const addGuest = useGuestCartStore((s) => s.add);
+  const fetchCart = useCartStore((s) => s.fetchCart);
+  const t = useTranslations("Cart");
+  const addParam = searchParams.get("add");
+
+  useEffect(() => {
+    if (addParam === null) return;
+    const slug = parseAddParam(addParam);
+    if (slug && addGuest(slug)) {
+      toast.success(t("toastAddedToCart"));
+      // Signed in here already (e.g. signed out only on paii.ca): move it
+      // straight into the account cart.
+      if (useAuthStore.getState().accessToken) mergeGuestCart().finally(() => fetchCart());
+    }
+    // Drop ?add= so a reload or Back doesn't add it again; keep any other
+    // params (e.g. a referral code).
+    const rest = new URLSearchParams(searchParams.toString());
+    rest.delete("add");
+    const query = rest.toString();
+    router.replace(query ? `/cart?${query}` : "/cart");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addParam]);
+
+  return token ? <AccountCart /> : <GuestCart />;
+}
+
+function AccountCart() {
   const token = useAuthStore((s) => s.accessToken)!;
   const { items, removeItem, clearCart, updateItemPrice, fetchCart } = useCartStore();
   const t = useTranslations("Cart");
@@ -77,6 +122,11 @@ export default function CartPage() {
 
   const activeCurrency = currencies.find((c) => c.code === currency);
   const isDefaultCurrency = !activeCurrency || activeCurrency.is_default;
+  // Cart prices are stored in the platform's base (default) currency — label
+  // them with its real code rather than assuming USD.
+  const baseCurrency = currencies.find((c) => c.is_default);
+  const baseCode = baseCurrency?.code ?? "USD";
+  const baseSymbol = baseCurrency?.symbol ?? "$";
 
   // Each item's undiscounted price in the selected currency, as resolved by
   // the backend (admin-set regional price if there is one, else FX) — the
@@ -109,10 +159,10 @@ export default function CartPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currency, isDefaultCurrency, items.length]);
 
-  const currencyCode = isDefaultCurrency || !activeCurrency ? "USD" : activeCurrency.code;
+  const currencyCode = isDefaultCurrency || !activeCurrency ? baseCode : activeCurrency.code;
 
   function money(amount: number): string {
-    const symbol = isDefaultCurrency || !activeCurrency ? "$" : activeCurrency.symbol;
+    const symbol = isDefaultCurrency || !activeCurrency ? baseSymbol : activeCurrency.symbol;
     return `${symbol}${amount.toFixed(2)}`;
   }
 
@@ -226,14 +276,6 @@ export default function CartPage() {
     const res  = await api.post<any>(endpoint, body, token) as any;
     const data = res?.data ?? res;
     if (data.checkout_url) {
-      // The success page's auto-continue (for a 2nd+ paid item) is a fresh
-      // page load after the Stripe round trip — it has no access to this
-      // component's `promoCode` state, so without persisting it here the
-      // promo code would silently apply to only the first item.
-      try {
-        if (promoCode.trim()) sessionStorage.setItem("paii_pending_promo", promoCode.trim());
-        else sessionStorage.removeItem("paii_pending_promo");
-      } catch { /* storage unavailable — non-critical */ }
       window.location.href = data.checkout_url;
       return "redirected";
     }
@@ -252,12 +294,41 @@ export default function CartPage() {
     return data.enrolled ? "enrolled" : "submitted";
   }
 
+  // Every paid item goes into ONE Stripe payment (the backend prices each
+  // item exactly as its own checkout would, including member discounts and
+  // the promo code wherever it applies). Free items still enroll first,
+  // one by one, as before.
+  async function doCartCheckout(paid: CartItem[]) {
+    const body = {
+      course_ids: paid.filter((i) => i.type === "course" && i.course_id).map((i) => i.course_id!),
+      certification_slugs: paid.filter((i) => i.type === "certification" && i.slug).map((i) => i.slug!),
+      promo_code: promoCode.trim() || undefined,
+      currency: isDefaultCurrency ? undefined : currency,
+    };
+    const res  = await api.post<any>("/payments/cart-checkout", body, token) as any;
+    const data = res?.data ?? res;
+    if (data.checkout_url) {
+      window.location.href = data.checkout_url;
+      return;
+    }
+    // Everything turned out free at checkout (e.g. a membership grant) —
+    // the backend already granted it and removed it from the cart.
+    await fetchCart();
+    for (const item of data.free_items ?? []) {
+      toast.success(
+        item.type === "certification"
+          ? t("toastApplicationSubmitted", { title: item.title })
+          : t("toastEnrolled", { title: item.title })
+      );
+    }
+  }
+
   async function handleCheckout() {
     if (!token) { toast.error(t("toastLoginRequired")); return; }
     setCheckingOut(true);
     try {
       for (const item of freeItems) await doCheckoutItem(item);
-      if (paidItems.length > 0)      await doCheckoutItem(paidItems[0]);
+      if (paidItems.length > 0)      await doCartCheckout(paidItems);
     } catch (e: any) {
       toast.error(e.message ?? t("toastCheckoutFailedFallback"));
     } finally {
@@ -398,7 +469,7 @@ export default function CartPage() {
                           : `${money(toLocal(item, effectivePrice(item)))} ${currencyCode}`}
                       </span>
                       {effectivePrice(item) > 0 && !isDefaultCurrency && (
-                        <span className="text-[11px] text-slate-400 block">${effectivePrice(item).toFixed(2)} USD</span>
+                        <span className="text-[11px] text-slate-400 block">{baseSymbol}{effectivePrice(item).toFixed(2)} {baseCode}</span>
                       )}
                     </div>
                     <button
@@ -515,7 +586,7 @@ export default function CartPage() {
                     <span className="text-end">
                       {money(localTotal)} <span className="text-xs">{currencyCode}</span>
                       {!isDefaultCurrency && total > 0 && (
-                        <span className="block text-[11px] font-semibold text-slate-400">${total.toFixed(2)} USD</span>
+                        <span className="block text-[11px] font-semibold text-slate-400">{baseSymbol}{total.toFixed(2)} {baseCode}</span>
                       )}
                     </span>
                   </div>
@@ -534,15 +605,9 @@ export default function CartPage() {
                   )}
                 </button>
 
-                {paidItems.length > 1 && (
-                  <p className="text-[11px] text-slate-400 text-center mt-3 leading-relaxed">
-                    {t("multipleItemsNote")}
-                  </p>
-                )}
-
                 {!isDefaultCurrency && total > 0 && (
                   <p className="text-[11px] text-slate-400 text-center mt-3 leading-relaxed">
-                    {t("currencyNote", { currency })}
+                    {t("currencyNote", { currency, base: baseCode })}
                   </p>
                 )}
               </div>

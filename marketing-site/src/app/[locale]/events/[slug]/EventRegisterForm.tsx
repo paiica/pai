@@ -117,10 +117,10 @@ function SectionToggle({ label, open, onClick }: { label: string; open: boolean;
     <button
       type="button"
       onClick={onClick}
-      className="w-full flex items-center justify-between text-[11px] font-bold text-sand-500 uppercase tracking-wider py-1"
+      className="w-full flex items-center justify-between text-[11px] font-bold text-sand-600 uppercase tracking-wider py-1"
     >
       {label}
-      <ChevronDown size={14} className={`text-sand-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      <ChevronDown size={14} className={`text-sand-500 transition-transform ${open ? "rotate-180" : ""}`} />
     </button>
   );
 }
@@ -217,7 +217,7 @@ export default function EventRegisterForm({
   if (hasEnded) {
     return (
       <div className="rounded-2xl border border-sand-300 bg-sand-50 p-6 text-center">
-        <CalendarX size={28} className="text-sand-400 mx-auto mb-2" />
+        <CalendarX size={28} className="text-sand-500 mx-auto mb-2" />
         <p className="font-display font-bold text-ink-900">This event has ended</p>
         <p className="text-sm text-ink-500 mt-1">Registration is closed. Check our events page for what's coming up next.</p>
       </div>
@@ -280,8 +280,8 @@ export default function EventRegisterForm({
         {submitting ? <Loader2 size={14} className="animate-spin" /> : null}
         {price > 0 ? "Continue to Payment" : "Register Now"}
       </button>
-      {price > 0 && <p className="text-[11px] text-sand-500 text-center">🔒 Secure checkout</p>}
-      <p className="text-[11px] text-sand-500 text-center">No account needed — just the details above.</p>
+      {price > 0 && <p className="text-[11px] text-sand-600 text-center">🔒 Secure checkout</p>}
+      <p className="text-[11px] text-sand-600 text-center">No account needed — just the details above.</p>
     </form>
   );
 }

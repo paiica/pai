@@ -1,6 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
@@ -50,7 +50,7 @@ export default async function PrivacyPage() {
     <>
       <Navbar />
       {cms?.hero_enabled && <PageHero {...cms} breadcrumb={breadcrumb} />}
-      <main className="pb-20 bg-white" style={cms?.hero_enabled ? undefined : { paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
+      <main id="main-content" tabIndex={-1} className="pb-20 bg-white" style={cms?.hero_enabled ? undefined : { paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
         <div className="container-md">
           {!cms?.hero_enabled && <Breadcrumbs items={breadcrumb} variant="light" />}
           {cms?.content ? (
@@ -69,7 +69,7 @@ export default async function PrivacyPage() {
                     <p className="text-ink-900 leading-relaxed text-sm">{content}</p>
                     {title.startsWith("Your Rights") && (
                       <Link href="/privacy-request" className="inline-block mt-3 text-sm font-semibold text-teal-700 underline">
-                        Submit a privacy request &rarr;
+                        Submit a privacy request <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                       </Link>
                     )}
                   </div>

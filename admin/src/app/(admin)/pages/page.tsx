@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import toast from "react-hot-toast";
@@ -435,6 +435,7 @@ const SITE_PAGES: SitePageDef[] = [
 ];
 
 export default function PagesListPage() {
+  const fieldId = useId();
   const { accessToken, refreshTokens } = useAuthStore();
 
   const { data, error, isLoading, mutate } = useSWR(
@@ -551,8 +552,9 @@ export default function PagesListPage() {
           <p className="text-xs font-bold text-navy-900 uppercase tracking-widest mb-4">New Custom Page</p>
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
+              <label htmlFor={`${fieldId}-title`} className="block text-xs font-semibold text-slate-700 mb-1.5">Title</label>
               <input
+                id={`${fieldId}-title`}
                 className="input-base"
                 placeholder="e.g. Privacy Policy"
                 value={newTitle}
@@ -560,12 +562,13 @@ export default function PagesListPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              <label htmlFor={`${fieldId}-slug-url-path`} className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Slug <span className="text-slate-400 font-normal">(URL path)</span>
               </label>
               <div className="flex items-center gap-1">
                 <span className="text-xs text-slate-400 flex-shrink-0">/</span>
                 <input
+                  id={`${fieldId}-slug-url-path`}
                   className="input-base"
                   placeholder="privacy-policy"
                   value={newSlug}

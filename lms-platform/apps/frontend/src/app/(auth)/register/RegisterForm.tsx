@@ -7,36 +7,13 @@ import { Eye, EyeOff, Loader2, CheckCircle2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { ApiError } from "@/lib/api";
 import { getRefCookie } from "@/lib/referral";
+import { withRedirect } from "@/lib/redirect";
+import { COUNTRIES } from "@/lib/countries";
 
-const COUNTRIES = [
-  "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia",
-  "Australia","Austria","Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium",
-  "Belize","Benin","Bhutan","Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei",
-  "Bulgaria","Burkina Faso","Burundi","Cambodia","Cameroon","Canada","Cape Verde",
-  "Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo",
-  "Costa Rica","Croatia","Cuba","Cyprus","Czech Republic","Denmark","Djibouti","Dominica",
-  "Dominican Republic","East Timor","Ecuador","Egypt","El Salvador","Equatorial Guinea","Eritrea",
-  "Estonia","Eswatini","Ethiopia","Fiji","Finland","France","Gabon","Gambia","Georgia","Germany",
-  "Ghana","Greece","Grenada","Guatemala","Guinea","Guinea-Bissau","Guyana","Haiti","Honduras",
-  "Hungary","Iceland","India","Indonesia","Iran","Iraq","Ireland","Israel","Italy","Jamaica",
-  "Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kosovo","Kuwait","Kyrgyzstan","Laos",
-  "Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg",
-  "Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania",
-  "Mauritius","Mexico","Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco",
-  "Mozambique","Myanmar","Namibia","Nauru","Nepal","Netherlands","New Zealand","Nicaragua",
-  "Niger","Nigeria","North Korea","North Macedonia","Norway","Oman","Pakistan","Palau",
-  "Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal",
-  "Qatar","Romania","Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia",
-  "Saint Vincent and the Grenadines","Samoa","San Marino","Sao Tome and Principe",
-  "Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia",
-  "Slovenia","Solomon Islands","Somalia","South Africa","South Korea","South Sudan","Spain",
-  "Sri Lanka","Sudan","Suriname","Sweden","Switzerland","Syria","Taiwan","Tajikistan",
-  "Tanzania","Thailand","Togo","Tonga","Trinidad and Tobago","Tunisia","Turkey","Turkmenistan",
-  "Tuvalu","Uganda","Ukraine","United Arab Emirates","United Kingdom","United States",
-  "Uruguay","Uzbekistan","Vanuatu","Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe",
-];
 
-export default function RegisterForm({ initialRef }: { initialRef?: string }) {
+export default function RegisterForm({ initialRef, redirectTo }: { initialRef?: string; redirectTo?: string }) {
+  // Where to go after signing in — e.g. back to /cart from the guest cart.
+  const loginHref = withRedirect("/login", redirectTo);
   const t = useTranslations("Register");
   const register = useAuthStore((s) => s.register);
   const isLoading = useAuthStore((s) => s.isLoading);
@@ -98,7 +75,7 @@ export default function RegisterForm({ initialRef }: { initialRef?: string }) {
         <p className="text-sm mb-5" style={{ color: "#948e84" }}>
           {t.rich("accountCreatedBody", { email: () => <strong style={{ color: "#171527" }}>{form.email}</strong> })}
         </p>
-        <Link href="/login" className="btn-primary !py-3 w-full justify-center">
+        <Link href={loginHref} className="btn-primary !py-3 w-full justify-center">
           {t("goToLogin")}
         </Link>
       </div>
@@ -262,15 +239,15 @@ export default function RegisterForm({ initialRef }: { initialRef?: string }) {
 
         <p className="text-xs text-slate-400 text-center">
           {t("termsPrefix")}{" "}
-          <Link href={`${process.env.NEXT_PUBLIC_MARKETING_URL}/terms`} className="text-navy-700 underline">{t("terms")}</Link>{" "}
+          <Link href={`${process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca"}/terms`} className="text-navy-700 underline">{t("terms")}</Link>{" "}
           {t("and")}{" "}
-          <Link href={`${process.env.NEXT_PUBLIC_MARKETING_URL}/privacy`} className="text-navy-700 underline">{t("privacyPolicy")}</Link>.
+          <Link href={`${process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca"}/privacy`} className="text-navy-700 underline">{t("privacyPolicy")}</Link>.
         </p>
       </form>
 
       <div className="mt-5 pt-5 border-t border-slate-100 text-center text-sm text-slate-500">
         {t("haveAccount")}{" "}
-        <Link href="/login" className="text-navy-700 font-semibold hover:text-navy-900">{t("signIn")}</Link>
+        <Link href={loginHref} className="text-navy-700 font-semibold hover:text-navy-900">{t("signIn")}</Link>
       </div>
     </div>
   );

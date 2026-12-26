@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { ChevronRight } from "lucide-react";
 
 export interface BreadcrumbItem {
@@ -23,7 +23,7 @@ export default function Breadcrumbs({ items, variant = "dark" }: { items: Breadc
         const isLast = i === items.length - 1;
         return (
           <span key={i} className="flex items-center gap-2">
-            {i > 0 && <ChevronRight size={12} />}
+            {i > 0 && <ChevronRight size={12} className="rtl:-scale-x-100" />}
             {item.href && !isLast ? (
               <Link href={item.href} className={`${hover} transition-colors`}>{item.label}</Link>
             ) : (

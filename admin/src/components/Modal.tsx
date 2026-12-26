@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import { Dialog, DialogDescription, DialogTitle } from "@paii/ui";
 import { cn } from "@/lib/utils";
 
 const MAX_WIDTH = {
@@ -25,31 +26,31 @@ interface ModalProps {
 // standard going forward for any admin create/edit form, instead of the
 // inline slide-down panel pattern several other list pages had drifted to.
 export function Modal({ open, onClose, title, subtitle, maxWidth = "md", scrollable, children }: ModalProps) {
-  if (!open) return null;
+  // Escape, backdrop click, scroll lock, focus trap and focus return all
+  // come from @paii/ui's Dialog.
   return (
-    <div className="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={cn(
-          "bg-white rounded-2xl shadow-xl w-full p-6",
-          MAX_WIDTH[maxWidth],
-          scrollable && "max-h-[90vh] overflow-y-auto",
-        )}
-      >
-        {(title || subtitle) && (
-          <div className="flex items-start justify-between mb-1">
-            <div className="min-w-0">
-              {title && <h3 className="font-display font-black text-navy-900 text-lg">{title}</h3>}
-              {subtitle && <p className="text-sm text-slate-500 mb-5 truncate">{subtitle}</p>}
-            </div>
-            <button onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600 shrink-0">
-              <X size={18} />
-            </button>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      overlayClassName="fixed inset-0 bg-black/30 z-50 flex items-center justify-center p-4"
+      className={cn(
+        "bg-white rounded-2xl shadow-xl w-full p-6 outline-none",
+        MAX_WIDTH[maxWidth],
+        scrollable && "max-h-[90vh] overflow-y-auto",
+      )}
+    >
+      {(title || subtitle) && (
+        <div className="flex items-start justify-between mb-1">
+          <div className="min-w-0">
+            {title && <DialogTitle as="h3" className="font-display font-black text-navy-900 text-lg">{title}</DialogTitle>}
+            {subtitle && <DialogDescription className="text-sm text-slate-500 mb-5 truncate">{subtitle}</DialogDescription>}
           </div>
-        )}
-        {children}
-      </div>
-    </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 hover:text-slate-600 shrink-0">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      {children}
+    </Dialog>
   );
 }

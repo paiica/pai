@@ -182,13 +182,13 @@ export class UsersService {
         (
           SELECT COUNT(*) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
-          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
           WHERE m.course_id = c.id AND l.is_published = true
         )::int AS completed_lessons,
         (
           SELECT MAX(lp.completed_at) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
-          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.enrollment_id = e.id AND lp.completed = true
+          JOIN lms.lesson_progress lp ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.completed = true
           WHERE m.course_id = c.id AND l.is_published = true
         ) AS last_completed_at
       FROM lms.enrollments e
@@ -220,7 +220,17 @@ export class UsersService {
         };
       });
 
-    const allCourseEnrollments = [...courseEnrollments, ...bundledMapped];
+    // Direct enrollments that duplicate a bundled course keep their own row
+    // (it's what holds their progress, and admins can delete it), but carry
+    // the certification so the profile still shows "Included with …".
+    const includedBy = new Map<string, string>();
+    for (const b of bundledCourseEnrollments) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, b.cert_acronym);
+    const directWithInclusion = courseEnrollments.map((ce) => ({
+      ...ce,
+      included_with_acronym: includedBy.get(ce.course_id) ?? null,
+    }));
+
+    const allCourseEnrollments = [...directWithInclusion, ...bundledMapped];
 
     // Real timeline — every event is a timestamp already captured elsewhere
     // in this same payload, just reorganized newest-first. No new tracking,

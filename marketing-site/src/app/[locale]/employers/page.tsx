@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import {
@@ -66,7 +66,7 @@ export default async function EmployersPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} breadcrumb={breadcrumb} />
@@ -128,7 +128,7 @@ export default async function EmployersPage() {
                 </div>
                 <div className="text-center mt-9">
                   <Link href="/certifications" className="btn-primary !py-3.5 !px-8">
-                    Explore Certifications <ArrowRight size={15} />
+                    Explore Certifications <ArrowRight size={15} className="rtl:-scale-x-100" />
                   </Link>
                 </div>
               </div>
@@ -157,7 +157,7 @@ export default async function EmployersPage() {
                 </div>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-9">
                   <Link href="/verify" className="btn-primary !py-3.5 !px-8">
-                    Verify a Candidate <ArrowRight size={15} />
+                    Verify a Candidate <ArrowRight size={15} className="rtl:-scale-x-100" />
                   </Link>
                   <Link href="/corporate" className="btn-outline !py-3.5 !px-8">
                     Corporate Training Programs
@@ -188,7 +188,7 @@ export default async function EmployersPage() {
                       on it, at volume.
                     </p>
                     <Link href="/about#board" className="inline-flex items-center gap-1.5 text-teal-300 font-semibold text-sm hover:text-teal-200 transition-colors">
-                      Meet the Advisory Board <ArrowRight size={14} />
+                      Meet the Advisory Board <ArrowRight size={14} className="rtl:-scale-x-100" />
                     </Link>
                   </div>
                   <div className="bg-white/5 border border-white/10 rounded-2xl p-7">
@@ -232,7 +232,7 @@ export default async function EmployersPage() {
                 </div>
                 <div className="text-center mt-9">
                   <Link href="/presentations/student-guide" className="inline-flex items-center gap-1.5 text-teal-700 font-semibold text-sm hover:underline">
-                    <GraduationCap size={15} /> Walk through the full Student Certification Guide <ArrowRight size={14} />
+                    <GraduationCap size={15} /> Walk through the full Student Certification Guide <ArrowRight size={14} className="rtl:-scale-x-100" />
                   </Link>
                 </div>
               </div>
@@ -251,7 +251,7 @@ export default async function EmployersPage() {
                   </p>
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                     <Link href="/certifications" className="btn-primary !py-3.5 !px-8">
-                      Get Certified <ArrowRight size={15} />
+                      Get Certified <ArrowRight size={15} className="rtl:-scale-x-100" />
                     </Link>
                     <Link href="/corporate" className="btn-outline-white !py-3.5 !px-8">
                       Partner With Us

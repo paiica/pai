@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { Building2, Users2, BarChart3, Award, CheckCircle2, ArrowRight, Mail, ClipboardList, MessageSquareText, UserPlus, LineChart } from "lucide-react";
@@ -98,7 +98,7 @@ export default async function CorporatePage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled (replaces the whole block below,
             including the "what's included" glass box — the CMS hero is
             deliberately simpler), otherwise the original hardcoded hero */}
@@ -121,7 +121,7 @@ export default async function CorporatePage() {
                   <Mail size={16} /> Get a Custom Quote
                 </a>
                 <Link href="#pricing" className="inline-flex items-center gap-2 text-white hover:text-white font-semibold text-sm transition-colors">
-                  View pricing tiers →
+                  View pricing tiers <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
                 </Link>
               </div>
 
@@ -222,7 +222,7 @@ export default async function CorporatePage() {
                       }`}
                     >
                       {tier.popular && (
-                        <div className="text-xs font-bold bg-teal-500 text-white px-3 py-1 rounded-full w-fit mb-4">Most Popular</div>
+                        <div className="text-xs font-bold bg-teal-700 text-white px-3 py-1 rounded-full w-fit mb-4">Most Popular</div>
                       )}
                       <div className="font-mono text-xs font-bold uppercase tracking-[0.15em] text-ink-900/50 mb-2">{tier.seats}</div>
                       <div className="text-2xl font-display font-black text-ink-900 mb-1">{tier.name}</div>
@@ -240,11 +240,11 @@ export default async function CorporatePage() {
                         href="mailto:corporate@paii.ca"
                         className={`w-full flex items-center justify-center gap-2 font-bold py-3 rounded-xl text-sm transition-all no-underline ${
                           tier.popular
-                            ? "bg-teal-500 hover:bg-teal-400 text-white shadow-teal"
+                            ? "bg-teal-700 hover:bg-teal-800 text-white shadow-teal"
                             : "bg-ink-900 hover:bg-ink-800 text-white"
                         }`}
                       >
-                        {tier.cta} <ArrowRight size={14} />
+                        {tier.cta} <ArrowRight size={14} className="rtl:-scale-x-100" />
                       </a>
                     </div>
                   ))}

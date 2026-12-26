@@ -4,7 +4,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import SupportForm from "./SupportForm";
 import { Mail, Clock, HelpCircle, ArrowRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { sanitizeHtml } from "@/lib/sanitize-html";
@@ -43,7 +43,7 @@ export default async function SupportPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} breadcrumb={breadcrumb} />
@@ -98,7 +98,7 @@ export default async function SupportPage() {
                     <p className="font-display font-bold text-ink-900 text-base mb-1.5">{t("commonQuestions")}</p>
                     <p className="text-sm text-slate-500 mb-3">{t("checkFaqFirst")}</p>
                     <Link href="/faq" className="inline-flex items-center gap-1.5 text-sm text-teal-700 font-semibold hover:underline">
-                      {t("visitFaq")} <ArrowRight size={13} />
+                      {t("visitFaq")} <ArrowRight size={13} className="rtl:-scale-x-100" />
                     </Link>
                   </div>
                 </div>

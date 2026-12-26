@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRef, useEffect, useState, type ReactNode } from "react";
+import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion } from "@/lib/motion";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -93,13 +94,19 @@ export function Shape({ type, color }: { type: string; color: string }) {
 // widthClassName defaults to the homepage carousel's fixed card width — the
 // /certifications grid page passes "w-full" instead so the same card fills
 // its grid cell, without touching any of the internal visual treatment.
-export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85vw] max-w-[312px]" }: { cert: CertCard; idx: number; widthClassName?: string }) {
+// compareSlot — optional control (the /certifications page's "Compare"
+// checkbox) rendered under the Learn more button. It sits on its own
+// stacking layer (relative z-10) so it stays clickable above the Learn more
+// link's stretched full-card hit target; the card grows a little to fit it.
+export function CertCardItem({
+  cert, idx, widthClassName = "flex-shrink-0 w-[85vw] max-w-[312px]", compareSlot,
+}: { cert: CertCard; idx: number; widthClassName?: string; compareSlot?: ReactNode }) {
   const theme = CERT_THEMES[idx % CERT_THEMES.length];
   const t = useTranslations("Certifications");
   const levelKey = cert.level ? LEVEL_LABEL_KEYS[cert.level] : undefined;
   const levelLabel = levelKey ? t(levelKey) : cert.level;
   return (
-    <div className={cn("group relative h-[480px] rounded-2xl cursor-pointer", widthClassName)}>
+    <div className={cn("group relative rounded-2xl cursor-pointer", compareSlot ? "h-[536px]" : "h-[480px]", widthClassName)}>
       <div className={cn(
         "relative w-full h-full rounded-2xl overflow-hidden flex flex-col border",
         theme.bg,
@@ -120,7 +127,7 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
           )}
           <Shape type={theme.shapeType} color={theme.shapeColor} />
           {cert.flagship && (
-            <span className="flagship-pill absolute top-5 right-5 flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-gradient-to-r from-teal-500 to-teal-700 text-white border-0 flex-shrink-0">
+            <span className="flagship-pill absolute top-5 right-5 flex items-center gap-1.5 text-[12px] font-semibold px-3 py-1.5 rounded-full bg-gradient-to-r from-teal-700 to-teal-800 text-white border-0 flex-shrink-0">
               <Star size={12} fill="currentColor" />
               {t("flagship")}
             </span>
@@ -133,11 +140,11 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
               {t("badge")}
             </span>
             {cert.status === "coming_soon" ? (
-              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-500 text-white border-0">
+              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-700 text-white border-0">
                 {t("comingSoon")}
               </span>
             ) : cert.popular === "true" && (
-              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-500 text-white border-0">
+              <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-700 text-white border-0">
                 {t("mostPopular")}
               </span>
             )}
@@ -170,8 +177,9 @@ export function CertCardItem({ cert, idx, widthClassName = "flex-shrink-0 w-[85v
             )}
           >
             <span className="inline-block origin-left transition-transform duration-200 group-hover:scale-105">{t("learnMore")}</span>
-            <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-1" />
+            <ArrowRight size={13} className="transition-transform duration-200 group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
           </Link>
+          {compareSlot && <div className="relative z-10 mt-3">{compareSlot}</div>}
         </div>
       </div>
     </div>
@@ -226,7 +234,10 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
   if (certs.length === 0) return null;
 
   function scroll(dir: "left" | "right") {
-    scrollRef.current?.scrollBy({ left: dir === "left" ? -300 : 300, behavior: "smooth" });
+    scrollRef.current?.scrollBy({
+      left: dir === "left" ? -300 : 300,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
   }
 
   return (
@@ -245,21 +256,21 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
                   this heading enough height to visually balance against the
                   taller description + link column on the right. */}
               {titleHighlight.split(" ").map((word: string, i: number) => (
-                <span key={i} className="text-gradient block">{word}</span>
+                <span key={i} className="text-gradient-light block">{word}</span>
               ))}
             </h2>
           </div>
           <div className="max-w-sm">
             <p className="text-ink-900 text-[24px] leading-relaxed mb-5">{description}</p>
             <Link href="/certifications" className="inline-flex items-center gap-1.5 text-ink-900 font-bold text-sm hover:text-ink-900 transition-colors border-b border-ink-300 pb-0.5">
-              {t("defaultCtaCardLabel")} <ArrowRight size={13} />
+              {t("defaultCtaCardLabel")} <ArrowRight size={13} className="rtl:-scale-x-100" />
             </Link>
           </div>
         </div>
 
         <div
           ref={scrollRef}
-          className="flex gap-6 overflow-x-auto overflow-y-hidden pt-2 pb-4 snap-x snap-mandatory scroll-smooth"
+          className="flex gap-6 overflow-x-auto overflow-y-hidden pt-2 pb-4 snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto"
           style={{ scrollbarWidth: "none" }}
         >
           {certs.map((cert, i) => (
@@ -272,7 +283,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
           <div className="flex-shrink-0 w-[85vw] max-w-[370px] snap-start">
             <div className="h-[530px] rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-sand-200 flex items-center justify-center mb-5">
-                <span className="text-3xl">🎓</span>
+                <span className="text-3xl" aria-hidden="true">🎓</span>
               </div>
               <p className="font-display font-black text-ink-900 text-lg mb-2.5">{ctaCardTitle}</p>
               <p className="text-[15px] text-ink-900 mb-6">{ctaCardDesc}</p>
@@ -289,7 +300,9 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
               <div key={i} className={cn("h-1.5 rounded-full transition-all", i === 0 ? "w-5 bg-ink-700" : "w-1.5 bg-sand-300")} />
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          {/* Physical left/right scroll buttons (scrollBy ±x): pinned to LTR so
+              the left arrow stays on the left in Arabic too. */}
+          <div className="flex items-center gap-2" dir="ltr">
             <button onClick={() => scroll("left")} aria-label={t("scrollLeft")} className="w-10 h-10 rounded-full border border-sand-300 flex items-center justify-center text-ink-900 hover:text-ink-900 hover:border-ink-300 transition-colors">
               <ChevronLeft size={18} />
             </button>

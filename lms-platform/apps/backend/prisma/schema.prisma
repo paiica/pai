@@ -1651,6 +1651,9 @@ model ApplicationDocument {
   file_name     String
   mime_type     String?
   file_size     Int?
+  // "resume" for the resume attached on the application form; null for
+  // supporting documents uploaded after an admin's document request.
+  kind          String?
   uploaded_at   DateTime @default(now())
 
   @@index([application_id])
@@ -1977,8 +1980,14 @@ model ExamAttempt {
 
   started_at         DateTime @default(now())
   submitted_at       DateTime?
+  // Total allowed time, extra time included — every deadline check reads this.
   time_limit_seconds Int?
   time_used_seconds  Int?
+  // Snapshot of the booking's extra time at the moment this attempt started
+  // (already counted inside time_limit_seconds, never added again). Kept so
+  // the exam room can say "includes X minutes extra time" and so results
+  // show why a candidate's limit differs from the session's duration.
+  extra_time_minutes Int      @default(0)
 
   total_questions  Int
   correct_answers  Int     @default(0)
@@ -2061,6 +2070,10 @@ model ExamBooking {
   status          String      @default("confirmed")
   booked_at       DateTime    @default(now())
   cancelled_at    DateTime?
+  // Approved accommodation for this candidate in this session, set by exam
+  // staff before the exam (0..240). Added to the session's duration when the
+  // candidate's attempt is created; see ExamAttempt.extra_time_minutes.
+  extra_time_minutes Int      @default(0)
 
   @@unique([user_id, exam_session_id])
   @@index([user_id])

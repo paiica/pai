@@ -7,6 +7,7 @@ import { PrismaModule } from "../prisma/prisma.module";
 import { MailModule } from "../mail/mail.module";
 import { PrepCoursesModule } from "../prep-courses/prep-courses.module";
 import { ExamsModule } from "../exams/exams.module";
+import { AuditLogModule } from "../audit-log/audit-log.module";
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { ExamsModule } from "../exams/exams.module";
     MailModule,
     PrepCoursesModule,
     ExamsModule,
+    AuditLogModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

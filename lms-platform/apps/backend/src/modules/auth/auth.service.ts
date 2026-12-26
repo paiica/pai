@@ -28,6 +28,7 @@ import { LoginDto } from "./dto/login.dto";
 import { JwtPayload } from "./strategies/jwt.strategy";
 import { encryptSettingValue, decryptSettingValue } from "../../common/utils/settings-crypto";
 import { generateTotpSecretBase32, generateTotpUri, verifyTotpCode, generateBackupCodes } from "../../common/utils/totp";
+import { attemptTimeLimitSeconds, normalizeExtraTimeMinutes } from "../exams/exam-timing";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -753,6 +754,7 @@ export class AuthService {
           { paid_retakes: enrollment.paid_retakes, certification: { max_retakes_included: cert.max_retakes_included } },
           structuredExam,
           session.duration_minutes * 60,
+          booking.extra_time_minutes ?? 0,
         );
         const tokens = await this.generateTokenPair(booking.user.id, booking.user.email, booking.user.role);
         return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: attempt.id };
@@ -776,6 +778,7 @@ export class AuthService {
     }));
 
     const attemptCount = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollment.id } });
+    const extraTime = normalizeExtraTimeMinutes(booking.extra_time_minutes);
     const attempt = await this.prisma.examAttempt.create({
       data: {
         user_id: booking.user.id,
@@ -784,7 +787,9 @@ export class AuthService {
         status: "in_progress",
         total_questions: shuffled.length,
         passing_score: cert.passing_score,
-        time_limit_seconds: session.duration_minutes * 60,
+        // Session duration plus this candidate's approved extra time, if any.
+        time_limit_seconds: attemptTimeLimitSeconds(session.duration_minutes * 60, extraTime),
+        extra_time_minutes: extraTime,
         answers: { questions: shuffled },
       },
     });

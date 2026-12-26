@@ -173,7 +173,13 @@ export class PaymentsService {
 
   // ─── Course checkout (direct enrollment) ────────────────────────────────────
 
-  async createCourseCheckoutSession(userId: string, courseId: string, promoCode?: string, extraMetadata?: Record<string, string>, role?: Role, currency?: string) {
+  // Everything createCourseCheckoutSession decides before it talks to
+  // Stripe — access/eligibility checks and the final price after the best
+  // single discount — split out so the cart checkout prices each course
+  // with exactly the same rules. With lenientPromo, a promo code that isn't
+  // valid for THIS course is simply not applied (the cart applies one code
+  // to every item it fits) instead of rejecting the whole request.
+  private async quoteCourse(userId: string, courseId: string, promoCode?: string, role?: Role, opts: { lenientPromo?: boolean } = {}) {
     const courses = await this.prisma.$queryRawUnsafe<any[]>(
       `SELECT * FROM lms.courses WHERE id = $1 AND status = 'active'`, courseId
     );
@@ -198,6 +204,9 @@ export class PaymentsService {
     );
     if (existing.length) throw new BadRequestException("You are already enrolled in this course");
 
+    // Also covers free enrollment and the cart, which price through here.
+    await this.prepCourses.assertNotIncludedInCertification(userId, courseId);
+
     await this.prepCourses.assertPrerequisitesMet(userId, courseId);
 
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
@@ -209,6 +218,8 @@ export class PaymentsService {
     let promoDiscount = 0;
     let memberDiscountInfo: { percentage: number; certification: unknown } = { percentage: 0, certification: null };
     let grantedViaMembershipId: string | null = null;
+    let promoValid = false;
+    let promoRejection: string | undefined;
 
     // Membership free-course grant — checked ahead of Access Pass since it's
     // a more specific, admin-configured entitlement. Same revenue-share
@@ -235,9 +246,14 @@ export class PaymentsService {
     } else {
       if (promoCode && price > 0) {
         const result = await this.promoCodes.validate(promoCode, price, { courseId, userId });
-        if (!result.valid) throw new BadRequestException(result.message);
-        promoDiscount = result.discount_amount;
-        promoId = result.promo_id;
+        if (!result.valid) {
+          if (!opts.lenientPromo) throw new BadRequestException(result.message);
+          promoRejection = result.message;
+        } else {
+          promoDiscount = result.discount_amount;
+          promoId = result.promo_id;
+          promoValid = true;
+        }
       }
 
       // Member discount (from holding a certification) vs. the promo code
@@ -269,6 +285,12 @@ export class PaymentsService {
         price = Math.max(0, basePrice - promoDiscount);
       }
     }
+
+    return { course, user, basePrice, price, promoId, memberDiscountInfo, grantedViaMembershipId, promoValid, promoRejection };
+  }
+
+  async createCourseCheckoutSession(userId: string, courseId: string, promoCode?: string, extraMetadata?: Record<string, string>, role?: Role, currency?: string) {
+    const { course, user, basePrice, price, promoId, memberDiscountInfo, grantedViaMembershipId } = await this.quoteCourse(userId, courseId, promoCode, role);
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}`;
@@ -456,7 +478,9 @@ export class PaymentsService {
 
   // ─── Certification direct-enrollment checkout ────────────────────────────────
 
-  async createCertificationCheckoutSession(userId: string, certSlug: string, promoCode?: string, currency?: string) {
+  // Same split as quoteCourse: every check and price decision the
+  // certification checkout makes before Stripe, reused by the cart checkout.
+  private async quoteCertification(userId: string, certSlug: string, promoCode?: string, opts: { lenientPromo?: boolean } = {}) {
     const cert = await this.prisma.certification.findUnique({ where: { slug: certSlug } });
     if (!cert || cert.status !== "active") throw new NotFoundException("Certification not found");
 
@@ -487,6 +511,8 @@ export class PaymentsService {
     let promoId: string | undefined;
     let promoDiscount = 0;
     let institutionDealId: string | undefined;
+    let promoValid = false;
+    let promoRejection: string | undefined;
 
     // Membership free-certification grant — an admin can explicitly mark a
     // certification as free on a plan (distinct from a discount rule, which
@@ -502,10 +528,15 @@ export class PaymentsService {
     } else {
       if (promoCode && price > 0) {
         const result = await this.promoCodes.validate(promoCode, price, { certificationId: cert.id, userId });
-        if (!result.valid) throw new BadRequestException(result.message);
-        promoDiscount = result.discount_amount;
-        promoId = result.promo_id;
-        price = Math.max(0, price - promoDiscount);
+        if (!result.valid) {
+          if (!opts.lenientPromo) throw new BadRequestException(result.message);
+          promoRejection = result.message;
+        } else {
+          promoDiscount = result.discount_amount;
+          promoId = result.promo_id;
+          promoValid = true;
+          price = Math.max(0, price - promoDiscount);
+        }
       }
 
       // University partnership discount — never stacks with a promo code;
@@ -545,6 +576,12 @@ export class PaymentsService {
         }
       }
     }
+
+    return { cert, user, basePrice, price, promoId, institutionDealId, promoValid, promoRejection };
+  }
+
+  async createCertificationCheckoutSession(userId: string, certSlug: string, promoCode?: string, currency?: string) {
+    const { cert, user, basePrice, price, promoId, institutionDealId } = await this.quoteCertification(userId, certSlug, promoCode);
 
     const frontendUrl = this.config.get("frontendUrl");
     const successUrl = `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}&type=certification`;
@@ -660,6 +697,231 @@ export class PaymentsService {
       });
       return { checkout_url: session.url, session_id: session.id };
     } catch (err) { this.stripeError(err); }
+  }
+
+  // ─── Cart checkout (every paid cart item in ONE Stripe payment) ─────────────
+
+  // Stripe metadata allows 50 keys of up to 500 characters each; every cart
+  // line takes one key (see cartItemMetadata), so this stays well inside it.
+  private static readonly CART_MAX_ITEMS = 20;
+
+  // Prices every item with the same rules as its own single-item checkout
+  // (quoteCourse / quoteCertification), then:
+  //   • items that come out free are granted right away through their usual
+  //     single-item path (free course → enrolled, free certification →
+  //     application submitted for review), exactly as before;
+  //   • a single paid item goes through its usual single-item checkout,
+  //     unchanged;
+  //   • two or more paid items become ONE Stripe Checkout session with one
+  //     line item each, fulfilled together by the webhook (checkout_type
+  //     "cart", see handleCartCheckoutCompleted).
+  // A promo code is applied to every item it's valid for (an item-scoped code
+  // only discounts its own items), never to more items than the code has
+  // redemptions left, and the request is refused only when the code fits
+  // none of the items — the same message a single-item checkout would give.
+  // A certification and one of its free required courses in the same cart:
+  // the certification enrollment will already include that course, so
+  // charging for it too would make the student pay twice. (A course included
+  // in a certification the student is already enrolled in is caught per
+  // item by quoteCourse.)
+  private async assertNoCourseIncludedInCartCertification(certSlugs: string[], courseIds: string[]) {
+    if (!certSlugs.length || !courseIds.length) return;
+    const overlap = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT c.title AS course_title, cert.acronym
+      FROM lms.course_cert_recommendations ccr
+      JOIN lms.certifications cert ON cert.id = ccr.certification_id
+      JOIN lms.courses c ON c.id = ccr.course_id
+      WHERE ccr.is_required = true AND ccr.is_free = true
+        AND cert.slug = ANY($1::text[]) AND ccr.course_id = ANY($2::text[])
+      LIMIT 1
+    `, certSlugs, courseIds);
+    if (overlap.length) {
+      throw new BadRequestException(`"${overlap[0].course_title}" is included with ${overlap[0].acronym}. Please remove it from your cart and check out again.`);
+    }
+  }
+
+  async createCartCheckoutSession(
+    userId: string,
+    items: { course_ids?: string[]; certification_slugs?: string[] },
+    promoCode?: string,
+    role?: Role,
+    currency?: string,
+  ) {
+    const requested = [
+      ...[...new Set(items.certification_slugs ?? [])].map((key) => ({ type: "certification" as const, key })),
+      ...[...new Set(items.course_ids ?? [])].map((key) => ({ type: "course" as const, key })),
+    ];
+    if (requested.length === 0) throw new BadRequestException("Your cart has no items to check out.");
+    if (requested.length > PaymentsService.CART_MAX_ITEMS) {
+      throw new BadRequestException(`One checkout can hold up to ${PaymentsService.CART_MAX_ITEMS} items. Please remove some and check them out separately.`);
+    }
+    await this.assertNoCourseIncludedInCartCertification(items.certification_slugs ?? [], items.course_ids ?? []);
+
+    const code = promoCode?.trim() || undefined;
+    let promoUsesLeft = code ? await this.promoCodes.remainingUses(code, userId) : 0;
+    let promoApplied = 0;
+    let promoAccepted = false;
+    let promoRejection: string | undefined;
+
+    type QuotedItem = {
+      type: "course" | "certification";
+      id: string;
+      slug?: string;
+      title: string;
+      lineName: string;
+      lineDescription?: string;
+      basePrice: number;
+      price: number;
+      regionalPrices: unknown;
+      promoId?: string;
+      institutionDealId?: string;
+    };
+    const quoted: QuotedItem[] = [];
+
+    for (const item of requested) {
+      // Each discounted item is one redemption — once the code has none
+      // left, stop offering it (when it had none to begin with, validate()
+      // itself refuses it with the right message).
+      const offer = code && (promoUsesLeft > 0 || promoApplied === 0) ? code : undefined;
+      if (item.type === "course") {
+        const q = await this.quoteCourse(userId, item.key, offer, role, { lenientPromo: true });
+        if (q.promoValid) promoAccepted = true;
+        if (q.promoRejection && !promoRejection) promoRejection = q.promoRejection;
+        if (q.promoId) { promoUsesLeft -= 1; promoApplied += 1; }
+        const description = q.course.subtitle || q.course.description;
+        quoted.push({
+          type: "course", id: q.course.id, title: q.course.title,
+          lineName: q.course.title, ...(description ? { lineDescription: description } : {}),
+          basePrice: q.basePrice, price: q.price, regionalPrices: q.course.regional_prices, promoId: q.promoId,
+        });
+      } else {
+        const q = await this.quoteCertification(userId, item.key, offer, { lenientPromo: true });
+        if (q.promoValid) promoAccepted = true;
+        if (q.promoRejection && !promoRejection) promoRejection = q.promoRejection;
+        if (q.promoId) { promoUsesLeft -= 1; promoApplied += 1; }
+        quoted.push({
+          type: "certification", id: q.cert.id, slug: q.cert.slug, title: `${q.cert.title} (${q.cert.acronym})`,
+          lineName: `${q.cert.title} (${q.cert.acronym}) — PAII Certification`,
+          ...(q.cert.description ? { lineDescription: q.cert.description } : {}),
+          basePrice: q.basePrice, price: q.price, regionalPrices: q.cert.regional_prices,
+          promoId: q.promoId, institutionDealId: q.institutionDealId,
+        });
+      }
+    }
+
+    if (code && !promoAccepted && promoRejection) throw new BadRequestException(promoRejection);
+
+    // Free items: granted now through their usual single-item path.
+    const freeItems: { type: "course" | "certification"; id: string; title: string; enrolled: boolean }[] = [];
+    for (const q of quoted.filter((i) => i.price <= 0)) {
+      const itemPromo = q.promoId ? code : undefined;
+      const result: any = q.type === "course"
+        ? await this.createCourseCheckoutSession(userId, q.id, itemPromo, undefined, role, currency)
+        : await this.createCertificationCheckoutSession(userId, q.slug!, itemPromo, currency);
+      freeItems.push({ type: q.type, id: q.id, title: q.title, enrolled: !!result?.enrolled });
+    }
+
+    const paid = quoted.filter((i) => i.price > 0);
+    if (paid.length === 0) return { checkout_url: null, enrolled: true, free_items: freeItems };
+
+    // One paid item: its own checkout, exactly as before this endpoint existed.
+    if (paid.length === 1) {
+      const only = paid[0];
+      const itemPromo = only.promoId ? code : undefined;
+      const result: any = only.type === "course"
+        ? await this.createCourseCheckoutSession(userId, only.id, itemPromo, undefined, role, currency)
+        : await this.createCertificationCheckoutSession(userId, only.slug!, itemPromo, currency);
+      return { ...result, free_items: freeItems };
+    }
+
+    const cartStripeClient = await this.resolveStripe();
+    if (!cartStripeClient) throw new BadRequestException("Payment processing is not configured. Please add your Stripe key in Settings → APIs.");
+
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException("User not found");
+
+    // Same currency conversion as the single-item paths: resolve the
+    // UNDISCOUNTED price in the requested currency (admin regional price
+    // override first), then apply the item's own discount ratio to it.
+    const lines: { item: QuotedItem; currencyCode: string; amount: number }[] = [];
+    for (const item of paid) {
+      const resolved = await this.currencyService.resolveForCheckout(item.basePrice, item.regionalPrices, currency);
+      const amount = Math.round(resolved.amount * this.discountRatio(item.price, item.basePrice) * 100) / 100;
+      lines.push({ item, currencyCode: resolved.currency_code, amount });
+    }
+    const sessionCurrency = lines[0].currencyCode;
+    if (lines.some((l) => l.currencyCode !== sessionCurrency)) {
+      throw new BadRequestException("All items in one checkout must be charged in the same currency.");
+    }
+
+    const hasCert = paid.some((i) => i.type === "certification");
+    const hasCourse = paid.some((i) => i.type === "course");
+    const successType = hasCert && hasCourse ? "&type=mixed" : hasCert ? "&type=certification" : "";
+    const frontendUrl = this.config.get("frontendUrl");
+
+    const metadata: Record<string, string> = {
+      user_id: userId,
+      checkout_type: "cart",
+      item_count: String(lines.length),
+      promo_code: promoApplied > 0 ? (code ?? "") : "",
+    };
+    lines.forEach((l, i) => { metadata[`item_${i}`] = this.cartItemMetadata(l.item, l.amount); });
+
+    try {
+      const session = await this.startCheckout(cartStripeClient.stripe, {
+        mode: "payment",
+        customer_email: user.email,
+        metadata,
+        line_items: lines.map((l) => ({
+          price_data: {
+            currency: sessionCurrency.toLowerCase(),
+            unit_amount: Math.round(l.amount * 100),
+            // Omit description entirely rather than pass "" — Stripe rejects
+            // an explicit empty string for product_data.description.
+            product_data: { name: l.item.lineName, ...(l.item.lineDescription ? { description: l.item.lineDescription } : {}) },
+          },
+          quantity: 1,
+        })),
+        success_url: `${frontendUrl}/cart/success?session_id={CHECKOUT_SESSION_ID}${successType}`,
+        cancel_url: `${frontendUrl}/cart?checkout=cancelled`,
+      });
+      return { checkout_url: session.url, session_id: session.id, free_items: freeItems };
+    } catch (err) { this.stripeError(err); }
+  }
+
+  // One cart line, packed into a single metadata value (≤500 characters):
+  // t = "course" | "cert", id, a = the amount charged for this line before
+  // tax (used to split the session total per item), p = promo id applied to
+  // this line, d = institution deal id (certifications).
+  private cartItemMetadata(item: { type: "course" | "certification"; id: string; promoId?: string; institutionDealId?: string }, amount: number): string {
+    return JSON.stringify({
+      t: item.type === "course" ? "course" : "cert",
+      id: item.id,
+      a: amount.toFixed(2),
+      ...(item.promoId ? { p: item.promoId } : {}),
+      ...(item.institutionDealId ? { d: item.institutionDealId } : {}),
+    });
+  }
+
+  private parseCartItems(metadata: Record<string, string>): { type: "course" | "certification"; id: string; amount: number; promoId?: string; institutionDealId?: string }[] {
+    const count = Number(metadata.item_count ?? 0);
+    const out: { type: "course" | "certification"; id: string; amount: number; promoId?: string; institutionDealId?: string }[] = [];
+    for (let i = 0; i < count; i++) {
+      try {
+        const raw = JSON.parse(metadata[`item_${i}`] ?? "");
+        if (!raw?.id || (raw.t !== "course" && raw.t !== "cert")) throw new Error("bad item");
+        out.push({
+          type: raw.t === "course" ? "course" : "certification",
+          id: String(raw.id),
+          amount: Number(raw.a) || 0,
+          ...(raw.p ? { promoId: String(raw.p) } : {}),
+          ...(raw.d ? { institutionDealId: String(raw.d) } : {}),
+        });
+      } catch {
+        this.logger.error(`Cart checkout metadata item_${i} is missing or malformed — that item was not fulfilled, review manually`);
+      }
+    }
+    return out;
   }
 
   // ─── Certificate renewal checkout ────────────────────────────────────────
@@ -1898,6 +2160,11 @@ export class PaymentsService {
       }
     }
 
+    if (checkout_type === "cart") {
+      await this.handleCartCheckoutCompleted(session, { userId: user_id, amount, paymentIntentId, receiptUrl, chargeId });
+      return;
+    }
+
     let description = "PAII Enrollment";
 
     if (checkout_type === "course" && course_id) {
@@ -1929,76 +2196,15 @@ export class PaymentsService {
       }
 
     } else if (checkout_type === "certification" && certification_id) {
-      // Look for any in-flight application — if one exists, NEVER auto-enroll;
-      // admin must verify payment and approve separately.
-      const existingApp = await this.prisma.application.findFirst({
-        where: {
-          user_id,
-          certification_id,
-          status: { in: ["pending_payment", "payment_submitted", "pending_review"] },
-        },
+      await this.recordCertificationPurchase({
+        userId: user_id,
+        certificationId: certification_id,
+        sessionId: session.id,
+        paymentIntentId,
+        amount,
+        promoCode: promo_code,
+        institutionDealId: institution_deal_id,
       });
-
-      if (existingApp) {
-        if (existingApp.status === "pending_payment") {
-          // Move to payment_submitted with Stripe details
-          await this.prisma.application.update({
-            where: { id: existingApp.id },
-            data: {
-              status: "payment_submitted",
-              stripe_checkout_session_id: session.id,
-              stripe_payment_intent_id: paymentIntentId,
-              amount_paid: amount || null,
-              payment_status: "succeeded",
-              paid_at: new Date(),
-              promo_code: promo_code || null,
-              institution_deal_id: institution_deal_id || null,
-            },
-          });
-          this.logger.log(`Application ${existingApp.id} payment received, awaiting admin verification`);
-        } else {
-          // Already at payment_submitted or pending_review — just update Stripe details, don't change status
-          await this.prisma.application.update({
-            where: { id: existingApp.id },
-            data: {
-              stripe_checkout_session_id: session.id,
-              stripe_payment_intent_id: paymentIntentId,
-              amount_paid: amount || null,
-              payment_status: "succeeded",
-              paid_at: new Date(),
-            },
-          });
-          this.logger.log(`Application ${existingApp.id} already at ${existingApp.status}, Stripe info updated`);
-        }
-      } else {
-        // No application on file — cart purchase without the /apply form.
-        // Create a minimal application at payment_submitted so admin must review
-        // before the student is enrolled, matching the standard application flow.
-        const cartUser = await this.prisma.user.findUnique({
-          where: { id: user_id },
-          include: { profile: true },
-        });
-        const fullName = cartUser?.profile
-          ? `${cartUser.profile.first_name ?? ""} ${cartUser.profile.last_name ?? ""}`.trim()
-          : (cartUser?.email ?? "");
-        await this.prisma.application.create({
-          data: {
-            user_id,
-            certification_id,
-            status: "payment_submitted",
-            full_name: fullName || cartUser?.email || "",
-            email: cartUser?.email ?? "",
-            stripe_checkout_session_id: session.id,
-            stripe_payment_intent_id: paymentIntentId ?? null,
-            amount_paid: amount || null,
-            payment_status: "succeeded",
-            paid_at: new Date(),
-            promo_code: promo_code || null,
-            institution_deal_id: institution_deal_id || null,
-          },
-        });
-        this.logger.log(`Cart certification purchase by ${user_id} for cert ${certification_id} — application created, awaiting admin review`);
-      }
 
       if (promo_id) await this.trackPromoUseAfterPayment(promo_id, user_id);
       const cert = await this.prisma.certification.findUnique({ where: { id: certification_id } });
@@ -2181,6 +2387,244 @@ export class PaymentsService {
     }
   }
 
+  // checkout.session.completed for a cart session (createCartCheckoutSession):
+  // one Stripe payment covering several items. Every item is fulfilled the
+  // way its own single-item checkout would be — a course is granted at once,
+  // a certification goes to staff review — and each step is safe to run
+  // again: if Stripe redelivers the event after a crash partway through
+  // (before the Payment row below was written, which is what the
+  // session-level guard in handleCheckoutCompleted checks), items already
+  // done are skipped rather than granted, counted or credited twice.
+  //
+  // One Payment row records the whole order (Payment.stripe_payment_intent_id
+  // is unique and a cart is one payment intent). Each item's share of the
+  // session total — tax included, as the single-item flows record it — is
+  // its line amount's proportion of the total, and that share is what the
+  // item's affiliate commission and professor revenue split are based on.
+  private async handleCartCheckoutCompleted(
+    session: Stripe.Checkout.Session,
+    ctx: { userId: string; amount: number; paymentIntentId?: string; receiptUrl: string | null; chargeId: string | null },
+  ) {
+    const { userId, amount, paymentIntentId, receiptUrl, chargeId } = ctx;
+    const metadata = (session.metadata || {}) as Record<string, string>;
+    const items = this.parseCartItems(metadata);
+    const cartPromoCode = metadata.promo_code || undefined;
+    const currency = session.currency ?? "usd";
+
+    // Split the charged total across items by their pre-tax line amounts;
+    // the last item takes the rounding remainder so shares add up exactly.
+    const lineSum = items.reduce((s, i) => s + i.amount, 0);
+    let allocated = 0;
+    const shares = items.map((item, idx) => {
+      if (idx === items.length - 1) return Math.round((amount - allocated) * 100) / 100;
+      const share = lineSum > 0 ? Math.round(amount * (item.amount / lineSum) * 100) / 100 : 0;
+      allocated += share;
+      return share;
+    });
+
+    const descriptions: string[] = [];
+    const fulfilled: { type: "course" | "certification"; id: string; description: string; amount: number; promoId?: string }[] = [];
+
+    for (const [idx, item] of items.entries()) {
+      const share = shares[idx];
+      if (item.type === "course") {
+        const didEnroll = await this.enrollInCourse(userId, item.id, paymentIntentId ?? null, share);
+        if (didEnroll && item.promoId) await this.trackPromoUseAfterPayment(item.promoId, userId);
+        const rows = await this.prisma.$queryRawUnsafe<any[]>(`SELECT title FROM lms.courses WHERE id = $1`, item.id);
+        const description = rows[0] ? `Course: ${rows[0].title}` : "Course Enrollment";
+        await this.prisma.cartItem.deleteMany({ where: { user_id: userId, course_id: item.id } });
+
+        // Recorded once per (payment, course) — a redelivered event finds
+        // the split it already wrote. No-op for courses with no professor.
+        const alreadySplit = paymentIntentId
+          ? await this.prisma.revenueTransaction.findFirst({ where: { stripe_payment_intent_id: paymentIntentId, course_id: item.id } })
+          : null;
+        if (!alreadySplit) {
+          await this.revenue.recordSaleIfApplicable(item.id, share, paymentIntentId, session.currency ?? undefined).catch((e) => {
+            this.logger.error(`Failed to record revenue share for course ${item.id}: ${e.message}`);
+          });
+        }
+        descriptions.push(description);
+        fulfilled.push({ type: "course", id: item.id, description, amount: share, promoId: item.promoId });
+      } else {
+        const recordedNow = await this.recordCertificationPurchase({
+          userId,
+          certificationId: item.id,
+          sessionId: session.id,
+          paymentIntentId,
+          amount: share,
+          promoCode: item.promoId ? cartPromoCode : undefined,
+          institutionDealId: item.institutionDealId,
+          skipIfAlreadyLinked: true,
+        });
+        if (recordedNow && item.promoId) await this.trackPromoUseAfterPayment(item.promoId, userId);
+        const cert = await this.prisma.certification.findUnique({ where: { id: item.id } });
+        const description = cert ? `${cert.acronym} — ${cert.title}` : "Certification Enrollment";
+        await this.prisma.cartItem.deleteMany({ where: { user_id: userId, certification_id: item.id } });
+        descriptions.push(description);
+        fulfilled.push({ type: "certification", id: item.id, description, amount: share, promoId: item.promoId });
+      }
+    }
+
+    if (!(amount > 0 && paymentIntentId)) return;
+
+    const description = descriptions.length === 1 ? descriptions[0] : `Order (${descriptions.length} items): ${descriptions.join("; ")}`;
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
+
+    // Commissions before the Payment row: each is keyed per item (see
+    // _handleAffiliateCommission's commissionKey), so a redelivery after a
+    // crash here completes the missing ones without duplicating the rest.
+    if (user && paymentIntentId) {
+      for (const f of fulfilled) {
+        await this._handleAffiliateCommission({
+          userId,
+          userEmail: user.email,
+          certificationId: f.type === "certification" ? f.id : undefined,
+          courseId: f.type === "course" ? f.id : undefined,
+          promoId: f.promoId,
+          promoCode: f.promoId ? cartPromoCode : undefined,
+          saleAmount: f.amount,
+          paymentIntentId,
+          currencyCode: session.currency ?? undefined,
+          commissionKey: `${paymentIntentId}:${f.type}:${f.id}`,
+        });
+      }
+    }
+
+    await this.prisma.payment.upsert({
+      where: { stripe_payment_intent_id: paymentIntentId },
+      create: {
+        user_id: userId,
+        type: PaymentType.enrollment,
+        status: PaymentStatus.succeeded,
+        amount,
+        currency,
+        stripe_payment_intent_id: paymentIntentId,
+        stripe_checkout_session_id: session.id,
+        stripe_charge_id: chargeId,
+        stripe_receipt_url: receiptUrl,
+        description,
+        metadata: { checkout_type: "cart", items: fulfilled.map(({ type, id, description: d, amount: a }) => ({ type, id, description: d, amount: a })) },
+        succeeded_at: new Date(),
+      },
+      update: {
+        status: PaymentStatus.succeeded,
+        stripe_charge_id: chargeId,
+        stripe_receipt_url: receiptUrl,
+        description,
+        succeeded_at: new Date(),
+      },
+    });
+    this.logger.log(`Cart payment saved for user ${userId}: ${fulfilled.length} item(s), ${amount} ${currency}`);
+
+    if (user) {
+      await this.mail.sendPurchaseConfirmation({
+        to: user.email,
+        firstName: user.profile?.first_name ?? "there",
+        itemName: description,
+        amount,
+        currency,
+        receiptUrl,
+      });
+    }
+  }
+
+  private isCartPayment(payment: Payment): boolean {
+    return (payment.metadata as any)?.checkout_type === "cart";
+  }
+
+  // A paid certification never auto-enrolls: it moves the student's
+  // in-flight application to payment_submitted (or opens one) for staff
+  // review. Shared by the single certification checkout and the cart.
+  // Returns false only when skipIfAlreadyLinked found this session already
+  // recorded on the application (nothing was changed).
+  private async recordCertificationPurchase(opts: {
+    userId: string;
+    certificationId: string;
+    sessionId: string;
+    paymentIntentId?: string;
+    amount: number;
+    promoCode?: string;
+    institutionDealId?: string;
+    skipIfAlreadyLinked?: boolean;
+  }): Promise<boolean> {
+    // Look for any in-flight application — if one exists, NEVER auto-enroll;
+    // admin must verify payment and approve separately.
+    const existingApp = await this.prisma.application.findFirst({
+      where: {
+        user_id: opts.userId,
+        certification_id: opts.certificationId,
+        status: { in: ["pending_payment", "payment_submitted", "pending_review"] },
+      },
+    });
+
+    // A redelivered cart webhook (after a crash partway through the order)
+    // must not touch an application this same session already paid for.
+    if (opts.skipIfAlreadyLinked && existingApp?.stripe_checkout_session_id === opts.sessionId) return false;
+
+    if (existingApp) {
+      if (existingApp.status === "pending_payment") {
+        // Move to payment_submitted with Stripe details
+        await this.prisma.application.update({
+          where: { id: existingApp.id },
+          data: {
+            status: "payment_submitted",
+            stripe_checkout_session_id: opts.sessionId,
+            stripe_payment_intent_id: opts.paymentIntentId,
+            amount_paid: opts.amount || null,
+            payment_status: "succeeded",
+            paid_at: new Date(),
+            promo_code: opts.promoCode || null,
+            institution_deal_id: opts.institutionDealId || null,
+          },
+        });
+        this.logger.log(`Application ${existingApp.id} payment received, awaiting admin verification`);
+      } else {
+        // Already at payment_submitted or pending_review — just update Stripe details, don't change status
+        await this.prisma.application.update({
+          where: { id: existingApp.id },
+          data: {
+            stripe_checkout_session_id: opts.sessionId,
+            stripe_payment_intent_id: opts.paymentIntentId,
+            amount_paid: opts.amount || null,
+            payment_status: "succeeded",
+            paid_at: new Date(),
+          },
+        });
+        this.logger.log(`Application ${existingApp.id} already at ${existingApp.status}, Stripe info updated`);
+      }
+    } else {
+      // No application on file — cart purchase without the /apply form.
+      // Create a minimal application at payment_submitted so admin must review
+      // before the student is enrolled, matching the standard application flow.
+      const cartUser = await this.prisma.user.findUnique({
+        where: { id: opts.userId },
+        include: { profile: true },
+      });
+      const fullName = cartUser?.profile
+        ? `${cartUser.profile.first_name ?? ""} ${cartUser.profile.last_name ?? ""}`.trim()
+        : (cartUser?.email ?? "");
+      await this.prisma.application.create({
+        data: {
+          user_id: opts.userId,
+          certification_id: opts.certificationId,
+          status: "payment_submitted",
+          full_name: fullName || cartUser?.email || "",
+          email: cartUser?.email ?? "",
+          stripe_checkout_session_id: opts.sessionId,
+          stripe_payment_intent_id: opts.paymentIntentId ?? null,
+          amount_paid: opts.amount || null,
+          payment_status: "succeeded",
+          paid_at: new Date(),
+          promo_code: opts.promoCode || null,
+          institution_deal_id: opts.institutionDealId || null,
+        },
+      });
+      this.logger.log(`Cart certification purchase by ${opts.userId} for cert ${opts.certificationId} — application created, awaiting admin review`);
+    }
+    return true;
+  }
+
   // Normalizes an email for same-person detection (lowercase, strip a
   // plus-addressed suffix from the local part) — used only to block a rep
   // from earning commission on their own purchases via an alt address, not
@@ -2201,8 +2645,20 @@ export class PaymentsService {
     saleAmount: number;
     paymentIntentId?: string;
     currencyCode?: string;
+    // What's stored in AffiliateCommission.stripe_payment_intent_id (a unique
+    // column). Defaults to the payment intent itself — one commission per
+    // payment. A cart payment covers several items, so each item's
+    // commission is stored under "<payment intent>:<type>:<item id>"
+    // instead; processRefund finds them all by that prefix, and a key that
+    // already exists means this item was credited already (webhook retry).
+    commissionKey?: string;
   }) {
     if (opts.saleAmount <= 0) return;
+
+    if (opts.commissionKey) {
+      const already = await this.prisma.affiliateCommission.findUnique({ where: { stripe_payment_intent_id: opts.commissionKey } });
+      if (already) return;
+    }
 
     // AffiliateCommission has no currency column — like RevenueTransaction,
     // every amount in it (and the admin Commissions page's hardcoded CAD
@@ -2294,7 +2750,7 @@ export class PaymentsService {
         amount: commissionAmount,
         commission_rate: commissionRate,
         promo_code: opts.promoCode ?? null,
-        stripe_payment_intent_id: opts.paymentIntentId ?? null,
+        stripe_payment_intent_id: opts.commissionKey ?? opts.paymentIntentId ?? null,
         status: "pending" as any,
       },
     });
@@ -2706,10 +3162,17 @@ export class PaymentsService {
 
     // Void any commission this payment generated — a refunded sale
     // shouldn't leave the referring rep with a payable/paid commission.
-    const commission = await this.prisma.affiliateCommission.findUnique({
-      where: { stripe_payment_intent_id: payment.stripe_payment_intent_id! },
-    });
-    if (commission && commission.status !== "voided") {
+    // A cart payment's commissions are stored one per item under
+    // "<payment intent>:<type>:<item id>" (see _handleAffiliateCommission).
+    const commissions = this.isCartPayment(payment)
+      ? await this.prisma.affiliateCommission.findMany({
+          where: { stripe_payment_intent_id: { startsWith: `${payment.stripe_payment_intent_id!}:` } },
+        })
+      : [await this.prisma.affiliateCommission.findUnique({
+          where: { stripe_payment_intent_id: payment.stripe_payment_intent_id! },
+        })];
+    for (const commission of commissions) {
+      if (!commission || commission.status === "voided") continue;
       await this.prisma.affiliateCommission.update({
         where: { id: commission.id },
         data: {
@@ -2821,6 +3284,50 @@ export class PaymentsService {
     }
   }
 
+  private async restoreApplicationAfterReversedRefund(payment: Payment, application: { id: string; status: string }) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { application_id: application.id },
+      include: { certificate: true },
+    });
+    if (enrollment) {
+      if (enrollment.status === "suspended") {
+        await this.prisma.enrollment.update({ where: { id: enrollment.id }, data: { status: "active" } });
+      }
+      if (enrollment.certificate?.status === "revoked" && enrollment.certificate.revocation_reason === "Payment refunded") {
+        await this.prisma.certificate.update({
+          where: { id: enrollment.certificate.id },
+          data: { status: "active", revoked_at: null, revocation_reason: null },
+        });
+      }
+      this.logger.log(`Restored access for payment ${payment.id}: enrollment ${enrollment.id}`);
+      return;
+    }
+    if (application.status === "rejected") {
+      await this.prisma.application.update({ where: { id: application.id }, data: { status: "pending_review" } });
+      this.logger.log(`Restored access for payment ${payment.id}: application ${application.id} back to pending_review`);
+    }
+  }
+
+  // Cart counterpart of the above: every certification application in the
+  // order is restored; removed course enrollments can't be (their lesson
+  // progress is gone), so those only log for a manual re-enroll.
+  private async restoreCartAccessAfterReversedRefund(payment: Payment) {
+    const pi = payment.stripe_payment_intent_id!;
+    const applications = await this.prisma.application.findMany({ where: { stripe_payment_intent_id: pi } });
+    for (const application of applications) {
+      await this.restoreApplicationAfterReversedRefund(payment, application);
+    }
+    const items: { type?: string; id?: string }[] = Array.isArray((payment.metadata as any)?.items) ? (payment.metadata as any).items : [];
+    const courseIds = items.filter((i) => i.type === "course" && i.id).map((i) => i.id!);
+    if (courseIds.length) {
+      const still = await this.prisma.courseEnrollment.findMany({ where: { stripe_payment_intent_id: pi } });
+      const missing = courseIds.length - still.length;
+      if (missing > 0) {
+        this.logger.warn(`Payment ${payment.id}: ${missing} course enrollment(s) from this cart order were removed by the earlier refund and cannot be restored automatically (lesson progress is gone) — re-enroll the student manually if needed`);
+      }
+    }
+  }
+
   // Best-effort inverse of revokeAccessForRefund. Un-suspends enrollments
   // and un-revokes certificates that this exact payment's refund had
   // touched — matched by the "Payment refunded" revocation_reason so a
@@ -2830,30 +3337,11 @@ export class PaymentsService {
   private async restoreAccessAfterReversedRefund(payment: Payment) {
     const pi = payment.stripe_payment_intent_id;
     if (!pi) return;
+    if (this.isCartPayment(payment)) return this.restoreCartAccessAfterReversedRefund(payment);
 
     const application = await this.prisma.application.findFirst({ where: { stripe_payment_intent_id: pi } });
     if (application) {
-      const enrollment = await this.prisma.enrollment.findUnique({
-        where: { application_id: application.id },
-        include: { certificate: true },
-      });
-      if (enrollment) {
-        if (enrollment.status === "suspended") {
-          await this.prisma.enrollment.update({ where: { id: enrollment.id }, data: { status: "active" } });
-        }
-        if (enrollment.certificate?.status === "revoked" && enrollment.certificate.revocation_reason === "Payment refunded") {
-          await this.prisma.certificate.update({
-            where: { id: enrollment.certificate.id },
-            data: { status: "active", revoked_at: null, revocation_reason: null },
-          });
-        }
-        this.logger.log(`Restored access for payment ${payment.id}: enrollment ${enrollment.id}`);
-        return;
-      }
-      if (application.status === "rejected") {
-        await this.prisma.application.update({ where: { id: application.id }, data: { status: "pending_review" } });
-        this.logger.log(`Restored access for payment ${payment.id}: application ${application.id} back to pending_review`);
-      }
+      await this.restoreApplicationAfterReversedRefund(payment, application);
       return;
     }
 
@@ -2871,45 +3359,72 @@ export class PaymentsService {
     }
   }
 
+  // Certification purchase — Application → Enrollment → Certificate.
+  // Returns the item's name for the refund email.
+  private async revokeApplicationForRefund(payment: Payment, application: { id: string; status: string; certification_id: string }): Promise<string> {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { application_id: application.id },
+      include: { certification: true, certificate: true },
+    });
+    if (enrollment) {
+      // Both writes must land together — a crash between them used to be
+      // able to leave a refunded purchase with an active, verifiable
+      // certificate (enrollment suspended, revoke never ran).
+      await this.prisma.$transaction(async (tx) => {
+        if (enrollment.status !== "suspended") {
+          await tx.enrollment.update({ where: { id: enrollment.id }, data: { status: "suspended" } });
+        }
+        if (enrollment.certificate && enrollment.certificate.status === "active") {
+          await tx.certificate.update({
+            where: { id: enrollment.certificate!.id },
+            data: { status: "revoked", revoked_at: new Date(), revocation_reason: "Payment refunded" },
+          });
+        }
+      });
+      this.logger.log(`Refund ${payment.id}: suspended enrollment ${enrollment.id}${enrollment.certificate ? " and revoked its certificate" : ""}`);
+      return `${enrollment.certification.acronym} — ${enrollment.certification.title}`;
+    }
+    // No enrollment yet (application never got past review) — just close out the application.
+    if (!["rejected", "withdrawn"].includes(application.status)) {
+      await this.prisma.application.update({ where: { id: application.id }, data: { status: "rejected" } });
+    }
+    const cert = await this.prisma.certification.findUnique({ where: { id: application.certification_id } });
+    this.logger.log(`Refund ${payment.id}: rejected application ${application.id} (no enrollment existed yet)`);
+    return cert ? `${cert.acronym} — ${cert.title}` : "your certification application";
+  }
+
+  // A refunded cart payment covers several items: revoke every one this
+  // payment granted (all share its payment intent), using the same rules as
+  // a single-item refund for each.
+  private async revokeCartAccessForRefund(payment: Payment): Promise<{ itemName: string; accessRevoked: boolean }> {
+    const pi = payment.stripe_payment_intent_id!;
+    const applications = await this.prisma.application.findMany({ where: { stripe_payment_intent_id: pi } });
+    for (const application of applications) {
+      await this.revokeApplicationForRefund(payment, application);
+    }
+    const courseEnrollments = await this.prisma.courseEnrollment.findMany({ where: { stripe_payment_intent_id: pi } });
+    for (const ce of courseEnrollments) {
+      await this.prisma.courseEnrollment.delete({ where: { id: ce.id } });
+      this.logger.log(`Refund ${payment.id}: removed course enrollment ${ce.id} (cart order)`);
+    }
+    return {
+      itemName: payment.description ?? "your order",
+      accessRevoked: applications.length + courseEnrollments.length > 0,
+    };
+  }
+
   // Looks up whatever the payment granted (by stripe_payment_intent_id,
   // the only reliable join key stored across these entities — see
   // handleCheckoutCompleted) and revokes it. Returns a human-readable item
   // name for the refund email even when nothing could be auto-revoked.
   private async revokeAccessForRefund(payment: Payment): Promise<{ itemName: string; accessRevoked: boolean }> {
+    if (this.isCartPayment(payment)) return this.revokeCartAccessForRefund(payment);
     const pi = payment.stripe_payment_intent_id!;
 
     // Certification purchase — Application → Enrollment → Certificate
     const application = await this.prisma.application.findFirst({ where: { stripe_payment_intent_id: pi } });
     if (application) {
-      const enrollment = await this.prisma.enrollment.findUnique({
-        where: { application_id: application.id },
-        include: { certification: true, certificate: true },
-      });
-      if (enrollment) {
-        // Both writes must land together — a crash between them used to be
-        // able to leave a refunded purchase with an active, verifiable
-        // certificate (enrollment suspended, revoke never ran).
-        await this.prisma.$transaction(async (tx) => {
-          if (enrollment.status !== "suspended") {
-            await tx.enrollment.update({ where: { id: enrollment.id }, data: { status: "suspended" } });
-          }
-          if (enrollment.certificate && enrollment.certificate.status === "active") {
-            await tx.certificate.update({
-              where: { id: enrollment.certificate!.id },
-              data: { status: "revoked", revoked_at: new Date(), revocation_reason: "Payment refunded" },
-            });
-          }
-        });
-        this.logger.log(`Refund ${payment.id}: suspended enrollment ${enrollment.id}${enrollment.certificate ? " and revoked its certificate" : ""}`);
-        return { itemName: `${enrollment.certification.acronym} — ${enrollment.certification.title}`, accessRevoked: true };
-      }
-      // No enrollment yet (application never got past review) — just close out the application.
-      if (!["rejected", "withdrawn"].includes(application.status)) {
-        await this.prisma.application.update({ where: { id: application.id }, data: { status: "rejected" } });
-      }
-      const cert = await this.prisma.certification.findUnique({ where: { id: application.certification_id } });
-      this.logger.log(`Refund ${payment.id}: rejected application ${application.id} (no enrollment existed yet)`);
-      return { itemName: cert ? `${cert.acronym} — ${cert.title}` : "your certification application", accessRevoked: true };
+      return { itemName: await this.revokeApplicationForRefund(payment, application), accessRevoked: true };
     }
 
     // Course purchase — CourseEnrollment (no status field on this model, so

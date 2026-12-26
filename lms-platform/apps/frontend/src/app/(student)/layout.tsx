@@ -5,7 +5,7 @@ import CheckoutCancelledToast from "@/components/layout/CheckoutCancelledToast";
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AuthGuard>
+    <AuthGuard guestView={children}>
       <CheckoutCancelledToast />
       <div className="flex h-screen overflow-hidden">
         <StudentSidebar />

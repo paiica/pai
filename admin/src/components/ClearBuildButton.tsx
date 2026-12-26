@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 import toast from "react-hot-toast";
 import { Trash2, AlertTriangle, Loader2 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -14,6 +14,7 @@ export default function ClearBuildButton({
 }: {
   deleteUrl: string; token: string; entityLabel: string; moduleCount: number; onCleared: () => void;
 }) {
+  const fieldId = useId();
   const [open, setOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [clearing, setClearing] = useState(false);
@@ -69,10 +70,11 @@ export default function ClearBuildButton({
                 </p>
               </div>
             </div>
-            <label className="text-xs font-semibold text-slate-600 mb-1.5 block">
+            <label htmlFor={`${fieldId}-type-delete-to-confirm`} className="text-xs font-semibold text-slate-600 mb-1.5 block">
               Type <span className="font-mono font-bold text-red-600">DELETE</span> to confirm
             </label>
             <input
+              id={`${fieldId}-type-delete-to-confirm`}
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               onKeyDown={(e) => {

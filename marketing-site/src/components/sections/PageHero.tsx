@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { cn } from "@/lib/utils";
 import Breadcrumbs, { type BreadcrumbItem } from "@/components/layout/Breadcrumbs";
 

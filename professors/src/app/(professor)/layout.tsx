@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ProfSidebar } from "@/components/layout/ProfSidebar";
 import { useAuthStore } from "@/store/auth.store";
+import { ConfirmDialogProvider } from "@/components/ConfirmDialog";
 
 export default function ProfessorLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -26,7 +27,9 @@ export default function ProfessorLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-screen bg-slate-50 overflow-hidden">
       <ProfSidebar />
-      <main className="flex-1 overflow-y-auto">{children}</main>
+      <main className="flex-1 overflow-y-auto">
+        <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+      </main>
     </div>
   );
 }

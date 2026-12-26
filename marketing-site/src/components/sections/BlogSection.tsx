@@ -1,5 +1,6 @@
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
+import { getTranslations } from "next-intl/server";
 import { ArrowRight, Calendar, Clock } from "lucide-react";
 
 type Post = {
@@ -7,6 +8,9 @@ type Post = {
   cover_image_url: string; category: string; reading_time: string;
   is_featured: boolean; published_at: string | null; created_at: string;
 };
+
+const MIN_RECENT_POSTS = 2;
+const RECENT_WINDOW_DAYS = 180;
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -27,14 +31,28 @@ function formatDate(dateStr: string | null) {
 }
 
 export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
-  const badge = cmsContent.badge || "Blog & Insights";
-  const title = cmsContent.title || "From the Blog";
+  const t = await getTranslations("BlogSection");
+  const badge = cmsContent.badge || t("defaultBadge");
+  const title = cmsContent.title || t("defaultTitle");
 
   const allPosts = await getPosts();
-  const featured = allPosts.filter((p) => p.is_featured);
-  const posts = (featured.length > 0 ? featured : allPosts).slice(0, 3);
 
-  if (posts.length === 0) return null;
+  // A home-page blog strip with one post, or with posts from a year ago,
+  // reads as an abandoned blog. Show the section only when at least
+  // MIN_RECENT_POSTS posts went out in the last RECENT_WINDOW_DAYS, and only
+  // show those recent posts (featured ones first). Otherwise hide it; the
+  // /blog page itself is unaffected.
+  const cutoff = Date.now() - RECENT_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const recent = allPosts.filter((p) => {
+    const ts = Date.parse(p.published_at ?? p.created_at);
+    return !isNaN(ts) && ts >= cutoff;
+  });
+  if (recent.length < MIN_RECENT_POSTS) return null;
+
+  const posts = [
+    ...recent.filter((p) => p.is_featured),
+    ...recent.filter((p) => !p.is_featured),
+  ].slice(0, 3);
 
   return (
     <section className="section-padding bg-sand-100">
@@ -49,7 +67,7 @@ export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Re
             href="/blog"
             className="hidden sm:inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-ink-900 border-b border-ink-300 pb-0.5 transition-colors"
           >
-            View all articles <ArrowRight size={13} />
+            {t("viewAllArticles")} <ArrowRight size={13} className="rtl:-scale-x-100" />
           </Link>
         </div>
 
@@ -102,7 +120,7 @@ export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Re
 
         <div className="sm:hidden text-center mt-8">
           <Link href="/blog" className="btn-dark !py-3 !px-6 !text-sm">
-            View All Articles <ArrowRight size={14} />
+            {t("viewAllArticlesButton")} <ArrowRight size={14} className="rtl:-scale-x-100" />
           </Link>
         </div>
       </div>

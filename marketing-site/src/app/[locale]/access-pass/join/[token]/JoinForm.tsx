@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import { Eye, EyeOff, Loader2, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -77,7 +77,7 @@ export default function JoinForm({ token }: { token: string }) {
           We sent a verification link to <span className="font-semibold">{email}</span>. Verify your address, then sign in to start learning.
         </p>
         <a href={`${LMS}/login`} className="btn-primary w-full justify-center">
-          Go to Sign In <ArrowRight size={16} />
+          Go to Sign In <ArrowRight size={16} className="rtl:-scale-x-100" />
         </a>
       </div>
     );
@@ -143,7 +143,7 @@ export default function JoinForm({ token }: { token: string }) {
             <button
               type="button"
               onClick={() => setShowPw((v) => !v)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sand-400 hover:text-ink-600 transition-colors p-1"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sand-500 hover:text-ink-600 transition-colors p-1"
             >
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -87,7 +87,7 @@ function ProgramCard({ program, idx, t }: { program: any; idx: number; t: Progra
             {t("badge")}
           </span>
           {program.is_featured && (
-            <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-500 text-white border-0">
+            <span className="text-[12px] font-semibold px-3 py-1.5 rounded-full bg-teal-700 text-white border-0">
               {t("featured")}
             </span>
           )}
@@ -117,7 +117,7 @@ function ProgramCard({ program, idx, t }: { program: any; idx: number; t: Progra
               theme.dark ? "bg-white text-ink-900 hover:bg-teal-50" : "bg-ink-900 text-white hover:bg-ink-700",
             )}
           >
-            {t("learnMore")} <ArrowRight size={13} />
+            {t("learnMore")} <ArrowRight size={13} className="rtl:-scale-x-100" />
           </Link>
         </div>
       </div>
@@ -136,7 +136,7 @@ export default async function ProgramsListPage() {
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {/* Hero — CMS-controlled if enabled, otherwise the original hardcoded copy */}
         {cms?.hero_enabled ? (
           <PageHero {...cms} />
@@ -149,7 +149,7 @@ export default async function ProgramsListPage() {
             <div className="container-lg relative">
               <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
                 <Link href="/" className="hover:text-white transition-colors">{tc("home")}</Link>
-                <ChevronRight size={12} />
+                <ChevronRight size={12} className="rtl:-scale-x-100" />
                 <span className="text-white">{t("breadcrumb")}</span>
               </div>
               <span className="badge-dark mb-5">{t("trainingProgramsBadge")}</span>

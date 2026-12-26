@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Mail, X, Check } from "lucide-react";
+import { Dialog, DialogDescription, DialogTitle } from "@paii/ui";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 const SEEN_KEY = "pai-lead-popup-seen";
@@ -46,51 +47,58 @@ export default function LeadCapturePopup() {
   if (!visible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/40 p-4">
-      <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6">
-        <button
-          onClick={dismiss}
-          aria-label={t("close")}
-          className="absolute top-3.5 right-3.5 text-slate-400 hover:text-ink-900 transition-colors"
-        >
-          <X size={18} />
-        </button>
+    <Dialog
+      open
+      onClose={dismiss}
+      closeOnOverlayClick={false}
+      overlayClassName="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-ink-900/40 p-4"
+      className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl p-6 outline-none"
+    >
+      <button
+        type="button"
+        onClick={dismiss}
+        aria-label={t("close")}
+        className="absolute top-3.5 right-3.5 text-slate-400 hover:text-ink-900 transition-colors"
+      >
+        <X size={18} aria-hidden="true" />
+      </button>
 
-        {submitted ? (
-          <div className="text-center py-4">
-            <div className="w-11 h-11 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center mx-auto mb-3">
-              <Check size={20} />
-            </div>
-            <p className="font-display font-black text-ink-900 text-lg">{t("subscribed")}</p>
-            <p className="text-sm text-slate-500 mt-1">{t("newPostsInInbox")}</p>
+      {submitted ? (
+        <div className="text-center py-4">
+          <div className="w-11 h-11 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center mx-auto mb-3">
+            <Check size={20} />
           </div>
-        ) : (
-          <>
-            <div className="w-11 h-11 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center mb-4">
-              <Mail size={20} />
-            </div>
-            <p className="font-display font-black text-ink-900 text-lg leading-snug">
-              {t("enjoyingThisPost")}
-            </p>
-            <p className="text-sm text-slate-500 mt-1.5 mb-4">
-              {t("subscribeBody")}
-            </p>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="input-base text-sm"
-              />
-              <button type="submit" disabled={submitting} className="btn-primary justify-center disabled:opacity-60">
-                {submitting ? t("subscribing") : t("subscribe")}
-              </button>
-            </form>
-          </>
-        )}
-      </div>
-    </div>
+          <DialogTitle as="p" className="font-display font-black text-ink-900 text-lg">{t("subscribed")}</DialogTitle>
+          <DialogDescription className="text-sm text-slate-500 mt-1">{t("newPostsInInbox")}</DialogDescription>
+        </div>
+      ) : (
+        <>
+          <div className="w-11 h-11 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center mb-4">
+            <Mail size={20} />
+          </div>
+          <DialogTitle as="p" className="font-display font-black text-ink-900 text-lg leading-snug">
+            {t("enjoyingThisPost")}
+          </DialogTitle>
+          <DialogDescription className="text-sm text-slate-500 mt-1.5 mb-4">
+            {t("subscribeBody")}
+          </DialogDescription>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
+            <input
+              type="email"
+              autoComplete="email"
+              aria-label={t("emailLabel")}
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="input-base text-sm"
+            />
+            <button type="submit" disabled={submitting} className="btn-primary justify-center disabled:opacity-60">
+              {submitting ? t("subscribing") : t("subscribe")}
+            </button>
+          </form>
+        </>
+      )}
+    </Dialog>
   );
 }

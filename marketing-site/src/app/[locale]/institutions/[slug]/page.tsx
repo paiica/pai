@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Image from "next/image";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -58,7 +58,7 @@ export default async function InstitutionDetailPage({ params }: { params: Promis
   return (
     <>
       <Navbar />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <section className="pb-16 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <div
             className="absolute inset-0 opacity-[0.05]"
@@ -70,9 +70,9 @@ export default async function InstitutionDetailPage({ params }: { params: Promis
           <div className="container-lg relative">
             <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-5">
               <Link href="/" className="hover:text-white transition-colors">{tc("home")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/institutions" className="hover:text-white transition-colors">Institutions</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <span className="text-white truncate max-w-xs">{institution.name}</span>
             </div>
 
@@ -134,7 +134,7 @@ export default async function InstitutionDetailPage({ params }: { params: Promis
                           {coursePrice === 0 ? "Free" : `${currencySymbol}${coursePrice.toLocaleString()}`}
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900">
-                          View <ArrowRight size={14} />
+                          View <ArrowRight size={14} className="rtl:-scale-x-100" />
                         </span>
                       </div>
                     </Link>

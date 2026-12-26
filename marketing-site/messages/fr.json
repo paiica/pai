@@ -14,7 +14,11 @@
     "certSpecialized": "Spécialisé",
     "certExecutive": "Direction",
     "certOther": "Autres",
-    "certResources": "Ressources de certification"
+    "certResources": "Ressources de certification",
+    "previousSlide": "Diapositive précédente",
+    "nextSlide": "Diapositive suivante",
+    "goToSlide": "Aller à la diapositive {number}",
+    "skipToContent": "Aller au contenu"
   },
   "TopBar": {
     "tagline": "Professional Artificial Intelligence Institute — Programmes de Certification en IA",
@@ -25,7 +29,9 @@
     "language": "Langue",
     "english": "English",
     "arabic": "العربية",
-    "french": "Français"
+    "french": "Français",
+    "currency": "Devise",
+    "account": "Compte"
   },
   "Footer": {
     "contact": "Contact",
@@ -50,7 +56,11 @@
     "linkEducatorProgram": "Programme partenaire éducateur",
     "linkBecomeAffiliate": "Devenir affilié",
     "linkPrivacyPolicy": "Politique de confidentialité",
-    "linkTermsOfService": "Conditions d'utilisation"
+    "linkTermsOfService": "Conditions d'utilisation",
+    "linkStatus": "État du service",
+    "linkAcademicPartnerships": "Partenariats académiques",
+    "linkForEmployers": "Pour les employeurs",
+    "email": "E-mail"
   },
   "Navbar": {
     "navCertifications": "Certifications",
@@ -58,7 +68,9 @@
     "navLearning": "Apprentissage",
     "navResources": "Ressources",
     "navForOrganizations": "Pour les organisations",
-    "navAboutPaii": "À propos de PAII"
+    "navAboutPaii": "À propos de PAII",
+    "navAcademicPartnerships": "Partenariats académiques",
+    "navForEmployers": "Pour les employeurs"
   },
   "Certifications": {
     "badge": "Certification",
@@ -103,7 +115,8 @@
     "heroHeading": "Apprenez à votre rythme.",
     "heroHeadingHighlight": "Réussissez en toute confiance.",
     "heroBody": "Des cours à votre rythme conçus pour développer des compétences pratiques en IA et vous préparer aux examens de certification.",
-    "noCoursesAvailable": "Aucun cours disponible pour le moment — revenez bientôt."
+    "noCoursesAvailable": "Aucun cours disponible pour le moment — revenez bientôt.",
+    "clearSearch": "Effacer la recherche"
   },
   "CoursesSection": {
     "courseBadge": "Cours",
@@ -211,6 +224,7 @@
     "enrollNowPrice": "S'inscrire maintenant — {price}"
   },
   "InstructorCard": {
+    "close": "Fermer",
     "leadInstructor": "Instructeur principal",
     "viewFullProfile": "Voir le profil complet",
     "yearsExperience": "{count}+ ans d'expérience",
@@ -221,24 +235,59 @@
   "CertificationsPage": {
     "breadcrumb": "Certifications",
     "heroBadge": "Programmes de certification",
-    "heroHeading": "Devenez un professionnel",
-    "heroHeadingHighlight": "de l'IA certifié.",
-    "heroBody": "Des diplômes reconnus mondialement pour chaque étape de carrière. Du praticien de base à l'expert du domaine — votre carrière en IA commence ici.",
+    "heroHeading": "Choisissez votre",
+    "heroHeadingHighlight": "certification en IA.",
+    "heroBody": "Comparez nos programmes côte à côte — public visé, prérequis, heures de contenu, format d'examen et prix — puis choisissez celui qui correspond à votre rôle.",
     "loadErrorHeading": "Nous avons du mal à charger les certifications en ce moment.",
     "loadErrorBody": "Veuillez actualiser la page — si le problème persiste, contactez le support.",
     "noCertsPublished": "Aucune certification publiée pour le moment — revenez bientôt.",
-    "groupPreCertificateLabel": "Pré-certification",
-    "groupPreCertificateDesc": "Aucune expérience préalable requise. Commencez votre parcours en IA ici.",
-    "groupFoundationLabel": "Fondation",
-    "groupFoundationDesc": "Diplômes de base pour les professionnels qui débutent dans le domaine de l'IA.",
-    "groupAdvancedLabel": "Avancé",
-    "groupAdvancedDesc": "Spécialisations avancées pour les praticiens expérimentés en IA.",
-    "groupSpecialistLabel": "Spécialiste",
-    "groupSpecialistDesc": "Parcours spécialisés ciblés pour des domaines de l'IA de niche.",
-    "groupExecutiveLabel": "Exécutif",
-    "groupExecutiveDesc": "Diplômes en IA de niveau exécutif et leadership.",
-    "groupOtherLabel": "Autres certifications",
-    "groupOtherDesc": "Programmes spécialisés qui ne correspondent pas à nos parcours standards."
+    "gridHeading": "Toutes les certifications",
+    "gridHint": "Cochez « Comparer » sur {max} certifications au maximum pour les voir côte à côte.",
+    "compareLabel": "Comparer",
+    "compareLimitShort": "Limite de {max} atteinte",
+    "barLabel": "Certifications sélectionnées pour la comparaison",
+    "barCount": "{count} sur {max} sélectionnées",
+    "removeFromCompare": "Retirer {name} de la comparaison",
+    "clearAll": "Tout effacer",
+    "compareButton": "Comparer ({count})",
+    "pickOneMore": "Sélectionnez au moins 2 certifications à comparer.",
+    "limitReached": "Sur cet écran, vous pouvez comparer jusqu'à {max} certifications à la fois. Retirez-en une pour en ajouter une autre.",
+    "comparisonHeading": "Comparaison côte à côte",
+    "comparisonHint": "Modifiez votre sélection avec les cases « Comparer » ci-dessous. Copiez le lien de cette page pour partager cette comparaison.",
+    "comparisonCaption": "Comparaison de {names}",
+    "closeComparison": "Fermer la comparaison",
+    "announceAdded": "{name} ajoutée à la comparaison. {count} sur {max} sélectionnées.",
+    "announceRemoved": "{name} retirée de la comparaison.",
+    "announceCleared": "Comparaison effacée.",
+    "announceShowing": "Comparaison affichée : {names}.",
+    "announceClosed": "Comparaison fermée.",
+    "notListed": "Non précisé",
+    "rowAudience": "Pour qui",
+    "rowPrerequisites": "Prérequis",
+    "rowCourses": "Modules et leçons requis",
+    "rowHours": "Heures de contenu",
+    "rowExam": "Examen",
+    "rowRetakes": "Reprises",
+    "rowValidity": "Validité du titre",
+    "rowPrice": "Prix",
+    "rowApply": "Postuler",
+    "moreCount": "+{count} de plus",
+    "none": "Aucun",
+    "prereqYears": "{count, plural, one {# an} other {# ans}} d'expérience",
+    "prereqTraining": "{count, plural, one {# heure} other {# heures}} de formation en IA",
+    "modulesCount": "{count, plural, one {# module} other {# modules}}",
+    "lessonsCount": "{count, plural, one {# leçon} other {# leçons}}",
+    "hoursValue": "{count, plural, one {# heure} other {# heures}}",
+    "examQuestions": "{count, plural, one {# question} other {# questions}}",
+    "examMinutes": "{count, plural, one {# minute} other {# minutes}}",
+    "examPassMark": "Note de passage : {score} %",
+    "retakesIncluded": "{count, plural, =0 {Aucune reprise incluse} one {# reprise incluse} other {# reprises incluses}}",
+    "retakeFee": "puis {price} par reprise",
+    "validityYears": "{count, plural, one {# an} other {# ans}}",
+    "approx": "approx.",
+    "free": "Gratuit",
+    "apply": "Postuler",
+    "viewDetails": "Voir les détails"
   },
   "CertificationDetail": {
     "defaultHeroBadge": "Certification professionnelle",
@@ -291,7 +340,6 @@
     "applyNowPrice": "Postuler maintenant — {price}",
     "viewAllCertifications": "Voir toutes les certifications",
     "applyNow": "Postuler maintenant",
-    "signInToApply": "Se connecter pour postuler",
     "checkingStatus": "Vérification du statut…",
     "applicationUnderReview": "Candidature en cours d'examen",
     "inCartViewCart": "Dans le panier — Voir le panier",
@@ -374,15 +422,14 @@
     "moreCoursesToAdvance": "Plus de cours pour faire progresser vos compétences en IA",
     "learnMore": "En savoir plus",
     "readyToStart": "Prêt à commencer ?",
-    "joinThousands": "Rejoignez des milliers de professionnels qui font progresser leurs compétences en IA",
+    "joinThousands": "Étudiez en ligne à votre rythme, avec une attestation de réussite vérifiable",
     "enrollFree": "S'inscrire gratuitement",
-    "getStartedPrice": "Commencer — {price}",
+    "enroll": "S'inscrire",
     "viewAllCourses": "Voir tous les cours",
-    "getStarted": "Commencer",
     "inCartViewCart": "Dans le panier — Voir le panier",
-    "signInToEnroll": "Se connecter pour s'inscrire",
-    "addToCart": "Ajouter au panier",
-    "redirecting": "Redirection…"
+    "redirecting": "Redirection…",
+    "includedWith": "Inclus avec {acronym}",
+    "goToCourse": "Accéder au cours"
   },
   "EventsPage": {
     "eventsBadge": "Événements",
@@ -426,6 +473,7 @@
     "allPosts": "Tous les articles"
   },
   "BlogSubscribePopup": {
+    "emailLabel": "Adresse e-mail",
     "close": "Fermer",
     "subscribed": "Vous êtes abonné",
     "newPostsInInbox": "Les nouveaux articles arriveront dans votre boîte de réception.",
@@ -644,12 +692,19 @@
   "LoginModal": {
     "loginFailed": "Échec de la connexion. Veuillez vérifier vos identifiants.",
     "close": "Fermer",
-    "welcomeBack": "Bon retour",
+    "title": "Se connecter",
     "signInToAccount": "Connectez-vous à votre compte PAII",
     "emailLabel": "E-mail",
     "passwordLabel": "Mot de passe",
+    "forgotPassword": "Mot de passe oublié ?",
     "signIn": "Se connecter",
     "noAccount": "Vous n'avez pas de compte ?",
     "signUpAtPortal": "Inscrivez-vous sur le portail"
+  },
+  "BlogSection": {
+    "defaultBadge": "Blog et analyses",
+    "defaultTitle": "À la une du blog",
+    "viewAllArticles": "Voir tous les articles",
+    "viewAllArticlesButton": "Voir tous les articles"
   }
 }

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import {
   CheckCircle2, Clock, BookOpen, ArrowRight, ChevronRight,
-  BarChart2, Lock, ShoppingCart, FileText, Download,
+  BarChart2, Lock, FileText, Download,
 } from "lucide-react";
 import EnrollButton from "@/components/EnrollButton";
 import CourseTabs from "./CourseTabs";
@@ -16,7 +16,6 @@ import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 import { localizedAlternates, jsonLdScript } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
-const LMS = process.env.NEXT_PUBLIC_LMS_URL || "https://learn.paii.ca";
 
 type Lesson = { id: string; title: string; type: string; duration_minutes: number; is_free_preview: boolean };
 type Module = { id: string; title: string; description?: string; lessons?: Lesson[] };
@@ -104,7 +103,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const course = await getCourse(slug, locale);
   if (!course) return { title: "Not Found" };
   return {
-    title: `${course.title} | Professional Artificial Intelligence Institute`,
+    // The root layout's title template already appends the institute name.
+    title: course.title,
     description: course.subtitle || course.description,
     alternates: localizedAlternates(`/courses/${slug}`, locale),
     openGraph: {
@@ -125,7 +125,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   const t  = await getTranslations("CourseDetail");
   const tc = await getTranslations("Common");
 
-  const lmsEnrollUrl = `${LMS}/tools/course/${course.slug}`;
   const grad = getGradient(course.slug);
   const resolved = course.resolved_price;
   const price = resolved ? resolved.price : Number(course.price);
@@ -173,8 +172,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(courseJsonLd) }} />
       <Navbar />
-      <CourseStickyEnrollBar title={course.title} price={price} lmsEnrollUrl={lmsEnrollUrl} currencySymbol={currencySymbol} />
-      <main>
+      <CourseStickyEnrollBar courseId={course.id} courseSlug={course.slug} title={course.title} price={price} level={course.level} currencySymbol={currencySymbol} />
+      <main id="main-content" tabIndex={-1}>
         {/* ── HERO ── */}
         <section
           className="pb-20 relative overflow-hidden"
@@ -184,9 +183,9 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
             {/* Breadcrumb */}
             <div className="flex items-center gap-2 text-navy-700/60 text-xs font-semibold mb-5">
               <Link href="/" className="hover:text-navy-900 transition-colors">{tc("home")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/courses" className="hover:text-navy-900 transition-colors">{t("coursesBreadcrumb")}</Link>
-              <ChevronRight size={12} />
+              <ChevronRight size={12} className="rtl:-scale-x-100" />
               <span className="text-navy-800 truncate max-w-xs">{course.title}</span>
             </div>
 
@@ -245,7 +244,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
               <div className="bg-white rounded-2xl p-7 shadow-xl border border-sand-200">
                 {isLaunchPricing && (
                   <div className="flex items-center gap-2 mb-2.5">
-                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-500 text-white border-0">
+                    <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
                       {t("launchPricing")}
                     </span>
                     <span className="text-[11px] text-ink-900/60">{t("limitedTime")}</span>
@@ -512,7 +511,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                             : `${r.resolved_price?.symbol ?? "$"}${(r.resolved_price?.price ?? Number(r.price)).toLocaleString()}`}
                         </span>
                         <Link href={`/courses/${r.slug}`} className="btn-dark !py-2 !px-4 !text-xs flex items-center gap-1">
-                          {t("learnMore")} <ArrowRight size={12} />
+                          {t("learnMore")} <ArrowRight size={12} className="rtl:-scale-x-100" />
                         </Link>
                       </div>
                     </div>
@@ -534,10 +533,14 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                 {t("joinThousands")}
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href={lmsEnrollUrl} className="btn-primary !py-4 !px-8 !text-base justify-center flex items-center gap-2">
-                  <ShoppingCart size={18} />
-                  {price === 0 ? t("enrollFree") : t("getStartedPrice", { price: `${currencySymbol}${price.toLocaleString()}` })}
-                </Link>
+                <EnrollButton
+                  courseId={course.id}
+                  courseSlug={course.slug}
+                  title={course.title}
+                  price={price}
+                  level={course.level}
+                  className="btn-primary !py-4 !px-8 !text-base justify-center flex items-center gap-2"
+                />
                 <Link href="/courses" className="btn-outline-white !py-4 !px-8 !text-base justify-center">
                   {t("viewAllCourses")}
                 </Link>
