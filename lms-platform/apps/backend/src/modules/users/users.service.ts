@@ -43,6 +43,105 @@ export class UsersService {
     return { ...user, profile: rows[0] ?? null };
   }
 
+  // Module-by-module progress for the admin student profile's "Courses &
+  // Learning" tab: for each certification enrollment (its own modules) and
+  // each course the student can study (direct enrollments plus free
+  // required courses bundled into an active certification), the published
+  // modules and lessons the student sees in the player, which lessons are
+  // complete and when, and the last time they touched any of them.
+  // LessonProgress is one row per student and lesson, so progress is read
+  // by user and lesson whichever player recorded it.
+  async adminGetStudentLearningProgress(userId: string) {
+    const [enrollments, courseEnrollments] = await Promise.all([
+      this.prisma.enrollment.findMany({
+        where: { user_id: userId },
+        select: { id: true, certification_id: true, status: true },
+      }),
+      this.prisma.courseEnrollment.findMany({
+        where: { user_id: userId },
+        select: { course_id: true },
+      }),
+    ]);
+
+    const activeCertIds = [...new Set(enrollments.filter((e) => e.status === "active").map((e) => e.certification_id))];
+    const bundled = activeCertIds.length
+      ? await this.prisma.courseCertRecommendation.findMany({
+          where: { certification_id: { in: activeCertIds }, is_required: true, is_free: true, course: { status: "active" } },
+          select: { course_id: true },
+        })
+      : [];
+
+    const certIds = [...new Set(enrollments.map((e) => e.certification_id))];
+    const courseIds = [...new Set([...courseEnrollments.map((c) => c.course_id), ...bundled.map((b) => b.course_id)])];
+    if (!certIds.length && !courseIds.length) return { certifications: {}, courses: {} };
+
+    const modules = await this.prisma.module.findMany({
+      where: {
+        is_published: true,
+        OR: [
+          ...(certIds.length ? [{ certification_id: { in: certIds } }] : []),
+          ...(courseIds.length ? [{ course_id: { in: courseIds } }] : []),
+        ],
+      },
+      orderBy: { sort_order: "asc" },
+      select: {
+        id: true, title: true, certification_id: true, course_id: true,
+        lessons: {
+          where: { is_published: true, visible_in_structure: true },
+          orderBy: { sort_order: "asc" },
+          select: { id: true, title: true, type: true },
+        },
+      },
+    });
+
+    const lessonIds = modules.flatMap((m) => m.lessons.map((l) => l.id));
+    const progressRows = lessonIds.length
+      ? await this.prisma.lessonProgress.findMany({
+          where: { user_id: userId, lesson_id: { in: lessonIds } },
+          select: { lesson_id: true, completed: true, completed_at: true, updated_at: true },
+        })
+      : [];
+    const progressByLesson = new Map(progressRows.map((p) => [p.lesson_id, p]));
+
+    const summarize = (mods: typeof modules) => {
+      let completedLessons = 0;
+      let totalLessons = 0;
+      let lastActivity: Date | null = null;
+      const outModules = mods.map((m) => {
+        const lessons = m.lessons.map((l) => {
+          const p = progressByLesson.get(l.id);
+          if (p?.updated_at && (!lastActivity || p.updated_at > lastActivity)) lastActivity = p.updated_at;
+          return {
+            id: l.id, title: l.title, type: l.type,
+            completed: !!p?.completed,
+            completed_at: p?.completed ? p.completed_at : null,
+            opened: !!p,
+          };
+        });
+        const done = lessons.filter((l) => l.completed).length;
+        completedLessons += done;
+        totalLessons += lessons.length;
+        return { id: m.id, title: m.title, completed_count: done, total_count: lessons.length, lessons };
+      });
+      return {
+        completed_lessons: completedLessons,
+        total_lessons: totalLessons,
+        last_activity_at: lastActivity as Date | null,
+        modules: outModules,
+      };
+    };
+
+    const certifications: Record<string, ReturnType<typeof summarize>> = {};
+    for (const e of enrollments) {
+      certifications[e.id] = summarize(modules.filter((m) => m.certification_id === e.certification_id));
+    }
+    const courses: Record<string, ReturnType<typeof summarize>> = {};
+    for (const courseId of courseIds) {
+      courses[courseId] = summarize(modules.filter((m) => m.course_id === courseId));
+    }
+    return { certifications, courses };
+  }
+
   // Full cross-domain view of one student for the admin "Students" tab —
   // certification enrollments (+ certificate/renewal, exam attempts,
   // bookings, assignments), prep-course enrollments (+ assignments),

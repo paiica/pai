@@ -172,6 +172,13 @@ export class UsersController {
     return this.usersService.adminGetStudentDetail(id);
   }
 
+  @Get(":id/learning-progress")
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Module-by-module learning progress for each certification and course of a student (admin)" })
+  findLearningProgress(@Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.adminGetStudentLearningProgress(id);
+  }
+
   @Patch(":id/profile")
   @Roles(Role.admin, Role.super_admin)
   @ApiOperation({ summary: "Update a user's profile fields (admin)" })

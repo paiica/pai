@@ -21,6 +21,7 @@ import { RequiredCourseWaivers } from "@/components/RequiredCourseWaivers";
 import { CertificationEligibility } from "@/components/CertificationEligibility";
 import { ExamExemptionControl } from "@/components/ExamExemptionControl";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { ModuleProgress, type LearningProgress } from "@/components/ModuleProgress";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -142,9 +143,10 @@ type TabKey = typeof TABS[number]["key"];
 
 // ── Section: Certification + Certificate card ────────────────────────────────
 
-function CertificationCard({ enrollment, token, studentName, onRefresh, canManageExemptions, isSuperAdmin }: {
+function CertificationCard({ enrollment, token, studentName, onRefresh, canManageExemptions, isSuperAdmin, progress, progressLoading }: {
   enrollment: any; token: string; studentName: string; onRefresh: () => void;
   canManageExemptions: boolean; isSuperAdmin: boolean;
+  progress?: LearningProgress | null; progressLoading?: boolean;
 }) {
   const cert = enrollment.certificate;
   const certification = enrollment.certification;
@@ -181,6 +183,11 @@ function CertificationCard({ enrollment, token, studentName, onRefresh, canManag
       </div>
 
       <div className="p-5 space-y-4">
+        <div>
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Progress by module</p>
+          <ModuleProgress progress={progress} loading={progressLoading} />
+        </div>
+
         {/* Application / payment */}
         {enrollment.application && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
@@ -278,8 +285,9 @@ function AssignmentList({ submissions }: { submissions: any[] }) {
 
 // ── Section: Prep course card ────────────────────────────────────────────────
 
-function CourseCard({ enrollment, token, studentName, onRefresh }: {
+function CourseCard({ enrollment, token, studentName, onRefresh, progress, progressLoading }: {
   enrollment: any; token: string; studentName: string; onRefresh: () => void;
+  progress?: LearningProgress | null; progressLoading?: boolean;
 }) {
   const course = enrollment.course;
   const isBundled = enrollment.source === "certification";
@@ -316,6 +324,9 @@ function CourseCard({ enrollment, token, studentName, onRefresh }: {
       {enrollment.amount_paid != null && Number(enrollment.amount_paid) > 0 && (
         <p className="text-xs text-slate-400 mb-2">Paid {fmtMoney(enrollment.amount_paid)}</p>
       )}
+      <div className="mb-2">
+        <ModuleProgress progress={progress} loading={progressLoading} />
+      </div>
       {enrollment.assignment_submissions?.length > 0 && (
         <AssignmentList submissions={enrollment.assignment_submissions} />
       )}
@@ -977,6 +988,16 @@ export default function StudentDetailPage() {
 
   const student = data?.data ?? data;
 
+  // Module-by-module progress, fetched only once the Courses & Learning tab
+  // is open (it reads every lesson of every course the student has).
+  const { data: learningProgressRes, isLoading: learningProgressLoading } = useSWR(
+    accessToken && activeTab === "courses" ? [`/users/${id}/learning-progress`, accessToken] : null,
+    ([url, token]) => api.get<any>(url, token),
+    { revalidateOnFocus: false },
+  );
+  const learningProgress: { certifications: Record<string, LearningProgress>; courses: Record<string, LearningProgress> } | undefined =
+    learningProgressRes?.data ?? learningProgressRes;
+
   async function toggleActive() {
     if (!student) return;
     const next = student.is_active ? "deactivate" : "activate";
@@ -1290,6 +1311,8 @@ export default function StudentDetailPage() {
                     onRefresh={() => mutate()}
                     canManageExemptions={canManageExemptions}
                     isSuperAdmin={isSuperAdmin}
+                    progress={learningProgress?.certifications?.[e.id]}
+                    progressLoading={learningProgressLoading}
                   />
                 ))}
               </div>
@@ -1313,6 +1336,8 @@ export default function StudentDetailPage() {
                     token={accessToken!}
                     studentName={fullName(profile, student.email)}
                     onRefresh={() => mutate()}
+                    progress={learningProgress?.courses?.[ce.course?.id]}
+                    progressLoading={learningProgressLoading}
                   />
                 ))}
               </div>
