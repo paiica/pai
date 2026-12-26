@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
+import LoadError from "@/components/player/lesson/LoadError";
 import {
   CheckCircle, Circle, Video, FileText, HelpCircle,
   File, Download, Link2, Award, Clock, Play, ClipboardList, ChevronDown,
@@ -325,7 +326,7 @@ export default function CourseOverviewPage() {
 
   useEffect(() => { initCurrencies(); }, [initCurrencies]);
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     token ? [`/learn/${enrollmentId}?currency=${currency}`, token] : null,
     ([url, t]) => fetcher(url, t)
   );
@@ -340,6 +341,7 @@ export default function CourseOverviewPage() {
     );
   }
 
+  if (error && !data) return <LoadError error={error} onRetry={() => mutate()} />;
   if (!data) return null;
 
   const { enrollment, certification: cert, modules, certificate } = data;
