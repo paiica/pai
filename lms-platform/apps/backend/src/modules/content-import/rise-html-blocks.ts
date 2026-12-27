@@ -222,6 +222,10 @@ function nextUid(prefix: string): string {
 // entire lesson would render blank instead of just falling back to system
 // fonts. The <noscript> copy covers the (here, irrelevant since sandbox
 // always allows scripts) case where scripting is unavailable.
+// Keep the CSS (comments included) free of "<" followed by a letter, such as
+// a tag name written in angle brackets: the frontends' HTML cleaner
+// (DOMPurify) treats that as hidden markup and would drop the whole <style>.
+// packages/course-builder/test/sanitize-html.test.ts checks this.
 const LESSON_STYLE_BLOCK = `
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
@@ -235,7 +239,7 @@ const LESSON_STYLE_BLOCK = `
   .pv-lightbox-image { max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); cursor: default; }
   @keyframes pv-lightbox-fade-in { from { opacity: 0; } to { opacity: 1; } }
   /* Videos inserted via the Reading editor's Video URL toolbar button (a
-     YouTube/Vimeo iframe or a direct <video>) — same .pv-video-embed class
+     YouTube/Vimeo iframe or a direct video element) — same .pv-video-embed class
      as the admin editor uses, see RichTextEditor.tsx's VideoEmbed node. */
   .pv-video-embed { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin: 32px auto; border: none; }
   /* Sublesson contextual links — see admin/src/app/globals.css's matching
@@ -274,7 +278,7 @@ const LESSON_STYLE_BLOCK = `
   .pv-kc-option:hover { transform: translateX(2px); }
 
   /* Accordion / Timeline / Process — animated expand/collapse via checkbox +
-     max-height transition (native <details> can't animate height at all
+     max-height transition (a native details element can't animate height at all
      without JS). */
   .pv-lesson .pv-expand-item { background: #fff; border: 1px solid #99f6e4; border-radius: 10px; margin-bottom: 10px; overflow: hidden; transition: box-shadow .25s ease, border-color .25s ease; }
   .pv-lesson .pv-expand-item:hover { box-shadow: 0 4px 16px rgba(15,118,110,0.12); border-color: #5eead4; }

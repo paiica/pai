@@ -54,10 +54,23 @@ function addHooks() {
   });
 }
 
+// DOMPurify removes any element whose text contains "<" followed by a letter
+// (its guard against markup smuggled inside text). Lesson style sheets from
+// the content importer carry CSS comments that mention tags such as <video>
+// and <details>, so the whole <style> was being thrown away and every
+// flashcard, tab, accordion and knowledge check lost its styling. Comments
+// do nothing in CSS, so they are removed before cleaning. DOMPurify still
+// checks the result, so this cannot let anything unsafe through.
+function stripCssComments(html: string): string {
+  return html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi, (_m, open: string, css: string, close: string) =>
+    open + css.replace(/\/\*[\s\S]*?\*\//g, "") + close,
+  );
+}
+
 export function sanitizeHtml(html: string | null | undefined): string {
   if (!html) return "";
   addHooks();
-  return DOMPurify.sanitize(html, {
+  const clean = DOMPurify.sanitize(stripCssComments(html), {
     FORCE_BODY: true,
     ADD_TAGS: ["iframe", "link"],
     ADD_ATTR: ["target", "allow", "allowfullscreen", "frameborder", "loading", "draggable", "referrerpolicy"],
@@ -65,4 +78,10 @@ export function sanitizeHtml(html: string | null | undefined): string {
     // collect a student's details on another site.
     FORBID_ATTR: ["action", "formaction"],
   });
+  // A dropped style sheet fails silently (the page just looks unstyled), so
+  // say so in the browser console where it can be spotted.
+  if (DOMPurify.removed.some((r) => "element" in r && r.element?.nodeName === "STYLE")) {
+    console.warn("sanitizeHtml removed a <style> block, so its rules will not apply to this content.");
+  }
+  return clean;
 }
