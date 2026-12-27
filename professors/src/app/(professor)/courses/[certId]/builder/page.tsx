@@ -24,6 +24,7 @@ import { sanitizeHtml } from "@/lib/sanitize-html";
 import "@/lib/course-builder-setup";
 import {
   VideoEditor, QuizEditor, HtmlEditor, AssignmentEditor, LessonSettings, type LessonPaths, type QuizQuestion,
+  CleaningNotice, CleaningMark, toastSaved,
 } from "@paii/course-builder";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -717,6 +718,8 @@ function CourseSidebar({
                   <span className={cn("flex-1 text-sm truncate", isSelected ? "text-white font-medium" : "text-slate-700")}>
                     {lesson.title}
                   </span>
+                  {/* Warns when the HTML cleaner will remove part of this lesson for learners. */}
+                  {!lesson.external_url && <CleaningMark html={lesson.content} />}
                   {!lesson.is_published && !isSelected && (
                     <span className="text-xs text-slate-400">draft</span>
                   )}
@@ -901,7 +904,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
         content_body: content,
         lab_cells_json: labEnabled ? cells : null,
       }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -1022,6 +1025,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
         )}
       </div>
 
+      <CleaningNotice html={content} />
       <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
         {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
       </button>

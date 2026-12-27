@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
-import { sanitizeHtml } from "../src/sanitize-html.ts";
+import { sanitizeHtml, findRemovedParts } from "../src/sanitize-html.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
@@ -121,4 +121,59 @@ test("no other file in the lesson-showing apps calls DOMPurify directly", () => 
   };
   for (const r of roots) walk(resolve(repo, r));
   assert.deepEqual(offenders, [], `use sanitizeHtml from sanitize-html.ts instead of DOMPurify in: ${offenders.join(", ")}`);
+});
+
+// ── findRemovedParts: the notice admins and professors see in the editor ──
+
+function importerScript(name: string): string {
+  const src = read("lms-platform/apps/backend/src/modules/content-import/rise-html-blocks.ts");
+  const m = src.match(new RegExp(`const ${name} = \`(<script>[\\s\\S]*?</script>)\`;`));
+  assert.ok(m, `${name} not found in rise-html-blocks.ts`);
+  return m[1];
+}
+
+test("a lesson exactly as the importer writes it gets no notice", () => {
+  const lesson = `${importerStyleBlock()}\n<div class="pv-lesson">${FLASHCARD}
+    <div data-sort-exercise><div data-sort-bank></div>${importerScript("SORT_ENHANCER_SCRIPT")}</div>
+    <iframe src="https://www.youtube.com/embed/abc"></iframe>
+    <iframe src="https://agents-course-decoding-visualizer.hf.space"></iframe></div>
+    ${importerScript("SELECTION_RELAY_SCRIPT")}`;
+  assert.deepEqual(findRemovedParts(lesson), []);
+  assert.deepEqual(findRemovedParts(read("packages/course-builder/test-fixtures/stored-lesson-style.html") + FLASHCARD), []);
+});
+
+test("plain lessons and whole pasted documents get no notice", () => {
+  assert.deepEqual(findRemovedParts(""), []);
+  assert.deepEqual(findRemovedParts(null), []);
+  assert.deepEqual(findRemovedParts("<h2>Intro</h2><p>Hello <strong>there</strong></p>"), []);
+  assert.deepEqual(
+    findRemovedParts(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>T</title></head><body><!-- note --><p>x</p></body></html>`),
+    [],
+  );
+});
+
+test("names a style sheet the cleaner would drop, and agrees with sanitizeHtml", () => {
+  const html = `<style>.tip::before { content: "<b>Tip</b>"; }</style><p class="tip">x</p>`;
+  assert.deepEqual(findRemovedParts(html), ["the style sheet"]);
+  assert.doesNotMatch(sanitizeHtml(html), /<style/);
+});
+
+test("names scripts, event handlers, javascript: links, outside embeds and style sheets", () => {
+  const parts = findRemovedParts(
+    `<script>startQuiz()</script><img src="a.png" onerror="x()"><a href="javascript:go()">Go</a>` +
+      `<iframe src="https://example.com/widget"></iframe><link rel="stylesheet" href="https://cdn.example.com/a.css">` +
+      `<form action="https://example.com/collect"><input name="email"></form>`,
+  );
+  assert.deepEqual(new Set(parts), new Set([
+    "scripts",
+    "click and load actions on elements",
+    "javascript: links",
+    "videos or embeds from sites that aren't allowed",
+    "outside style sheets other than Google Fonts",
+    "form send-to addresses",
+  ]));
+});
+
+test("names tags that aren't HTML, such as components from other course sites", () => {
+  assert.deepEqual(findRemovedParts(`<Youtube id="abc123" /><p>Watch this</p>`), ["<youtube> elements"]);
 });

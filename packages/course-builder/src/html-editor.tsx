@@ -9,6 +9,7 @@ import { cn } from "./utils";
 import { updateLesson } from "./adapter";
 import { enhanceSortingExercises } from "./interactive-content";
 import { BlocksEditor } from "./blocks";
+import { CleaningNotice, toastSaved } from "./cleaning-notice";
 import type { BuilderLesson, LessonPaths } from "./types";
 
 // ─── HTML Editor ─────────────────────────────────────────────────────────────
@@ -33,6 +34,10 @@ export function HtmlEditor({ lesson, paths, token, onSaved, contentKey = "conten
   lesson: BuilderLesson; paths: LessonPaths; token: string; onSaved: () => void; contentKey?: "content" | "content_body";
 }) {
   const savedHtml = (contentKey === "content_body" ? lesson.content_body : lesson.content) ?? "";
+  // The course player shows html lessons through the HTML cleaner; the
+  // certification player shows them as-is in a sandboxed frame. So only
+  // course lessons need the notice about parts the cleaner removes.
+  const cleanedForLearners = contentKey === "content";
   const [code, setCode] = useState(savedHtml);
   const [mode, setMode] = useState<"blocks" | "code" | "visual" | "preview">(
     () => (lesson.blocks_json?.length || !savedHtml) ? "blocks" : "code"
@@ -71,7 +76,8 @@ export function HtmlEditor({ lesson, paths, token, onSaved, contentKey = "conten
     setSaving(true);
     try {
       await updateLesson(paths, { content_body: finalCode }, token);
-      toast.success("Saved"); onSaved();
+      if (cleanedForLearners) toastSaved(finalCode); else toast.success("Saved");
+      onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -141,6 +147,7 @@ export function HtmlEditor({ lesson, paths, token, onSaved, contentKey = "conten
           spellCheck={false}
         />
       )}
+      {cleanedForLearners && <CleaningNotice html={code} />}
       {mode !== "blocks" && (
         <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
           {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
