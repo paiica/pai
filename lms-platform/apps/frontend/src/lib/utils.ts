@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import DOMPurify from "isomorphic-dompurify";
+import { sanitizeHtml } from "./sanitize-html";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -50,15 +50,15 @@ export function getInitials(name: string): string {
 // course-builder bug letting raw HTML through unreviewed, would become
 // stored XSS against every enrolled student's authenticated session the
 // moment they open the lesson. Sanitizing before render costs nothing for
-// legitimate content and closes that gap. `style`/`data-*` are explicitly
-// kept since block-authored lessons (accordion/flashcards/etc.) rely on a
-// leading <style> tag and on data attributes for their interactive behavior.
+// legitimate content and closes that gap.
+//
+// This must use the shared sanitizeHtml (lib/sanitize-html.ts), never its
+// own DOMPurify call: a second cleaner with other settings removed every
+// imported lesson's <style> again even after the shared one was fixed
+// (Dec 27, 2026). packages/course-builder/test/sanitize-html.test.ts fails
+// if any other file in the lesson-showing apps calls DOMPurify.
 function sanitizeLessonHtml(html: string): string {
-  return DOMPurify.sanitize(html, {
-    ADD_TAGS: ["style"],
-    ADD_ATTR: ["target"],
-    ALLOW_DATA_ATTR: true,
-  });
+  return sanitizeHtml(html);
 }
 
 export function addTargetBlankToLinks(html: string): string {

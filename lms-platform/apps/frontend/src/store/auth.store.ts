@@ -233,12 +233,23 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
-// Auto-logout when another context (e.g. marketing-site iframe) clears our localStorage key.
+// Auto-logout when another context signs out: the marketing-site iframe
+// removes our localStorage key, and a logout (or a rejected refresh) in
+// another tab of this portal saves the state with no access token.
 // Zustand's createJSONStorage doesn't subscribe to storage events by default.
 // The storage event fires in all same-origin tabs/windows except the one that made the change.
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === "pai-auth" && e.newValue === null) {
+    if (e.key !== "pai-auth") return;
+    let signedOut = e.newValue === null;
+    if (!signedOut) {
+      try {
+        signedOut = !JSON.parse(e.newValue as string)?.state?.accessToken;
+      } catch {
+        signedOut = false;
+      }
+    }
+    if (signedOut && useAuthStore.getState().accessToken) {
       useAuthStore.setState({ user: null, accessToken: null, refreshToken: null });
     }
   });

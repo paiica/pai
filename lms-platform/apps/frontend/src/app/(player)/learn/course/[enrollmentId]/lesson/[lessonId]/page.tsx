@@ -12,6 +12,7 @@ import LabPanel from "@/components/LabPanel";
 import SublessonOverlay from "@/components/SublessonOverlay";
 import LessonFrame from "@/components/player/lesson/LessonFrame";
 import LessonLoading from "@/components/player/lesson/LessonLoading";
+import LoadError from "@/components/player/lesson/LoadError";
 import ReadingContent from "@/components/player/lesson/ReadingContent";
 import RichContent from "@/components/player/lesson/RichContent";
 import VideoLesson from "@/components/player/lesson/VideoLesson";
@@ -251,7 +252,7 @@ export default function CoursePrepLessonPage() {
   const router = useRouter();
   const token = useAuthStore((s) => s.accessToken)!;
 
-  const { data: lesson, isLoading, mutate } = useSWR(
+  const { data: lesson, isLoading, error, mutate } = useSWR(
     token && enrollmentId && lessonId
       ? [`/prep-courses/learn/${enrollmentId}/lesson/${lessonId}`, token]
       : null,
@@ -266,6 +267,7 @@ export default function CoursePrepLessonPage() {
   const { mutate: mutateGlobal } = useSWRConfig();
 
   if (isLoading) return <LessonLoading />;
+  if (error && !lesson) return <LoadError error={error} onRetry={() => mutate()} />;
   if (!lesson) return null;
 
   const goToLesson = (id: string) => router.push(`/learn/course/${enrollmentId}/lesson/${id}`);

@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { BookOpen } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -23,10 +23,21 @@ export default function CoursePrepPlayerLayout({ children }: { children: React.R
   const { enrollmentId } = useParams<{ enrollmentId: string }>();
   const token = useAuthStore((s) => s.accessToken)!;
 
-  const { data } = useSWR(
+  const { data, mutate } = useSWR(
     token && enrollmentId ? [`/prep-courses/learn/${enrollmentId}`, token] : null,
     ([url, t]) => fetcher(url, t)
   );
+  const { mutate: mutateGlobal } = useSWRConfig();
+
+  // Used when the student moves on with Next: marks the lesson being left
+  // complete, then refreshes the outline (sidebar ticks, percentage) and
+  // that lesson's own cached page so going back shows it as completed.
+  const completeLesson = useCallback(async (lessonId: string) => {
+    const lessonUrl = `/prep-courses/learn/${enrollmentId}/lesson/${lessonId}`;
+    await api.post<any>(`${lessonUrl}/complete`, {}, token);
+    mutate();
+    mutateGlobal([lessonUrl, token]);
+  }, [enrollmentId, token, mutate, mutateGlobal]);
 
   const modules: PlayerModule[] = data?.modules ?? [];
   const groups = useMemo<PlayerGroup[]>(
@@ -60,6 +71,7 @@ export default function CoursePrepPlayerLayout({ children }: { children: React.R
       modules={modules}
       groups={groups}
       showCompletion
+      completeLesson={completeLesson}
     >
       {children}
     </PlayerShell>

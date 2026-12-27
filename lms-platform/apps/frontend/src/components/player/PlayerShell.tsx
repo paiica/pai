@@ -4,6 +4,7 @@ import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import toast from "react-hot-toast";
 import AiProfessorWidget from "@/components/AiProfessorWidget";
 import TextSelectionAskPopup from "@/components/TextSelectionAskPopup";
 import { useContentZoom } from "@/lib/useContentZoom";
@@ -11,6 +12,12 @@ import PlayerTopBar from "./PlayerTopBar";
 import PlayerSidebar from "./PlayerSidebar";
 import NotesPanel from "./NotesPanel";
 import type { FlatLesson, PlayerBackLink, PlayerGroup, PlayerModule } from "./types";
+
+// Lesson types whose completion is the student's own say-so (they already
+// have a mark-complete button, or complete on open), so moving on to the
+// next lesson marks them complete too. Not quizzes (pass to complete) or
+// assignments (submit to complete).
+const AUTO_COMPLETE_TYPES = new Set(["reading", "html", "download", "live_session", "video"]);
 
 /**
  * The one lesson-player shell shared by certifications and prep courses:
@@ -26,7 +33,7 @@ import type { FlatLesson, PlayerBackLink, PlayerGroup, PlayerModule } from "./ty
  */
 export default function PlayerShell({
   enrollmentId, token, basePath, apiBasePath, title, titleIcon, backLinks,
-  modules, groups, showCompletion, children,
+  modules, groups, showCompletion, completeLesson, children,
 }: {
   enrollmentId: string;
   token: string;
@@ -43,6 +50,12 @@ export default function PlayerShell({
   groups: PlayerGroup[];
   /** Whether the outline carries per-lesson completion (certifications only today). */
   showCompletion: boolean;
+  /**
+   * Marks a lesson complete (the route's own POST .../complete) and refreshes
+   * the outline. When given, moving forward with Next marks the lesson being
+   * left complete, the same as pressing its "Mark as complete" button.
+   */
+  completeLesson?: (lessonId: string) => Promise<unknown>;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -110,6 +123,21 @@ export default function PlayerShell({
   const nextStartsNewModule = !!nextLesson && currentLesson?.moduleId !== nextLesson.moduleId;
   const nextStartsNewCourse = !!nextLesson && currentLesson?.groupKey !== nextLesson.groupKey;
 
+  // Moving forward (the "Up next" card, the top bar's next arrow or Finish,
+  // the right-arrow key) counts as finishing the lesson being left, for the
+  // lesson types a student can already mark complete themselves. Quizzes
+  // still complete only when passed and assignments when submitted. Going
+  // back or jumping around from the sidebar marks nothing. The request runs
+  // alongside the navigation; a refusal (e.g. a required Sublesson not
+  // opened yet) shows its message but never blocks moving on.
+  const completeOnAdvance = useCallback(() => {
+    if (!completeLesson || !currentLesson || currentLesson.completed) return;
+    if (!AUTO_COMPLETE_TYPES.has(currentLesson.type)) return;
+    completeLesson(currentLesson.id).catch((err: any) => {
+      toast.error(err?.message || "Couldn't mark the lesson complete");
+    });
+  }, [completeLesson, currentLesson]);
+
   // Which course's modules the sidebar shows — defaults to whichever group
   // contains the active lesson (or the first group on the overview page). A
   // manual pick from the course switcher overrides that until the student
@@ -143,12 +171,13 @@ export default function PlayerShell({
       if (e.key === "ArrowLeft" && prevLesson) {
         router.push(lessonHref(prevLesson.id));
       } else if (e.key === "ArrowRight" && nextLesson) {
+        completeOnAdvance();
         router.push(lessonHref(nextLesson.id));
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [currentLessonId, prevLesson, nextLesson, lessonHref, router]);
+  }, [currentLessonId, prevLesson, nextLesson, lessonHref, router, completeOnAdvance]);
 
   // Reading progress bar — fills as the student scrolls through the lesson.
   const handleScroll = useCallback(() => {
@@ -183,6 +212,7 @@ export default function PlayerShell({
         overviewHref={basePath}
         lessonHref={lessonHref}
         progressPct={progressPct}
+        onAdvance={completeOnAdvance}
       />
 
       <div className="flex flex-1 min-h-0 relative">
@@ -233,6 +263,7 @@ export default function PlayerShell({
                 </div>
                 <Link
                   href={nextLesson ? lessonHref(nextLesson.id) : basePath}
+                  onClick={completeOnAdvance}
                   className="btn-primary !py-2.5 !px-5 flex items-center gap-2 flex-shrink-0 max-w-[260px]"
                 >
                   <span className="truncate">

@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, ParseUUIDPipe, Query } from "@nestjs/common";
+import { Controller, Get, Post, Patch, Delete, Param, Body, UseGuards, ParseUUIDPipe, Query, Res } from "@nestjs/common";
+import { Response } from "express";
 import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { ApplicationStatus, Role } from "@prisma/client";
 import { ApplicationsService } from "./applications.service";
@@ -7,6 +8,7 @@ import { RolesGuard } from "../../common/guards/roles.guard";
 import { Roles } from "../../common/decorators/roles.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { CreateApplicationDto } from "./dto/create-application.dto";
+import { attachmentDisposition } from "./application-pdf-helpers";
 
 @ApiTags("Applications")
 @ApiBearerAuth()
@@ -159,6 +161,40 @@ export class ApplicationsController {
   ) {
     const isAdmin = currentUser.role === "admin" || currentUser.role === "super_admin";
     return this.applicationsService.getDocuments(id, isAdmin ? undefined : currentUser.id);
+  }
+
+  @Get(":id/documents/:docId/download")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Download one of the application's attached documents (admin)" })
+  async downloadDocument(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("docId", ParseUUIDPipe) docId: string,
+    @CurrentUser("id") adminId: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, contentType, filename } = await this.applicationsService.getDocumentFile(id, docId, adminId);
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Content-Disposition", attachmentDisposition(filename));
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(buffer);
+  }
+
+  @Get(":id/pdf")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Download the full application as a PDF (admin)" })
+  async downloadPdf(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser("id") adminId: string,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.applicationsService.generateApplicationPdf(id, adminId);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", attachmentDisposition(filename));
+    res.setHeader("Cache-Control", "no-store");
+    res.send(buffer);
   }
 
   @Delete(":id/documents/:docId")

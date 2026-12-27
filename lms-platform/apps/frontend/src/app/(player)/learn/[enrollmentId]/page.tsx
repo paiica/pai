@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import useSWR from "swr";
+import LoadError from "@/components/player/lesson/LoadError";
 import {
   CheckCircle, Circle, Video, FileText, HelpCircle,
   File, Download, Link2, Award, Clock, Play, ClipboardList, ChevronDown,
@@ -325,7 +326,7 @@ export default function CourseOverviewPage() {
 
   useEffect(() => { initCurrencies(); }, [initCurrencies]);
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     token ? [`/learn/${enrollmentId}?currency=${currency}`, token] : null,
     ([url, t]) => fetcher(url, t)
   );
@@ -340,6 +341,7 @@ export default function CourseOverviewPage() {
     );
   }
 
+  if (error && !data) return <LoadError error={error} onRetry={() => mutate()} />;
   if (!data) return null;
 
   const { enrollment, certification: cert, modules, certificate } = data;
@@ -352,7 +354,11 @@ export default function CourseOverviewPage() {
   const linkedCourses: any[] = data.linked_courses ?? [];
   const allLessons = (modules ?? []).flatMap((m: any) => m?.lessons ?? []);
   const completedCount = allLessons.filter((l: any) => l.completed).length;
-  const firstIncomplete = allLessons.find((l: any) => !l.completed);
+  // Where they stopped (the last lesson opened, or the next unfinished one
+  // after it), from the server; the first unfinished lesson as a fallback.
+  const firstIncomplete =
+    allLessons.find((l: any) => l.id === data.resume_lesson_id) ??
+    allLessons.find((l: any) => !l.completed);
   const pct = enrollment.progress_percentage ?? 0;
 
   // Build per-course entries — always separate, even for single-course certs.

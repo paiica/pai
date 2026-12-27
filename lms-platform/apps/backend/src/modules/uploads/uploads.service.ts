@@ -370,6 +370,20 @@ export class UploadsService implements OnApplicationBootstrap {
     const cfg = await this.getS3Config();
     if (!cfg.accessKeyId || !cfg.secretAccessKey) return;
 
+    const key = this.keyFromPublicUrl(cfg, url);
+    if (!key) return;
+
+    try {
+      await this.deleteObjectsByKeys([key]);
+    } catch (err) {
+      this.logger.error(`Failed to delete replaced upload at key ${key}`, err);
+    }
+  }
+
+  // Reverses buildPublicUrl: the object key inside our own bucket for one of
+  // our public URLs, or null when the URL isn't shaped like ours. Keys are
+  // used raw, since buildPublicUrl doesn't encode them either.
+  private keyFromPublicUrl(cfg: S3Config, url: string): string | null {
     let key: string | null = null;
     if (cfg.publicUrlBase && url.startsWith(cfg.publicUrlBase)) {
       key = url.slice(cfg.publicUrlBase.replace(/\/$/, "").length + 1);
@@ -380,13 +394,62 @@ export class UploadsService implements OnApplicationBootstrap {
       const awsPrefix = `https://${cfg.bucket}.s3.${cfg.region}.amazonaws.com/`;
       if (url.startsWith(awsPrefix)) key = url.slice(awsPrefix.length);
     }
-    if (!key) return;
+    return key || null;
+  }
 
-    try {
-      await this.deleteObjectsByKeys([key]);
-    } catch (err) {
-      this.logger.error(`Failed to delete replaced upload at key ${key}`, err);
+  // Resolves what a record stored as its file reference to a key in our own
+  // bucket. /uploads/document stores the public URL in s3_key, while the
+  // presign flow stores the bare key, so both shapes are accepted. Returns
+  // null for anything that isn't ours (an external URL, a dev "local/" key).
+  async resolveStorageKey(ref: { s3_key?: string | null; file_url?: string | null }): Promise<string | null> {
+    const cfg = await this.getS3Config();
+    for (const candidate of [ref.s3_key, ref.file_url]) {
+      if (!candidate) continue;
+      if (/^https?:\/\//i.test(candidate)) {
+        const key = this.keyFromPublicUrl(cfg, candidate);
+        if (key) return key;
+        continue;
+      }
+      if (candidate.startsWith("local/")) continue;
+      return candidate;
     }
+    return null;
+  }
+
+  // Reads a stored file's bytes with the storage credentials, so callers can
+  // hand it to an authorized user without sending them to a public link.
+  // Development's local-disk fallback is read from disk. Returns null when
+  // the file can't be found anywhere we store files.
+  async readStoredFile(ref: { s3_key?: string | null; file_url?: string | null }): Promise<{ buffer: Buffer; contentType: string | null } | null> {
+    const cfg = await this.getS3Config();
+
+    if (cfg.accessKeyId && cfg.secretAccessKey) {
+      const key = await this.resolveStorageKey(ref);
+      if (key) {
+        const { GetObjectCommand } = await import("@aws-sdk/client-s3");
+        const s3 = await this.getS3Client(cfg);
+        try {
+          const out: any = await s3.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: key }));
+          const bytes: Uint8Array = await out.Body.transformToByteArray();
+          return { buffer: Buffer.from(bytes), contentType: out.ContentType ?? null };
+        } catch (err: any) {
+          if (err?.name === "NoSuchKey" || err?.$metadata?.httpStatusCode === 404) return null;
+          throw err;
+        }
+      }
+    }
+
+    if (isLocalDiskAllowed() && ref.file_url) {
+      const match = ref.file_url.match(/\/uploads\/local\/([^/?#]+)$/);
+      if (match && !match[1].includes("..")) {
+        const { join } = await import("path");
+        const { existsSync, readFileSync } = await import("fs");
+        const path = join(process.cwd(), "uploads", "local", match[1]);
+        if (existsSync(path)) return { buffer: readFileSync(path), contentType: null };
+      }
+    }
+
+    return null;
   }
 
   async confirmUpload(userId: string, dto: ConfirmUploadDto) {

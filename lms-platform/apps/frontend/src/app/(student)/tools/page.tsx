@@ -419,7 +419,7 @@ export default function OnlineToolsPage() {
         id: c.id, type: "course" as const, title: c.title, subtitle: c.subtitle,
         price, finalPrice, resolvedPrice: c.resolved_price, memberDiscountPercentage: memberDiscountPct > 0 ? memberDiscountPct : undefined,
         slug: c.slug,
-        href: enrollment ? `/learn/course/${enrollment.id}` : `${MARKETING}/courses/${c.slug}`,
+        href: enrollment ? (enrollment.completed_at ? `/learn/course/${enrollment.id}` : `/learn/course/${enrollment.id}/continue`) : `${MARKETING}/courses/${c.slug}`,
         external: !enrollment,
         certAcronym: c.cert_acronym, level: c.level, thumbnailUrl: c.thumbnail_url,
         enrolled: !!enrollment, enrolledDone: !!enrollment?.completed_at,
@@ -435,7 +435,7 @@ export default function OnlineToolsPage() {
       .map((e: any) => ({
         id: e.course_id, type: "course" as const, title: e.title, subtitle: e.subtitle,
         price: 0, finalPrice: 0, slug: e.slug,
-        href: `/learn/course/${e.id}`, external: false,
+        href: e.completed_at ? `/learn/course/${e.id}` : `/learn/course/${e.id}/continue`, external: false,
         level: e.level, thumbnailUrl: e.thumbnail_url,
         enrolled: true, enrolledDone: !!e.completed_at,
         purchasable: false,
