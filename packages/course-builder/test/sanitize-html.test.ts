@@ -9,9 +9,9 @@
 // Run: npm test --workspace packages/course-builder (Node 22+).
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { sanitizeHtml } from "../src/sanitize-html.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -86,4 +86,39 @@ test("every app's copy of the cleaner is identical", () => {
   ]) {
     assert.equal(read(p), main, `${p} differs from packages/course-builder/src/sanitize-html.ts`);
   }
+});
+
+test("cleaning twice (as the student lesson player does) still keeps the style sheet", () => {
+  const style = read("packages/course-builder/test-fixtures/stored-lesson-style.html");
+  const out = sanitizeHtml(sanitizeHtml(style + "\n" + FLASHCARD));
+  assert.match(out, /\.pv-flip-toggle\s*\{[^}]*opacity:\s*0/, "flashcard rules are missing after a second pass");
+});
+
+// A second cleaner with its own DOMPurify settings undid the fix above on
+// Dec 27, 2026 (lms-platform/apps/frontend/src/lib/utils.ts). Every app that
+// shows lesson or page HTML must go through its sanitize-html.ts copy.
+test("no other file in the lesson-showing apps calls DOMPurify directly", () => {
+  const roots = [
+    "lms-platform/apps/frontend/src",
+    "lms-platform/apps/paiiexams/src",
+    "marketing-site/src",
+    "admin/src",
+    "professors/src",
+    "packages/course-builder/src",
+  ];
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) {
+        if (name !== "node_modules" && name !== ".next") walk(full);
+      } else if (/\.(ts|tsx|js|jsx)$/.test(name) && name !== "sanitize-html.ts") {
+        if (/from\s+["'](isomorphic-)?dompurify["']|require\(["'](isomorphic-)?dompurify["']\)/.test(readFileSync(full, "utf8"))) {
+          offenders.push(relative(repo, full));
+        }
+      }
+    }
+  };
+  for (const r of roots) walk(resolve(repo, r));
+  assert.deepEqual(offenders, [], `use sanitizeHtml from sanitize-html.ts instead of DOMPurify in: ${offenders.join(", ")}`);
 });
