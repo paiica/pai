@@ -160,9 +160,9 @@ function CertCatalogCard({ cert, enrolled }: { cert: any; enrolled: boolean }) {
             <div className="flex items-center gap-2">
               {!inCart ? (
                 <button
-                  onClick={() => {
-                    addItem({ id: cert.id, type: "certification", slug: cert.slug, title: cert.title, price, cert_acronym: cert.acronym });
-                    toast.success(t("addedToCart"));
+                  onClick={async () => {
+                    const ok = await addItem({ id: cert.id, type: "certification", slug: cert.slug, title: cert.title, price, cert_acronym: cert.acronym });
+                    if (ok) toast.success(t("addedToCart"));
                   }}
                   className="p-1.5 rounded-lg border border-slate-200 text-slate-400 hover:border-navy-300 hover:text-navy-700 transition-colors"
                   title={t("addToCartTitle")}

@@ -29,6 +29,7 @@ import { JwtPayload } from "./strategies/jwt.strategy";
 import { encryptSettingValue, decryptSettingValue } from "../../common/utils/settings-crypto";
 import { generateTotpSecretBase32, generateTotpUri, verifyTotpCode, generateBackupCodes } from "../../common/utils/totp";
 import { attemptTimeLimitSeconds, normalizeExtraTimeMinutes } from "../exams/exam-timing";
+import { countCycleAttempts } from "../exams/attempt-cycle";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -777,7 +778,7 @@ export class AuthService {
       id: q.id, question_text: q.question_text, options: q.options, topic_tag: q.topic_tag,
     }));
 
-    const attemptCount = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollment.id } });
+    const attemptCount = await countCycleAttempts(this.prisma, enrollment.id);
     const extraTime = normalizeExtraTimeMinutes(booking.extra_time_minutes);
     const attempt = await this.prisma.examAttempt.create({
       data: {

@@ -123,7 +123,7 @@ function CatalogCard({ item, index }: { item: CatalogItem; index: number }) {
   const TYPE_LABEL = getTypeLabels(t);
   const CERT_LEVEL_LABEL = getCertLevelLabels(t);
 
-  function handleAddToCart(e: React.MouseEvent) {
+  async function handleAddToCart(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
     if (!token) {
@@ -131,7 +131,7 @@ function CatalogCard({ item, index }: { item: CatalogItem; index: number }) {
       return;
     }
     if (!item.cartId || !item.cartType) return;
-    addItem({
+    const ok = await addItem({
       id: item.cartId,
       type: item.cartType,
       slug: item.slug,
@@ -143,7 +143,7 @@ function CatalogCard({ item, index }: { item: CatalogItem; index: number }) {
       level: item.level,
       cert_acronym: item.certAcronym,
     });
-    toast.success(finalPrice === 0 ? t("toastAddedFree") : t("toastAdded"));
+    if (ok) toast.success(finalPrice === 0 ? t("toastAddedFree") : t("toastAdded"));
   }
 
   return (

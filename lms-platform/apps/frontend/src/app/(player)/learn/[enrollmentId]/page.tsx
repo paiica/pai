@@ -345,9 +345,9 @@ export default function CourseOverviewPage() {
   const { enrollment, certification: cert, modules, certificate } = data;
   const lockedCourses: any[] = data.locked_courses ?? [];
 
-  function handleAddToCart(course: { id: string; title: string; price: number }) {
-    addItem({ id: course.id, type: "course", course_id: course.id, title: course.title, price: course.price });
-    toast.success(`"${course.title}" added to cart`);
+  async function handleAddToCart(course: { id: string; title: string; price: number }) {
+    const ok = await addItem({ id: course.id, type: "course", course_id: course.id, title: course.title, price: course.price });
+    if (ok) toast.success(`"${course.title}" added to cart`);
   }
   const linkedCourses: any[] = data.linked_courses ?? [];
   const allLessons = (modules ?? []).flatMap((m: any) => m?.lessons ?? []);

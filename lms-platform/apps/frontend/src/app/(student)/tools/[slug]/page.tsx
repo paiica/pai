@@ -96,13 +96,12 @@ export default function ToolDetailPage({ params }: { params: Promise<{ slug: str
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function handleAddToCart() {
+  async function handleAddToCart() {
     if (!purchaseId) return;
     const item: any = { id: purchaseId, type: tool.course_id ? "course" : "certification", title: tool.title, price };
     if (tool.course_id) { item.course_id = tool.course_id; item.thumbnail_url = tool.thumbnail_url; }
     if (tool.certification_id) { item.slug = tool.cert_slug; item.cert_acronym = tool.cert_acronym; }
-    addItem(item);
-    toast.success("Added to cart");
+    if (await addItem(item)) toast.success("Added to cart");
   }
 
   async function handleBuyNow() {

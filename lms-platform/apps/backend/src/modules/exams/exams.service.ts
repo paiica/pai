@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException } from "@nestjs/comm
 import { ExamAttemptStatus, Prisma } from "@prisma/client";
 import { v4 as uuidv4 } from "uuid";
 import { PrismaService } from "../prisma/prisma.service";
+import { countCycleAttempts } from "./attempt-cycle";
 import { MailService } from "../mail/mail.service";
 import { CertificatesService } from "../certificates/certificates.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
@@ -101,7 +102,8 @@ export class ExamsService {
     enrollmentId: string,
     enrollment: { paid_retakes: number; certification: { max_retakes_included: number } },
   ): Promise<number> {
-    const existingAttempts = await tx.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+    // Current registration cycle only — see attempt-cycle.ts.
+    const existingAttempts = await countCycleAttempts(tx, enrollmentId);
 
     const maxAttempts = enrollment.certification.max_retakes_included + 1;
     if (existingAttempts >= maxAttempts) {
@@ -318,7 +320,7 @@ export class ExamsService {
     if (passed) {
       await this.mail.sendExamPassed({ to: user.email, firstName, certTitle: certification.title, score });
     } else {
-      const totalAttempts = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+      const totalAttempts = await countCycleAttempts(this.prisma, enrollmentId);
       const maxAttempts = certification.max_retakes_included + 1;
       const attemptsLeft = Math.max(0, maxAttempts - totalAttempts);
       await this.mail.sendExamFailed({ to: user.email, firstName, certTitle: certification.title, score, attemptsLeft });
@@ -365,7 +367,7 @@ export class ExamsService {
     if (!enrollment) return;
     const { user, certification } = enrollment;
     const firstName = user.profile?.first_name ?? "there";
-    const totalAttempts = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+    const totalAttempts = await countCycleAttempts(this.prisma, enrollmentId);
     const maxAttempts = certification.max_retakes_included + 1;
     const attemptsLeft = Math.max(0, maxAttempts - totalAttempts);
     await this.mail.sendExamGraded({ to: user.email, firstName, certTitle: certification.title, score, passed, attemptsLeft });
@@ -374,7 +376,9 @@ export class ExamsService {
   async getMyAttempts(userId: string, enrollmentId: string) {
     return this.prisma.examAttempt.findMany({
       where: { user_id: userId, enrollment_id: enrollmentId },
-      orderBy: { attempt_number: "asc" },
+      // started_at, not attempt_number — numbering restarts with each
+      // registration cycle, so it no longer orders attempts across cycles.
+      orderBy: { started_at: "asc" },
     });
   }
 
@@ -385,7 +389,7 @@ export class ExamsService {
     });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
-    const attemptsUsed = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+    const attemptsUsed = await countCycleAttempts(this.prisma, enrollmentId);
     const maxAttempts = enrollment.certification.max_retakes_included + 1;
     const exhausted = attemptsUsed >= maxAttempts;
     const needsPayment = !exhausted && attemptsUsed >= 1 && enrollment.paid_retakes < attemptsUsed;

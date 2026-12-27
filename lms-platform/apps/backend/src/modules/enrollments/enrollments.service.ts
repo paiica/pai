@@ -34,7 +34,7 @@ export class EnrollmentsService {
           },
         },
         lesson_progress: true,
-        exam_attempts: { orderBy: { attempt_number: "desc" } },
+        exam_attempts: { orderBy: { started_at: "desc" } },
         certificate: true,
       },
     });

@@ -116,11 +116,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
     ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  function handleAddToCart() {
-    addItem({ id: course.id, type: "course", course_id: course.id,
+  async function handleAddToCart() {
+    const ok = await addItem({ id: course.id, type: "course", course_id: course.id,
       title: course.title, subtitle: course.subtitle, price,
       thumbnail_url: course.thumbnail_url, level: course.level });
-    toast.success("Added to cart");
+    if (ok) toast.success("Added to cart");
   }
 
   return (

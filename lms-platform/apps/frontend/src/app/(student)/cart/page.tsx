@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
-  ShoppingCart, Tag, CheckCircle, ArrowRight, X, Loader2,
+  ShoppingCart, Tag, CheckCircle, ArrowRight, X, Loader2, AlertCircle,
   Shield, Lock, Zap, GraduationCap,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
@@ -223,18 +223,21 @@ function AccountCart() {
   const [checkingOutId, setCheckingOutId] = useState<string | null>(null);
 
   const effectivePrice = (i: CartItem) => i.final_price ?? i.price;
-  const subtotal   = items.reduce((s, i) => s + effectivePrice(i), 0);
+  // Items the server flagged as no longer buyable stay visible (with their
+  // reason) but are left out of every total and of the checkout.
+  const buyable    = items.filter((i) => !i.unavailable_reason);
+  const subtotal   = buyable.reduce((s, i) => s + effectivePrice(i), 0);
   const discount   = promoResult?.valid ? promoResult.discount_amount : 0;
   const total      = Math.max(0, subtotal - discount);
   // Same totals in the selected currency (identical to the USD ones when
   // USD is selected).
-  const localSubtotal = Math.round(items.reduce((s, i) => s + toLocal(i, effectivePrice(i)), 0) * 100) / 100;
+  const localSubtotal = Math.round(buyable.reduce((s, i) => s + toLocal(i, effectivePrice(i)), 0) * 100) / 100;
   const localDiscount = discount > 0
-    ? Math.round(items.reduce((s, i) => s + toLocal(i, promoResult?.item_discounts?.[i.id] ?? 0), 0) * 100) / 100
+    ? Math.round(buyable.reduce((s, i) => s + toLocal(i, promoResult?.item_discounts?.[i.id] ?? 0), 0) * 100) / 100
     : 0;
   const localTotal = Math.max(0, Math.round((localSubtotal - localDiscount) * 100) / 100);
-  const freeItems  = items.filter(i => effectivePrice(i) === 0);
-  const paidItems  = items.filter(i => effectivePrice(i) > 0);
+  const freeItems  = buyable.filter(i => effectivePrice(i) === 0);
+  const paidItems  = buyable.filter(i => effectivePrice(i) > 0);
 
   async function validatePromo() {
     if (!promoCode.trim()) return;
@@ -458,6 +461,19 @@ function AccountCart() {
                     </button>
                   </div>
 
+                  {item.unavailable_reason ? (
+                    <div className="mt-3 pt-3 border-t border-slate-100 flex items-start justify-between gap-3">
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 flex items-start gap-1.5">
+                        <AlertCircle size={13} className="flex-shrink-0 mt-px" /> {item.unavailable_reason}
+                      </p>
+                      <button
+                        onClick={() => removeItem(item.id)}
+                        className="flex-shrink-0 text-xs font-bold px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+                      >
+                        {t("remove")}
+                      </button>
+                    </div>
+                  ) : (
                   <div className="flex items-center justify-between mt-3 pt-3 border-t border-slate-100">
                     <div>
                       <span className="font-black text-navy-900 text-base flex items-center gap-2">
@@ -486,6 +502,7 @@ function AccountCart() {
                       {effectivePrice(item) === 0 ? t("enrollFree") : t("buyNow")}
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -554,7 +571,7 @@ function AccountCart() {
 
                 {/* Per-item breakdown */}
                 <div className="space-y-2 mb-4">
-                  {items.map(item => (
+                  {buyable.map(item => (
                     <div key={item.id} className="flex justify-between gap-3">
                       <span className="text-xs text-slate-500 truncate flex-1">
                         {item.title}
@@ -595,7 +612,7 @@ function AccountCart() {
                 {/* Main CTA */}
                 <button
                   onClick={handleCheckout}
-                  disabled={checkingOut || !!checkingOutId}
+                  disabled={checkingOut || !!checkingOutId || buyable.length === 0}
                   className="mt-5 w-full flex items-center justify-center gap-2 py-4 bg-navy-900 hover:bg-navy-700 text-white rounded-2xl font-black text-sm transition-all disabled:opacity-60 shadow-sm"
                 >
                   {checkingOut ? (

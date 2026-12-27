@@ -16,7 +16,20 @@ import { InstitutionsService } from "../institutions/institutions.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { EventCheckoutDto } from "./dto/checkout.dto";
 import { CurrencyService } from "../currency/currency.service";
+import { countCycleAttempts } from "../exams/attempt-cycle";
+import { certificationBlockReason, courseBlockReason } from "../cart/purchase-eligibility";
 import { MembershipsService } from "../membership/memberships.service";
+
+// Clears the previous review outcome when an existing application row is
+// re-used for a new registration, so it reads as a fresh submission.
+const APPLICATION_REVIEW_RESET = {
+  reviewed_by: null,
+  reviewed_at: null,
+  rejection_reason: null,
+  documents_requested: false,
+  documents_request_message: null,
+  documents_requested_at: null,
+} as const;
 
 @Injectable()
 export class PaymentsService {
@@ -198,14 +211,12 @@ export class PaymentsService {
       if (!canEnroll) throw new ForbiddenException("You don't have access to this course");
     }
 
-    // Check not already enrolled
-    const existing = await this.prisma.$queryRawUnsafe<any[]>(
-      `SELECT id FROM lms.course_enrollments WHERE user_id = $1 AND course_id = $2`, userId, courseId
-    );
-    if (existing.length) throw new BadRequestException("You are already enrolled in this course");
-
-    // Also covers free enrollment and the cart, which price through here.
-    await this.prepCourses.assertNotIncludedInCertification(userId, courseId);
+    // Already enrolled, or included with a certification enrollment — the
+    // same rules the cart applies when adding/showing items (see
+    // cart/purchase-eligibility.ts). Also covers free enrollment and the
+    // cart checkout, which price through here.
+    const courseBlock = await courseBlockReason(this.prisma, this.prepCourses, userId, courseId);
+    if (courseBlock) throw new BadRequestException(courseBlock);
 
     await this.prepCourses.assertPrerequisitesMet(userId, courseId);
 
@@ -484,24 +495,14 @@ export class PaymentsService {
     const cert = await this.prisma.certification.findUnique({ where: { slug: certSlug } });
     if (!cert || cert.status !== "active") throw new NotFoundException("Certification not found");
 
-    // Check not already enrolled
-    const existing = await this.prisma.enrollment.findFirst({
-      where: { user_id: userId, certification_id: cert.id, status: { in: ["active", "completed"] } },
-    });
-    if (existing) throw new BadRequestException("You are already enrolled in this certification");
-
-    // Certification purchases never auto-enroll — they only advance an
-    // Application to payment_submitted, pending admin review (see below and
-    // the webhook handler). The enrollment check above can't catch a second
-    // payment attempt while the first is still awaiting that review, so it's
-    // checked explicitly here too — otherwise a stale cart item or a repeat
-    // click on "Buy Now" could charge the student twice for one application.
-    const existingApp = await this.prisma.application.findFirst({
-      where: { user_id: userId, certification_id: cert.id, status: { in: ["payment_submitted", "pending_review"] } },
-    });
-    if (existingApp) {
-      throw new BadRequestException("You already have a payment submitted for this certification — it's awaiting admin review.");
-    }
+    // Can they (re-)register? Blocked while enrolled with attempts left or
+    // after passing (re-registration allowed once every attempt in the
+    // current cycle failed or the registration/retake window lapsed), and
+    // while a previous payment is still awaiting admin review — otherwise a
+    // stale cart item or a repeat "Buy Now" could charge them twice for one
+    // application. Same rules the cart applies (cart/purchase-eligibility.ts).
+    const certBlock = await certificationBlockReason(this.prisma, userId, cert.id);
+    if (certBlock) throw new BadRequestException(certBlock);
 
     const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: true } });
     if (!user) throw new NotFoundException("User not found");
@@ -631,19 +632,24 @@ export class PaymentsService {
         const fullName = user.profile
           ? `${user.profile.first_name ?? ""} ${user.profile.last_name ?? ""}`.trim()
           : user.email;
-        await this.prisma.application.create({
-          data: {
-            user_id: userId,
-            certification_id: cert.id,
-            status: "payment_submitted",
-            full_name: fullName || user.email,
-            email: user.email,
-            amount_paid: 0,
-            payment_status: "succeeded",
-            paid_at: new Date(),
-            promo_code: promoId ? (promoCode || null) : null,
-            institution_deal_id: institutionDealId,
-          },
+        // upsert, not create — Application is unique per student per
+        // certification, so a returning student re-registering (after
+        // failing every attempt or an expired registration) re-uses their
+        // previous, already-approved application row.
+        const freeAppData = {
+          status: "payment_submitted" as const,
+          full_name: fullName || user.email,
+          email: user.email,
+          amount_paid: 0,
+          payment_status: "succeeded" as const,
+          paid_at: new Date(),
+          promo_code: promoId ? (promoCode || null) : null,
+          institution_deal_id: institutionDealId,
+        };
+        await this.prisma.application.upsert({
+          where: { user_id_certification_id: { user_id: userId, certification_id: cert.id } },
+          create: { user_id: userId, certification_id: cert.id, ...freeAppData },
+          update: { ...freeAppData, ...APPLICATION_REVIEW_RESET },
         });
       }
 
@@ -1160,7 +1166,7 @@ export class PaymentsService {
     });
     if (!enrollment) throw new NotFoundException("Enrollment not found");
 
-    const attemptCount = await this.prisma.examAttempt.count({ where: { enrollment_id: enrollmentId } });
+    const attemptCount = await countCycleAttempts(this.prisma, enrollmentId);
     const maxAttempts = enrollment.certification.max_retakes_included + 1;
     if (attemptCount >= maxAttempts) {
       throw new BadRequestException("This certification's retakes are exhausted — you'll need to register again to continue.");
@@ -1905,6 +1911,7 @@ export class PaymentsService {
         enrolled_at: now,
         expires_at: expiresAt,
         completed_at: null,
+        paid_retakes: 0, // fresh attempt cycle — see exams/attempt-cycle.ts
       },
     });
     this.logger.log(`Certification enrollment created: user=${userId} cert=${certificationId} enrollment=${enrollment.id}`);
@@ -2604,21 +2611,26 @@ export class PaymentsService {
       const fullName = cartUser?.profile
         ? `${cartUser.profile.first_name ?? ""} ${cartUser.profile.last_name ?? ""}`.trim()
         : (cartUser?.email ?? "");
-      await this.prisma.application.create({
-        data: {
-          user_id: opts.userId,
-          certification_id: opts.certificationId,
-          status: "payment_submitted",
-          full_name: fullName || cartUser?.email || "",
-          email: cartUser?.email ?? "",
-          stripe_checkout_session_id: opts.sessionId,
-          stripe_payment_intent_id: opts.paymentIntentId ?? null,
-          amount_paid: opts.amount || null,
-          payment_status: "succeeded",
-          paid_at: new Date(),
-          promo_code: opts.promoCode || null,
-          institution_deal_id: opts.institutionDealId || null,
-        },
+      // upsert, not create — see the matching note in
+      // createCertificationCheckoutSession. A create here would hit the
+      // [user_id, certification_id] unique constraint for a returning
+      // student and fail the webhook after Stripe already charged them.
+      const paidAppData = {
+        status: "payment_submitted" as const,
+        full_name: fullName || cartUser?.email || "",
+        email: cartUser?.email ?? "",
+        stripe_checkout_session_id: opts.sessionId,
+        stripe_payment_intent_id: opts.paymentIntentId ?? null,
+        amount_paid: opts.amount || null,
+        payment_status: "succeeded" as const,
+        paid_at: new Date(),
+        promo_code: opts.promoCode || null,
+        institution_deal_id: opts.institutionDealId || null,
+      };
+      await this.prisma.application.upsert({
+        where: { user_id_certification_id: { user_id: opts.userId, certification_id: opts.certificationId } },
+        create: { user_id: opts.userId, certification_id: opts.certificationId, ...paidAppData },
+        update: { ...paidAppData, ...APPLICATION_REVIEW_RESET },
       });
       this.logger.log(`Cart certification purchase by ${opts.userId} for cert ${opts.certificationId} — application created, awaiting admin review`);
     }
