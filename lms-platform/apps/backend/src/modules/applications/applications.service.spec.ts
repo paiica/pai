@@ -101,3 +101,71 @@ describe("ApplicationsService — admin downloads", () => {
     await expect(service.generateApplicationPdf("nope", "admin-1")).rejects.toThrow(NotFoundException);
   });
 });
+
+describe("ApplicationsService — document requests", () => {
+  const baseApp = {
+    id: "app-1",
+    user_id: "user-1",
+    email: "form@test.com",
+    full_name: "Jane Doe",
+    certification_id: "cert-1",
+    certification: { id: "cert-1", title: "Certified AI Professional", acronym: "CAIP" },
+    user: { email: "jane@test.com", profile: { first_name: "Jane" } },
+  };
+
+  function build(opts: { app?: any; sent?: boolean; mailThrows?: boolean } = {}) {
+    const prisma = {
+      application: {
+        findUnique: jest.fn().mockResolvedValue(opts.app ?? baseApp),
+        findFirst: jest.fn().mockResolvedValue(opts.app ?? baseApp),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const mail = {
+      sendApplicationDocumentsRequested: opts.mailThrows
+        ? jest.fn().mockRejectedValue(new Error("resend down"))
+        : jest.fn().mockResolvedValue({ sent: opts.sent ?? true }),
+    };
+    const service = new ApplicationsService(prisma as any, mail as any, { log: jest.fn() } as any, {} as any);
+    return { service, prisma, mail };
+  }
+
+  it("emails the student the admin's exact message with a link to their application", async () => {
+    const { service, prisma, mail } = build();
+    const out = await service.requestDocuments("app-1", "admin-1", "  Please upload your CV.  ");
+    expect(prisma.application.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ documents_requested: true, documents_request_message: "Please upload your CV." }),
+    }));
+    expect(mail.sendApplicationDocumentsRequested).toHaveBeenCalledWith({
+      to: "jane@test.com", firstName: "Jane", certTitle: "Certified AI Professional", certAcronym: "CAIP",
+      message: "Please upload your CV.", certificationId: "cert-1",
+    });
+    expect(out.emailed).toBe(true);
+  });
+
+  it("keeps the request and reports it when the email can't be sent", async () => {
+    const { service, prisma } = build({ mailThrows: true });
+    const out = await service.requestDocuments("app-1", "admin-1", "Need your CV");
+    expect(prisma.application.update).toHaveBeenCalled();
+    expect(out.emailed).toBe(false);
+  });
+
+  it("accepts a CV uploaded after the request as the answer to it", async () => {
+    const { service, prisma } = build({ app: {
+      ...baseApp, documents_requested_at: "2026-12-27T10:00:00Z",
+      documents: [{ kind: "resume", uploaded_at: "2026-12-27T11:00:00Z" }],
+    } });
+    await service.submitDocuments("app-1", "user-1");
+    expect(prisma.application.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { documents_requested: false, documents_request_message: null },
+    }));
+  });
+
+  it("doesn't count the CV sent with the original application", async () => {
+    const { service } = build({ app: {
+      ...baseApp, documents_requested_at: "2026-12-27T10:00:00Z",
+      documents: [{ kind: "resume", uploaded_at: "2026-12-20T09:00:00Z" }],
+    } });
+    await expect(service.submitDocuments("app-1", "user-1")).rejects.toThrow("Please upload at least one document");
+  });
+});
