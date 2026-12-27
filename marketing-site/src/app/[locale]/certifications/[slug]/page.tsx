@@ -17,6 +17,7 @@ import FormattedDescription from "@/components/FormattedDescription";
 import InstructorCard from "@/components/InstructorCard";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
 import { localizedAlternates, jsonLdScript } from "@/lib/seo";
+import { getCourseStats } from "../compare-types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -152,12 +153,12 @@ export default async function CertificationDetailPage({ params }: { params: Prom
     ? curriculumRaw
     : modulesRaw.map((m: any) => ({ title: m.title, description: m.description ?? "" }));
 
-  // Modules across the certification's courses. curriculum_overview groups
-  // them (e.g. "required pathway" / "recommended extension"), so its length
-  // isn't a module count — it showed "110 lessons across 2 modules" for CAIP.
-  const moduleCount = modulesRaw.length > 0
-    ? modulesRaw.length
-    : curriculumRaw.reduce((n, c) => n + (Array.isArray(c.modules) ? c.modules.length : 0), 0);
+  // The certification's required courses and their modules (see
+  // getCourseStats). Lesson totals aren't shown: courses and modules are how
+  // the programme is structured for students.
+  const courseStats = await getCourseStats(API, cert.id);
+  const courseCount = courseStats?.courses ?? 0;
+  const moduleCount = courseStats?.modules ?? 0;
 
   // Fees are stored in the same base currency as the price, so convert them
   // at the price's rate; showing the raw number beside a converted price's
@@ -293,7 +294,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                   <div className="space-y-2.5 mb-6">
                     {[
                       cert.total_hours > 0 ? t("hoursOfContent", { count: cert.total_hours }) : null,
-                      cert.total_lessons > 0 && moduleCount > 0 ? t("lessonsAcrossModules", { lessons: cert.total_lessons, modules: moduleCount }) : cert.total_lessons > 0 ? t("lessonsCount", { count: cert.total_lessons }) : null,
+                      courseCount > 0 && moduleCount > 0 ? t("coursesAcrossModules", { courses: courseCount, modules: moduleCount }) : courseCount > 0 ? t("coursesCount", { count: courseCount }) : null,
                       cert.exam_duration_minutes > 0 ? t("minOnlineProctoredExam", { count: cert.exam_duration_minutes }) : null,
                       cert.validity_years > 0 ? t("yearCredentialValidity", { count: cert.validity_years }) : null,
                       ...enrollmentIncludes,
@@ -330,7 +331,8 @@ export default async function CertificationDetailPage({ params }: { params: Prom
           targetAudience={targetAudience}
           curriculum={curriculum}
           faqs={faqs}
-          totalLessons={cert.total_lessons}
+          totalCourses={courseCount}
+          totalModules={moduleCount}
           totalHours={Number(cert.total_hours)}
           pageTabs={meta?.page_tabs}
           minYearsExperience={cert.min_years_experience}

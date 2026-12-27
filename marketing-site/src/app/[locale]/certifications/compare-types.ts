@@ -10,7 +10,7 @@ export type ComparableCert = CertCard & {
   minYearsExperience: number | null;
   minTrainingHours: number | null;
   modulesCount: number;
-  lessonsCount: number;
+  coursesCount: number;
   hours: number;
   examQuestions: number;
   examMinutes: number;
@@ -56,13 +56,33 @@ function strings(v: unknown): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
 }
 
+export type CourseStats = { courses: number; modules: number };
+
+// What a certification is made of: its required linked courses and the
+// modules inside them (all linked courses when none is marked required), from
+// the public GET /prep-courses/recommended-by-cert/:id. Returns null when the
+// lookup fails so callers can leave the figure out instead of showing 0.
+export async function getCourseStats(api: string, certId: string): Promise<CourseStats | null> {
+  if (!certId) return null;
+  try {
+    const res = await fetch(`${api}/prep-courses/recommended-by-cert/${encodeURIComponent(certId)}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const linked: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+    const required = linked.filter((c) => c?.is_required);
+    const counted = required.length > 0 ? required : linked;
+    return { courses: counted.length, modules: counted.reduce((n, c) => n + num(c?.module_count), 0) };
+  } catch {
+    return null;
+  }
+}
+
 // Maps one raw /courses record. Decimal columns (price, total_hours,
 // retake_fee) arrive as strings, hence the Number() coercion.
-export function toComparableCert(c: any): ComparableCert {
+export function toComparableCert(c: any, stats?: CourseStats | null): ComparableCert {
   const meta = typeof c.marketing_meta === "object" && c.marketing_meta !== null ? c.marketing_meta : {};
   const modules: any[] = Array.isArray(c.modules) ? c.modules : [];
   const curriculum: any[] = Array.isArray(c.curriculum_overview) ? c.curriculum_overview : [];
-  const countedLessons = modules.reduce((sum, m) => sum + (Array.isArray(m?.lessons) ? m.lessons.length : 0), 0);
 
   const basePrice = num(c.price);
   const resolved = c.resolved_price;
@@ -85,8 +105,8 @@ export function toComparableCert(c: any): ComparableCert {
     audience: strings(c.target_audience),
     minYearsExperience: nullableNum(c.min_years_experience),
     minTrainingHours: nullableNum(c.min_training_hours),
-    modulesCount: modules.length > 0 ? modules.length : curriculum.length,
-    lessonsCount: num(c.total_lessons) > 0 ? num(c.total_lessons) : countedLessons,
+    modulesCount: stats ? stats.modules : modules.length > 0 ? modules.length : curriculum.length,
+    coursesCount: stats?.courses ?? 0,
     hours: num(c.total_hours),
     examQuestions: num(c.exam_questions_count),
     examMinutes: num(c.exam_duration_minutes),

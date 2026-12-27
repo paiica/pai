@@ -23,7 +23,8 @@ type Props = {
   targetAudience: string[];
   curriculum: CurriculumItem[];
   faqs: FaqItem[];
-  totalLessons: number;
+  totalCourses: number;
+  totalModules: number;
   totalHours: number;
   pageTabs?: PageTabsData;
   minYearsExperience?: number | null;
@@ -63,7 +64,7 @@ const SECTION_IDS = ["right_for_you", "path", "prepare", "faqs", "maintenance"] 
 export default function CertTabs({
   acronym, applyUrl,
   learningOutcomes, targetAudience, curriculum, faqs,
-  totalLessons, totalHours,
+  totalCourses, totalModules, totalHours,
   pageTabs,
   minYearsExperience, minTrainingHours, industryFocus, requiredEducation, requiredDocuments,
 }: Props) {
@@ -193,7 +194,8 @@ export default function CertTabs({
               body={prep.body ?? ""}
               resources={prep.resources ?? []}
               curriculum={curriculum}
-              totalLessons={totalLessons}
+              totalCourses={totalCourses}
+              totalModules={totalModules}
               totalHours={totalHours}
             />
           </div>
@@ -465,10 +467,10 @@ function PathTab({
 }
 
 function PrepareTab({
-  t, headline, body, resources, curriculum, totalLessons, totalHours,
+  t, headline, body, resources, curriculum, totalCourses, totalModules, totalHours,
 }: {
   t: TFunc; headline: string; body: string; resources: Resource[];
-  curriculum: CurriculumItem[]; totalLessons: number; totalHours: number;
+  curriculum: CurriculumItem[]; totalCourses: number; totalModules: number; totalHours: number;
 }) {
   return (
     <TwoCol
@@ -495,9 +497,11 @@ function PrepareTab({
           <>
             <h3 className="text-base font-display font-bold text-ink-900 mb-1.5">{t("curriculumLabel")}</h3>
             <p className="text-xs text-slate-500 mb-5">
-              {t("courseCount", { count: curriculum.length })}
-              {totalLessons > 0 && ` · ${t("lessonsCount", { count: totalLessons })}`}
-              {totalHours > 0 && ` · ${t("hoursPlus", { count: totalHours })}`}
+              {[
+                totalCourses > 0 && t("courseCount", { count: totalCourses }),
+                totalModules > 0 && t("moduleCount", { count: totalModules }),
+                totalHours > 0 && t("hoursPlus", { count: totalHours }),
+              ].filter(Boolean).join(" · ")}
             </p>
             <div className="space-y-2">
               {curriculum.map((course, i) => (
