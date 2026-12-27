@@ -318,7 +318,7 @@ export class ExamSessionsService {
         enrollment: {
           select: {
             exam_attempts: {
-              orderBy: { attempt_number: "desc" },
+              orderBy: { started_at: "desc" },
               take: 1,
               select: { id: true, status: true, score_percentage: true, passed: true, submitted_at: true, extra_time_minutes: true },
             },
@@ -606,7 +606,7 @@ export class ExamSessionsService {
           select: {
             id: true,
             exam_attempts: {
-              orderBy: { attempt_number: "desc" },
+              orderBy: { started_at: "desc" },
               take: 1,
               select: { id: true, status: true, score_percentage: true, passed: true, submitted_at: true, extra_time_minutes: true },
             },

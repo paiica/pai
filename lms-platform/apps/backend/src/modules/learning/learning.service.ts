@@ -99,7 +99,7 @@ export class LearningService {
           },
         },
         lesson_progress: { select: { lesson_id: true, completed: true, quiz_score: true, last_position: true } },
-        exam_attempts: { orderBy: { attempt_number: "desc" }, take: 1 },
+        exam_attempts: { orderBy: { started_at: "desc" }, take: 1 },
         certificate: { select: { id: true, certificate_number: true, issued_at: true } },
       },
     });
@@ -953,7 +953,7 @@ export class LearningService {
         },
         lesson_progress: { where: { quiz_score: { not: null } } },
         assignment_submissions: { where: { grade: { not: null }, is_latest: true } },
-        exam_attempts: { orderBy: { attempt_number: "desc" } },
+        exam_attempts: { orderBy: { started_at: "desc" } },
       },
       orderBy: { enrolled_at: "desc" },
     });

@@ -8,6 +8,7 @@ import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { CreateApplicationDto } from "./dto/create-application.dto";
+import { freshCycleData, reRegistrationBlockReason } from "../exams/attempt-cycle";
 import { applicationPdfFilename } from "./application-pdf-helpers";
 
 // What the uploads service reports for a resume after sniffing the file's
@@ -48,32 +49,19 @@ export class ApplicationsService {
     const eligibilityFlagged = failReasons.length > 0;
     const eligibilityFlagReason = eligibilityFlagged ? `Below minimum: ${failReasons.join(" and ")}` : null;
 
-    // Permanent block: certificate already earned
-    const completedEnrollment = await this.prisma.enrollment.findFirst({
-      where: { user_id: userId, certification_id: cert.id, status: "completed" },
+    // Re-registration rule shared with the cart checkout (attempt-cycle.ts):
+    // blocked after passing or while attempts remain in the current cycle;
+    // allowed once every attempt has failed or the registration/retake
+    // window lapsed. The existing enrollment is left as-is here — approving
+    // this new application starts its fresh attempt cycle (approve()).
+    // (It used to be set to "suspended", which the student pages present as
+    // "Access paused" — the org-removal state — not "register again".)
+    const existingEnrollment = await this.prisma.enrollment.findFirst({
+      where: { user_id: userId, certification_id: cert.id },
     });
-    if (completedEnrollment) {
-      throw new ConflictException("You have already earned this certification and cannot apply again");
-    }
-
-    // Temp block: currently enrolled (active) — unless their last attempt failed (re-application allowed)
-    const activeEnrollment = await this.prisma.enrollment.findFirst({
-      where: { user_id: userId, certification_id: cert.id, status: "active" },
-    });
-    if (activeEnrollment) {
-      const latestAttempt = await this.prisma.examAttempt.findFirst({
-        where: { enrollment_id: activeEnrollment.id },
-        orderBy: { attempt_number: "desc" },
-      });
-      const failedExam = latestAttempt?.status === "failed" && latestAttempt?.passed === false;
-      if (!failedExam) {
-        throw new ConflictException("You are currently enrolled in this certification");
-      }
-      // Student failed — suspend enrollment now so the upsert below proceeds cleanly
-      await this.prisma.enrollment.update({
-        where: { id: activeEnrollment.id },
-        data: { status: "suspended" },
-      });
+    if (existingEnrollment) {
+      const blockReason = await reRegistrationBlockReason(this.prisma, existingEnrollment);
+      if (blockReason) throw new ConflictException(blockReason);
     }
 
     // Temp block: application already in the pipeline (not yet resolved)
@@ -114,6 +102,11 @@ export class ApplicationsService {
 
     const fullName = `${user.profile?.first_name ?? ""} ${user.profile?.last_name ?? ""}`.trim() || user.email;
 
+    const priorApplication = await this.prisma.application.findUnique({
+      where: { user_id_certification_id: { user_id: userId, certification_id: cert.id } },
+      select: { status: true },
+    });
+
     const [application] = await this.prisma.$transaction([
       this.prisma.application.upsert({
         where: { user_id_certification_id: { user_id: userId, certification_id: cert.id } },
@@ -141,6 +134,19 @@ export class ApplicationsService {
           documents_requested_at: null,
           eligibility_flagged: eligibilityFlagged,
           eligibility_flag_reason: eligibilityFlagReason,
+          // Re-registration on a previously approved application: that row
+          // still carries the last registration's payment, which must not
+          // make this new one look already paid. (Only for approved — a
+          // rejected application's payment record is left untouched.)
+          ...(priorApplication?.status === ApplicationStatus.approved ? {
+            payment_status: "pending" as const,
+            amount_paid: null,
+            paid_at: null,
+            stripe_checkout_session_id: null,
+            stripe_payment_intent_id: null,
+            promo_code: null,
+            institution_deal_id: null,
+          } : {}),
         },
       }),
       ...(Object.keys(profileUpdate).length > 0
@@ -282,6 +288,20 @@ export class ApplicationsService {
       throw new BadRequestException(`Cannot approve application in status: ${app.status}`);
     }
 
+    // A returning student re-registering (every attempt failed, or their
+    // registration/retake window lapsed) gets a fresh attempt cycle on their
+    // existing enrollment row: new enrolled_at (attempts before it stop
+    // counting), retake credits reset, and this registration's own payment
+    // state. Anyone else keeps the old behaviour (just set active).
+    const existingEnrollment = await this.prisma.enrollment.findUnique({
+      where: { user_id_certification_id: { user_id: app.user_id, certification_id: app.certification_id } },
+    });
+    const startFreshCycle = !!existingEnrollment && (await reRegistrationBlockReason(this.prisma, existingEnrollment)) === null;
+    const certificationPayment = {
+      certification_payment_status: app.payment_status === "succeeded" ? ("succeeded" as const) : ("pending" as const),
+      certification_paid_at: app.payment_status === "succeeded" ? (app.paid_at ?? new Date()) : null,
+    };
+
     await this.prisma.$transaction(async (tx) => {
       await tx.application.update({
         where: { id: applicationId },
@@ -307,10 +327,16 @@ export class ApplicationsService {
           // the field the new eligibility engine reads (Application.payment_status
           // isn't checked directly, since some enrollments have no Application
           // row at all).
-          certification_payment_status: app.payment_status === "succeeded" ? "succeeded" : "pending",
-          certification_paid_at: app.payment_status === "succeeded" ? (app.paid_at ?? new Date()) : null,
+          ...certificationPayment,
         },
-        update: { status: "active" },
+        update: startFreshCycle && existingEnrollment
+          ? {
+              ...freshCycleData(existingEnrollment),
+              application_id: app.id,
+              institution_deal_id: app.institution_deal_id,
+              ...certificationPayment,
+            }
+          : { status: "active" },
       });
     });
 

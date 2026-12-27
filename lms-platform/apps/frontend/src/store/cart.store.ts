@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import toast from "react-hot-toast";
 import { api } from "@/lib/api";
 import { useAuthStore } from "@/store/auth.store";
 import { mergeGuestCart } from "@/store/guest-cart.store";
@@ -20,13 +21,21 @@ export interface CartItem {
   thumbnail_url?: string;
   level?: string;
   cert_acronym?: string;
+  // Set by the server when the item can no longer be bought (already
+  // enrolled, included with a certification, payment under review…) —
+  // the cart shows it and leaves the item out of the total and checkout.
+  unavailable_reason?: string | null;
   _cartItemId?: string;     // backend cart row id — used internally to call the delete endpoint
 }
 
 interface CartState {
   items: CartItem[];
   fetchCart: () => Promise<void>;
-  addItem: (item: CartItem) => void;
+  // Resolves true once the server has accepted the item. On refusal (e.g.
+  // the course is already included with a certification enrollment) it
+  // shows the server's reason as an error toast, rolls back, and resolves
+  // false — callers should only announce "Added to cart" on true.
+  addItem: (item: CartItem) => Promise<boolean>;
   removeItem: (id: string) => void;
   clearCart: () => void;
   clearLocal: () => void;
@@ -50,6 +59,7 @@ function fromApi(i: any): CartItem {
     thumbnail_url: i.thumbnail_url,
     level: i.level,
     cert_acronym: i.cert_acronym,
+    unavailable_reason: i.unavailable_reason ?? null,
     _cartItemId: i.id,
   };
 }
@@ -72,20 +82,26 @@ export const useCartStore = create<CartState>()((set, get) => ({
     }
   },
 
-  addItem: (item) => {
+  addItem: async (item) => {
     const token = useAuthStore.getState().accessToken;
-    if (!token || get().hasItem(item.id)) return;
+    if (!token) return false;
+    if (get().hasItem(item.id)) return true;
     set((s) => ({ items: [...s.items, item] })); // optimistic
-    api
-      .post<{ data: any[] }>(
+    try {
+      const res = await api.post<{ data: any[] }>(
         "/cart/items",
         item.type === "course"
           ? { type: "course", course_id: item.course_id ?? item.id }
           : { type: "certification", certification_id: item.certification_id ?? item.id },
         token,
-      )
-      .then((res) => set({ items: (res.data ?? []).map(fromApi) }))
-      .catch(() => set((s) => ({ items: s.items.filter((i) => i.id !== item.id) }))); // rollback
+      );
+      set({ items: (res.data ?? []).map(fromApi) });
+      return true;
+    } catch (err) {
+      set((s) => ({ items: s.items.filter((i) => i.id !== item.id) })); // rollback
+      toast.error(err instanceof Error && err.message ? err.message : "Couldn't add this item to your cart.");
+      return false;
+    }
   },
 
   removeItem: (id) => {

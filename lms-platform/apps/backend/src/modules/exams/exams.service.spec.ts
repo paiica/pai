@@ -137,7 +137,10 @@ describe("ExamsService — server-side exam integrity", () => {
 describe("ExamsService — attempt creation with extra time", () => {
   function buildCreateService() {
     const create = jest.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "a1", ...data }));
-    const tx = { examAttempt: { count: jest.fn().mockResolvedValue(0), create } };
+    const tx = {
+      examAttempt: { count: jest.fn().mockResolvedValue(0), create },
+      enrollment: { findUnique: jest.fn().mockResolvedValue({ id: "e1", enrolled_at: new Date(0) }) },
+    };
     const prisma = { $transaction: jest.fn().mockImplementation((fn: any) => fn(tx)) } as any;
     const service = new ExamsService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any);
     return { service, create };

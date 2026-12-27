@@ -42,11 +42,16 @@ describe("Courses a certification already includes", () => {
     const prisma: any = {
       course: { findUnique: jest.fn().mockResolvedValue({ id: "course-1" }) },
       cartItem: { upsert: jest.fn() },
+      $queryRawUnsafe: jest.fn().mockResolvedValue([]), // not enrolled in the course directly
     };
-    const prep: any = { assertNotIncludedInCertification: jest.fn().mockRejectedValue(new BadRequestException("already included")) };
+    // The cart checks through cart/purchase-eligibility.ts, which reads getIncludingCertification.
+    const prep: any = {
+      getIncludingCertification: jest.fn().mockResolvedValue({ id: "cert-caip", acronym: "CAIP", title: "Certified AI Professional", enrollment_id: "enr-1" }),
+    };
     const cart = new CartService(prisma, prep);
 
-    await expect(cart.addItem("user-1", { type: "course", course_id: "course-1" })).rejects.toThrow("already included");
+    await expect(cart.addItem("user-1", { type: "course", course_id: "course-1" }))
+      .rejects.toThrow(new BadRequestException("This course is already included with your CAIP enrollment, so there's nothing to buy."));
     expect(prisma.cartItem.upsert).not.toHaveBeenCalled();
   });
 });

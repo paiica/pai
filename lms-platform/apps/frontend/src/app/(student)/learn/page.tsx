@@ -608,7 +608,7 @@ export default function MyCoursesPage() {
     ? catalog.filter((c: any) => c.certification_id === certFilter)
     : catalog;
 
-  function handleAddToCart(course: any) {
+  async function handleAddToCart(course: any) {
     // Same price resolution as CourseCard's own display — otherwise the
     // card could show a member-discounted price while this added the raw
     // one to the cart's optimistic local state (the server always
@@ -619,13 +619,13 @@ export default function MyCoursesPage() {
     const basePrice = resolved ? resolved.price : parseFloat(course.price) || 0;
     const pct = memberDiscount.percentage;
     const price = pct > 0 ? Math.max(0, Math.round(basePrice * (1 - pct / 100) * 100) / 100) : basePrice;
-    addItem({
+    const ok = await addItem({
       id: course.id, type: "course", course_id: course.id,
       title: course.title, subtitle: course.subtitle, price,
       thumbnail_url: course.thumbnail_url ?? undefined,
       level: course.level, cert_acronym: course.cert_acronym ?? undefined,
     });
-    toast.success(price === 0
+    if (ok) toast.success(price === 0
       ? t("addedGoToCartFree", { title: course.title })
       : t("addedToCart", { title: course.title })
     );

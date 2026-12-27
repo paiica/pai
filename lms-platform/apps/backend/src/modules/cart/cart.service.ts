@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
+import { certificationBlockReason, courseBlockReason } from "./purchase-eligibility";
 
 @Injectable()
 export class CartService {
@@ -17,9 +18,20 @@ export class CartService {
     });
     const hasCourseItem = items.some((i) => i.type === "course");
     const memberDiscount = hasCourseItem ? await this.prepCourses.getMemberDiscount(userId) : { percentage: 0, certification: null };
-    return items
+    const dtos = items
       .map((i) => this.toDto(i, memberDiscount))
       .filter((i): i is NonNullable<typeof i> => i !== null);
+
+    // Flag (not silently drop) anything that became unavailable after it was
+    // added — bought elsewhere, now included with a certification, a payment
+    // already under review… The cart shows the reason and leaves the item out
+    // of the total and the checkout; the student removes it themselves.
+    return Promise.all(dtos.map(async (d) => ({
+      ...d,
+      unavailable_reason: d.type === "course"
+        ? await courseBlockReason(this.prisma, this.prepCourses, userId, d.course_id)
+        : await certificationBlockReason(this.prisma, userId, d.certification_id),
+    })));
   }
 
   async addItem(userId: string, dto: { type: string; course_id?: string; certification_id?: string }) {
@@ -27,7 +39,10 @@ export class CartService {
       if (!dto.course_id) throw new BadRequestException("course_id is required");
       const course = await this.prisma.course.findUnique({ where: { id: dto.course_id } });
       if (!course) throw new NotFoundException("Course not found");
-      await this.prepCourses.assertNotIncludedInCertification(userId, dto.course_id);
+      // Same rules as checkout (purchase-eligibility.ts): refuse now, with
+      // the reason, rather than letting it fail at payment.
+      const courseBlock = await courseBlockReason(this.prisma, this.prepCourses, userId, dto.course_id);
+      if (courseBlock) throw new BadRequestException(courseBlock);
       await this.prisma.cartItem.upsert({
         where: { user_id_course_id: { user_id: userId, course_id: dto.course_id } },
         create: { user_id: userId, type: "course", course_id: dto.course_id },
@@ -37,6 +52,8 @@ export class CartService {
       if (!dto.certification_id) throw new BadRequestException("certification_id is required");
       const cert = await this.prisma.certification.findUnique({ where: { id: dto.certification_id } });
       if (!cert) throw new NotFoundException("Certification not found");
+      const certBlock = await certificationBlockReason(this.prisma, userId, dto.certification_id);
+      if (certBlock) throw new BadRequestException(certBlock);
       await this.prisma.cartItem.upsert({
         where: { user_id_certification_id: { user_id: userId, certification_id: dto.certification_id } },
         create: { user_id: userId, type: "certification", certification_id: dto.certification_id },

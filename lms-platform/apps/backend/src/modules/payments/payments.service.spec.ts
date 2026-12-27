@@ -77,6 +77,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
         findUnique: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockResolvedValue({ id: "app-new" }),
+        upsert: jest.fn().mockResolvedValue({ id: "app-new" }),
         update: jest.fn().mockResolvedValue({}),
       },
       certification: {
@@ -241,12 +242,15 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
 
       await service.handleWebhook(body, signature);
 
-      expect(prisma.application.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
+      // upsert, not create: a returning student re-uses their previous application row.
+      expect(prisma.application.upsert).toHaveBeenCalledWith(expect.objectContaining({
+        where: { user_id_certification_id: { user_id: "user-1", certification_id: "cert-1" } },
+        create: expect.objectContaining({
           user_id: "user-1", certification_id: "cert-1", status: "payment_submitted",
           full_name: "Jane Doe", payment_status: "succeeded", amount_paid: 49,
         }),
-      });
+        update: expect.objectContaining({ status: "payment_submitted", reviewed_by: null, reviewed_at: null }),
+      }));
       expect(prisma.enrollment.upsert).not.toHaveBeenCalled();
       expect(prisma.cartItem.deleteMany).toHaveBeenCalledWith({ where: { user_id: "user-1", certification_id: "cert-1" } });
     });
@@ -261,7 +265,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
         where: { id: "app-1" },
         data: expect.objectContaining({ status: "payment_submitted", stripe_payment_intent_id: "pi_test_1", payment_status: "succeeded" }),
       });
-      expect(prisma.application.create).not.toHaveBeenCalled();
+      expect(prisma.application.upsert).not.toHaveBeenCalled();
     });
 
     it("keeps an application that's already under review at its current status", async () => {
@@ -481,13 +485,13 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
       await service.handleWebhook(body, signature);
 
       // Certification: never enrolled directly — an application for staff review.
-      expect(prisma.application.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
+      expect(prisma.application.upsert).toHaveBeenCalledWith(expect.objectContaining({
+        create: expect.objectContaining({
           user_id: "user-1", certification_id: "cert-1", status: "payment_submitted",
           stripe_checkout_session_id: "cs_test_1", stripe_payment_intent_id: "pi_test_1",
           amount_paid: 113, promo_code: "SAVE10",
         }),
-      });
+      }));
       expect(prisma.enrollment.upsert).not.toHaveBeenCalled();
       // Course: granted at once; its share of the $169.50 total (tax included) is 50/150 of it.
       expect(prisma.$executeRawUnsafe).toHaveBeenCalledWith(
@@ -530,7 +534,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
       await service.handleWebhook(body, signature);
 
       expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
-      expect(prisma.application.create).not.toHaveBeenCalled();
+      expect(prisma.application.upsert).not.toHaveBeenCalled();
       expect(prisma.application.update).not.toHaveBeenCalled();
       expect(prisma.payment.upsert).not.toHaveBeenCalled();
       expect(mail.sendPurchaseConfirmation).not.toHaveBeenCalled();
@@ -554,7 +558,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
       await service.handleWebhook(body, signature);
 
       expect(prisma.application.update).not.toHaveBeenCalled();
-      expect(prisma.application.create).not.toHaveBeenCalled();
+      expect(prisma.application.upsert).not.toHaveBeenCalled();
       expect(promoCodes.incrementUsed).not.toHaveBeenCalled();
       expect(revenue.recordSaleIfApplicable).not.toHaveBeenCalled();
       // The parts that never ran the first time still happen, once.
@@ -646,6 +650,11 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
           return acronym
             ? Promise.reject(new BadRequestException(`This course is already included with your ${acronym} enrollment, so there's nothing to buy.`))
             : Promise.resolve(undefined);
+        }),
+        // What cart/purchase-eligibility.ts reads to decide the same thing.
+        getIncludingCertification: jest.fn().mockImplementation((_userId: string, courseId: string) => {
+          const acronym = opts.includedCourses?.[courseId];
+          return Promise.resolve(acronym ? { id: "cert-x", acronym, title: acronym, enrollment_id: "enr-x" } : null);
         }),
         getMemberDiscount: jest.fn().mockResolvedValue({ percentage: opts.memberDiscount ?? 0, certification: null }),
       } as any;

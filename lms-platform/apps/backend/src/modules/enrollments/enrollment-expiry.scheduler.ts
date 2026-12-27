@@ -58,7 +58,8 @@ export class EnrollmentExpiryScheduler {
       WHERE e.certification_id = cert.id
         AND e.status = 'active'
         AND now() > e.enrolled_at + (cert.registration_validity_days || ' days')::interval
-        AND NOT EXISTS (SELECT 1 FROM lms.exam_attempts ea WHERE ea.enrollment_id = e.id)
+        -- attempts in the current registration cycle only (see exams/attempt-cycle.ts)
+        AND NOT EXISTS (SELECT 1 FROM lms.exam_attempts ea WHERE ea.enrollment_id = e.id AND ea.started_at >= e.enrolled_at)
         AND NOT EXISTS (SELECT 1 FROM lms.exam_bookings eb WHERE eb.enrollment_id = e.id AND eb.status = 'confirmed')
       RETURNING e.id, e.user_id, e.certification_id, e.enrolled_at
     `);
@@ -78,9 +79,12 @@ export class EnrollmentExpiryScheduler {
       SET status = 'retake_expired'
       FROM lms.certifications cert,
            (
+             -- latest attempt of the current registration cycle (see
+             -- exams/attempt-cycle.ts); attempt_number restarts each cycle
              SELECT DISTINCT ON (ea.enrollment_id) ea.enrollment_id, ea.attempt_number, ea.submitted_at, ea.status
              FROM lms.exam_attempts ea
-             ORDER BY ea.enrollment_id, ea.attempt_number DESC
+             JOIN lms.enrollments cyc ON cyc.id = ea.enrollment_id AND ea.started_at >= cyc.enrolled_at
+             ORDER BY ea.enrollment_id, ea.started_at DESC
            ) latest
       WHERE e.certification_id = cert.id
         AND e.id = latest.enrollment_id
