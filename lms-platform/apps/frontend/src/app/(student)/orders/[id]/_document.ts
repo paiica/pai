@@ -68,7 +68,7 @@ function logoUrl(company: { logo_url: string }) {
       ? company.logo_url
       : `${origin}${company.logo_url.startsWith("/") ? "" : "/"}${company.logo_url}`;
   }
-  return `${origin}/paii.logo.png`;
+  return `${origin}/paii-icon.png`;
 }
 
 // Shared by the on-screen preview (injected via dangerouslySetInnerHTML) and

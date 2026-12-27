@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import { getCurrencyCookie } from "@/lib/currency";
 import CertificationsBrowser from "./CertificationsBrowser";
-import { COMPARE_PARAM, parseCompareParam, toComparableCert, type ComparableCert } from "./compare-types";
+import { COMPARE_PARAM, getCourseStats, parseCompareParam, toComparableCert, type ComparableCert } from "./compare-types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -45,9 +45,9 @@ async function getCertifications(locale: string, currency?: string): Promise<{ i
     if (!res.ok) return { items: [], failed: true };
     const json = await res.json();
     const raw: any[] = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
-    const items = raw
-      .filter((c: any) => c && c.status !== "archived" && c.slug)
-      .map(toComparableCert);
+    const live = raw.filter((c: any) => c && c.status !== "archived" && c.slug);
+    const stats = await Promise.all(live.map((c: any) => getCourseStats(API, String(c.id ?? ""))));
+    const items = live.map((c: any, i: number) => toComparableCert(c, stats[i]));
     return { items, failed: false };
   } catch {
     return { items: [], failed: true };

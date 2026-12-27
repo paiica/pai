@@ -541,6 +541,29 @@ export class MailService {
     return this.send({ to: opts.to, subject: resolvedSubject, html });
   }
 
+  // Sent when an admin asks an applicant for documents (for example a missing
+  // CV). The admin's own message is the heart of the email, escaped and shown
+  // with its line breaks.
+  async sendApplicationDocumentsRequested(opts: {
+    to: string; firstName: string; certTitle: string; certAcronym: string; message: string; certificationId: string;
+  }) {
+    const uploadUrl = `${this.frontendUrl}/certificates/${opts.certificationId}`;
+    const { subject, enabled, html: customHtml } = await this.tpl("application_documents_requested");
+    if (!enabled) return { sent: false, reason: "This template is disabled" };
+    const resolvedSubject = (subject ?? "Action needed: documents requested for your {acronym} application").replace("{acronym}", opts.certAcronym);
+    const message = this.escapeMultiline(opts.message);
+    const html = customHtml
+      ? this.applyVars(customHtml, { firstName: this.escapeMultiline(opts.firstName), certTitle: opts.certTitle, certAcronym: opts.certAcronym, message, uploadUrl })
+      : await this.wrapper(this.applicationDocumentsRequestedBody({ ...opts, message, uploadUrl }));
+    return this.send({ to: opts.to, subject: resolvedSubject, html, replyTo: this.supportEmail });
+  }
+
+  private escapeMultiline(s: string): string {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+      .replace(/\r?\n/g, "<br>");
+  }
+
   async sendTestEmail(to: string) {
     const client = await this.resolveClient();
     if (!client) return { sent: false, reason: "No Resend API key configured (env or site settings)" };
@@ -1221,6 +1244,8 @@ export class MailService {
         return this.sendRetakeExpired({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, failedAt: new Date(), registerUrl: `${this.frontendUrl}/certifications` });
       case "application_approved":
         return this.sendApplicationApproved({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym });
+      case "application_documents_requested":
+        return this.sendApplicationDocumentsRequested({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, message: "Please upload your CV / résumé (PDF or Word) so we can confirm your professional experience.", certificationId: "sample" });
       case "application_rejected":
         return this.sendApplicationRejected({ to, firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, reason: "Sample reason for testing." });
       case "institution_application_received":
@@ -1440,6 +1465,12 @@ export class MailService {
         defaultSubject: "Your {acronym} application has been approved!",
         variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}"],
         defaultBody: this.applicationApprovedBody({ firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym }),
+      },
+      {
+        key: "application_documents_requested", name: "Application — Documents Requested",
+        defaultSubject: "Action needed: documents requested for your {acronym} application",
+        variables: ["{{firstName}}", "{{certTitle}}", "{{certAcronym}}", "{{message}}", "{{uploadUrl}}"],
+        defaultBody: this.applicationDocumentsRequestedBody({ firstName: "John", certTitle: sampleCert.certTitle, certAcronym: sampleCert.certAcronym, message: "Please upload your CV / résumé (PDF or Word) so we can confirm your professional experience.", uploadUrl: `${this.frontendUrl}/certificates` }),
       },
       {
         key: "application_rejected", name: "Application Rejected",
@@ -2177,6 +2208,22 @@ export class MailService {
       <div style="text-align:center;margin:28px 0">
         <a href="${this.frontendUrl}/learn" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Go to My Portal →</a>
       </div>
+    `;
+  }
+
+  private applicationDocumentsRequestedBody(opts: { firstName: string; certTitle: string; certAcronym: string; message: string; uploadUrl: string }): string {
+    return `
+      <p style="margin:0 0 8px;font-size:24px;font-weight:900;color:#0f172a">Documents requested, ${opts.firstName}</p>
+      <p style="margin:0 0 20px;font-size:15px;color:#64748b;line-height:1.6">Our admissions team is reviewing your application for the <strong>${opts.certAcronym} — ${opts.certTitle}</strong> certification and needs the following from you before the review can continue:</p>
+      <div style="background:#f0fdfa;border:1px solid #99f6e4;border-left:4px solid #0d9488;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+        <p style="margin:0 0 6px;font-size:11px;font-weight:700;color:#0f766e;text-transform:uppercase;letter-spacing:1px">Message from PAII Admissions</p>
+        <p style="margin:0;font-size:14px;color:#134e4a;line-height:1.6">${opts.message}</p>
+      </div>
+      <p style="margin:0 0 8px;font-size:15px;color:#64748b;line-height:1.6">Sign in, open your application, upload the requested files, and press <strong>Submit documents</strong>.</p>
+      <div style="text-align:center;margin:28px 0">
+        <a href="${opts.uploadUrl}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-size:15px;font-weight:700;padding:14px 36px;border-radius:12px">Upload documents →</a>
+      </div>
+      <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.6">Questions? Reply to this email or write to <a href="mailto:support@paii.ca" style="color:#0d9488">support@paii.ca</a>.</p>
     `;
   }
 

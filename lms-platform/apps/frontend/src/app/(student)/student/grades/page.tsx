@@ -4,11 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import toast from "react-hot-toast";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { BarChart2, CheckCircle2, XCircle, HelpCircle, ClipboardList, Trophy, Clock, GraduationCap, Award, Download, ChevronRight, ChevronDown, Layers } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { buildGradeReportHtml, gradeReportReference } from "./grade-report-html";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data);
@@ -220,69 +221,13 @@ function AccordionGroup({ icon: Icon, iconBg, title, badges, meta, gradePercenta
   );
 }
 
-// ─── Printable report ───────────────────────────────────────────────────────
-
-function GradeReportDocument({ studentName, filterLabel, courseRows, generalRows }: { studentName: string; filterLabel: string; courseRows: any[]; generalRows: any[] }) {
-  const t = useTranslations("Grades");
-  const allRows = [...courseRows, ...generalRows];
-  const passedCount = courseRows.filter((c) => c.passed).length;
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-lg print:border-0 print:shadow-none print:rounded-none p-8 sm:p-12 print:p-0">
-      <div className="text-center border-b-2 border-navy-900 pb-6 mb-8">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-slate-400 mb-1">{t("reportInstituteLine")}</p>
-        <h1 className="text-2xl font-display font-black text-navy-900">{t("gradeReportTitle")}</h1>
-        <div className="flex items-center justify-center gap-4 mt-3 text-xs text-slate-500">
-          <span>{t("generatedOn", { date: formatDate(new Date().toISOString()) })}</span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 mb-8 text-sm">
-        <div><span className="text-slate-400">{t("studentLabel")}</span> <span className="font-semibold text-navy-900">{studentName}</span></div>
-        <div><span className="text-slate-400">{t("scopeLabel")}</span> <span className="font-semibold text-navy-900">{filterLabel}</span></div>
-      </div>
-
-      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">{t("coursesAndContent")}</p>
-      <table className="w-full text-sm mb-8 border-collapse">
-        <thead>
-          <tr className="border-b-2 border-slate-200">
-            <th className="text-left py-2 font-semibold text-slate-600">{t("tableName")}</th>
-            <th className="text-left py-2 font-semibold text-slate-600 pl-4">{t("tableCertification")}</th>
-            <th className="text-left py-2 font-semibold text-slate-600 pl-4">{t("tableCompleted")}</th>
-            <th className="text-right py-2 font-semibold text-slate-600">{t("tableGrade")}</th>
-            <th className="text-left py-2 font-semibold text-slate-600 pl-4">{t("tableStatus")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {allRows.map((c) => (
-            <tr key={c.key} className="border-b border-slate-100">
-              <td className="py-2 text-navy-900">{c.title}</td>
-              <td className="py-2 pl-4 text-slate-600">{c.certLabel}</td>
-              <td className="py-2 pl-4 text-slate-600">{c.completed_at ? formatDate(c.completed_at) : "—"}</td>
-              <td className="py-2 text-right text-slate-600">{c.grade_percentage != null ? `${c.grade_percentage}%` : "—"}</td>
-              <td className="py-2 pl-4 font-semibold">
-                <span className={c.passed ? "text-emerald-600" : "text-slate-500"}>{c.statusLabel}</span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      <div className="bg-slate-50 rounded-xl p-5 grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{t("coursesPassedLabel")}</p>
-          <p className="text-sm font-semibold text-navy-900 mt-0.5">{passedCount} / {courseRows.length}</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function StudentGradesPage() {
   const token = useAuthStore((s) => s.accessToken)!;
   const user = useAuthStore((s) => s.user);
   const t = useTranslations("Grades");
+  const locale = useLocale();
   // Empty set = "All". Otherwise holds a mix of certification acronyms and/or
   // the STANDALONE sentinel — the single filter that drives everything on
   // the page (courses AND each certification's own general content).
@@ -392,12 +337,76 @@ export default function StudentGradesPage() {
   function handleDownloadPdf() {
     const win = window.open("", "_blank");
     if (!win) { toast.error(t("popupBlocked")); return; }
-    const printArea = document.getElementById("grade-report-document");
-    if (!printArea) return;
-    win.document.write(`<!DOCTYPE html><html><head><title>Grade Report</title><script src="https://cdn.tailwindcss.com"></script></head><body class="p-10">${printArea.outerHTML}</body></html>`);
+    const now = new Date();
+    const html = buildGradeReportHtml({
+      logoUrl: `${window.location.origin}/paii-icon.png`,
+      studentName,
+      email: user?.email ?? "",
+      scope: filterLabel === t("all") ? t("allCertsAndCourses") : filterLabel,
+      issuedOn: formatDate(now.toISOString()),
+      reference: gradeReportReference(user?.id, now),
+      groups: allGroups,
+      overallAverage: overallAvg,
+      coursesPassed,
+      coursesTotal: filteredCourses.length,
+      quizzesPassed,
+      quizzesTotal: quizItems.length,
+      assignmentsGraded,
+      assignmentsTotal: assignmentItems.length,
+      formatDate,
+      dir: locale === "ar" ? "rtl" : "ltr",
+      lang: locale,
+      labels: {
+        institute: t("reportInstituteLine"),
+        eyebrow: t("reportEyebrow"),
+        title: t("gradeReportTitle"),
+        student: t("reportStudent"),
+        email: t("reportEmail"),
+        scope: t("reportScope"),
+        issued: t("reportIssued"),
+        reference: t("reportReference"),
+        summary: t("reportSummary"),
+        overallAverage: t("reportOverallAverage"),
+        coursesPassed: t("coursesPassedLabel"),
+        quizzesPassed: t("reportQuizzesPassed"),
+        assignmentsGraded: t("reportAssignmentsGraded"),
+        coursesAndContent: t("coursesAndContent"),
+        name: t("tableName"),
+        certification: t("tableCertification"),
+        completed: t("tableCompleted"),
+        grade: t("tableGrade"),
+        status: t("tableStatus"),
+        assessmentDetail: t("reportAssessmentDetail"),
+        assessment: t("reportAssessment"),
+        type: t("reportType"),
+        score: t("reportScore"),
+        result: t("reportResult"),
+        quiz: t("reportQuiz"),
+        assignment: t("reportAssignment"),
+        passed: t("passedBadge"),
+        notPassed: t("notPassed"),
+        notYetGraded: t("notYetGraded"),
+        passMark: (score: number) => t("passThreshold", { score }),
+        gradingNotes: t("reportGradingNotes"),
+        gradingNotesBody: t("reportGradingNotesBody"),
+        recordStatement: t("reportRecordStatement", { name: studentName, date: formatDate(now.toISOString()) }),
+        footer: t("reportFooter"),
+      },
+    });
+    win.document.open();
+    win.document.write(html);
     win.document.close();
-    setTimeout(() => { win.focus(); win.print(); }, 400);
+    // Print once the logo has loaded (or after 2.5s at most), so it is never
+    // missing from the saved PDF.
+    const ready = () => Array.from(win.document.images).every((img) => img.complete);
+    const started = Date.now();
+    const tryPrint = () => {
+      if (ready() || Date.now() - started > 2500) { win.focus(); win.print(); }
+      else setTimeout(tryPrint, 100);
+    };
+    setTimeout(tryPrint, 150);
   }
+
 
   return (
     <div className="min-h-screen bg-[#f7f8fa]">
@@ -577,15 +586,6 @@ export default function StudentGradesPage() {
           </div>
         )}
 
-        {/* Hidden printable document — only rendered into the DOM for the
-            Download PDF button to snapshot; never visible on screen. */}
-        {allGroups.length > 0 && (
-          <div className="hidden">
-            <div id="grade-report-document">
-              <GradeReportDocument studentName={studentName} filterLabel={filterLabel} courseRows={courseGroups} generalRows={generalGroups} />
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

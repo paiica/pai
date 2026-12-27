@@ -98,7 +98,7 @@ export default function GuestCart() {
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between gap-4">
           <Link href={MARKETING} className="flex items-center">
-            <Image src="/paii.logo.png" alt="Professional Artificial Intelligence Institute" width={110} height={44} className="object-contain" style={{ maxHeight: "40px", width: "auto" }} />
+            <Image src="/paii-icon.png" alt="Professional Artificial Intelligence Institute" width={110} height={44} className="object-contain" style={{ maxHeight: "40px", width: "auto" }} />
           </Link>
           <Link href={loginHref} className="text-sm font-semibold text-navy-700 hover:text-navy-900">
             {t("guestSignIn")}

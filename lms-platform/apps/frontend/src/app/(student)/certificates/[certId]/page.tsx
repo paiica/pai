@@ -476,16 +476,65 @@ function DocumentUploadSection({
   applicationId,
   message,
   existingDocs,
+  resume,
+  requestedAt,
   token,
   onUploaded,
 }: {
   applicationId: string;
   message?: string | null;
   existingDocs: any[];
+  /** The CV on the application, if any (kind "resume"). */
+  resume: any | null;
+  requestedAt: string | null;
   token: string;
   onUploaded: () => void;
 }) {
   const fileRef   = useRef<HTMLInputElement>(null);
+  const cvRef     = useRef<HTMLInputElement>(null);
+  const [uploadingCv, setUploadingCv] = useState(false);
+  // A CV uploaded after the request answers it (that's how a missing CV is
+  // supplied); the one sent with the original application doesn't.
+  const cvAnswersRequest = !!resume && !!requestedAt && new Date(resume.uploaded_at).getTime() >= new Date(requestedAt).getTime();
+  const canSubmit = existingDocs.length > 0 || cvAnswersRequest;
+
+  async function handleCv(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    const okType = /\.(pdf|docx)$/i.test(file.name);
+    if (!okType) { toast.error(t("cvTypeError")); if (cvRef.current) cvRef.current.value = ""; return; }
+    setUploadingCv(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`${API_BASE}/uploads/document?purpose=application_resume`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message ?? `Upload failed (${res.status})`);
+      }
+      const json = await res.json();
+      const d = json.data ?? json;
+      await api.post(`/applications/${applicationId}/documents`, {
+        file_url: d.file_url,
+        s3_key: d.s3_key,
+        file_name: d.file_name ?? file.name,
+        mime_type: d.mime_type ?? (file.type || undefined),
+        file_size: d.file_size ?? file.size,
+        kind: "resume",
+      }, token);
+      toast.success(t("cvUploaded"));
+      onUploaded();
+    } catch (err: any) {
+      toast.error(t("toastUploadFailed", { name: file.name, error: err.message ?? "unknown error" }));
+    } finally {
+      setUploadingCv(false);
+      if (cvRef.current) cvRef.current.value = "";
+    }
+  }
   const [uploading,  setUploading]  = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const t = useTranslations("CertificateDetail");
@@ -563,6 +612,33 @@ function DocumentUploadSection({
           </div>
         )}
 
+        {/* CV / résumé slot — lets a student supply a CV that wasn't on the
+            application, or replace it, when admissions asks for one. */}
+        <div className="flex items-center gap-3 p-3 bg-white border border-slate-200 rounded-xl">
+          <FileText size={14} className={cn("flex-shrink-0", resume ? "text-emerald-500" : "text-red-400")} />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold text-navy-900">{t("cvLabel")}</p>
+            <p className="text-[11px] text-slate-500 truncate">{resume ? resume.file_name : t("cvMissing")}</p>
+          </div>
+          <input
+            ref={cvRef}
+            type="file"
+            accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="hidden"
+            onChange={(e) => handleCv(e.target.files)}
+          />
+          <button
+            type="button"
+            onClick={() => cvRef.current?.click()}
+            disabled={uploadingCv || uploading}
+            className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-white transition-colors disabled:opacity-50 flex-shrink-0"
+          >
+            {uploadingCv ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
+            {resume ? t("replaceCv") : t("uploadCv")}
+          </button>
+        </div>
+        <p className="text-[11px] text-red-600 -mt-2">{t("cvHint")}</p>
+
         {/* Already uploaded */}
         {existingDocs.length > 0 && (
           <div className="space-y-2">
@@ -609,11 +685,11 @@ function DocumentUploadSection({
           )}
         </div>
 
-        {/* Submit button — only shown when at least one doc is uploaded */}
-        {existingDocs.length > 0 && (
+        {/* Submit button — shown once something answering the request is uploaded */}
+        {canSubmit && (
           <button
             onClick={handleSubmit}
-            disabled={submitting || uploading}
+            disabled={submitting || uploading || uploadingCv}
             className="w-full py-3 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2"
           >
             {submitting ? <><Loader2 size={16} className="animate-spin" /> {t("submitting")}</> : t("submitDocuments")}
@@ -1982,6 +2058,8 @@ export default function CertDetailPage() {
             applicationId={application.id}
             message={docsMessage}
             existingDocs={uploadedDocs}
+            resume={Array.isArray(application.documents) ? application.documents.filter((d: any) => d?.kind === "resume").slice(-1)[0] ?? null : null}
+            requestedAt={application.documents_requested_at ?? null}
             token={token}
             onUploaded={() => refetchApps()}
           />

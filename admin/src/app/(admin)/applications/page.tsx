@@ -156,6 +156,14 @@ function ApplicationDrawer({
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
+  // Opens the request box with a CV request already written; the admin can
+  // edit it before sending. The student gets it by email and in the portal.
+  function startCvRequest() {
+    setDocMessage("Your application doesn't include a CV / résumé. Please upload your most recent CV (PDF or Word) so we can confirm your education and professional experience, then press Submit documents.");
+    setEditingDocMsg(true);
+    setTimeout(() => document.getElementById("doc-request-box")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  }
+
   async function handleDocToggle() {
     setTogglingDocs(true);
     await onDocRequestToggle(app.id, !docsRequested, docsRequested ? undefined : docMessage);
@@ -250,7 +258,20 @@ function ApplicationDrawer({
                   <span className="truncate">{resume.file_name}</span>
                 </button>
               ) : (
-                <span className="text-xs font-semibold text-red-500">Not attached</span>
+                <span className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-red-500">Not attached</span>
+                  {docsRequested ? (
+                    <span className="text-[11px] text-slate-400">Documents already requested</span>
+                  ) : isActionable && (
+                    <button
+                      type="button"
+                      onClick={startCvRequest}
+                      className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-navy-50 text-navy-700 hover:bg-navy-100 transition-colors"
+                    >
+                      Request CV
+                    </button>
+                  )}
+                </span>
               )}
             </div>
           </Section>
@@ -357,7 +378,7 @@ function ApplicationDrawer({
           )}
 
           {/* ── Request Supporting Documents ── */}
-          <div className="border border-slate-200 rounded-xl overflow-hidden">
+          <div id="doc-request-box" className="border border-slate-200 rounded-xl overflow-hidden">
             <div className="bg-slate-50 px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Paperclip size={13} className="text-slate-500" />
@@ -400,7 +421,7 @@ function ApplicationDrawer({
             {/* Inline message editor when enabling */}
             {editingDocMsg && !docsRequested && (
               <div className="px-4 py-3 space-y-2 border-t border-slate-100">
-                <p className="text-xs text-slate-500">Add a message to the student explaining what documents are needed (optional):</p>
+                <p className="text-xs text-slate-500">Tell the student what to upload. This message is emailed to them and shown on their application page:</p>
                 <textarea
                   className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-navy-300 resize-none h-20"
                   placeholder="e.g. Please upload proof of work experience (e.g. LinkedIn profile, reference letter) and a copy of your most recent transcript."
@@ -414,7 +435,7 @@ function ApplicationDrawer({
                     disabled={togglingDocs}
                     className="flex-1 text-xs font-semibold py-1.5 px-3 bg-navy-800 hover:bg-navy-700 text-white rounded-xl transition-colors disabled:opacity-50"
                   >
-                    {togglingDocs ? <Loader2 size={11} className="animate-spin" /> : "Send Request"}
+                    {togglingDocs ? <Loader2 size={11} className="animate-spin" /> : "Send request & email student"}
                   </button>
                 </div>
               </div>
@@ -694,8 +715,10 @@ export default function ApplicationsPage() {
   async function handleDocRequestToggle(id: string, requested: boolean, message?: string) {
     try {
       if (requested) {
-        await api.patch(`/applications/${id}/request-documents`, { message }, accessToken!);
-        toast.success("Document request sent to student");
+        const res = await api.patch<any>(`/applications/${id}/request-documents`, { message }, accessToken!);
+        const emailed = (res as any)?.data?.emailed ?? (res as any)?.emailed;
+        if (emailed === false) toast.error("Request saved, but the email to the student could not be sent. They'll still see it in their portal.");
+        else toast.success("Document request emailed to the student");
       } else {
         await api.patch(`/applications/${id}/cancel-document-request`, {}, accessToken!);
         toast.success("Document request cancelled");

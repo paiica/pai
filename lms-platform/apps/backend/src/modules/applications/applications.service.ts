@@ -561,20 +561,48 @@ export class ApplicationsService {
   // ── Document requests (admin) ────────────────────────────────────────────────
 
   async requestDocuments(applicationId: string, adminId: string, message?: string) {
-    const app = await this.prisma.application.findUnique({ where: { id: applicationId } });
+    const app = await this.prisma.application.findUnique({
+      where: { id: applicationId },
+      include: { certification: { select: { id: true, title: true, acronym: true } }, user: { include: { profile: true } } },
+    });
     if (!app) throw new NotFoundException("Application not found");
+    const text = (message ?? "").trim();
 
     await this.prisma.application.update({
       where: { id: applicationId },
       data: {
         documents_requested: true,
-        documents_request_message: message ?? null,
+        documents_request_message: text || null,
         documents_requested_at: new Date(),
       },
     });
 
     this.logger.log(`Documents requested for application ${applicationId} by admin ${adminId}`);
-    return { message: "Document request sent to applicant" };
+
+    // Tell the applicant by email, with the admin's message, so the request
+    // isn't only visible to someone who happens to open their portal. The
+    // request stands even if the email can't be sent; the admin is told.
+    const user = (app as any).user;
+    const to = user?.email || app.email;
+    let emailed = false;
+    if (to) {
+      const result = await this.mail.sendApplicationDocumentsRequested({
+        to,
+        firstName: user?.profile?.first_name || app.full_name?.split(" ")[0] || "there",
+        certTitle: (app as any).certification?.title ?? "",
+        certAcronym: (app as any).certification?.acronym ?? "",
+        message: text || "Please upload the supporting documents for your application.",
+        certificationId: app.certification_id,
+      }).catch((err: any) => {
+        this.logger.warn(`Document request email for application ${applicationId} failed: ${err?.message}`);
+        return { sent: false };
+      });
+      emailed = !!result?.sent;
+    }
+    return {
+      message: emailed ? "Document request sent to applicant by email" : "Document request saved, but the email could not be sent",
+      emailed,
+    };
   }
 
   async cancelDocumentRequest(applicationId: string) {
@@ -602,9 +630,13 @@ export class ApplicationsService {
     });
     if (!app) throw new NotFoundException("Application not found");
     // The resume attached on the application form doesn't answer a later
-    // document request, so only supporting documents count here.
-    const supportingDocs = (app.documents as any[]).filter((d) => d.kind !== "resume");
-    if (supportingDocs.length === 0) throw new BadRequestException("Please upload at least one document before submitting");
+    // document request, so only supporting documents count here, plus a CV
+    // uploaded after the request (that's how a missing CV is supplied).
+    const requestedAt = (app as any).documents_requested_at ? new Date((app as any).documents_requested_at).getTime() : null;
+    const answering = (app.documents as any[]).filter((d) =>
+      d.kind !== "resume" || (requestedAt !== null && new Date(d.uploaded_at).getTime() >= requestedAt),
+    );
+    if (answering.length === 0) throw new BadRequestException("Please upload at least one document before submitting");
 
     await (this.prisma.application as any).update({
       where: { id: applicationId },

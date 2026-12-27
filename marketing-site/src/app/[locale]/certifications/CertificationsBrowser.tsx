@@ -179,8 +179,8 @@ export default function CertificationsBrowser({
       key: "courses",
       label: t("rowCourses"),
       cell: (c) => lines([
+        c.coursesCount > 0 && t("coursesCount", { count: c.coursesCount }),
         c.modulesCount > 0 && t("modulesCount", { count: c.modulesCount }),
-        c.lessonsCount > 0 && t("lessonsCount", { count: c.lessonsCount }),
       ]),
     },
     {
