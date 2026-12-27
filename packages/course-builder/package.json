@@ -14,7 +14,8 @@
     "./cert-builder": "./src/cert-builder.tsx"
   },
   "scripts": {
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test test/sanitize-html.test.ts"
   },
   "peerDependencies": {
     "@paii/ui": "*",

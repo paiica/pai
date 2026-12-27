@@ -1,0 +1,107 @@
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
+<style>
+  .pv-lesson { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #403d57; line-height: 1.7; font-size: 17px; }
+  .pv-lesson > * { max-width: 760px; margin-left: auto; margin-right: auto; }
+  .pv-lesson > *:first-child { margin-top: 0; }
+  .pv-lesson img { max-width: 900px; width: 100%; border-radius: 12px; display: block; margin: 32px auto; cursor: zoom-in; }
+  .pv-lesson a img { cursor: pointer; } /* linked images keep their normal pointer — clicking follows the link, not the lightbox */
+  .pv-lightbox-overlay { position: fixed; inset: 0; background: rgba(15, 13, 30, 0.85); display: flex; align-items: center; justify-content: center; z-index: 9999; cursor: zoom-out; animation: pv-lightbox-fade-in .15s ease; }
+  .pv-lightbox-image { max-width: 90vw; max-height: 90vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); cursor: default; }
+  @keyframes pv-lightbox-fade-in { from { opacity: 0; } to { opacity: 1; } }
+  /* Videos inserted via the Reading editor's Video URL toolbar button (a
+     YouTube/Vimeo iframe or a direct <video>) — same .pv-video-embed class
+     as the admin editor uses, see RichTextEditor.tsx's VideoEmbed node. */
+  .pv-video-embed { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; margin: 32px auto; border: none; }
+  /* Sublesson contextual links — see admin/src/app/globals.css's matching
+     rule and RichTextEditor.tsx's "Insert Sublesson Link" button. Intercepted
+     by handleSublessonClick (utils.ts) before it can navigate as a real link. */
+  .pv-sublesson-link { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; background: #f0fdfa; border: 1px solid #99f6e4; color: #0f766e; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .pv-sublesson-link::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: #14b8a6; flex-shrink: 0; }
+  .pv-lesson h1, .pv-lesson h2 { font-family: 'Fraunces', Georgia, serif; color: #171527; font-weight: 700; line-height: 1.25; margin: 44px auto 16px; font-size: 28px; }
+  .pv-lesson h3 { font-family: 'Fraunces', Georgia, serif; color: #171527; font-weight: 600; line-height: 1.3; margin: 32px auto 12px; font-size: 20px; }
+  .pv-lesson p { margin: 0 auto 18px; }
+  .pv-lesson ul, .pv-lesson ol { margin: 0 auto 18px; padding-left: 22px; }
+  .pv-lesson li { margin-bottom: 8px; }
+  .pv-lesson a { color: #0d9488; }
+  .pv-lesson blockquote { margin: 32px auto; padding: 2px 0 2px 22px; border-left: 3px solid #14b8a6; font-family: 'Fraunces', Georgia, serif; font-style: italic; font-size: 21px; color: #2d2b43; }
+  .pv-lesson hr { border: none; border-top: 1px solid #e5e4ef; margin: 44px auto; }
+  .pv-lesson .pv-checkpoint { padding: 22px 24px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 14px; }
+  .pv-lesson .pv-checkpoint-badge { display: flex; align-items: center; gap: 6px; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #0d9488; margin: 0 0 14px; }
+
+  /* Cover page (Welcome module) */
+  .pv-lesson .pv-cover-hero { max-width: 900px; }
+  .pv-lesson .pv-cover-description p:last-child { margin-bottom: 0; }
+
+  /* Shared fade-in for content that toggles display:none <-> block (tabs,
+     knowledge check) — an animation, not a transition, since transitions
+     can't span a display:none gap but animations replay every time an
+     element re-enters the render tree. */
+  @keyframes pv-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Tabs */
+  .pv-tab-label { display: inline-block; padding: 8px 14px; margin: 0 4px 6px 0; border: 1px solid #99f6e4; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; color: #0f766e; background: #fff; transition: background-color .2s ease, color .2s ease, border-color .2s ease, transform .15s ease; }
+  .pv-tab-label:hover { transform: translateY(-1px); }
+  .pv-tab-panel { background: #fff; border: 1px solid #99f6e4; border-radius: 8px; padding: 14px 16px; }
+
+  /* Knowledge check */
+  .pv-kc-option { display: block; padding: 10px 14px; background: #fff; border: 1px solid #99f6e4; border-radius: 8px; cursor: pointer; font-size: 14px; color: #171527; transition: background-color .2s ease, border-color .2s ease, transform .15s ease; }
+  .pv-kc-option:hover { transform: translateX(2px); }
+
+  /* Accordion / Timeline / Process — animated expand/collapse via checkbox +
+     max-height transition (native <details> can't animate height at all
+     without JS). */
+  .pv-lesson .pv-expand-item { background: #fff; border: 1px solid #99f6e4; border-radius: 10px; margin-bottom: 10px; overflow: hidden; transition: box-shadow .25s ease, border-color .25s ease; }
+  .pv-lesson .pv-expand-item:hover { box-shadow: 0 4px 16px rgba(15,118,110,0.12); border-color: #5eead4; }
+  .pv-expand-toggle { position: absolute; opacity: 0; pointer-events: none; }
+  .pv-expand-summary { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 13px 16px; font-weight: 600; color: #171527; user-select: none; }
+  .pv-expand-summary-text { flex: 1; }
+  .pv-expand-chevron { display: inline-flex; font-size: 11px; color: #0d9488; transition: transform .3s cubic-bezier(.4,0,.2,1); flex-shrink: 0; }
+  .pv-expand-toggle:checked ~ .pv-expand-summary .pv-expand-chevron { transform: rotate(90deg); }
+  .pv-expand-body { max-height: 0; overflow: hidden; transition: max-height .4s cubic-bezier(.4,0,.2,1); }
+  .pv-expand-toggle:checked ~ .pv-expand-body { max-height: 1000px; }
+  .pv-expand-body-inner { padding: 0 16px 15px 16px; color: #403d57; opacity: 0; transform: translateY(-4px); transition: opacity .3s ease, transform .3s ease; }
+  .pv-expand-toggle:checked ~ .pv-expand-body .pv-expand-body-inner { opacity: 1; transform: translateY(0); transition-delay: .05s; }
+  .pv-timeline-date { flex-shrink: 0; font-size: 12px; font-weight: 700; color: #0f766e; background: #f0fdfa; padding: 3px 9px; border-radius: 20px; }
+  .pv-process-badge { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; }
+
+  /* Flashcards — real 3D flip card, front/back as two faces of one card. */
+  .pv-flip-grid { display: grid; gap: 12px; }
+  .pv-flip-card { perspective: 1200px; }
+  .pv-flip-toggle { position: absolute; opacity: 0; pointer-events: none; }
+  .pv-flip-card-inner { position: relative; display: block; min-height: 96px; cursor: pointer; transition: transform .6s cubic-bezier(.4,0,.2,1); transform-style: preserve-3d; }
+  .pv-flip-toggle:checked ~ .pv-flip-card-inner { transform: rotateY(180deg); }
+  .pv-flip-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 10px; border: 1px solid #99f6e4; padding: 16px 18px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 8px; overflow-y: auto; }
+  .pv-flip-front { background: #fff; font-weight: 600; color: #171527; }
+  .pv-flip-back { transform: rotateY(180deg); color: #403d57; background: #f0fdfa; }
+  .pv-flip-hint { font-size: 11px; font-weight: 500; color: #0d9488; text-transform: uppercase; letter-spacing: .04em; }
+  .pv-flip-card:hover .pv-flip-card-inner { box-shadow: 0 6px 18px rgba(15,118,110,0.15); }
+
+  /* Sorting / matching */
+  .pv-sort-hint { font-style: italic; color: #0f766e; margin: 0 0 10px; font-size: 13px; }
+  .pv-sort-bank { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; min-height: 20px; }
+  .pv-sort-item { display: inline-flex; align-items: center; padding: 8px 14px; border: 1px solid #99f6e4; border-radius: 20px; background: #fff; cursor: grab; font-size: 13px; color: #171527; font-family: inherit; transition: transform .18s ease, box-shadow .18s ease, background-color .25s ease, border-color .25s ease, color .25s ease, opacity .2s ease; }
+  .pv-sort-item:hover:not([data-locked]) { box-shadow: 0 3px 10px rgba(15,118,110,0.18); transform: translateY(-1px); }
+  .pv-sort-item:active:not([data-locked]) { cursor: grabbing; }
+  .pv-sort-item.pv-sort-selected { background: #171527; color: #fff; border-color: #171527; box-shadow: 0 4px 14px rgba(23,21,39,0.25); }
+  .pv-sort-item.pv-sort-dragging { opacity: .35; }
+  .pv-sort-item.pv-sort-correct { background: #dcfce7; border-color: #22c55e; color: #166534; }
+  .pv-sort-item.pv-sort-incorrect { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+  .pv-sort-item.pv-sort-unplaced { background: #fef9c3; border-color: #eab308; color: #854d0e; }
+  .pv-sort-categories { display: flex; gap: 12px; flex-wrap: wrap; }
+  .pv-sort-category { flex: 1; min-width: 160px; border: 2px dashed #5eead4; border-radius: 10px; padding: 12px; min-height: 64px; background: #fff; transition: border-color .2s ease, background-color .2s ease; }
+  .pv-sort-category.pv-sort-dragover { border-color: #0d9488; background: #f0fdfa; border-style: solid; }
+  .pv-sort-category-title { font-weight: 600; margin: 0 0 8px; font-size: 13px; color: #0f766e; }
+  .pv-sort-check-btn { padding: 8px 16px; border-radius: 8px; background: #171527; color: #fff; font-weight: 600; font-size: 13px; border: none; cursor: pointer; transition: background-color .2s ease, transform .15s ease; }
+  .pv-sort-check-btn:hover { background: #2d2b43; transform: translateY(-1px); }
+  .pv-sort-reset-btn { padding: 8px 16px; border-radius: 8px; background: #fff; border: 1px solid #99f6e4; font-weight: 600; font-size: 13px; cursor: pointer; color: #171527; transition: background-color .2s ease; }
+  .pv-sort-reset-btn:hover { background: #f0fdfa; }
+  @keyframes pv-sort-pop { 0% { transform: scale(.9); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  .pv-sort-item.pv-sort-pop { animation: pv-sort-pop .3s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes pv-sort-shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(2px); } 30%, 50%, 70% { transform: translateX(-4px); } 40%, 60% { transform: translateX(4px); } }
+  .pv-sort-item.pv-sort-shake { animation: pv-sort-shake .4s ease; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pv-lesson * { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  }
+</style>
