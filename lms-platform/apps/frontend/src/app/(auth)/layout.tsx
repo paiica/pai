@@ -30,7 +30,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         >
           <Link href={process.env.NEXT_PUBLIC_MARKETING_URL || "https://paii.ca"} style={{ display: "flex", alignItems: "center", gap: "14px", textDecoration: "none" }}>
             <Image
-              src="/paii.logo.png"
+              src="/paii-icon.png"
               alt="Professional Artificial Intelligence Institute"
               width={130}
               height={52}
@@ -186,7 +186,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         {/* Mobile logo */}
         <div className="flex lg:hidden items-center justify-center mb-8">
           <Image
-            src="/paii.logo.png"
+            src="/paii-icon.png"
             alt="PAII"
             width={120}
             height={48}
