@@ -99,7 +99,14 @@ export function buildDocumentChecklist(app: any): DocumentChecklistRow[] {
           fileName: resume.file_name ?? null,
           detail: [fileSize(resume.file_size), resume.uploaded_at ? `uploaded ${fmtDate(resume.uploaded_at)}` : ""].filter(Boolean).join(", "),
         }
-      : { label: "Resume / CV", attached: false, fileName: null, detail: "No resume was attached to the application" },
+      : {
+          label: "Resume / CV",
+          attached: false,
+          fileName: null,
+          detail: app?.cv_requested_at
+            ? `CV requested ${fmtDate(app.cv_requested_at)}, not uploaded yet`
+            : "No resume was attached to the application",
+        },
   ];
 
   supporting.forEach((d, i) => {

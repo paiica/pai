@@ -284,6 +284,7 @@ export function buildApplicationDocument(input: ApplicationPdfInput) {
     ),
   ]));
   body.push(Grid("g-docreq", [
+    Field("cvreq", "CV requested", app.cv_requested_at ? `Yes, ${fmtDate(app.cv_requested_at)}` : "No open request"),
     Field("dreq", "Documents requested", app.documents_requested ? `Yes, ${fmtDate(app.documents_requested_at)}` : "No open request"),
     Field("dmsg", "Request message", nd(app.documents_request_message), true),
   ]));

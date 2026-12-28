@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import {
@@ -102,12 +102,14 @@ function ApplicationDrawer({
   onClose,
   onAction,
   onDocRequestToggle,
+  onRefresh,
   actionLoading,
 }: {
   app: any;
   onClose: () => void;
   onAction: (id: string, action: "approve" | "reject" | "set-pending" | "verify-payment" | "reject-payment" | "unverify-payment", reason?: string) => void;
   onDocRequestToggle: (id: string, requested: boolean, message?: string) => void;
+  onRefresh: (id: string) => Promise<void>;
   actionLoading: string | null;
 }) {
   const [rejectReason,    setRejectReason]    = useState("");
@@ -156,13 +158,55 @@ function ApplicationDrawer({
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
-  // Opens the request box with a CV request already written; the admin can
-  // edit it before sending. The student gets it by email and in the portal.
-  function startCvRequest() {
-    setDocMessage("Your application doesn't include a CV / résumé. Please upload your most recent CV (PDF or Word) so we can confirm your education and professional experience, then press Submit documents.");
-    setEditingDocMsg(true);
-    setTimeout(() => document.getElementById("doc-request-box")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  // CV requests are separate from document requests: the student gets a
+  // CV-only upload, and the request closes itself when the CV arrives.
+  const cvRequestedAt: string | null = app.cv_requested_at ?? null;
+  const [cvBoxOpen, setCvBoxOpen] = useState(false);
+  const [cvNote,    setCvNote]    = useState("");
+  const [cvBusy,    setCvBusy]    = useState(false);
+
+  async function sendCvRequest() {
+    setCvBusy(true);
+    try {
+      const res = await api.patch<any>(`/applications/${app.id}/request-cv`, { message: cvNote }, accessToken!);
+      const emailed = (res as any)?.data?.emailed ?? (res as any)?.emailed;
+      if (emailed === false) toast.error("CV request saved, but the email could not be sent. The student will still see it in their portal.");
+      else toast.success("CV request emailed to the student");
+      setCvBoxOpen(false);
+      setCvNote("");
+      await onRefresh(app.id);
+    } catch (err: any) {
+      toast.error(err.message || "Could not request the CV");
+    }
+    setCvBusy(false);
   }
+
+  async function cancelCvRequest() {
+    setCvBusy(true);
+    try {
+      await api.patch(`/applications/${app.id}/cancel-cv-request`, {}, accessToken!);
+      toast.success("CV request cancelled");
+      await onRefresh(app.id);
+    } catch (err: any) {
+      toast.error(err.message || "Could not cancel the CV request");
+    }
+    setCvBusy(false);
+  }
+
+  // Move a file the student put in the general upload area into the CV slot.
+  async function makeCv(doc: any) {
+    setDownloading(`cv-${doc.id}`);
+    try {
+      await api.patch(`/applications/${app.id}/documents/${doc.id}/mark-as-cv`, {}, accessToken!);
+      toast.success(`${doc.file_name} is now the application's CV`);
+      await onRefresh(app.id);
+    } catch (err: any) {
+      toast.error(err.message || "Could not use this file as the CV");
+    }
+    setDownloading(null);
+  }
+  const isCvCandidate = (doc: any) => /\.(pdf|docx)$/i.test(doc.file_name ?? "") ||
+    ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"].includes(doc.mime_type);
 
   async function handleDocToggle() {
     setTogglingDocs(true);
@@ -260,12 +304,28 @@ function ApplicationDrawer({
               ) : (
                 <span className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-red-500">Not attached</span>
-                  {docsRequested ? (
-                    <span className="text-[11px] text-slate-400">Documents already requested</span>
-                  ) : isActionable && (
+                  {docs.length > 0 && (
                     <button
                       type="button"
-                      onClick={startCvRequest}
+                      onClick={() => document.getElementById("doc-request-box")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                      className="text-[11px] font-semibold text-amber-700 hover:underline"
+                    >
+                      Student uploaded {docs.length} file{docs.length === 1 ? "" : "s"} below
+                    </button>
+                  )}
+                  {cvRequestedAt ? (
+                    <span className="flex items-center gap-2">
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700">
+                        CV requested {new Date(cvRequestedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}
+                      </span>
+                      <button type="button" onClick={cancelCvRequest} disabled={cvBusy} className="text-[11px] text-slate-400 hover:text-red-600 hover:underline disabled:opacity-50">
+                        Cancel
+                      </button>
+                    </span>
+                  ) : isActionable && !cvBoxOpen && (
+                    <button
+                      type="button"
+                      onClick={() => setCvBoxOpen(true)}
                       className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-navy-50 text-navy-700 hover:bg-navy-100 transition-colors"
                     >
                       Request CV
@@ -274,6 +334,29 @@ function ApplicationDrawer({
                 </span>
               )}
             </div>
+            {cvBoxOpen && !resume && !cvRequestedAt && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <p className="text-xs text-slate-600">
+                  The student will be emailed and asked to upload their CV (PDF or Word). The request closes by itself once it arrives, and you'll get a notification.
+                </p>
+                <textarea
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-navy-300 resize-none h-16 bg-white"
+                  placeholder="Optional note to the student, e.g. We'd like to confirm your work history before approving your application."
+                  value={cvNote}
+                  onChange={(e) => setCvNote(e.target.value)}
+                />
+                <div className="flex gap-2">
+                  <button onClick={() => { setCvBoxOpen(false); setCvNote(""); }} className="flex-1 btn-outline !py-1.5 !text-xs">Cancel</button>
+                  <button
+                    onClick={sendCvRequest}
+                    disabled={cvBusy}
+                    className="flex-1 text-xs font-semibold py-1.5 px-3 bg-navy-800 hover:bg-navy-700 text-white rounded-xl transition-colors disabled:opacity-50"
+                  >
+                    {cvBusy ? <Loader2 size={11} className="animate-spin mx-auto" /> : "Request CV & email student"}
+                  </button>
+                </div>
+              </div>
+            )}
           </Section>
 
           {/* Education */}
@@ -460,6 +543,17 @@ function ApplicationDrawer({
                       <p className="text-xs font-semibold text-navy-900 truncate">{doc.file_name}</p>
                       <p className="text-[10px] text-slate-400">{formatDate(doc.uploaded_at)}{doc.file_size ? ` · ${fileSize(doc.file_size)}` : ""}</p>
                     </div>
+                    {!resume && isCvCandidate(doc) && (
+                      <button
+                        type="button"
+                        onClick={() => makeCv(doc)}
+                        disabled={downloading === `cv-${doc.id}`}
+                        className="text-[11px] font-semibold px-2 py-1 rounded-md bg-navy-50 text-navy-700 hover:bg-navy-100 transition-colors disabled:opacity-50 flex-shrink-0"
+                        title="Move this file into the application's CV slot"
+                      >
+                        {downloading === `cv-${doc.id}` ? <Loader2 size={11} className="animate-spin" /> : "Use as CV"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => downloadDocument(doc)}
@@ -643,6 +737,24 @@ export default function ApplicationsPage() {
 
   const applications: any[] = data?.data?.data ?? [];
 
+  // ?open=<applicationId> (from a notification) opens that application,
+  // fetching it directly if it isn't in the current list.
+  const openId = searchParams.get("open");
+  const openedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openId || !accessToken || openedRef.current === openId) return;
+    const inList = applications.find((a: any) => a.id === openId);
+    if (inList) { openedRef.current = openId; setSelected(inList); return; }
+    if (!data) return;
+    openedRef.current = openId;
+    let cancelled = false;
+    api.get<any>(`/applications/${openId}`, accessToken)
+      .then((res) => { if (!cancelled) setSelected(res?.data ?? res); })
+      .catch(() => { if (!cancelled) toast.error("That application could not be found"); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, accessToken, data]);
+
   const allChecked = applications.length > 0 && checkedIds.size === applications.length;
   const someChecked = checkedIds.size > 0;
 
@@ -710,6 +822,16 @@ export default function ApplicationsPage() {
       toast.error(err.message || "Action failed");
     }
     setActionLoading(null);
+  }
+
+  // Reload the list and the open application after a change made in the drawer.
+  async function refreshOne(id: string) {
+    const fresh = await api.get<any>(`/applications?limit=100${filter ? `&status=${filter}` : ""}`, accessToken!);
+    mutate(fresh, false);
+    const inList = (fresh?.data?.data ?? []).find((a: any) => a.id === id);
+    if (inList) { setSelected(inList); return; }
+    const one = await api.get<any>(`/applications/${id}`, accessToken!).catch(() => null);
+    if (one) setSelected(one?.data ?? one);
   }
 
   async function handleDocRequestToggle(id: string, requested: boolean, message?: string) {
@@ -840,6 +962,11 @@ export default function ApplicationsPage() {
                         <AlertTriangle size={9} /> Eligibility Flag
                       </span>
                     )}
+                    {app.cv_requested_at && (
+                      <span className="badge bg-orange-50 text-orange-700 flex items-center gap-1">
+                        <FileText size={9} /> CV Requested
+                      </span>
+                    )}
                     {app.documents_requested && (
                       <span className="badge bg-orange-50 text-orange-700 flex items-center gap-1">
                         <Paperclip size={9} /> Docs Requested
@@ -890,6 +1017,7 @@ export default function ApplicationsPage() {
           onClose={() => setSelected(null)}
           onAction={handleAction}
           onDocRequestToggle={handleDocRequestToggle}
+          onRefresh={refreshOne}
           actionLoading={actionLoading}
         />
       )}

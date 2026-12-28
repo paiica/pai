@@ -150,22 +150,118 @@ describe("ApplicationsService — document requests", () => {
     expect(out.emailed).toBe(false);
   });
 
-  it("accepts a CV uploaded after the request as the answer to it", async () => {
-    const { service, prisma } = build({ app: {
+  it("doesn't count a CV as an answer to a document request (CVs have their own request)", async () => {
+    const { service } = build({ app: {
       ...baseApp, documents_requested_at: "2026-12-27T10:00:00Z",
       documents: [{ kind: "resume", uploaded_at: "2026-12-27T11:00:00Z" }],
     } });
+    await expect(service.submitDocuments("app-1", "user-1")).rejects.toThrow("Please upload at least one document");
+  });
+});
+
+describe("ApplicationsService — admin notifications and CV slot", () => {
+  function build(opts: { doc?: any; tabs?: string[] } = {}) {
+    const app = {
+      id: "app-1", full_name: "Jane Doe", email: "jane@test.com",
+      documents_requested_at: "2026-12-27T10:00:00Z",
+      certification: { acronym: "CAIP" },
+      documents: [{ kind: null, file_name: "proof.pdf", uploaded_at: "2026-12-27T11:00:00Z" }],
+    };
+    const prisma: any = {
+      application: { findFirst: jest.fn().mockResolvedValue(app), update: jest.fn().mockResolvedValue({}) },
+      user: { findMany: jest.fn().mockResolvedValue([{ id: "sa-1", role: "super_admin" }, { id: "ad-1", role: "admin" }, { id: "ad-2", role: "admin" }]) },
+      $queryRawUnsafe: jest.fn().mockResolvedValue([{ user_id: "ad-1", tabs: opts.tabs ?? ["applications"] }, { user_id: "ad-2", tabs: ["users"] }]),
+      notification: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
+      applicationDocument: {
+        findFirst: jest.fn().mockResolvedValue(opts.doc ?? { id: "doc-1", application_id: "app-1", kind: null, file_name: "cv.pdf", mime_type: "application/pdf" }),
+        deleteMany: jest.fn().mockReturnValue("del"),
+        update: jest.fn().mockReturnValue("upd"),
+      },
+      $transaction: jest.fn().mockResolvedValue(["del", { id: "doc-1", kind: "resume" }]),
+    };
+    const auditLog = { log: jest.fn().mockResolvedValue(undefined) };
+    const service = new ApplicationsService(prisma, {} as any, auditLog as any, {} as any);
+    return { service, prisma, auditLog };
+  }
+
+  it("notifies super admins and admins with the Applications tab when documents are submitted", async () => {
+    const { service, prisma } = build();
     await service.submitDocuments("app-1", "user-1");
-    expect(prisma.application.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: { documents_requested: false, documents_request_message: null },
-    }));
+    const rows = prisma.notification.createMany.mock.calls[0][0].data;
+    expect(rows.map((r: any) => r.user_id).sort()).toEqual(["ad-1", "sa-1"]);
+    expect(rows[0]).toMatchObject({
+      title: "Documents received — Jane Doe (CAIP)",
+      data: { kind: "application_documents_submitted", application_id: "app-1" },
+    });
   });
 
-  it("doesn't count the CV sent with the original application", async () => {
-    const { service } = build({ app: {
-      ...baseApp, documents_requested_at: "2026-12-27T10:00:00Z",
-      documents: [{ kind: "resume", uploaded_at: "2026-12-20T09:00:00Z" }],
-    } });
-    await expect(service.submitDocuments("app-1", "user-1")).rejects.toThrow("Please upload at least one document");
+  it("moves an uploaded PDF into the CV slot and records who did it", async () => {
+    const { service, prisma, auditLog } = build();
+    const out = await service.markDocumentAsResume("app-1", "doc-1", "admin-1");
+    expect(prisma.applicationDocument.update).toHaveBeenCalledWith({ where: { id: "doc-1" }, data: { kind: "resume" } });
+    expect(out).toEqual({ id: "doc-1", kind: "resume" });
+    expect(auditLog.log).toHaveBeenCalledWith(expect.objectContaining({ action: "application.document_marked_as_cv" }));
+  });
+
+  it("won't use an image as the CV", async () => {
+    const { service } = build({ doc: { id: "doc-2", application_id: "app-1", kind: null, file_name: "id.jpg", mime_type: "image/jpeg" } });
+    await expect(service.markDocumentAsResume("app-1", "doc-2", "admin-1")).rejects.toThrow("PDF or Word");
+  });
+});
+
+describe("ApplicationsService — CV requests", () => {
+  const baseApp = {
+    id: "app-1", user_id: "user-1", email: "form@test.com", full_name: "Jane Doe", certification_id: "cert-1",
+    certification: { id: "cert-1", title: "Certified AI Professional", acronym: "CAIP" },
+    user: { email: "jane@test.com", profile: { first_name: "Jane" } },
+  };
+
+  function build(app: any = baseApp) {
+    const prisma: any = {
+      application: {
+        findUnique: jest.fn().mockResolvedValue(app),
+        findFirst: jest.fn().mockResolvedValue(app),
+        update: jest.fn().mockResolvedValue({}),
+      },
+      certification: { findUnique: jest.fn().mockResolvedValue({ acronym: "CAIP" }) },
+      applicationDocument: { deleteMany: jest.fn().mockReturnValue("del"), create: jest.fn().mockReturnValue("new") },
+      $transaction: jest.fn().mockResolvedValue(["del", { id: "doc-9", kind: "resume" }]),
+      user: { findMany: jest.fn().mockResolvedValue([{ id: "sa-1", role: "super_admin" }]) },
+      $queryRawUnsafe: jest.fn().mockResolvedValue([]),
+      notification: { createMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const mail = { sendApplicationCvRequested: jest.fn().mockResolvedValue({ sent: true }) };
+    const service = new ApplicationsService(prisma, mail as any, { log: jest.fn() } as any, {} as any);
+    return { service, prisma, mail };
+  }
+
+  it("records the CV request and emails the student", async () => {
+    const { service, prisma, mail } = build();
+    const out = await service.requestCv("app-1", "admin-1", " Need it to confirm experience ");
+    expect(prisma.application.update).toHaveBeenCalledWith({
+      where: { id: "app-1" },
+      data: { cv_requested_at: expect.any(Date), cv_request_message: "Need it to confirm experience" },
+    });
+    expect(mail.sendApplicationCvRequested).toHaveBeenCalledWith(expect.objectContaining({
+      to: "jane@test.com", certAcronym: "CAIP", message: "Need it to confirm experience", certificationId: "cert-1",
+    }));
+    expect(out.emailed).toBe(true);
+  });
+
+  it("closes an open CV request when the student uploads a CV, and notifies admins", async () => {
+    const { service, prisma } = build({ ...baseApp, cv_requested_at: new Date("2026-12-27T10:00:00Z") });
+    await service.addDocument("app-1", "user-1", { file_url: "u", s3_key: "k", file_name: "cv.pdf", mime_type: "application/pdf", kind: "resume" });
+    expect(prisma.application.update).toHaveBeenCalledWith({ where: { id: "app-1" }, data: { cv_requested_at: null, cv_request_message: null } });
+    expect(prisma.notification.createMany.mock.calls[0][0].data[0]).toMatchObject({
+      user_id: "sa-1", title: "CV received — Jane Doe (CAIP)",
+      data: { kind: "application_cv_received", application_id: "app-1" },
+    });
+  });
+
+  it("leaves things alone when a CV is uploaded with no open request", async () => {
+    const { service, prisma } = build();
+    await service.addDocument("app-1", "user-1", { file_url: "u", s3_key: "k", file_name: "cv.pdf", mime_type: "application/pdf", kind: "resume" });
+    expect(prisma.application.update).not.toHaveBeenCalled();
+    expect(prisma.notification.createMany).not.toHaveBeenCalled();
   });
 });

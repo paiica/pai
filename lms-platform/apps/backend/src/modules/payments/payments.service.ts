@@ -29,6 +29,8 @@ const APPLICATION_REVIEW_RESET = {
   documents_requested: false,
   documents_request_message: null,
   documents_requested_at: null,
+  cv_requested_at: null,
+  cv_request_message: null,
 } as const;
 
 @Injectable()

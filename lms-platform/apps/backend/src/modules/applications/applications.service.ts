@@ -132,6 +132,8 @@ export class ApplicationsService {
           documents_requested: false,
           documents_request_message: null,
           documents_requested_at: null,
+          cv_requested_at: null,
+          cv_request_message: null,
           eligibility_flagged: eligibilityFlagged,
           eligibility_flag_reason: eligibilityFlagReason,
           // Re-registration on a previously approved application: that row
@@ -558,6 +560,21 @@ export class ApplicationsService {
     return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
   }
 
+  // One application in the same shape as getAll's rows, so the admin panel
+  // can open it straight from a notification link.
+  async getOneForAdmin(id: string) {
+    const item = await this.prisma.application.findUnique({
+      where: { id },
+      include: {
+        certification: { select: { acronym: true, title: true, min_years_experience: true, min_training_hours: true, required_documents: true } },
+        documents: { orderBy: { uploaded_at: "asc" } },
+      },
+    });
+    if (!item) throw new NotFoundException("Application not found");
+    const [withExtras] = await this.attachPromoAffiliate(await this.attachReferrals([item]));
+    return withExtras;
+  }
+
   // ── Document requests (admin) ────────────────────────────────────────────────
 
   async requestDocuments(applicationId: string, adminId: string, message?: string) {
@@ -605,6 +622,57 @@ export class ApplicationsService {
     };
   }
 
+  // ── CV request (admin) ───────────────────────────────────────────────────────
+  // Separate from a document request: the student gets a CV-only upload, and
+  // the request closes itself as soon as a CV arrives (see addDocument).
+
+  async requestCv(applicationId: string, adminId: string, message?: string) {
+    const app = await this.prisma.application.findUnique({
+      where: { id: applicationId },
+      include: { certification: { select: { id: true, title: true, acronym: true } }, user: { include: { profile: true } } },
+    });
+    if (!app) throw new NotFoundException("Application not found");
+    const note = (message ?? "").trim();
+
+    await this.prisma.application.update({
+      where: { id: applicationId },
+      data: { cv_requested_at: new Date(), cv_request_message: note || null } as any,
+    });
+    this.logger.log(`CV requested for application ${applicationId} by admin ${adminId}`);
+
+    const user = (app as any).user;
+    const to = user?.email || app.email;
+    let emailed = false;
+    if (to) {
+      const result = await this.mail.sendApplicationCvRequested({
+        to,
+        firstName: user?.profile?.first_name || app.full_name?.split(" ")[0] || "there",
+        certTitle: (app as any).certification?.title ?? "",
+        certAcronym: (app as any).certification?.acronym ?? "",
+        message: note,
+        certificationId: app.certification_id,
+      }).catch((err: any) => {
+        this.logger.warn(`CV request email for application ${applicationId} failed: ${err?.message}`);
+        return { sent: false };
+      });
+      emailed = !!result?.sent;
+    }
+    return {
+      message: emailed ? "CV request emailed to the applicant" : "CV request saved, but the email could not be sent",
+      emailed,
+    };
+  }
+
+  async cancelCvRequest(applicationId: string) {
+    const app = await this.prisma.application.findUnique({ where: { id: applicationId } });
+    if (!app) throw new NotFoundException("Application not found");
+    await this.prisma.application.update({
+      where: { id: applicationId },
+      data: { cv_requested_at: null, cv_request_message: null } as any,
+    });
+    return { message: "CV request cancelled" };
+  }
+
   async cancelDocumentRequest(applicationId: string) {
     const app = await this.prisma.application.findUnique({ where: { id: applicationId } });
     if (!app) throw new NotFoundException("Application not found");
@@ -626,16 +694,12 @@ export class ApplicationsService {
   async submitDocuments(applicationId: string, userId: string) {
     const app = await this.prisma.application.findFirst({
       where: { id: applicationId, user_id: userId },
-      include: { documents: true },
+      include: { documents: true, certification: { select: { acronym: true } } },
     });
     if (!app) throw new NotFoundException("Application not found");
-    // The resume attached on the application form doesn't answer a later
-    // document request, so only supporting documents count here, plus a CV
-    // uploaded after the request (that's how a missing CV is supplied).
-    const requestedAt = (app as any).documents_requested_at ? new Date((app as any).documents_requested_at).getTime() : null;
-    const answering = (app.documents as any[]).filter((d) =>
-      d.kind !== "resume" || (requestedAt !== null && new Date(d.uploaded_at).getTime() >= requestedAt),
-    );
+    // A CV has its own request (requestCv) and slot, so only supporting
+    // documents answer a document request.
+    const answering = (app.documents as any[]).filter((d) => d.kind !== "resume");
     if (answering.length === 0) throw new BadRequestException("Please upload at least one document before submitting");
 
     await (this.prisma.application as any).update({
@@ -644,7 +708,45 @@ export class ApplicationsService {
     });
 
     this.logger.log(`Documents submitted for application ${applicationId} by user ${userId}`);
+    const name = app.full_name || app.email || "An applicant";
+    const acronym = app.certification?.acronym ? ` (${app.certification.acronym})` : "";
+    const list = answering.map((f: any) => f.file_name).filter(Boolean).join(", ");
+    await this.notifyApplicationAdmins(
+      app.id,
+      `Documents received — ${name}${acronym}`,
+      `${name} submitted ${answering.length} file${answering.length === 1 ? "" : "s"} in answer to your document request${list ? `: ${list}` : "."}`,
+      "application_documents_submitted",
+    ).catch((err: any) =>
+      this.logger.warn(`Could not notify admins about documents for application ${applicationId}: ${err?.message}`));
     return { message: "Documents submitted successfully" };
+  }
+
+  // An in-portal notification for every admin who can see Applications
+  // (super admins, and admins whose tabs include it), so a submitted document
+  // request doesn't sit unnoticed. Uses the existing notifications table.
+  private async notifyApplicationAdmins(applicationId: string, title: string, body: string, kind: string) {
+    const staff = await this.prisma.user.findMany({
+      where: { role: { in: ["admin", "super_admin"] as any }, is_active: true },
+      select: { id: true, role: true },
+    });
+    if (staff.length === 0) return;
+    const adminIds = staff.filter((s) => s.role === "admin").map((s) => s.id);
+    const perms = adminIds.length
+      ? await this.prisma.$queryRawUnsafe<{ user_id: string; tabs: string[] | null }[]>(
+          `SELECT user_id, tabs FROM lms.admin_permissions WHERE user_id = ANY($1::text[])`, adminIds)
+      : [];
+    const canSeeApplications = new Set(perms.filter((p) => (p.tabs ?? []).includes("applications")).map((p) => p.user_id));
+    const recipients = staff.filter((s) => s.role === "super_admin" || canSeeApplications.has(s.id)).map((s) => s.id);
+    if (recipients.length === 0) return;
+    await this.prisma.notification.createMany({
+      data: recipients.map((user_id) => ({
+        user_id,
+        type: "application_submitted" as any,
+        title,
+        body,
+        data: { kind, application_id: applicationId } as any,
+      })),
+    });
   }
 
   async addDocument(applicationId: string, userId: string, dto: {
@@ -686,7 +788,53 @@ export class ApplicationsService {
       }),
       (this.prisma as any).applicationDocument.create({ data }),
     ]);
+
+    // An open CV request is answered by this upload: close it and tell admins.
+    if ((app as any).cv_requested_at) {
+      await this.prisma.application.update({
+        where: { id: applicationId },
+        data: { cv_requested_at: null, cv_request_message: null } as any,
+      });
+      const cert = await this.prisma.certification.findUnique({ where: { id: app.certification_id }, select: { acronym: true } }).catch(() => null);
+      const name = app.full_name || app.email || "An applicant";
+      await this.notifyApplicationAdmins(
+        applicationId,
+        `CV received — ${name}${cert?.acronym ? ` (${cert.acronym})` : ""}`,
+        `${name} uploaded their CV in answer to your request: ${dto.file_name}`,
+        "application_cv_received",
+      ).catch((err: any) => this.logger.warn(`Could not notify admins about the CV for application ${applicationId}: ${err?.message}`));
+    }
     return created;
+  }
+
+  // Admin: move a file the student uploaded as a supporting document into the
+  // application's CV slot (students sometimes use the general upload area for
+  // a requested CV). Any earlier CV is replaced, as with a student upload.
+  async markDocumentAsResume(applicationId: string, documentId: string, adminId: string) {
+    const doc = await (this.prisma as any).applicationDocument.findFirst({
+      where: { id: documentId, application_id: applicationId },
+    });
+    if (!doc) throw new NotFoundException("Document not found on this application");
+    if (doc.kind === "resume") return doc;
+    const isDocx = /\.docx$/i.test(doc.file_name ?? "");
+    const isPdf = /\.pdf$/i.test(doc.file_name ?? "");
+    if (!RESUME_MIME_TYPES.includes(doc.mime_type ?? "") && !isPdf && !isDocx) {
+      throw new BadRequestException("Only a PDF or Word (.docx) file can be used as the CV");
+    }
+    const [, updated] = await this.prisma.$transaction([
+      (this.prisma as any).applicationDocument.deleteMany({
+        where: { application_id: applicationId, kind: "resume", NOT: { id: documentId } },
+      }),
+      (this.prisma as any).applicationDocument.update({ where: { id: documentId }, data: { kind: "resume" } }),
+    ]);
+    await this.auditLog.log({
+      userId: adminId,
+      action: "application.document_marked_as_cv",
+      entityType: "Application",
+      entityId: applicationId,
+      newValue: { document_id: documentId, file_name: doc.file_name },
+    });
+    return updated;
   }
 
   async getDocuments(applicationId: string, userId?: string) {
