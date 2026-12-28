@@ -1597,6 +1597,9 @@ model Application {
   documents_requested       Boolean   @default(false)
   documents_request_message String?
   documents_requested_at    DateTime?
+  // A CV request is its own thing: answered (and closed) by uploading a CV.
+  cv_requested_at           DateTime?
+  cv_request_message        String?
 
   // Set automatically at submission when the applicant doesn't meet the
   // certification's min_years_experience/min_training_hours — no longer

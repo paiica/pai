@@ -49,6 +49,14 @@ export class ApplicationsController {
     return this.applicationsService.getAll({ page: +page, limit: +limit, status });
   }
 
+  @Get(":id")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Get one application (admin)" })
+  getOne(@Param("id", ParseUUIDPipe) id: string) {
+    return this.applicationsService.getOneForAdmin(id);
+  }
+
   @Patch(":id/approve")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
@@ -124,6 +132,26 @@ export class ApplicationsController {
     return this.applicationsService.requestDocuments(id, adminId, message);
   }
 
+  @Patch(":id/request-cv")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Ask the applicant for their CV (admin)" })
+  requestCv(
+    @Param("id", ParseUUIDPipe) id: string,
+    @CurrentUser("id") adminId: string,
+    @Body("message") message?: string,
+  ) {
+    return this.applicationsService.requestCv(id, adminId, message);
+  }
+
+  @Patch(":id/cancel-cv-request")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Cancel a CV request (admin)" })
+  cancelCvRequest(@Param("id", ParseUUIDPipe) id: string) {
+    return this.applicationsService.cancelCvRequest(id);
+  }
+
   @Patch(":id/cancel-document-request")
   @UseGuards(RolesGuard)
   @Roles(Role.admin, Role.super_admin)
@@ -151,6 +179,18 @@ export class ApplicationsController {
     @Body() dto: { file_url: string; s3_key: string; file_name: string; mime_type?: string; file_size?: number; kind?: string },
   ) {
     return this.applicationsService.addDocument(id, userId, dto);
+  }
+
+  @Patch(":id/documents/:docId/mark-as-cv")
+  @UseGuards(RolesGuard)
+  @Roles(Role.admin, Role.super_admin)
+  @ApiOperation({ summary: "Use an uploaded document as the application's CV (admin)" })
+  markDocumentAsCv(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("docId", ParseUUIDPipe) docId: string,
+    @CurrentUser("id") adminId: string,
+  ) {
+    return this.applicationsService.markDocumentAsResume(id, docId, adminId);
   }
 
   @Get(":id/documents")
