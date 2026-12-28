@@ -12,6 +12,7 @@ import { GradeSubmissionDto } from "../courses/dto/grade-submission.dto";
 import { CompleteLessonDto } from "../learning/dto/complete-lesson.dto";
 import { UpdateProgressDto } from "../learning/dto/update-progress.dto";
 import { SubmitQuizDto } from "../learning/dto/submit-quiz.dto";
+import { checkTimedSubmission, quizTimerView, startQuizAttempt } from "../../common/utils/quiz-timer";
 import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
@@ -22,7 +23,6 @@ import { TranslationsService } from "../translations/translations.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CurrencyService } from "../currency/currency.service";
 import { SiteSettingsService } from "../site-settings/site-settings.service";
-import { checkTimedSubmission, quizTimerView, startQuizAttempt } from "../../common/utils/quiz-timer";
 
 @Injectable()
 export class PrepCoursesService {
