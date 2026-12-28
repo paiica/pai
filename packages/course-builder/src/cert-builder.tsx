@@ -19,6 +19,7 @@ import ImportContentButton from "./import-content-button";
 import { enhanceSortingExercises } from "./interactive-content";
 import { useConfirm } from "./confirm-dialog";
 import { sanitizeHtml } from "./sanitize-html";
+import { CleaningNotice, CleaningMark, toastSaved } from "./cleaning-notice";
 import { HtmlEditor } from "./html-editor";
 import { ToggleRow, toLocalDatetimeInput, assignmentStatus, RubricEditor } from "./assignment";
 import { LessonResourcesEditor } from "./lesson-resources";
@@ -201,6 +202,8 @@ function CertSidebar({
                   <span className={cn("flex-1 text-sm truncate", isSelected ? "text-white font-medium" : "text-slate-700")}>
                     {lesson.title}
                   </span>
+                  {/* html lessons play as-is in a sandboxed frame, so only the others go through the cleaner. */}
+                  {lesson.type !== "html" && <CleaningMark html={lesson.content_body} />}
                   {!lesson.is_published && !isSelected && (
                     <span className="text-xs text-slate-400">draft</span>
                   )}
@@ -265,7 +268,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
     setSaving(true);
     try {
       await api.put(`/prof/lessons/${lesson.id}`, { content_body: content }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -366,6 +369,7 @@ function ReadingEditor({ lesson, token, onSaved }: { lesson: Lesson; token: stri
 
         <RichTextEditor value={content} onChange={setContent} placeholder="Write your lesson content here..." token={token} />
       </div>
+      <CleaningNotice html={content} />
       <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
         {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
       </button>
@@ -389,7 +393,7 @@ function VideoEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string
     setSaving(true);
     try {
       await api.put(`/prof/lessons/${lesson.id}`, { video_url: url, content_body: content }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -422,6 +426,7 @@ function VideoEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string
           placeholder="Add supplementary text, notes, or a description below the video…"
         />
       </div>
+      <CleaningNotice html={content} />
       <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
         {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
       </button>
@@ -480,7 +485,7 @@ function DownloadEditor({ lesson, token, onSaved }: { lesson: Lesson; token: str
     setSaving(true);
     try {
       await api.put(`/prof/lessons/${lesson.id}`, { download_url: url, content_body: content }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -551,6 +556,7 @@ function DownloadEditor({ lesson, token, onSaved }: { lesson: Lesson; token: str
         )}
       </div>
 
+      <CleaningNotice html={content} />
       <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
         {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
       </button>
@@ -785,7 +791,7 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
         max_attempts: maxAttempts,
         rubric_json: rubric.length ? rubric : undefined,
       }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(desc); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -839,6 +845,7 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
         ) : (
           <RichTextEditor value={desc} onChange={setDesc} placeholder="Describe what students need to do…" minHeight={200} token={token} />
         )}
+        <CleaningNotice html={desc} className="mt-2" />
       </div>
 
       <div>

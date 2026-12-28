@@ -10,5 +10,6 @@ export * from "./video-editor";
 export * from "./quiz-editor";
 export { useConfirm, ConfirmDialogProvider } from "./confirm-dialog";
 export { default as ImportContentButton } from "./import-content-button";
-export { sanitizeHtml } from "./sanitize-html";
+export { sanitizeHtml, findRemovedParts } from "./sanitize-html";
 export { enhanceSortingExercises } from "./interactive-content";
+export { CleaningNotice, CleaningMark, useRemovedParts, removedPartsMessage, toastSaved } from "./cleaning-notice";

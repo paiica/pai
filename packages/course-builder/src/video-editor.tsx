@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { cn } from "./utils";
 import { updateLesson } from "./adapter";
+import { CleaningNotice, toastSaved } from "./cleaning-notice";
 import type { BuilderLesson, LessonPaths } from "./types";
 
 export function VideoEditor({ lesson, paths, token, onSaved }: { lesson: BuilderLesson; paths: LessonPaths; token: string; onSaved: () => void }) {
@@ -27,7 +28,7 @@ export function VideoEditor({ lesson, paths, token, onSaved }: { lesson: Builder
     setSaving(true);
     try {
       await updateLesson(paths, { video_url: url, content_body: content }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -89,6 +90,7 @@ export function VideoEditor({ lesson, paths, token, onSaved }: { lesson: Builder
         )}
       </div>
 
+      <CleaningNotice html={content} />
       <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
         {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
       </button>
