@@ -301,7 +301,27 @@ function ApplicationDrawer({
                   {downloading === resume.id ? <Loader2 size={12} className="animate-spin flex-shrink-0" /> : <Download size={12} className="flex-shrink-0" />}
                   <span className="truncate">{resume.file_name}</span>
                 </button>
-              ) : (
+              ) : null}
+              {resume && (cvRequestedAt ? (
+                <span className="flex items-center gap-2 flex-shrink-0">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-orange-50 text-orange-700">
+                    New CV requested {new Date(cvRequestedAt).toLocaleDateString("en-CA", { month: "short", day: "numeric" })}
+                  </span>
+                  <button type="button" onClick={cancelCvRequest} disabled={cvBusy} className="text-[11px] text-slate-400 hover:text-red-600 hover:underline disabled:opacity-50">
+                    Cancel
+                  </button>
+                </span>
+              ) : isActionable && !cvBoxOpen && (
+                <button
+                  type="button"
+                  onClick={() => setCvBoxOpen(true)}
+                  className="text-[11px] font-semibold text-navy-700 hover:underline flex-shrink-0"
+                  title="Wrong or outdated CV? Ask the student for a new one"
+                >
+                  Request a new CV
+                </button>
+              ))}
+              {!resume && (
                 <span className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-red-500">Not attached</span>
                   {docs.length > 0 && (
@@ -334,14 +354,18 @@ function ApplicationDrawer({
                 </span>
               )}
             </div>
-            {cvBoxOpen && !resume && !cvRequestedAt && (
+            {cvBoxOpen && !cvRequestedAt && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
                 <p className="text-xs text-slate-600">
-                  The student will be emailed and asked to upload their CV (PDF or Word). The request closes by itself once it arrives, and you'll get a notification.
+                  {resume
+                    ? "The student will be emailed and asked to upload a new CV (PDF or Word). The current one stays until the new one arrives and then is replaced. You'll get a notification."
+                    : "The student will be emailed and asked to upload their CV (PDF or Word). The request closes by itself once it arrives, and you'll get a notification."}
                 </p>
                 <textarea
                   className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-navy-300 resize-none h-16 bg-white"
-                  placeholder="Optional note to the student, e.g. We'd like to confirm your work history before approving your application."
+                  placeholder={resume
+                    ? "Optional note to the student, e.g. The CV you sent is for a different person. Please upload your own."
+                    : "Optional note to the student, e.g. We'd like to confirm your work history before approving your application."}
                   value={cvNote}
                   onChange={(e) => setCvNote(e.target.value)}
                 />
@@ -543,15 +567,15 @@ function ApplicationDrawer({
                       <p className="text-xs font-semibold text-navy-900 truncate">{doc.file_name}</p>
                       <p className="text-[10px] text-slate-400">{formatDate(doc.uploaded_at)}{doc.file_size ? ` · ${fileSize(doc.file_size)}` : ""}</p>
                     </div>
-                    {!resume && isCvCandidate(doc) && (
+                    {isCvCandidate(doc) && (
                       <button
                         type="button"
                         onClick={() => makeCv(doc)}
                         disabled={downloading === `cv-${doc.id}`}
                         className="text-[11px] font-semibold px-2 py-1 rounded-md bg-navy-50 text-navy-700 hover:bg-navy-100 transition-colors disabled:opacity-50 flex-shrink-0"
-                        title="Move this file into the application's CV slot"
+                        title={resume ? `Use this file as the CV instead. ${resume.file_name} will be removed.` : "Move this file into the application's CV slot"}
                       >
-                        {downloading === `cv-${doc.id}` ? <Loader2 size={11} className="animate-spin" /> : "Use as CV"}
+                        {downloading === `cv-${doc.id}` ? <Loader2 size={11} className="animate-spin" /> : resume ? "Use as CV instead" : "Use as CV"}
                       </button>
                     )}
                     <button
