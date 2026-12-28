@@ -149,7 +149,7 @@ export class UsersService {
   async adminGetStudentDetail(userId: string) {
     const base = await this.findById(userId);
 
-    const [enrollments, courseEnrollments, payments, applications, labSandboxAccess, affiliationRows, notifications, supportTickets] = await Promise.all([
+    const [enrollments, courseEnrollments, payments, applications, labSandboxAccess, affiliationRows, notifications, supportTickets, emails] = await Promise.all([
       this.prisma.enrollment.findMany({
         where: { user_id: userId },
         include: {
@@ -221,10 +221,18 @@ export class UsersService {
            WHERE im.user_id = $1 AND im.role = 'student' AND im.status = 'active'
            ORDER BY im.created_at DESC LIMIT 1) AS institution_name
       `, userId),
-      // Real in-app notifications — NOT an email-send log (PAII doesn't
-      // persist one); labeled as such wherever this is rendered.
+      // In-app notifications (the bell in the student portal).
       this.prisma.notification.findMany({ where: { user_id: userId }, orderBy: { created_at: "desc" }, take: 100 }),
       this.support.listForUser(userId),
+      // Emails sent to this student, from the email log (MailService.send).
+      // Matched by account or by address, so emails sent to the address
+      // before it was linked to the account show too.
+      this.prisma.emailLog.findMany({
+        where: { OR: [{ user_id: userId }, ...(base?.email ? [{ to_email: String(base.email).toLowerCase() }] : [])] },
+        orderBy: { created_at: "desc" },
+        take: 200,
+        select: { id: true, to_email: true, template: true, subject: true, status: true, error: true, created_at: true },
+      }),
     ]);
 
     // Attach PDU-earned + eligibility to each issued certificate — same
@@ -353,6 +361,7 @@ export class UsersService {
       },
       notifications,
       support_tickets: supportTickets,
+      emails,
       activity_timeline: timeline,
       engagement,
       // Explicit, not a UI afterthought — the spec this was built against
@@ -362,7 +371,6 @@ export class UsersService {
         "Individual login events (only the single most-recent login timestamp is kept)",
         "Page views and session history",
         "Video watch / lesson open-without-complete tracking",
-        "Sent-email history (only in-app notifications are stored)",
       ],
     };
   }
