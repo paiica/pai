@@ -102,4 +102,8 @@ export class UpdateProfileDto {
 
   @IsOptional() @IsBoolean()
   marketing_emails?: boolean;
+
+  // Set true when the student finishes or skips TAVI's portal tour.
+  @IsOptional() @IsBoolean()
+  onboarding_tour_seen?: boolean;
 }

@@ -651,6 +651,7 @@ export class UsersService {
       education_entries: 'json', experience_entries: 'json', addresses: 'json',
       resume_url: 'text',
       email_notifications: 'bool', marketing_emails: 'bool',
+      onboarding_tour_seen: 'bool',
     };
 
     const sets: string[] = [];

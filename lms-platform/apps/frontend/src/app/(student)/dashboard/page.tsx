@@ -278,7 +278,7 @@ export default function StudentDashboard() {
           {greeting}, {firstName || t("there")}!
         </h2>
 
-        <div className="flex items-end justify-between flex-wrap gap-6 pb-8">
+        <div className="flex items-end justify-between flex-wrap gap-6 pb-8" data-tour="dash-profile">
           {/* Avatar + info */}
           <div className="flex items-center gap-6">
             {/* Avatar with ring */}

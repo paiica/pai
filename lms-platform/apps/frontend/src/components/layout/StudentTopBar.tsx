@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import useSWR from "swr";
-import { ShoppingCart, X, Award, BookOpen, LogOut, User, ChevronDown, Globe, DollarSign, Crown } from "lucide-react";
+import { ShoppingCart, X, Award, BookOpen, LogOut, User, ChevronDown, Globe, DollarSign, Crown, Compass } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
 import { useCurrencyStore } from "@/store/currency.store";
 import { cn } from "@/lib/utils";
 import { api } from "@/lib/api";
 import NotificationBell from "./NotificationBell";
+import { startTaviTour } from "@/components/onboarding/TaviTour";
 import { UI_SUPPORTED_LOCALES } from "@/i18n/locales";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -109,7 +110,7 @@ export default function StudentTopBar() {
     <div className="w-full bg-white border-b border-slate-100 pl-14 pr-3 lg:px-6 h-10 flex items-center justify-end gap-2.5 sm:gap-5 flex-shrink-0 sticky top-0 z-30">
 
       {/* Cart dropdown */}
-      <div className="relative flex-shrink-0" ref={cartRef}>
+      <div className="relative flex-shrink-0" ref={cartRef} data-tour="top-cart">
         <button
           onClick={() => { setCartOpen(v => !v); setUserOpen(false); setLangOpen(false); setCurrOpen(false); }}
           aria-label={t("cart")}
@@ -195,7 +196,9 @@ export default function StudentTopBar() {
       </div>
 
       {/* Notifications */}
-      <NotificationBell />
+      <span className="inline-flex flex-shrink-0" data-tour="top-bell">
+        <NotificationBell />
+      </span>
 
       {/* Divider */}
       <span className="hidden sm:inline-block h-4 w-px bg-slate-200 flex-shrink-0" />
@@ -272,6 +275,7 @@ export default function StudentTopBar() {
       {isMember ? (
         <Link
           href="/membership"
+          data-tour="top-membership"
           className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 hover:text-amber-700 transition-colors"
           title={membership.plan?.name}
         >
@@ -281,6 +285,7 @@ export default function StudentTopBar() {
       ) : (
         <Link
           href="/membership"
+          data-tour="top-membership"
           className="flex-shrink-0 inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 text-[11px] font-bold px-3 py-1 rounded-full border border-amber-200 transition-colors"
         >
           <Crown size={12} />
@@ -289,7 +294,7 @@ export default function StudentTopBar() {
       )}
 
       {/* User dropdown */}
-      <div className="relative flex-shrink-0" ref={userRef}>
+      <div className="relative flex-shrink-0" ref={userRef} data-tour="top-user">
         <button
           onClick={() => { setUserOpen(v => !v); setCartOpen(false); setLangOpen(false); setCurrOpen(false); }}
           className="flex items-center gap-1 text-xs text-slate-600 hover:text-navy-900 font-medium transition-colors max-w-[70px] sm:max-w-[130px]"
@@ -308,6 +313,13 @@ export default function StudentTopBar() {
               <User size={13} className="text-slate-400" />
               {t("myProfile")}
             </Link>
+            <button
+              onClick={() => { setUserOpen(false); startTaviTour(); }}
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            >
+              <Compass size={13} className="text-slate-400" />
+              {t("takeTour")}
+            </button>
             <div className="border-t border-slate-100 my-1" />
             <button
               onClick={handleLogout}
@@ -323,6 +335,7 @@ export default function StudentTopBar() {
       {/* Support */}
       <Link
         href="mailto:support@paii.ca"
+        data-tour="top-support"
         className="flex-shrink-0 inline-flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold px-3 py-1 rounded transition-colors"
       >
         {t("support")}
