@@ -6,6 +6,7 @@ export * from "./html-editor";
 export * from "./assignment";
 export * from "./lesson-resources";
 export * from "./lesson-settings";
+export * from "./lesson-kinds";
 export * from "./video-editor";
 export * from "./quiz-editor";
 export { useConfirm, ConfirmDialogProvider } from "./confirm-dialog";

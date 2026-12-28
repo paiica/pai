@@ -73,7 +73,14 @@ function GradeRow({ item }: { item: any }) {
     <div className="px-4 py-3">
       <div className="flex items-center gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-navy-900 truncate">{item.title}</p>
+          <p className="text-sm font-semibold text-navy-900 truncate">
+            {item.title}
+            {(item.assessment_kind === "project" || item.assessment_kind === "course_exam") && (
+              <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                {item.assessment_kind === "project" ? t("reportProject") : t("reportCourseExam")}
+              </span>
+            )}
+          </p>
           {item.feedback && (
             <p className="text-xs text-slate-400 italic mt-0.5 truncate">"{item.feedback}"</p>
           )}
@@ -383,6 +390,8 @@ export default function StudentGradesPage() {
         result: t("reportResult"),
         quiz: t("reportQuiz"),
         assignment: t("reportAssignment"),
+        project: t("reportProject"),
+        courseExam: t("reportCourseExam"),
         passed: t("passedBadge"),
         notPassed: t("notPassed"),
         notYetGraded: t("notYetGraded"),

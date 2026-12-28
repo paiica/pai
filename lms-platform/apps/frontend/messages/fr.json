@@ -1012,6 +1012,8 @@
     "reportResult": "Résultat",
     "reportQuiz": "Quiz",
     "reportAssignment": "Travail",
+    "reportProject": "Projet",
+    "reportCourseExam": "Examen du cours",
     "reportGradingNotes": "Notes sur l’évaluation",
     "reportGradingNotesBody": "Les quiz sont corrigés automatiquement selon la note de passage de chaque quiz. Les travaux sont évalués par les formateurs du cours. Les notes et moyennes des cours sont arrondies au pour cent près.",
     "reportRecordStatement": "Ce relevé a été généré à partir du dossier d’apprentissage de {name} à l’Institut professionnel de l’IA le {date} et reflète les notes enregistrées à cette date.",

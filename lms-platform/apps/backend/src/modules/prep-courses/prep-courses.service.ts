@@ -23,6 +23,7 @@ import { TranslationsService } from "../translations/translations.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { CurrencyService } from "../currency/currency.service";
 import { SiteSettingsService } from "../site-settings/site-settings.service";
+import { assessmentKindCreateDefaults, normalizeAssessmentKindUpdate, resolveAssessmentKind } from "../../common/utils/lesson-assessment-kind";
 
 @Injectable()
 export class PrepCoursesService {
@@ -108,7 +109,7 @@ export class PrepCoursesService {
       SELECT m.id, m.title, m.description, m.sort_order::int,
         COALESCE((
           SELECT json_agg(json_build_object(
-            'id', l.id, 'title', l.title, 'type', l.type::text,
+            'id', l.id, 'title', l.title, 'type', l.type::text, 'assessment_kind', l.assessment_kind,
             'duration_minutes', l.duration_minutes::int,
             'is_free_preview', l.is_free_preview::bool,
             'sort_order', l.sort_order::int,
@@ -828,7 +829,7 @@ export class PrepCoursesService {
   private async computeCourseGradeItems(userId: string, courseId: string) {
     const lessons = await this.prisma.lesson.findMany({
       where: { type: { in: ["quiz", "assignment"] }, is_published: true, module: { course_id: courseId } },
-      select: { id: true, title: true, type: true, max_score: true, passing_score: true },
+      select: { id: true, title: true, type: true, assessment_kind: true, max_score: true, passing_score: true },
     });
     if (!lessons.length) return { items: [] as any[], grade_percentage: null as number | null };
 
@@ -845,6 +846,7 @@ export class PrepCoursesService {
       course_id: courseId,
       title: l.title,
       type: l.type,
+      assessment_kind: l.assessment_kind,
       max_score: l.max_score,
       passing_score: l.passing_score,
       ...(l.type === "quiz"
@@ -1455,7 +1457,7 @@ export class PrepCoursesService {
             'is_published', m.is_published,
             'lessons', (
               SELECT json_agg(json_build_object(
-                'id', l.id, 'title', l.title, 'type', l.type,
+                'id', l.id, 'title', l.title, 'type', l.type, 'assessment_kind', l.assessment_kind,
                 'duration_minutes', l.duration_minutes, 'is_free_preview', l.is_free_preview,
                 'is_published', l.is_published
               ) ORDER BY l.sort_order)
@@ -1624,7 +1626,7 @@ export class PrepCoursesService {
             'is_published', m.is_published, 'description', m.description,
             'lessons', (
               SELECT json_agg(json_build_object(
-                'id', l.id, 'title', l.title, 'type', l.type,
+                'id', l.id, 'title', l.title, 'type', l.type, 'assessment_kind', l.assessment_kind,
                 'duration_minutes', l.duration_minutes, 'is_published', l.is_published,
                 'sort_order', l.sort_order, 'parent_lesson_id', l.parent_lesson_id
               ) ORDER BY l.sort_order)
@@ -1705,6 +1707,7 @@ export class PrepCoursesService {
         title: lesson.title,
         description: lesson.description,
         type: lesson.type,
+        assessment_kind: lesson.assessment_kind,
         sort_order: lesson.sort_order,
         duration_minutes: lesson.duration_minutes,
         is_published: lesson.is_published,
@@ -2153,6 +2156,7 @@ export class PrepCoursesService {
         title: `${lesson.title} (Copy)`,
         description: lesson.description,
         type: lesson.type,
+        assessment_kind: lesson.assessment_kind,
         sort_order: (maxSort._max.sort_order ?? 0) + 1,
         duration_minutes: lesson.duration_minutes,
         is_published: false,
@@ -2288,7 +2292,7 @@ export class PrepCoursesService {
           'id', l.id,
           'module_id', l.module_id,
           'title', l.title,
-          'type', l.type::text,
+          'type', l.type::text, 'assessment_kind', l.assessment_kind,
           'description', l.description,
           'content', l.content_body,
           'video_url', l.video_url,
@@ -2540,7 +2544,7 @@ export class PrepCoursesService {
       INSERT INTO lms.lessons (id, module_id, title, content_body, external_url, type, duration_minutes, sort_order, is_published, is_free_preview, created_at, updated_at)
       VALUES (gen_random_uuid(), $1, $2, $3, $4, $5::lms."LessonType", $6, $7, true, false, now(), now()) RETURNING *
     `, moduleId, title, content || null, external_url || null, lessonType, duration_minutes ?? 0, order_index ?? 0);
-    return rows[0];
+    return this.applyCreatedAssessmentKind(rows[0], dto.assessment_kind);
   }
 
   // A Sublesson is a Lesson row like any other with parent_lesson_id set —
@@ -2602,13 +2606,34 @@ export class PrepCoursesService {
       "late_penalty_type", "late_penalty_value", "allow_file_upload", "max_files",
       "accepted_file_types", "max_file_size_mb", "rubric_json", "lab_cells_json",
       "sublesson_kind", "visible_in_structure", "available_via_link", "sublesson_required",
-      "track_views", "open_behavior",
+      "track_views", "open_behavior", "assessment_kind",
     ] as const;
     const data: Record<string, any> = {};
     for (const key of allowed) {
       if (key in dto) data[key] = dto[key];
     }
+    await this.normalizeLessonKindUpdate(lessonId, data);
     return this.prisma.lesson.update({ where: { id: lessonId }, data });
+  }
+
+  // The raw INSERTs above don't list assessment_kind; a Project / Course
+  // exam picked in the builder is written straight after, with its defaults.
+  private async applyCreatedAssessmentKind(lesson: any, requested: unknown) {
+    const kind = resolveAssessmentKind(lesson?.type, requested);
+    if (!lesson || !kind) return lesson;
+    return this.prisma.lesson.update({
+      where: { id: lesson.id },
+      data: { assessment_kind: kind, ...assessmentKindCreateDefaults(kind) },
+    });
+  }
+
+  private async normalizeLessonKindUpdate(lessonId: string, data: Record<string, any>) {
+    if (!("assessment_kind" in data) && !("type" in data)) return;
+    const current = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { type: true, assessment_kind: true },
+    });
+    if (current) normalizeAssessmentKindUpdate(data, current);
   }
 
   private async assertAdminLessonInCourse(courseId: string, moduleId: string, lessonId: string) {
@@ -2937,7 +2962,7 @@ export class PrepCoursesService {
       INSERT INTO lms.lessons (id, module_id, title, type, sort_order, duration_minutes, is_published, created_at, updated_at)
       VALUES (gen_random_uuid(), $1, $2, $3::lms."LessonType", $4, $5, false, now(), now()) RETURNING *
     `, moduleId, title, type, sort_order, duration_minutes);
-    return rows[0];
+    return this.applyCreatedAssessmentKind(rows[0], dto.assessment_kind);
   }
 
   async updateCourseLesson(lessonId: string, dto: Record<string, any>, userId: string, role: Role) {
@@ -2950,12 +2975,14 @@ export class PrepCoursesService {
       'available_from', 'accept_submissions', 'allow_late_submissions', 'late_submission_deadline',
       'late_penalty_type', 'late_penalty_value', 'allow_file_upload', 'max_files',
       'accepted_file_types', 'max_file_size_mb', 'rubric_json', 'lab_cells_json',
+      'assessment_kind',
     ] as const;
     const data: Record<string, any> = {};
     for (const key of allowed) {
       if (key in dto) data[key] = dto[key];
     }
     if (!Object.keys(data).length) return this.prisma.lesson.findUnique({ where: { id: lessonId } });
+    await this.normalizeLessonKindUpdate(lessonId, data);
     return this.prisma.lesson.update({ where: { id: lessonId }, data });
   }
 

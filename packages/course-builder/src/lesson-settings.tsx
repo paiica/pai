@@ -7,22 +7,23 @@ import {
 } from "lucide-react";
 import { updateLesson } from "./adapter";
 import type { BuilderLesson, LessonPaths } from "./types";
+import { LessonTypeOptions, lessonFieldsFromPicker, lessonPickerValue } from "./lesson-kinds";
 
 // ─── Lesson Settings Panel ────────────────────────────────────────────────────
 
 export function LessonSettings({ lesson, paths, token, onSaved }: { lesson: BuilderLesson; paths: LessonPaths; token: string; onSaved: () => void }) {
   const [title, setTitle] = useState(lesson.title);
-  const [type, setType] = useState(lesson.type);
+  const [type, setType] = useState(lessonPickerValue(lesson));
   const [duration, setDuration] = useState(lesson.duration_minutes);
   const [published, setPublished] = useState(lesson.is_published);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { setTitle(lesson.title); setType(lesson.type); setDuration(lesson.duration_minutes); setPublished(lesson.is_published); }, [lesson.id]);
+  useEffect(() => { setTitle(lesson.title); setType(lessonPickerValue(lesson)); setDuration(lesson.duration_minutes); setPublished(lesson.is_published); }, [lesson.id]);
 
   async function save() {
     setSaving(true);
     try {
-      await updateLesson(paths, { title, type, duration_minutes: duration, is_published: published }, token);
+      await updateLesson(paths, { title, ...lessonFieldsFromPicker(type, lessonPickerValue(lesson)), duration_minutes: duration, is_published: published }, token);
       toast.success("Settings saved"); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
@@ -38,13 +39,7 @@ export function LessonSettings({ lesson, paths, token, onSaved }: { lesson: Buil
         <div>
           <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Type</label>
           <select value={type} onChange={e => setType(e.target.value)} className="input-base text-sm">
-            <option value="reading">Reading</option>
-            <option value="video">Video</option>
-            <option value="html">HTML Page</option>
-            <option value="download">Download / PDF</option>
-            <option value="quiz">Quiz</option>
-            <option value="assignment">Assignment</option>
-            <option value="live_session">Live Session</option>
+            <LessonTypeOptions />
           </select>
         </div>
         <div>

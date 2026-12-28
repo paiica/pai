@@ -12,6 +12,11 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v
 // Mirrors the same client-side computation used in the Certification/Course
 // Builder's AssignmentEditor status strip, so what the student sees always
 // matches what the instructor configured.
+// The exact moment submissions close, in the student's own time zone.
+export function formatDueDate(iso: string): string {
+  return new Date(iso).toLocaleString("en-CA", { dateStyle: "long", timeStyle: "short" });
+}
+
 export function assignmentAvailability(lesson: any) {
   const now = new Date();
   if (lesson.accept_submissions === false) {
@@ -181,7 +186,7 @@ export default function AssignmentLesson({
         </span>
         {lesson.due_date && (
           <span className="text-sm text-slate-500">
-            Due: {new Date(lesson.due_date).toLocaleDateString("en-CA", { dateStyle: "long" })}
+            Due: {formatDueDate(lesson.due_date)}
           </span>
         )}
       </div>

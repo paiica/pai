@@ -11,6 +11,7 @@ export type RubricRow = { criterion: string; description?: string; points: numbe
 
 export type BuilderLesson = {
   id: string; module_id?: string; title: string; type: string; description?: string;
+  assessment_kind?: string | null;
   content?: string; content_body?: string; video_url?: string; download_url?: string; allow_download?: boolean;
   external_url?: string; is_published: boolean; duration_minutes: number; order_index?: number;
   passing_score?: number; max_attempts?: number; time_limit_minutes?: number | null; max_score?: number; due_date?: string;

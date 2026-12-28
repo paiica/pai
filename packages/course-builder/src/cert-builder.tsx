@@ -21,9 +21,10 @@ import { useConfirm } from "./confirm-dialog";
 import { sanitizeHtml } from "./sanitize-html";
 import { CleaningNotice, CleaningMark, toastSaved } from "./cleaning-notice";
 import { HtmlEditor } from "./html-editor";
-import { ToggleRow, toLocalDatetimeInput, assignmentStatus, RubricEditor } from "./assignment";
+import { ToggleRow, toLocalDatetimeInput, assignmentStatus, RubricEditor, splitDueDate, joinDueDate, formatDueDate } from "./assignment";
 import { LessonResourcesEditor } from "./lesson-resources";
 import type { LessonPaths } from "./types";
+import { LessonTypeOptions, assessmentKindLabel, lessonFieldsFromPicker, lessonPickerValue } from "./lesson-kinds";
 
 // The certification builder, shared by the admin and professors sites
 // (both use the same /prof certification routes). The admin site passes a
@@ -202,6 +203,9 @@ function CertSidebar({
                   <span className={cn("flex-1 text-sm truncate", isSelected ? "text-white font-medium" : "text-slate-700")}>
                     {lesson.title}
                   </span>
+                  {assessmentKindLabel(lesson) && (
+                    <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0", isSelected ? "bg-white/15 text-white" : "bg-amber-50 text-amber-700")}>{assessmentKindLabel(lesson)}</span>
+                  )}
                   {/* html lessons play as-is in a sandboxed frame, so only the others go through the cleaner. */}
                   {lesson.type !== "html" && <CleaningMark html={lesson.content_body} />}
                   {!lesson.is_published && !isSelected && (
@@ -725,7 +729,8 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
   const [desc, setDesc] = useState(lesson.content_body ?? "");
   const [htmlMode, setHtmlMode] = useState(() => (lesson.content_body ?? "").trim().startsWith("<"));
   const [maxScore, setMaxScore] = useState(lesson.max_score ?? 100);
-  const [dueDate, setDueDate] = useState(lesson.due_date ? lesson.due_date.split("T")[0] : "");
+  const [dueDate, setDueDate] = useState(splitDueDate(lesson.due_date).date);
+  const [dueTime, setDueTime] = useState(splitDueDate(lesson.due_date).time);
   const [saving, setSaving] = useState(false);
 
   const [allowText, setAllowText] = useState(lesson.allow_text_response ?? true);
@@ -752,7 +757,7 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
     setDesc(lesson.content_body ?? "");
     setHtmlMode((lesson.content_body ?? "").trim().startsWith("<"));
     setMaxScore(lesson.max_score ?? 100);
-    setDueDate(lesson.due_date ? lesson.due_date.split("T")[0] : "");
+    setDueDate(splitDueDate(lesson.due_date).date); setDueTime(splitDueDate(lesson.due_date).time);
     setAllowText(lesson.allow_text_response ?? true);
     setWordLimit(lesson.text_word_limit ?? "");
     setAvailableFrom(toLocalDatetimeInput(lesson.available_from));
@@ -775,7 +780,7 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
       await api.put(`/prof/lessons/${lesson.id}`, {
         content_body: desc,
         max_score: maxScore,
-        due_date: dueDate ? new Date(dueDate).toISOString() : undefined,
+        due_date: joinDueDate(dueDate, dueTime) ?? undefined,
         allow_text_response: allowText,
         text_word_limit: wordLimit !== "" ? Number(wordLimit) : undefined,
         available_from: availableFrom ? new Date(availableFrom).toISOString() : undefined,
@@ -806,14 +811,14 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
     finally { setDuplicating(false); }
   }
 
-  const status = assignmentStatus({ accept_submissions: acceptSubmissions, available_from: availableFrom, due_date: dueDate, allow_late_submissions: allowLate, late_submission_deadline: lateDeadline });
+  const status = assignmentStatus({ accept_submissions: acceptSubmissions, available_from: availableFrom, due_date: joinDueDate(dueDate, dueTime), allow_late_submissions: allowLate, late_submission_deadline: lateDeadline });
 
   return (
     <div className="space-y-5">
       <div className={cn("flex items-center justify-between gap-3 flex-wrap px-4 py-3 rounded-xl border text-xs", status.color)}>
         <span className="font-semibold">{status.label}</span>
         <div className="flex items-center gap-3 text-[11px] opacity-80">
-          {dueDate && <span>Due {new Date(dueDate).toLocaleDateString()}</span>}
+          {dueDate && <span>Due {formatDueDate(joinDueDate(dueDate, dueTime))}</span>}
           {allowLate && lateDeadline && <span>Late until {new Date(lateDeadline).toLocaleDateString()}</span>}
           <span>{maxAttempts} attempt{maxAttempts !== 1 ? "s" : ""}</span>
           <span>Max {maxScore}</span>
@@ -857,7 +862,11 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Due Date</label>
-            <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="input-base text-sm" />
+            <div className="flex gap-2">
+              <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="input-base text-sm flex-1 min-w-0" />
+              <input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)} disabled={!dueDate} aria-label="Due time" className="input-base text-sm w-28 disabled:opacity-50" />
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Time is optional. Without one, it closes at 11:59 PM.</p>
           </div>
         </div>
         <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
@@ -991,14 +1000,14 @@ function AssignmentEditor({ lesson, token, onSaved }: { lesson: Lesson; token: s
 function LessonSettings({ lesson, token, onSaved }: { lesson: Lesson; token: string; onSaved: () => void }) {
   const [title, setTitle] = useState(lesson.title);
   const [description, setDescription] = useState(lesson.description ?? "");
-  const [type, setType] = useState(lesson.type);
+  const [type, setType] = useState(lessonPickerValue(lesson));
   const [duration, setDuration] = useState(lesson.duration_minutes);
   const [published, setPublished] = useState(lesson.is_published);
   const [freePreview, setFreePreview] = useState(lesson.is_free_preview);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    setTitle(lesson.title); setDescription(lesson.description ?? ""); setType(lesson.type); setDuration(lesson.duration_minutes);
+    setTitle(lesson.title); setDescription(lesson.description ?? ""); setType(lessonPickerValue(lesson)); setDuration(lesson.duration_minutes);
     setPublished(lesson.is_published); setFreePreview(lesson.is_free_preview);
   }, [lesson.id]);
 
@@ -1006,7 +1015,7 @@ function LessonSettings({ lesson, token, onSaved }: { lesson: Lesson; token: str
     setSaving(true);
     try {
       await api.put(`/prof/lessons/${lesson.id}`, {
-        title, description: description || undefined, type, duration_minutes: duration, is_published: published, is_free_preview: freePreview,
+        title, description: description || undefined, ...lessonFieldsFromPicker(type, lessonPickerValue(lesson)), duration_minutes: duration, is_published: published, is_free_preview: freePreview,
       }, token);
       toast.success("Settings saved"); onSaved();
     } catch { toast.error("Failed to save"); }
@@ -1029,13 +1038,7 @@ function LessonSettings({ lesson, token, onSaved }: { lesson: Lesson; token: str
         <div>
           <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Type</label>
           <select value={type} onChange={e => setType(e.target.value)} className="input-base text-sm">
-            <option value="reading">Reading</option>
-            <option value="video">Video</option>
-            <option value="html">HTML Page</option>
-            <option value="download">Download / PDF</option>
-            <option value="quiz">Quiz</option>
-            <option value="assignment">Assignment</option>
-            <option value="live_session">Live Session</option>
+            <LessonTypeOptions />
           </select>
         </div>
         <div>
@@ -1240,7 +1243,7 @@ function StudentCertView({ modules, cert }: { modules: Module[]; cert: any }) {
                 {(lesson.due_date || lesson.max_score) && (
                   <p className="text-xs text-amber-600 mt-3">
                     {lesson.max_score ? `${lesson.max_score} points` : ""}
-                    {lesson.due_date ? ` · Due ${new Date(lesson.due_date).toLocaleDateString()}` : ""}
+                    {lesson.due_date ? ` · Due ${formatDueDate(lesson.due_date)}` : ""}
                   </p>
                 )}
               </div>
@@ -1612,7 +1615,7 @@ export function CertBuilderPage({ renderClearBuild }: { renderClearBuild?: (prop
     const mod = addingLessonToModule;
     await toast.promise(
       api.post(`/prof/modules/${mod.id}/lessons`, {
-        title: newLessonTitle, type: newLessonType, duration_minutes: 10,
+        title: newLessonTitle, ...lessonFieldsFromPicker(newLessonType), duration_minutes: 10,
         description: newLessonDescription || undefined,
       }, token)
         .then(() => { setAddingLessonToModule(null); mutate(); }),
@@ -1710,7 +1713,7 @@ export function CertBuilderPage({ renderClearBuild }: { renderClearBuild?: (prop
             <div className="max-w-3xl mx-auto px-8 py-8">
               <div className="flex items-center gap-2 mb-1">
                 {(() => { const Icon = LESSON_ICONS[selectedLesson.lesson.type] ?? FileText; const col = LESSON_COLORS[selectedLesson.lesson.type] ?? "text-slate-600 bg-slate-100"; return <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0", col)}><Icon size={14} /></div>; })()}
-                <p className="text-xs text-slate-400">{LESSON_TYPE_LABEL[selectedLesson.lesson.type] ?? selectedLesson.lesson.type} · {selectedLesson.module.title}</p>
+                <p className="text-xs text-slate-400">{assessmentKindLabel(selectedLesson.lesson) ?? LESSON_TYPE_LABEL[selectedLesson.lesson.type] ?? selectedLesson.lesson.type} · {selectedLesson.module.title}</p>
               </div>
               <h1 className="text-2xl font-bold text-navy-900 mb-6">{selectedLesson.lesson.title}</h1>
 
@@ -1773,13 +1776,7 @@ export function CertBuilderPage({ renderClearBuild }: { renderClearBuild?: (prop
             <p className="text-xs text-slate-500 mb-4">in {addingLessonToModule.title}</p>
             <input value={newLessonTitle} onChange={e => setNewLessonTitle(e.target.value)} onKeyDown={e => { if (e.key === "Escape") setAddingLessonToModule(null); }} className="input-base mb-3" placeholder="Lesson title" autoFocus />
             <select value={newLessonType} onChange={e => setNewLessonType(e.target.value)} className="input-base mb-3 text-sm">
-              <option value="reading">Reading</option>
-              <option value="video">Video</option>
-              <option value="html">HTML Page</option>
-              <option value="download">Download / PDF</option>
-              <option value="quiz">Quiz</option>
-              <option value="assignment">Assignment</option>
-              <option value="live_session">Live Session</option>
+              <LessonTypeOptions />
             </select>
             <label className="text-xs font-semibold text-slate-600 mb-1.5 block">Instructions <span className="text-slate-400 font-normal">(optional — shown to students before the lesson content)</span></label>
             <textarea value={newLessonDescription} onChange={e => setNewLessonDescription(e.target.value)} className="input-base mb-4 h-20 resize-none text-sm" placeholder="Anything students should know before starting this lesson…" />

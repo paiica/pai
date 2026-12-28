@@ -24,6 +24,7 @@ import { sanitizeHtml } from "@/lib/sanitize-html";
 import "@/lib/course-builder-setup";
 import {
   VideoEditor, QuizEditor, HtmlEditor, AssignmentEditor, LessonSettings, type LessonPaths, type QuizQuestion,
+  LessonTypeOptions, assessmentKindLabel, lessonFieldsFromPicker,
   CleaningNotice, CleaningMark, toastSaved,
 } from "@paii/course-builder";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -718,6 +719,9 @@ function CourseSidebar({
                   <span className={cn("flex-1 text-sm truncate", isSelected ? "text-white font-medium" : "text-slate-700")}>
                     {lesson.title}
                   </span>
+                  {assessmentKindLabel(lesson) && (
+                    <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0", isSelected ? "bg-white/15 text-white" : "bg-amber-50 text-amber-700")}>{assessmentKindLabel(lesson)}</span>
+                  )}
                   {/* Warns when the HTML cleaner will remove part of this lesson for learners. */}
                   {!lesson.external_url && <CleaningMark html={lesson.content} />}
                   {!lesson.is_published && !isSelected && (
@@ -1773,7 +1777,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
     if (!addingLessonToModule || !newLessonTitle.trim()) return;
     const mod = addingLessonToModule;
     await toast.promise(
-      api.post(`/prof/courses/modules/${mod.id}/lessons`, { title: newLessonTitle, type: newLessonType, duration_minutes: 10 }, token)
+      api.post(`/prof/courses/modules/${mod.id}/lessons`, { title: newLessonTitle, ...lessonFieldsFromPicker(newLessonType), duration_minutes: 10 }, token)
         .then(() => { setAddingLessonToModule(null); mutate(); }),
       { loading: "Creating…", success: "Lesson created", error: "Failed" }
     );
@@ -1871,7 +1875,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
               <div className="max-w-5xl mx-auto px-10 py-8">
                 <div className="flex items-center gap-2 mb-1">
                   {(() => { const Icon = LESSON_ICONS[selectedLesson.lesson.type] ?? FileText; const col = LESSON_COLORS[selectedLesson.lesson.type] ?? "text-slate-600 bg-slate-100"; return <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0", col)}><Icon size={14} /></div>; })()}
-                  <p className="text-xs text-slate-400">{LESSON_TYPE_LABEL[selectedLesson.lesson.type] ?? selectedLesson.lesson.type} · {selectedLesson.module.title}</p>
+                  <p className="text-xs text-slate-400">{assessmentKindLabel(selectedLesson.lesson) ?? LESSON_TYPE_LABEL[selectedLesson.lesson.type] ?? selectedLesson.lesson.type} · {selectedLesson.module.title}</p>
                 </div>
                 <h1 className="text-2xl font-bold text-navy-900 mb-6">{selectedLesson.lesson.title}</h1>
 
@@ -1932,13 +1936,7 @@ function CurriculumTab({ courseId, token }: { courseId: string; token: string })
             <p className="text-xs text-slate-500 mb-4">in {addingLessonToModule.title}</p>
             <input value={newLessonTitle} onChange={e => setNewLessonTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submitAddLesson(); if (e.key === "Escape") setAddingLessonToModule(null); }} className="input-base mb-3" placeholder="Lesson title" autoFocus />
             <select value={newLessonType} onChange={e => setNewLessonType(e.target.value)} className="input-base mb-4 text-sm">
-              <option value="reading">Reading</option>
-              <option value="video">Video</option>
-              <option value="html">HTML Page</option>
-              <option value="download">Download / PDF</option>
-              <option value="quiz">Quiz</option>
-              <option value="assignment">Assignment</option>
-              <option value="live_session">Live Session</option>
+              <LessonTypeOptions />
             </select>
             <div className="flex gap-2 justify-end">
               <button onClick={() => setAddingLessonToModule(null)} className="btn-outline !py-2 !px-4 !text-sm">Cancel</button>
