@@ -18,6 +18,7 @@ import RichContent from "@/components/player/lesson/RichContent";
 import VideoLesson from "@/components/player/lesson/VideoLesson";
 import DownloadLesson from "@/components/player/lesson/DownloadLesson";
 import AssignmentLesson from "@/components/player/lesson/AssignmentLesson";
+import TimedQuizGate from "@/components/player/lesson/TimedQuizGate";
 import { useSublessonOverlay } from "@/components/player/lesson/useSublessonOverlay";
 import { useScormBridge } from "@/components/player/lesson/useScormBridge";
 
@@ -140,7 +141,7 @@ function QuizLesson({ lesson, enrollmentId, token, onComplete }: { lesson: any; 
     }
   }
 
-  return (
+  const quiz = (
     <div className="space-y-6">
       {submitted && (
         <div className={cn(
@@ -158,11 +159,18 @@ function QuizLesson({ lesson, enrollmentId, token, onComplete }: { lesson: any; 
               <p className="text-xs text-slate-500 mt-0.5">
                 {result.earned_points}/{result.total_points} points · {pct}% · passing score {passing}%
               </p>
+              {result.timed_out && (
+          <p className="text-xs text-red-600 mt-1">
+            Time ran out before your answers reached us, so they weren't counted for this attempt.
+          </p>
+        )}
             </div>
           </div>
-          <button onClick={reset} className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-700 transition-colors">
-            <RotateCcw size={13} /> Retry
-          </button>
+          {(result.attempts_used ?? 0) < (result.max_attempts ?? Infinity) && (
+            <button onClick={reset} className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-700 transition-colors">
+              <RotateCcw size={13} /> Retry
+            </button>
+          )}
         </div>
       )}
 
@@ -242,6 +250,18 @@ function QuizLesson({ lesson, enrollmentId, token, onComplete }: { lesson: any; 
         </button>
       )}
     </div>
+  );
+
+  if (submitted) return quiz;
+  return (
+    <TimedQuizGate
+      timeLimitMinutes={lesson.time_limit_minutes}
+      timerUrl={`/prep-courses/learn/${enrollmentId}/lesson/${lesson.id}/quiz-timer`}
+      token={token}
+      onTimeUp={submitQuiz}
+    >
+      {quiz}
+    </TimedQuizGate>
   );
 }
 

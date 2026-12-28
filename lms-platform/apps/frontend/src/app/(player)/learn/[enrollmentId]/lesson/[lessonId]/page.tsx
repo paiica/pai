@@ -16,6 +16,7 @@ import ReadingContent from "@/components/player/lesson/ReadingContent";
 import VideoLesson from "@/components/player/lesson/VideoLesson";
 import DownloadLesson from "@/components/player/lesson/DownloadLesson";
 import AssignmentLesson from "@/components/player/lesson/AssignmentLesson";
+import TimedQuizGate from "@/components/player/lesson/TimedQuizGate";
 import { useSublessonOverlay } from "@/components/player/lesson/useSublessonOverlay";
 import { useScormBridge } from "@/components/player/lesson/useScormBridge";
 
@@ -61,8 +62,10 @@ function QuizLesson({
   const canAttempt = attemptsUsed < maxAttempts;
   const questions = lesson.quiz_questions ?? [];
 
-  async function submit() {
-    if (Object.keys(answers).length < questions.length) {
+  // force: the time limit ran out, so send whatever has been answered.
+  async function submit(force = false) {
+    if (submitting) return;
+    if (!force && Object.keys(answers).length < questions.length) {
       toast.error("Answer all questions before submitting.");
       return;
     }
@@ -115,6 +118,11 @@ function QuizLesson({
         <p className="text-sm text-slate-500">
           Passing score: {result.passing_score}% · Attempts: {result.attempts_used}/{result.max_attempts}
         </p>
+        {result.timed_out && (
+          <p className="text-sm text-red-600 mt-2">
+            Time ran out before your answers reached us, so they weren't counted for this attempt.
+          </p>
+        )}
         {!result.passed && result.attempts_used < result.max_attempts && (
           <button
             onClick={() => { setAnswers({}); setResult(null); }}
@@ -128,6 +136,13 @@ function QuizLesson({
   }
 
   return (
+    <TimedQuizGate
+      timeLimitMinutes={lesson.time_limit_minutes}
+      timerUrl={`/learn/${enrollmentId}/lesson/${lesson.id}/quiz/timer`}
+      token={token}
+      attemptsLeft={maxAttempts - attemptsUsed}
+      onTimeUp={() => submit(true)}
+    >
     <div className="space-y-6">
       {attemptsUsed > 0 && (
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
@@ -170,7 +185,7 @@ function QuizLesson({
       ))}
 
       <button
-        onClick={submit}
+        onClick={() => submit()}
         disabled={submitting || Object.keys(answers).length < questions.length}
         className="btn-primary w-full justify-center disabled:opacity-50"
       >
@@ -178,6 +193,7 @@ function QuizLesson({
         Submit Quiz
       </button>
     </div>
+    </TimedQuizGate>
   );
 }
 

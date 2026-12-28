@@ -12,6 +12,7 @@ import { GradeSubmissionDto } from "../courses/dto/grade-submission.dto";
 import { CompleteLessonDto } from "../learning/dto/complete-lesson.dto";
 import { UpdateProgressDto } from "../learning/dto/update-progress.dto";
 import { SubmitQuizDto } from "../learning/dto/submit-quiz.dto";
+import { checkTimedSubmission, quizTimerView, startQuizAttempt } from "../../common/utils/quiz-timer";
 import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
@@ -156,6 +157,7 @@ export class PrepCoursesService {
       SELECT l.id, l.title, l.description, l.type::text AS type, l.content_body, l.video_url,
              l.download_url, l.allow_download, l.external_url, l.blocks_json, l.lab_cells_json,
              l.duration_minutes::int, l.passing_score::int, l.max_attempts::int,
+             l.time_limit_minutes::int,
              l.max_score::int, l.due_date, l.allow_text_response, l.text_word_limit::int,
              l.available_from, l.accept_submissions, l.allow_late_submissions,
              l.late_submission_deadline, l.late_penalty_type, l.late_penalty_value,
@@ -375,6 +377,40 @@ export class PrepCoursesService {
   // from reporting any score. This endpoint grades server-side instead;
   // the frontend is updated alongside it to call this rather than compare
   // against the options it already has.
+  // ─── Timed quizzes (see common/utils/quiz-timer.ts) ───────────────────
+
+  private async timedCourseQuizLesson(enrollmentId: string, lessonId: string, userId: string) {
+    const enrollment = await this.assertCourseEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCourse(lessonId, enrollment.course_id);
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { type: true, time_limit_minutes: true, max_attempts: true },
+    });
+    if (!lesson || lesson.type !== "quiz") throw new BadRequestException("Lesson is not a quiz");
+    return lesson;
+  }
+
+  async getCourseQuizTimer(enrollmentId: string, lessonId: string, userId: string) {
+    const lesson = await this.timedCourseQuizLesson(enrollmentId, lessonId, userId);
+    if (!lesson.time_limit_minutes) return null;
+    const progress = await this.prisma.lessonProgress.findUnique({
+      where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+      select: { quiz_attempt_started_at: true },
+    });
+    return quizTimerView(lesson.time_limit_minutes, progress?.quiz_attempt_started_at);
+  }
+
+  async startCourseQuizTimer(enrollmentId: string, lessonId: string, userId: string) {
+    const lesson = await this.timedCourseQuizLesson(enrollmentId, lessonId, userId);
+    if (!lesson.time_limit_minutes) return null;
+    return startQuizAttempt(this.prisma, {
+      userId, lessonId,
+      limitMinutes: lesson.time_limit_minutes,
+      maxAttempts: lesson.max_attempts ?? 3,
+      link: { course_enrollment_id: enrollmentId },
+    });
+  }
+
   async submitCourseQuiz(enrollmentId: string, lessonId: string, userId: string, dto: SubmitQuizDto) {
     const enrollment = await this.assertCourseEnrollment(enrollmentId, userId);
     await this.assertLessonBelongsToCourse(lessonId, enrollment.course_id);
@@ -394,12 +430,16 @@ export class PrepCoursesService {
       throw new BadRequestException(`Maximum attempts (${maxAttempts}) reached`);
     }
 
+    // Answers that arrive after the time limit (plus grace) don't count.
+    const timing = checkTimedSubmission(lesson.time_limit_minutes, existingProgress?.quiz_attempt_started_at);
+    const answers: Record<string, any> = timing.late ? {} : (dto.answers ?? {});
+
     let totalPoints = 0;
     let earnedPoints = 0;
     for (const q of lesson.quiz_questions) {
       totalPoints += q.points;
       if (q.question_type === "short_answer") continue; // manual grade
-      const studentAnswer = dto.answers[q.id];
+      const studentAnswer = answers[q.id];
       if (studentAnswer !== undefined && Number(studentAnswer) === q.correct_index) {
         earnedPoints += q.points;
       }
@@ -425,6 +465,7 @@ export class PrepCoursesService {
         quiz_score: scorePercent,
         quiz_passed: passed,
         quiz_attempts: { increment: 1 },
+        quiz_attempt_started_at: null,
         completed: passed,
         completed_at: passed ? new Date() : existingProgress?.completed_at,
         updated_at: new Date(),
@@ -443,6 +484,7 @@ export class PrepCoursesService {
       total_points: totalPoints,
       attempts_used: attempts + 1,
       max_attempts: maxAttempts,
+      timed_out: timing.late,
       correct_answers: Object.fromEntries(lesson.quiz_questions.map((q) => [q.id, q.correct_index])),
     };
   }
@@ -2258,6 +2300,7 @@ export class PrepCoursesService {
           'order_index', l.sort_order::int,
           'passing_score', l.passing_score::int,
           'max_attempts', l.max_attempts::int,
+          'time_limit_minutes', l.time_limit_minutes::int,
           'max_score', l.max_score::int,
           'due_date', l.due_date,
           'allow_text_response', l.allow_text_response::bool,
@@ -2553,7 +2596,7 @@ export class PrepCoursesService {
     const allowed = [
       "title", "content_body", "video_url", "download_url", "allow_download", "external_url",
       "duration_minutes", "type", "is_published",
-      "passing_score", "max_attempts", "max_score", "due_date",
+      "passing_score", "max_attempts", "time_limit_minutes", "max_score", "due_date",
       "allow_text_response", "text_word_limit",
       "available_from", "accept_submissions", "allow_late_submissions", "late_submission_deadline",
       "late_penalty_type", "late_penalty_value", "allow_file_upload", "max_files",
@@ -2902,7 +2945,7 @@ export class PrepCoursesService {
     const allowed = [
       'title', 'description', 'is_published', 'sort_order', 'duration_minutes',
       'video_url', 'content_body', 'download_url', 'is_free_preview', 'type',
-      'allow_download', 'external_url', 'passing_score', 'max_attempts',
+      'allow_download', 'external_url', 'passing_score', 'max_attempts', 'time_limit_minutes',
       'max_score', 'due_date', 'allow_text_response', 'text_word_limit',
       'available_from', 'accept_submissions', 'allow_late_submissions', 'late_submission_deadline',
       'late_penalty_type', 'late_penalty_value', 'allow_file_upload', 'max_files',

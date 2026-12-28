@@ -96,6 +96,27 @@ export class LearningController {
     return this.learningService.updateScormProgress(enrollmentId, lessonId, userId, dto);
   }
 
+  @Get(":enrollmentId/lesson/:lessonId/quiz/timer")
+  @ApiOperation({ summary: "Timed quiz: the running attempt's clock (null when the quiz isn't timed)" })
+  getQuizTimer(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Param("lessonId", ParseUUIDPipe) lessonId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    return this.learningService.getQuizTimer(enrollmentId, lessonId, userId);
+  }
+
+  @Post(":enrollmentId/lesson/:lessonId/quiz/timer")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Timed quiz: start an attempt's clock (or return the one already running)" })
+  startQuizTimer(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Param("lessonId", ParseUUIDPipe) lessonId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    return this.learningService.startQuizTimer(enrollmentId, lessonId, userId);
+  }
+
   @Post(":enrollmentId/lesson/:lessonId/quiz/submit")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Submit quiz answers — returns score and pass/fail" })

@@ -2,6 +2,7 @@ import {
   Injectable, NotFoundException, ForbiddenException, BadRequestException,
 } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { checkTimedSubmission, quizTimerView, startQuizAttempt } from "../../common/utils/quiz-timer";
 import { NotificationsService } from "../notifications/notifications.service";
 import { AiService } from "../ai/ai.service";
 import { stripHtmlExcerpt } from "../content-import/rise-html-blocks";
@@ -663,6 +664,40 @@ export class LearningService {
 
   // ─── Quiz Submission ──────────────────────────────────────────────────
 
+  // ─── Timed quizzes (see common/utils/quiz-timer.ts) ───────────────────
+
+  private async timedQuizLesson(enrollmentId: string, lessonId: string, userId: string) {
+    const enrollment = await this.assertEnrollment(enrollmentId, userId);
+    await this.assertLessonBelongsToCertification(lessonId, enrollment.certification_id);
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      select: { type: true, time_limit_minutes: true, max_attempts: true },
+    });
+    if (!lesson || lesson.type !== "quiz") throw new BadRequestException("Lesson is not a quiz");
+    return lesson;
+  }
+
+  async getQuizTimer(enrollmentId: string, lessonId: string, userId: string) {
+    const lesson = await this.timedQuizLesson(enrollmentId, lessonId, userId);
+    if (!lesson.time_limit_minutes) return null;
+    const progress = await this.prisma.lessonProgress.findUnique({
+      where: { user_id_lesson_id: { user_id: userId, lesson_id: lessonId } },
+      select: { quiz_attempt_started_at: true },
+    });
+    return quizTimerView(lesson.time_limit_minutes, progress?.quiz_attempt_started_at);
+  }
+
+  async startQuizTimer(enrollmentId: string, lessonId: string, userId: string) {
+    const lesson = await this.timedQuizLesson(enrollmentId, lessonId, userId);
+    if (!lesson.time_limit_minutes) return null;
+    return startQuizAttempt(this.prisma, {
+      userId, lessonId,
+      limitMinutes: lesson.time_limit_minutes,
+      maxAttempts: lesson.max_attempts ?? 3,
+      link: { enrollment_id: enrollmentId },
+    });
+  }
+
   async submitQuiz(enrollmentId: string, lessonId: string, userId: string, dto: SubmitQuizDto) {
     const enrollment = await this.assertEnrollment(enrollmentId, userId);
     await this.assertLessonBelongsToCertification(lessonId, enrollment.certification_id);
@@ -683,6 +718,10 @@ export class LearningService {
       throw new BadRequestException(`Maximum attempts (${maxAttempts}) reached`);
     }
 
+    // Answers that arrive after the time limit (plus grace) don't count.
+    const timing = checkTimedSubmission(lesson.time_limit_minutes, existingProgress?.quiz_attempt_started_at);
+    const answers: Record<string, any> = timing.late ? {} : (dto.answers ?? {});
+
     // Auto-grade multiple choice and true/false
     let totalPoints = 0;
     let earnedPoints = 0;
@@ -690,7 +729,7 @@ export class LearningService {
     for (const q of lesson.quiz_questions) {
       totalPoints += q.points;
       if (q.question_type === "short_answer") continue; // manual grade
-      const studentAnswer = dto.answers[q.id];
+      const studentAnswer = answers[q.id];
       if (studentAnswer !== undefined && Number(studentAnswer) === q.correct_index) {
         earnedPoints += q.points;
       }
@@ -716,6 +755,7 @@ export class LearningService {
         quiz_score: scorePercent,
         quiz_passed: passed,
         quiz_attempts: { increment: 1 },
+        quiz_attempt_started_at: null,
         completed: passed,
         completed_at: passed ? new Date() : existingProgress?.completed_at,
         updated_at: new Date(),
@@ -732,6 +772,7 @@ export class LearningService {
       total_points: totalPoints,
       attempts_used: attempts + 1,
       max_attempts: maxAttempts,
+      timed_out: timing.late,
     };
   }
 
