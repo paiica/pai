@@ -1859,6 +1859,8 @@ model LessonProgress {
   quiz_score    Int?
   quiz_passed   Boolean?
   quiz_attempts Int        @default(0)
+  // Start of the current attempt of a timed quiz; null when none is running.
+  quiz_attempt_started_at DateTime?
   last_position Int        @default(0)
   scorm_data    Json?
   started_at    DateTime   @default(now())

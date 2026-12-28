@@ -591,7 +591,7 @@ function QuizEditor({ lesson, token, onSaved }: { lesson: Lesson; token: string;
     try {
       await api.put(`/prof/lessons/${lesson.id}`, {
         passing_score: passingScore, max_attempts: maxAttempts,
-        time_limit_minutes: timeLimit || undefined,
+        time_limit_minutes: timeLimit > 0 ? timeLimit : null,
       }, token);
       toast.success("Settings saved"); onSaved();
     } catch { toast.error("Failed to save"); }

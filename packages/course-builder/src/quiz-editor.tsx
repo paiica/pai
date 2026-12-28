@@ -25,14 +25,16 @@ export function QuizEditor({ lesson, paths, token, onSaved }: { lesson: BuilderL
   // quiz settings
   const [passingScore, setPassingScore] = useState(lesson.passing_score ?? 70);
   const [maxAttempts, setMaxAttempts] = useState(lesson.max_attempts ?? 3);
+  // Minutes; 0 = no time limit. Enforced by the server (quiz-timer.ts).
+  const [timeLimit, setTimeLimit] = useState<number>(lesson.time_limit_minutes ?? 0);
   const [settingsSaving, setSettingsSaving] = useState(false);
 
-  useEffect(() => { setPassingScore(lesson.passing_score ?? 70); setMaxAttempts(lesson.max_attempts ?? 3); }, [lesson.id]);
+  useEffect(() => { setPassingScore(lesson.passing_score ?? 70); setMaxAttempts(lesson.max_attempts ?? 3); setTimeLimit(lesson.time_limit_minutes ?? 0); }, [lesson.id]);
 
   async function saveSettings() {
     setSettingsSaving(true);
     try {
-      await updateLesson(paths, { passing_score: passingScore, max_attempts: maxAttempts }, token);
+      await updateLesson(paths, { passing_score: passingScore, max_attempts: maxAttempts, time_limit_minutes: timeLimit > 0 ? timeLimit : null }, token);
       toast.success("Settings saved"); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSettingsSaving(false); }
@@ -79,6 +81,10 @@ export function QuizEditor({ lesson, paths, token, onSaved }: { lesson: BuilderL
         <div>
           <label className="text-xs font-semibold text-purple-700 mb-1 block">Max Attempts</label>
           <input type="number" min={1} max={10} value={maxAttempts} onChange={e => setMaxAttempts(+e.target.value)} className="input-base w-24 text-sm" />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-purple-700 mb-1 block">Time Limit (min)</label>
+          <input type="number" min={0} value={timeLimit || ""} onChange={e => setTimeLimit(Math.max(0, Math.floor(+e.target.value || 0)))} className="input-base w-24 text-sm" placeholder="None" title="Leave empty for no time limit" />
         </div>
         <button onClick={saveSettings} disabled={settingsSaving} className="btn-primary !py-2 !px-3 !text-xs disabled:opacity-60">
           {settingsSaving ? <Loader2 size={11} className="animate-spin" /> : <Save size={11} />} Save Settings

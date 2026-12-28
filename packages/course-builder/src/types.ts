@@ -13,7 +13,7 @@ export type BuilderLesson = {
   id: string; module_id?: string; title: string; type: string; description?: string;
   content?: string; content_body?: string; video_url?: string; download_url?: string; allow_download?: boolean;
   external_url?: string; is_published: boolean; duration_minutes: number; order_index?: number;
-  passing_score?: number; max_attempts?: number; max_score?: number; due_date?: string;
+  passing_score?: number; max_attempts?: number; time_limit_minutes?: number | null; max_score?: number; due_date?: string;
   allow_text_response?: boolean; text_word_limit?: number;
   blocks_json?: any[] | null;
   lab_cells_json?: any[] | null;

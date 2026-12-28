@@ -144,6 +144,31 @@ export class PrepCoursesController {
 
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @Get("learn/:enrollmentId/lesson/:lessonId/quiz-timer")
+  @ApiOperation({ summary: "Timed quiz: the running attempt's clock (null when the quiz isn't timed)" })
+  getCourseQuizTimer(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Param("lessonId", ParseUUIDPipe) lessonId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    return this.service.getCourseQuizTimer(enrollmentId, lessonId, userId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post("learn/:enrollmentId/lesson/:lessonId/quiz-timer")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Timed quiz: start an attempt's clock (or return the one already running)" })
+  startCourseQuizTimer(
+    @Param("enrollmentId", ParseUUIDPipe) enrollmentId: string,
+    @Param("lessonId", ParseUUIDPipe) lessonId: string,
+    @CurrentUser("id") userId: string,
+  ) {
+    return this.service.startCourseQuizTimer(enrollmentId, lessonId, userId);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
   @Post("learn/:enrollmentId/lesson/:lessonId/quiz-submit")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Submit and grade a prep-course quiz lesson server-side" })
