@@ -578,6 +578,11 @@ model Profile {
   email_notifications Boolean @default(true)
   marketing_emails    Boolean @default(false)
 
+  // Whether the student has seen (finished or skipped) TAVI's first-visit
+  // tour of the portal. New profiles start false so the tour runs once;
+  // the migration that added it marked every existing profile true.
+  onboarding_tour_seen Boolean @default(false)
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 

@@ -72,7 +72,8 @@
     "currency": "Currency",
     "remove": "Remove",
     "becomeMember": "Become a Member",
-    "member": "Member"
+    "member": "Member",
+    "takeTour": "Take the tour"
   },
   "Dashboard": {
     "goodMorning": "Good Morning",
@@ -1289,5 +1290,90 @@
     "defaultCertTitle": "Certification Exam",
     "defaultExamLabel": "Exam",
     "timeSyncFailedNotice": "Could not sync with the server clock — this countdown may be slightly off, but your actual deadline is still enforced by the server."
+  },
+  "Tavi": {
+    "tavi": "Tavi",
+    "friend": "there",
+    "stepOf": "{current} of {total}",
+    "start": "Show me around",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip tour",
+    "finish": "Let's go!",
+    "close": "Close the tour",
+    "steps": {
+      "welcome": {
+        "title": "Hi {name}, I'm Tavi!",
+        "body": "Welcome to the Professional AI Institute. I'll take a minute to show you around your student portal: what each tab in the menu does and where to find everything. You can skip at any time."
+      },
+      "dashboard": {
+        "title": "Dashboard",
+        "body": "Your home page. It greets you, shows how complete your profile is, lists your certifications with their progress, and lets you jump back into your learning where you left off."
+      },
+      "certifications": {
+        "title": "Certifications",
+        "body": "Open All Certifications to browse every PAII certification and apply. Once you apply or enrol, each one is listed here by its acronym. A “Step 1” tag means your application is still in progress."
+      },
+      "myLearning": {
+        "title": "My Learning",
+        "body": "Your learning hub: the certification programs and standalone courses you're taking, with a button to continue each one. It's also where you start a new learning journey."
+      },
+      "myCourses": {
+        "title": "My Courses",
+        "body": "Every course you have access to, on its own or included with a certification. Filter by registered, in progress or completed."
+      },
+      "labs": {
+        "title": "Labs",
+        "body": "Hands-on practice from your courses: write real code and get instant feedback. There's also an open playground where you can try things freely."
+      },
+      "tools": {
+        "title": "Online Tools",
+        "body": "Our catalogue: online tools, eLearning courses and certifications, all in one place. Add what you want to your cart from here."
+      },
+      "grades": {
+        "title": "Grades",
+        "body": "Your scores for quizzes, assignments, projects and exams in every course, with the pass mark for each and your certificates of completion."
+      },
+      "moreTabs": {
+        "title": "More tabs appear as you go",
+        "body": "Some tabs only show up when they apply to you: Programs when you join a program, My University if your university partners with PAII, and Member Resources once you become a member."
+      },
+      "account": {
+        "title": "Account",
+        "body": "Click Account to open your profile: personal details, education, experience and your CV. The small arrow beside it opens the rest: Password and sign-in security, Notifications, Payment, Orders (your receipts) and Help & Support."
+      },
+      "bottom": {
+        "title": "Website & sign out",
+        "body": "Down here you can open the main PAII website or sign out. On a computer, the arrow at the top of the menu folds it into a slim bar when you want more room."
+      },
+      "cart": {
+        "title": "Your cart",
+        "body": "Certifications and courses you choose wait here until you check out. The number shows how many items are in it."
+      },
+      "bell": {
+        "title": "Notifications",
+        "body": "The bell lights up when something happens for you: a grade is posted, a document is requested, your application moves forward, and more."
+      },
+      "membership": {
+        "title": "Membership",
+        "body": "Become a PAII member for research resources, career development and exclusive offers. Members see a gold crown here."
+      },
+      "userMenu": {
+        "title": "Your name menu",
+        "body": "Opens your profile, signs you out, or replays this tour. When shown, the globe icon changes the language and the $ icon the currency for prices."
+      },
+      "support": {
+        "title": "Need help?",
+        "body": "The red Support button emails our team at support@paii.ca. You can also contact us from Account › Help & Support."
+      },
+      "profile": {
+        "title": "Complete your profile",
+        "body": "The ring around your photo shows how complete your profile is. Click Edit or “Complete your account” to add your details: a complete profile makes applying faster. Your PAI ID is your student number."
+      },
+      "finish": {
+        "title": "You're all set!",
+        "body": "That's the tour. To see it again, open your name menu at the top and choose “Take the tour”. Enjoy your learning!"
+      }
+    }
   }
 }

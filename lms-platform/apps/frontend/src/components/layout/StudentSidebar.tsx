@@ -208,6 +208,7 @@ function CertificationsSection({ collapsed, token }: { collapsed: boolean; token
     return (
       <Link
         href="/certificates"
+        data-tour="nav-certifications"
         className={cn("sidebar-link justify-center !px-2", onCertPage ? "sidebar-link-active" : "")}
         title={t("certifications")}
       >
@@ -221,6 +222,7 @@ function CertificationsSection({ collapsed, token }: { collapsed: boolean; token
       {showToggle ? (
         <button
           onClick={() => setOpen((v) => !v)}
+          data-tour="nav-certifications"
           className="sidebar-link w-full text-slate-500 hover:text-teal-700"
         >
           <span className="text-[10px] font-bold uppercase tracking-widest flex-1 text-left">{t("certifications")}</span>
@@ -230,7 +232,7 @@ function CertificationsSection({ collapsed, token }: { collapsed: boolean; token
           />
         </button>
       ) : (
-        <div className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+        <div data-tour="nav-certifications" className="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
           {t("certifications")}
         </div>
       )}
@@ -304,6 +306,7 @@ function AccountSection({ collapsed }: { collapsed: boolean }) {
     return (
       <Link
         href="/profile"
+        data-tour="nav-account"
         className={cn("sidebar-link justify-center !px-2", onProfilePage ? "sidebar-link-active" : "")}
         title={t("account")}
       >
@@ -314,7 +317,7 @@ function AccountSection({ collapsed }: { collapsed: boolean }) {
 
   return (
     <>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1" data-tour="nav-account">
         <Link
           href="/profile"
           className={cn("sidebar-link flex-1", onProfilePage && activeTab === "basic" ? "sidebar-link-active" : "")}
@@ -374,6 +377,7 @@ export default function StudentSidebar() {
       <button
         onClick={() => setMobileOpen(true)}
         aria-label={t("openMenu")}
+        data-tour="mobile-menu"
         className="lg:hidden fixed top-3 start-3 z-40 p-2 rounded-lg bg-white border border-slate-200 shadow-lg text-slate-600"
       >
         <Menu size={20} />
@@ -427,6 +431,7 @@ export default function StudentSidebar() {
           <Link
             key={href}
             href={href}
+            data-tour={`nav-${labelKey}`}
             className={cn(
               "sidebar-link",
               pathname === href ? "sidebar-link-active" : "",
@@ -453,6 +458,7 @@ export default function StudentSidebar() {
         )}
         <Link
           href="/learn"
+          data-tour="nav-myLearning"
           className={cn("sidebar-link", onLearn ? "sidebar-link-active" : "", collapsed && "justify-center !px-2")}
           title={collapsed ? t("myLearning") : undefined}
         >
@@ -461,6 +467,7 @@ export default function StudentSidebar() {
         </Link>
         <Link
           href="/learn/my-courses"
+          data-tour="nav-myCourses"
           className={cn("sidebar-link", onMyCourses ? "sidebar-link-active" : "", collapsed && "justify-center !px-2")}
           title={collapsed ? t("myCourses") : undefined}
         >
@@ -471,6 +478,7 @@ export default function StudentSidebar() {
           <Link
             key={href}
             href={href}
+            data-tour={`nav-${labelKey}`}
             className={cn(
               "sidebar-link",
               pathname === href || pathname.startsWith(href + "/") ? "sidebar-link-active" : "",
@@ -492,6 +500,7 @@ export default function StudentSidebar() {
           <Link
             key={href}
             href={href}
+            data-tour={`nav-${labelKey}`}
             className={cn(
               "sidebar-link",
               pathname === href ? "sidebar-link-active" : "",
@@ -512,7 +521,7 @@ export default function StudentSidebar() {
       </nav>
 
       {/* Bottom: user + logout */}
-      <div className="p-3 border-t border-slate-100 space-y-1">
+      <div className="p-3 border-t border-slate-100 space-y-1" data-tour="nav-bottom">
         {(user?.role === "admin" || user?.role === "super_admin") && (
           // The admin panel is its own site; this portal has no /admin page.
           <a

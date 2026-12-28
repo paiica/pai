@@ -72,7 +72,8 @@
     "currency": "Devise",
     "remove": "Retirer",
     "becomeMember": "Devenir membre",
-    "member": "Membre"
+    "member": "Membre",
+    "takeTour": "Faire la visite"
   },
   "Dashboard": {
     "goodMorning": "Bonjour",
@@ -1289,5 +1290,90 @@
     "defaultCertTitle": "Examen de certification",
     "defaultExamLabel": "Examen",
     "timeSyncFailedNotice": "Impossible de synchroniser avec l'horloge du serveur — ce compte à rebours peut être légèrement décalé, mais votre délai réel reste appliqué par le serveur."
+  },
+  "Tavi": {
+    "tavi": "Tavi",
+    "friend": "à vous",
+    "stepOf": "{current} sur {total}",
+    "start": "Faire la visite",
+    "next": "Suivant",
+    "back": "Retour",
+    "skip": "Passer la visite",
+    "finish": "C'est parti !",
+    "close": "Fermer la visite",
+    "steps": {
+      "welcome": {
+        "title": "Bonjour {name}, je suis Tavi !",
+        "body": "Bienvenue au Professional AI Institute. En une minute, je vous fais visiter votre portail étudiant : à quoi sert chaque onglet du menu et où trouver chaque chose. Vous pouvez passer la visite à tout moment."
+      },
+      "dashboard": {
+        "title": "Tableau de bord",
+        "body": "Votre page d'accueil. Elle vous salue, indique le niveau de complétion de votre profil, liste vos certifications avec leur progression et vous permet de reprendre votre apprentissage là où vous l'avez laissé."
+      },
+      "certifications": {
+        "title": "Certifications",
+        "body": "Ouvrez Toutes les certifications pour parcourir les certifications PAII et postuler. Une fois votre candidature envoyée ou votre inscription faite, chacune apparaît ici par son sigle. L'étiquette « Étape 1 » signifie que votre candidature est encore en cours."
+      },
+      "myLearning": {
+        "title": "Mon apprentissage",
+        "body": "Votre centre d'apprentissage : les programmes de certification et les cours que vous suivez, avec un bouton pour reprendre chacun. C'est aussi ici que vous commencez un nouveau parcours."
+      },
+      "myCourses": {
+        "title": "Mes cours",
+        "body": "Tous les cours auxquels vous avez accès, seuls ou inclus dans une certification. Filtrez par inscrits, en cours ou terminés."
+      },
+      "labs": {
+        "title": "Laboratoires",
+        "body": "De la pratique concrète issue de vos cours : écrivez du vrai code et obtenez un retour immédiat. Un espace libre vous permet aussi d'expérimenter."
+      },
+      "tools": {
+        "title": "Outils en ligne",
+        "body": "Notre catalogue : outils en ligne, cours eLearning et certifications, réunis au même endroit. Ajoutez ce qui vous intéresse à votre panier depuis cette page."
+      },
+      "grades": {
+        "title": "Notes",
+        "body": "Vos résultats aux quiz, devoirs, projets et examens de chaque cours, avec la note de passage et vos certificats de réussite."
+      },
+      "moreTabs": {
+        "title": "D'autres onglets apparaissent au fil du temps",
+        "body": "Certains onglets n'apparaissent que s'ils vous concernent : Programmes quand vous rejoignez un programme, Mon université si votre université est partenaire de PAII, et Ressources membres une fois membre."
+      },
+      "account": {
+        "title": "Compte",
+        "body": "Cliquez sur Compte pour ouvrir votre profil : informations personnelles, formation, expérience et CV. La petite flèche à côté ouvre le reste : Mot de passe et sécurité de connexion, Notifications, Paiement, Commandes (vos reçus) et Aide et assistance."
+      },
+      "bottom": {
+        "title": "Site web et déconnexion",
+        "body": "Ici, vous pouvez ouvrir le site principal de PAII ou vous déconnecter. Sur ordinateur, la flèche en haut du menu le réduit en une barre fine si vous voulez plus d'espace."
+      },
+      "cart": {
+        "title": "Votre panier",
+        "body": "Les certifications et cours que vous choisissez attendent ici jusqu'au paiement. Le nombre indique combien d'articles il contient."
+      },
+      "bell": {
+        "title": "Notifications",
+        "body": "La cloche s'allume lorsqu'il se passe quelque chose pour vous : une note publiée, un document demandé, votre candidature qui avance, et plus encore."
+      },
+      "membership": {
+        "title": "Adhésion",
+        "body": "Devenez membre de PAII pour accéder aux ressources de recherche, au développement de carrière et à des offres exclusives. Les membres voient ici une couronne dorée."
+      },
+      "userMenu": {
+        "title": "Le menu à votre nom",
+        "body": "Il ouvre votre profil, vous déconnecte ou relance cette visite. Lorsqu'ils sont affichés, le globe change la langue et l'icône $ la devise des prix."
+      },
+      "support": {
+        "title": "Besoin d'aide ?",
+        "body": "Le bouton rouge Support envoie un courriel à notre équipe à support@paii.ca. Vous pouvez aussi nous joindre depuis Compte › Aide et assistance."
+      },
+      "profile": {
+        "title": "Complétez votre profil",
+        "body": "L'anneau autour de votre photo montre le niveau de complétion de votre profil. Cliquez sur Modifier ou « Compléter votre compte » pour ajouter vos informations : un profil complet accélère vos candidatures. Votre PAI ID est votre numéro d'étudiant."
+      },
+      "finish": {
+        "title": "Vous êtes prêt !",
+        "body": "C'est la fin de la visite. Pour la revoir, ouvrez le menu à votre nom en haut et choisissez « Faire la visite ». Bon apprentissage !"
+      }
+    }
   }
 }
