@@ -59,6 +59,14 @@ rows in production; this guide replaces that.
 
 ## For AI coding assistants working on this repo
 
-- Never connect to, write to or "verify against" the live database.
+- Never connect to, write to or "verify against" the live database, with
+  one exception: applying migrations (approved by Hassan, 2026-12-28).
+  - Only migrations from a reviewed pull request whose CI is green.
+  - Check the pending list first. If anything other than that PR's
+    migrations is pending or failed, stop and ask.
+  - When the PR's code reads the new tables or columns, apply the migration
+    before merging, then check nothing is left pending.
+  - Additive changes only (new tables, columns, indexes) unless Hassan says
+    otherwise. Never edit or delete existing rows. Never print secrets.
 - Use the test database and Stripe test mode for any end-to-end check.
 - Open a pull request instead of pushing to `main`.

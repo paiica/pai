@@ -462,6 +462,7 @@ model User {
   certificates        Certificate[]
   payments            Payment[]
   notifications       Notification[]
+  email_logs          EmailLog[]
   audit_logs          AuditLog[]
   professor_courses   CourseInstructor[]
   course_teaching     CourseTeacher[]
@@ -2459,6 +2460,27 @@ model Payment {
 // ─────────────────────────────────────────────
 // NOTIFICATIONS
 // ─────────────────────────────────────────────
+
+// One row per email the platform sends (MailService.send). Recipient,
+// subject and outcome only, never the body. user_id is the account the
+// recipient address belongs to, when there is one.
+model EmailLog {
+  id                  String   @id @default(uuid())
+  user_id             String?
+  user                User?    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  to_email            String
+  template            String?
+  subject             String
+  status              String
+  error               String?
+  provider_message_id String?
+  created_at          DateTime @default(now())
+
+  @@index([user_id, created_at])
+  @@index([to_email, created_at])
+  @@map("email_logs")
+  @@schema("lms")
+}
 
 model Notification {
   id      String           @id @default(uuid())

@@ -1,7 +1,18 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Resend } from "resend";
 import { SiteSettingsService } from "../site-settings/site-settings.service";
+import { PrismaService } from "../prisma/prisma.service";
+
+// Which send method (email type) is running, so send() can record it in
+// the email log without every method having to pass it along.
+const emailTemplate = new AsyncLocalStorage<string>();
+
+/** "sendApplicationCvRequested" -> "application_cv_requested" */
+export function emailTypeFromMethod(name: string): string {
+  return name.replace(/^send/, "").replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+}
 
 export interface TemplateDefault {
   key: string;
@@ -21,7 +32,22 @@ export class MailService {
   private readonly examAdminUrl: string;
   private readonly supportEmail: string;
 
-  constructor(private config: ConfigService, private settings: SiteSettingsService) {
+  constructor(
+    private config: ConfigService,
+    private settings: SiteSettingsService,
+    @Optional() private prisma?: PrismaService,
+  ) {
+    // Every public sendXxx method runs with its email type in context; see
+    // emailTemplate above and logEmail below.
+    const proto = Object.getPrototypeOf(this);
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      if (!/^send[A-Z]/.test(name) || name === "sendTestEmail") continue;
+      const fn = (this as any)[name];
+      if (typeof fn !== "function") continue;
+      const type = emailTypeFromMethod(name);
+      (this as any)[name] = (...args: any[]) => emailTemplate.run(type, () => fn.apply(this, args));
+    }
+
     const apiKey = config.get<string>("RESEND_API_KEY");
     this.envResend = apiKey ? new Resend(apiKey) : null;
     const fromName = config.get<string>("EMAIL_FROM_NAME", "Professional Artificial Intelligence Institute");
@@ -72,12 +98,48 @@ export class MailService {
       return { sent: false, reason: "No Resend API key configured (env or site settings)" };
     }
     try {
-      await client.resend.emails.send({ from: client.from, ...opts });
+      const res: any = await client.resend.emails.send({ from: client.from, ...opts });
+      // Resend reports some failures (bad address, unverified domain) in
+      // the result rather than by throwing.
+      if (res?.error) throw new Error(res.error.message ?? String(res.error));
       this.logger.log(`Email sent to ${opts.to}: ${opts.subject}`);
+      void this.logEmail(opts, "sent", null, res?.data?.id ?? null);
       return { sent: true };
     } catch (err: any) {
       this.logger.error(`Failed to send email to ${opts.to}: ${err?.message}`);
+      void this.logEmail(opts, "failed", err?.message ?? "Unknown error", null);
       return { sent: false, reason: err?.message ?? "Unknown error" };
+    }
+  }
+
+  // The email log behind the student profile's Communications tab.
+  // Recipient, type, subject and outcome only, never the body. Never lets a
+  // logging problem affect sending.
+  private async logEmail(
+    opts: { to: string; subject: string },
+    status: "sent" | "failed",
+    error: string | null,
+    providerMessageId: string | null,
+  ) {
+    if (!this.prisma) return;
+    try {
+      const to = String(opts.to ?? "").trim().toLowerCase();
+      const user = to
+        ? await this.prisma.user.findFirst({ where: { email: { equals: to, mode: "insensitive" } }, select: { id: true } })
+        : null;
+      await this.prisma.emailLog.create({
+        data: {
+          user_id: user?.id ?? null,
+          to_email: to,
+          template: emailTemplate.getStore() ?? null,
+          subject: String(opts.subject ?? "").slice(0, 500),
+          status,
+          error: error ? error.slice(0, 1000) : null,
+          provider_message_id: providerMessageId,
+        },
+      });
+    } catch (e: any) {
+      this.logger.warn(`Could not record email to ${opts.to} in the email log: ${e?.message}`);
     }
   }
 

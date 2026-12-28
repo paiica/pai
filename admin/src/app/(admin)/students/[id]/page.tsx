@@ -32,6 +32,13 @@ function fmtDate(iso: string | null | undefined) {
   const d = new Date(iso);
   return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
 }
+/** "application_cv_requested" -> "Application cv requested" */
+function emailTypeLabel(type: string | null | undefined) {
+  if (!type) return "Email";
+  const words = type.replace(/_/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function fmtDateTime(iso: string | null | undefined) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -1065,6 +1072,7 @@ export default function StudentDetailPage() {
   const applications: any[] = student.applications ?? [];
   const notifications: any[] = student.notifications ?? [];
   const supportTickets: any[] = student.support_tickets ?? [];
+  const emails: any[] = student.emails ?? [];
   const timeline: any[] = student.activity_timeline ?? [];
   const engagement = student.engagement ?? { label: "Unknown", rule: "" };
   const trackingGaps: string[] = student.activity_tracking_gaps ?? [];
@@ -1496,9 +1504,44 @@ export default function StudentDetailPage() {
       {/* Communications */}
       {activeTab === "communications" && (
         <div className="space-y-4">
-          <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3">
+          <div className="flex items-start gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
             <Info size={14} className="flex-shrink-0 mt-0.5" />
-            Sent-email history is not currently tracked. In-app notifications and support tickets below are recorded.
+            Emails are recorded from December 28, 2026 onward (subject and delivery only, not the message itself). Earlier emails were sent but not recorded.
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Emails Sent ({emails.length})</p>
+            {emails.length === 0 ? (
+              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
+                No emails recorded yet.
+              </div>
+            ) : (
+              <div className="card overflow-hidden p-0">
+                {emails.map((e: any) => (
+                  <div key={e.id} className="flex items-start gap-3 px-5 py-3 border-b border-slate-50 last:border-0 text-xs">
+                    <Mail size={14} className={cn("mt-0.5 flex-shrink-0", e.status === "sent" ? "text-teal-500" : "text-red-400")} />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-slate-700 font-semibold truncate">{e.subject}</p>
+                      <p className="text-slate-400 mt-0.5 truncate">
+                        {emailTypeLabel(e.template)} · to {e.to_email}
+                      </p>
+                      {e.status !== "sent" && e.error && (
+                        <p className="text-red-500 mt-0.5 break-words">{e.error}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-end gap-1 flex-shrink-0">
+                      <span className={cn(
+                        "text-[10px] font-semibold px-2 py-0.5 rounded-full",
+                        e.status === "sent" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600",
+                      )}>
+                        {e.status === "sent" ? "Delivered to provider" : "Failed"}
+                      </span>
+                      <span className="text-slate-400">{fmtDateTime(e.created_at)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
