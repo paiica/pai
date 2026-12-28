@@ -15,13 +15,9 @@ import {
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { EnrollmentActions } from "@/components/EnrollmentActions";
-import { DeleteCourseEnrollmentButton } from "@/components/CourseEnrollmentActions";
-import { RequiredCourseWaivers } from "@/components/RequiredCourseWaivers";
-import { CertificationEligibility } from "@/components/CertificationEligibility";
-import { ExamExemptionControl } from "@/components/ExamExemptionControl";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { ModuleProgress, type LearningProgress } from "@/components/ModuleProgress";
+import { type LearningProgress } from "@/components/ModuleProgress";
+import { StudentLearningTab } from "@/components/students/StudentLearningTab";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -65,26 +61,12 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-const ENROLLMENT_STATUS_COLOR: Record<string, string> = {
-  active: "bg-blue-50 text-blue-700 border border-blue-100",
-  completed: "bg-emerald-50 text-emerald-700 border border-emerald-100",
-  suspended: "bg-red-50 text-red-700 border border-red-100",
-  expired: "bg-slate-100 text-slate-500 border border-slate-200",
-};
-
 const CERT_STATUS_COLOR: Record<string, string> = {
   active: "bg-emerald-50 text-emerald-700 border border-emerald-100",
   expired: "bg-amber-50 text-amber-700 border border-amber-100",
   lapsed: "bg-red-50 text-red-700 border border-red-100",
   revoked: "bg-red-50 text-red-700 border border-red-100",
   suspended: "bg-slate-100 text-slate-500 border border-slate-200",
-};
-
-const EXAM_STATUS_COLOR: Record<string, string> = {
-  passed: "text-emerald-600",
-  failed: "text-red-500",
-  in_progress: "text-blue-600",
-  abandoned: "text-slate-400",
 };
 
 const PAYMENT_STATUS_COLOR: Record<string, string> = {
@@ -147,213 +129,6 @@ const TABS = [
   { key: "admin_history", label: "Admin History", icon: History },
 ] as const;
 type TabKey = typeof TABS[number]["key"];
-
-// ── Section: Certification + Certificate card ────────────────────────────────
-
-function CertificationCard({ enrollment, token, studentName, onRefresh, canManageExemptions, isSuperAdmin, progress, progressLoading }: {
-  enrollment: any; token: string; studentName: string; onRefresh: () => void;
-  canManageExemptions: boolean; isSuperAdmin: boolean;
-  progress?: LearningProgress | null; progressLoading?: boolean;
-}) {
-  const cert = enrollment.certificate;
-  const certification = enrollment.certification;
-
-  return (
-    <div className="border border-slate-200 rounded-2xl overflow-hidden">
-      <div className="flex items-start justify-between gap-4 p-5 bg-slate-50/60 border-b border-slate-100 flex-wrap">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap mb-1">
-            <span className="font-display font-black text-navy-900 text-base">
-              {certification?.acronym} — {certification?.title}
-            </span>
-            <span className={cn("badge", ENROLLMENT_STATUS_COLOR[enrollment.status] ?? "bg-slate-100 text-slate-500")}>
-              {enrollment.status}
-            </span>
-            {enrollment.organization && (
-              <Link
-                href={`/organizations/${enrollment.organization.id}`}
-                className="badge bg-indigo-100 text-indigo-700 hover:bg-indigo-200 transition-colors flex items-center gap-1"
-              >
-                <Building2 size={10} /> {enrollment.organization.name}
-              </Link>
-            )}
-          </div>
-          <p className="text-xs text-slate-400">
-            Enrolled {fmtDate(enrollment.enrolled_at)}
-            {enrollment.completed_at && ` · Completed ${fmtDate(enrollment.completed_at)}`}
-          </p>
-        </div>
-        <div className="text-right flex-shrink-0">
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Progress</p>
-          <p className="text-lg font-black text-navy-900">{enrollment.progress_percentage ?? 0}%</p>
-        </div>
-      </div>
-
-      <div className="p-5 space-y-4">
-        <div>
-          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Progress by module</p>
-          <ModuleProgress progress={progress} loading={progressLoading} />
-        </div>
-
-        {/* Application / payment */}
-        {enrollment.application && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-            <div>
-              <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Application</p>
-              <p className="text-slate-700 capitalize">{enrollment.application.status?.replace(/_/g, " ")}</p>
-            </div>
-            <div>
-              <p className="font-bold text-slate-400 uppercase tracking-widest text-[10px] mb-0.5">Amount Paid</p>
-              <p className="text-slate-700">{enrollment.application.amount_paid != null ? fmtMoney(enrollment.application.amount_paid) : "—"}</p>
-            </div>
-            {enrollment.application.rejection_reason && (
-              <div className="col-span-2 sm:col-span-3">
-                <p className="font-bold text-red-400 uppercase tracking-widest text-[10px] mb-0.5">Rejection Reason</p>
-                <p className="text-red-600">{enrollment.application.rejection_reason}</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Exam attempts */}
-        {enrollment.exam_attempts?.length > 0 && (
-          <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Recent Exam Attempts</p>
-            <div className="space-y-1">
-              {enrollment.exam_attempts.map((a: any) => (
-                <div key={a.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-50 last:border-0">
-                  <span className="text-slate-500">#{a.attempt_number} · {fmtDate(a.submitted_at ?? a.started_at)}</span>
-                  <span className="text-slate-600">{a.score_percentage != null ? `${a.score_percentage}%` : "—"}</span>
-                  <span className={cn("font-semibold", EXAM_STATUS_COLOR[a.status] ?? "text-slate-400")}>{a.status?.replace(/_/g, " ")}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Exam bookings */}
-        {enrollment.exam_bookings?.length > 0 && (
-          <div>
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Exam Bookings</p>
-            <div className="space-y-1">
-              {enrollment.exam_bookings.map((b: any) => (
-                <div key={b.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-50 last:border-0">
-                  <span className="text-slate-600">{b.exam_session?.title ?? "Exam Session"}</span>
-                  <span className="text-slate-400">{fmtDateTime(b.exam_session?.scheduled_at)}</span>
-                  <span className={cn("font-semibold capitalize", b.status === "cancelled" ? "text-red-500" : "text-emerald-600")}>{b.status}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Assignments tied to this certification enrollment */}
-        {enrollment.assignment_submissions?.length > 0 && (
-          <AssignmentList submissions={enrollment.assignment_submissions} />
-        )}
-
-        <CertificationEligibility enrollmentId={enrollment.id} token={token} />
-
-        <RequiredCourseWaivers enrollmentId={enrollment.id} token={token} />
-
-        <ExamExemptionControl enrollmentId={enrollment.id} token={token} canManage={canManageExemptions} />
-
-        <EnrollmentActions
-          row={enrollment} token={token} studentName={studentName} onRefresh={onRefresh}
-          canManageExemptions={canManageExemptions} isSuperAdmin={isSuperAdmin}
-        />
-      </div>
-    </div>
-  );
-}
-
-function AssignmentList({ submissions }: { submissions: any[] }) {
-  return (
-    <div>
-      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Assignments</p>
-      <div className="space-y-1">
-        {submissions.map((s: any) => (
-          <div key={s.id} className="flex items-center justify-between text-xs py-1 border-b border-slate-50 last:border-0">
-            <span className="text-slate-600 truncate flex-1 min-w-0 mr-2">{s.lesson?.title ?? "Assignment"}</span>
-            <span className="text-slate-400 flex-shrink-0">{fmtDate(s.submitted_at)}</span>
-            <span className="text-slate-700 font-semibold w-16 text-right flex-shrink-0">{s.grade != null ? `${s.grade}%` : "—"}</span>
-            <span className={cn(
-              "font-semibold capitalize w-20 text-right flex-shrink-0",
-              s.status === "graded" ? "text-emerald-600" : s.status === "submitted" ? "text-blue-600" : "text-slate-400",
-            )}>
-              {s.status?.replace(/_/g, " ")}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ── Section: Prep course card ────────────────────────────────────────────────
-
-function CourseCard({ enrollment, token, studentName, onRefresh, progress, progressLoading }: {
-  enrollment: any; token: string; studentName: string; onRefresh: () => void;
-  progress?: LearningProgress | null; progressLoading?: boolean;
-}) {
-  const course = enrollment.course;
-  const isBundled = enrollment.source === "certification";
-  // A direct enrollment in a course a certification of theirs also includes
-  // (e.g. bought before the certification) keeps its own card and Delete
-  // button, but still shows which certification includes it.
-  const includedAcronym: string | null = isBundled ? enrollment.cert_acronym : (enrollment.included_with_acronym ?? null);
-  return (
-    <div className="border border-slate-200 rounded-2xl p-5">
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="font-display font-bold text-navy-900 text-sm">{course?.title}</p>
-            {includedAcronym && (
-              <span className="badge bg-violet-50 text-violet-600 border border-violet-100">
-                Included with {includedAcronym}
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Enrolled {fmtDate(enrollment.enrolled_at)}
-            {enrollment.completed_at && ` · Completed ${fmtDate(enrollment.completed_at)}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-3 flex-shrink-0">
-          {Number(course?.pdu_value) > 0 && (
-            <span className="badge bg-teal-50 text-teal-700 border border-teal-100">{course.pdu_value} PDU</span>
-          )}
-          <span className={cn("badge", enrollment.completed_at ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-blue-50 text-blue-700 border border-blue-100")}>
-            {enrollment.completed_at ? "Completed" : `${enrollment.progress_percentage ?? 0}%`}
-          </span>
-        </div>
-      </div>
-      {enrollment.amount_paid != null && Number(enrollment.amount_paid) > 0 && (
-        <p className="text-xs text-slate-400 mb-2">Paid {fmtMoney(enrollment.amount_paid)}</p>
-      )}
-      <div className="mb-2">
-        <ModuleProgress progress={progress} loading={progressLoading} />
-      </div>
-      {enrollment.assignment_submissions?.length > 0 && (
-        <AssignmentList submissions={enrollment.assignment_submissions} />
-      )}
-      {/* Bundled courses have no CourseEnrollment row of their own — access
-          comes from the certification enrollment, so there's nothing here
-          to individually delete. */}
-      {!isBundled && (
-        <div className="pt-3 mt-3 border-t border-slate-100 flex justify-end">
-          <DeleteCourseEnrollmentButton
-            enrollmentId={enrollment.id}
-            studentName={studentName}
-            courseName={course?.title ?? "this course"}
-            token={token}
-            onRefresh={onRefresh}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── Section: Certificate-focused mini card (Certificates tab) ────────────────
 
@@ -1299,59 +1074,17 @@ export default function StudentDetailPage() {
 
       {/* Courses & Learning */}
       {activeTab === "courses" && (
-        <div className="space-y-6">
-          <div>
-            <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
-              <GraduationCap size={16} className="text-amber-500" /> Certification Programs
-            </h2>
-            {enrollments.length === 0 ? (
-              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
-                No certification enrollments yet.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {enrollments.map((e) => (
-                  <CertificationCard
-                    key={e.id}
-                    enrollment={e}
-                    token={accessToken!}
-                    studentName={fullName(profile, student.email)}
-                    onRefresh={() => mutate()}
-                    canManageExemptions={canManageExemptions}
-                    isSuperAdmin={isSuperAdmin}
-                    progress={learningProgress?.certifications?.[e.id]}
-                    progressLoading={learningProgressLoading}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div>
-            <h2 className="text-sm font-black text-navy-900 uppercase tracking-widest flex items-center gap-2 mb-3">
-              <BookOpen size={16} className="text-teal-500" /> Prep Courses
-            </h2>
-            {courseEnrollments.length === 0 ? (
-              <div className="border border-dashed border-slate-200 rounded-2xl py-10 text-center text-slate-400 text-sm">
-                No prep course enrollments yet.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                {courseEnrollments.map((ce) => (
-                  <CourseCard
-                    key={ce.id}
-                    enrollment={ce}
-                    token={accessToken!}
-                    studentName={fullName(profile, student.email)}
-                    onRefresh={() => mutate()}
-                    progress={learningProgress?.courses?.[ce.course?.id]}
-                    progressLoading={learningProgressLoading}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <StudentLearningTab
+          enrollments={enrollments}
+          courseEnrollments={courseEnrollments}
+          learning={learningProgress}
+          progressLoading={learningProgressLoading}
+          token={accessToken!}
+          studentName={fullName(profile, student.email)}
+          onRefresh={() => mutate()}
+          canManageExemptions={canManageExemptions}
+          isSuperAdmin={isSuperAdmin}
+        />
       )}
 
       {/* Behaviour & Activity */}
