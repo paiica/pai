@@ -28,6 +28,7 @@ import "@/lib/course-builder-setup";
 import {
   VideoEditor, QuizEditor, HtmlEditor, AssignmentEditor, LessonSettings, type LessonPaths, type QuizQuestion,
   assessmentKindLabel, lessonFieldsFromPicker,
+  CleaningNotice, CleaningMark, toastSaved,
 } from "@paii/course-builder";
 
 function adminLessonPaths(courseId: string, moduleId: string, lessonId: string): LessonPaths {
@@ -241,6 +242,8 @@ function CourseSidebar({
                     {assessmentKindLabel(lesson) && (
                       <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0", isSelected ? "bg-white/15 text-white" : "bg-amber-50 text-amber-700")}>{assessmentKindLabel(lesson)}</span>
                     )}
+                    {/* Warns when the HTML cleaner will remove part of this lesson for learners. */}
+                    {!lesson.external_url && <CleaningMark html={lesson.content} />}
                     {sublessons.length > 0 && (
                       <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full", isSelected ? "bg-blue-500 text-blue-100" : "bg-slate-100 text-slate-400")}>
                         {sublessons.length}
@@ -282,6 +285,7 @@ function CourseSidebar({
                         <span className={cn("flex-1 text-[13px] truncate", isSubSelected ? "text-white font-medium" : "text-slate-600")}>
                           {sub.title}
                         </span>
+                        <CleaningMark html={sub.content} />
                         {sub.sublesson_kind && (
                           <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap", isSubSelected ? "bg-teal-500 text-teal-100" : "bg-teal-50 text-teal-600")}>
                             {SUBLESSON_KIND_LABEL[sub.sublesson_kind]}
@@ -626,7 +630,7 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
           open_behavior: openBehavior,
         } : {}),
       }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -796,6 +800,8 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
         </div>
       )}
 
+      <CleaningNotice html={content} />
+
       <div className="flex items-center gap-2">
         <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
           {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
@@ -871,7 +877,7 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
     setSaving(true);
     try {
       await api.patch(`/admin/courses/${courseId}/modules/${moduleId}/lessons/${lesson.id}`, { download_url: url, allow_download: allowDownload, content_body: content }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(content); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -962,6 +968,7 @@ function DownloadEditor({ lesson, courseId, moduleId, token, onSaved }: { lesson
           <span className={cn("inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform", allowDownload ? "translate-x-6" : "translate-x-1")} />
         </button>
       </div>
+      <CleaningNotice html={content} />
       <button onClick={save} disabled={saving} className="btn-primary !py-2 !px-4 !text-xs disabled:opacity-60">
         {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save Changes
       </button>

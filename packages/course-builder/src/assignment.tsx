@@ -8,6 +8,7 @@ import {
 import { cn } from "./utils";
 import { api, updateLesson, getHtmlCodeEditor, RichTextEditor } from "./adapter";
 import { sanitizeHtml } from "./sanitize-html";
+import { CleaningNotice, toastSaved } from "./cleaning-notice";
 import { LessonResourcesEditor } from "./lesson-resources";
 import { ACCEPTED_FILE_TYPE_OPTIONS, type BuilderLesson, type LessonPaths, type RubricRow } from "./types";
 
@@ -162,7 +163,7 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
         max_attempts: maxAttempts,
         rubric_json: rubric.length ? rubric : null,
       }, token);
-      toast.success("Saved"); onSaved();
+      toastSaved(desc); onSaved();
     } catch { toast.error("Failed to save"); }
     finally { setSaving(false); }
   }
@@ -256,6 +257,7 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
             ? "HTML mode — use <h2>, <p>, <ul>, <ol>, <li>, <strong> tags for rich formatting."
             : "Rich text — headings, bold/italic, lists, links. Switch to HTML for full control."}
         </p>
+        <CleaningNotice html={desc} className="mt-2" />
       </div>
 
       {/* ── Availability ─────────────────────────────────────────────── */}
