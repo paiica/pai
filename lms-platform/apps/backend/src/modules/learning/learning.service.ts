@@ -945,7 +945,7 @@ export class LearningService {
               include: {
                 lessons: {
                   where: { type: { in: ["quiz", "assignment"] }, is_published: true },
-                  select: { id: true, title: true, type: true, max_score: true, passing_score: true },
+                  select: { id: true, title: true, type: true, assessment_kind: true, max_score: true, passing_score: true },
                 },
               },
             },
@@ -973,6 +973,7 @@ export class LearningService {
           lesson_id: l.id,
           title: l.title,
           type: l.type,
+          assessment_kind: l.assessment_kind,
           max_score: l.max_score,
           passing_score: l.passing_score,
           ...(l.type === "quiz"

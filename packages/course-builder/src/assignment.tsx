@@ -32,6 +32,33 @@ export function ToggleRow({ label, hint, checked, onChange }: { label: string; h
   );
 }
 
+// Due date = a date plus an optional time of day. With no time it closes
+// at 11:59 PM (the admin's local time) on that date. Older lessons saved a
+// bare date, stored as midnight UTC: those load back as that date with no
+// time, so the editor shows the day the admin originally picked.
+export const DEFAULT_DUE_TIME = "23:59";
+
+export function splitDueDate(iso?: string | null): { date: string; time: string } {
+  if (!iso) return { date: "", time: "" };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { date: "", time: "" };
+  if (/T00:00:00(\.000)?Z$/.test(iso)) return { date: iso.slice(0, 10), time: "" };
+  const local = toLocalDatetimeInput(iso);
+  return { date: local.slice(0, 10), time: local.slice(11, 16) };
+}
+
+export function joinDueDate(date: string, time: string): string | null {
+  if (!date) return null;
+  const d = new Date(`${date}T${time || DEFAULT_DUE_TIME}`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** The exact moment it closes, in the viewer's time zone. */
+export function formatDueDate(iso?: string | null): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
+
 export function toLocalDatetimeInput(iso?: string | null) {
   if (!iso) return "";
   const d = new Date(iso);
@@ -61,7 +88,8 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
   const HtmlCodeEditor = getHtmlCodeEditor();
   const [desc, setDesc] = useState(lesson.content ?? "");
   const [maxScore, setMaxScore] = useState(lesson.max_score ?? 100);
-  const [dueDate, setDueDate] = useState(lesson.due_date ? lesson.due_date.split("T")[0] : "");
+  const [dueDate, setDueDate] = useState(splitDueDate(lesson.due_date).date);
+  const [dueTime, setDueTime] = useState(splitDueDate(lesson.due_date).time);
   const [allowText, setAllowText] = useState(lesson.allow_text_response ?? true);
   const [wordLimit, setWordLimit] = useState<number | "">(lesson.text_word_limit ?? "");
   const [saving, setSaving] = useState(false);
@@ -93,7 +121,7 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
   useEffect(() => {
     setDesc(lesson.content ?? "");
     setMaxScore(lesson.max_score ?? 100);
-    setDueDate(lesson.due_date ? lesson.due_date.split("T")[0] : "");
+    setDueDate(splitDueDate(lesson.due_date).date); setDueTime(splitDueDate(lesson.due_date).time);
     setAllowText(lesson.allow_text_response ?? true);
     setWordLimit(lesson.text_word_limit ?? "");
     setHtmlMode((lesson.content ?? "").trim().startsWith("<"));
@@ -118,7 +146,7 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
       await updateLesson(paths, {
         content_body: desc,
         max_score: maxScore,
-        due_date: dueDate ? new Date(dueDate).toISOString() : null,
+        due_date: joinDueDate(dueDate, dueTime),
         allow_text_response: allowText,
         text_word_limit: wordLimit !== "" ? Number(wordLimit) : null,
         available_from: availableFrom ? new Date(availableFrom).toISOString() : null,
@@ -149,7 +177,7 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
     finally { setDuplicating(false); }
   }
 
-  const status = assignmentStatus({ accept_submissions: acceptSubmissions, available_from: availableFrom, due_date: dueDate, allow_late_submissions: allowLate, late_submission_deadline: lateDeadline });
+  const status = assignmentStatus({ accept_submissions: acceptSubmissions, available_from: availableFrom, due_date: joinDueDate(dueDate, dueTime), allow_late_submissions: allowLate, late_submission_deadline: lateDeadline });
 
   return (
     <div className="space-y-5">
@@ -157,7 +185,7 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
       <div className={cn("flex items-center justify-between gap-3 flex-wrap px-4 py-3 rounded-xl border text-xs", status.color)}>
         <span className="font-semibold">{status.label}</span>
         <div className="flex items-center gap-3 text-[11px] opacity-80">
-          {dueDate && <span>Due {new Date(dueDate).toLocaleDateString()}</span>}
+          {dueDate && <span>Due {formatDueDate(joinDueDate(dueDate, dueTime))}</span>}
           {allowLate && lateDeadline && <span>Late until {new Date(lateDeadline).toLocaleDateString()}</span>}
           <span>{maxAttempts} attempt{maxAttempts !== 1 ? "s" : ""}</span>
           <span>Max {maxScore}</span>
@@ -240,7 +268,11 @@ export function AssignmentEditor({ lesson, paths, token, onSaved }: { lesson: Bu
           </div>
           <div>
             <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2 block">Due Date</label>
-            <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="input-base text-sm" />
+            <div className="flex gap-2">
+              <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="input-base text-sm flex-1 min-w-0" />
+              <input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)} disabled={!dueDate} aria-label="Due time" className="input-base text-sm w-28 disabled:opacity-50" />
+            </div>
+            <p className="text-[11px] text-slate-400 mt-1">Time is optional. Without one, it closes at 11:59 PM.</p>
           </div>
         </div>
         <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">

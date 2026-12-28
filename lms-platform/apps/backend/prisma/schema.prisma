@@ -788,6 +788,9 @@ model Lesson {
   duration_minutes Int     @default(10)
   is_published     Boolean @default(false)
   is_free_preview  Boolean @default(false)
+  // "project" (on an assignment) or "course_exam" (on a quiz); null = plain.
+  // A label only: grading and behaviour still follow `type`.
+  assessment_kind  String?
 
   video_url          String?
   video_duration_sec Int?

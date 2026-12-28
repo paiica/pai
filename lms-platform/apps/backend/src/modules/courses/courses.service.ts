@@ -20,6 +20,7 @@ import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
 import { CurrencyService } from "../currency/currency.service";
 import { MailService } from "../mail/mail.service";
+import { assessmentKindCreateDefaults, normalizeAssessmentKindUpdate, resolveAssessmentKind } from "../../common/utils/lesson-assessment-kind";
 
 const CERT_LOCALIZED_FIELDS = [
   "title", "description", "long_description", "learning_outcomes", "target_audience", "skills",
@@ -342,8 +343,15 @@ export class CoursesService {
     });
     const sortOrder = dto.sort_order ?? (lastLesson ? lastLesson.sort_order + 1 : 0);
 
+    const assessmentKind = resolveAssessmentKind(dto.type, dto.assessment_kind);
     return this.prisma.lesson.create({
-      data: { ...dto, module_id: moduleId, sort_order: sortOrder },
+      data: {
+        ...assessmentKindCreateDefaults(assessmentKind),
+        ...dto,
+        assessment_kind: assessmentKind,
+        module_id: moduleId,
+        sort_order: sortOrder,
+      },
     });
   }
 
@@ -379,7 +387,9 @@ export class CoursesService {
     });
     if (!lesson) throw new NotFoundException("Lesson not found");
     await this.assertProfessorAccess(lesson.module.certification_id!, userId, role);
-    return this.prisma.lesson.update({ where: { id: lessonId }, data: dto as any });
+    const data: Record<string, any> = { ...dto };
+    normalizeAssessmentKindUpdate(data, lesson);
+    return this.prisma.lesson.update({ where: { id: lessonId }, data });
   }
 
   // Renders a manually-built block list to HTML the same way Rise imports
@@ -584,7 +594,7 @@ export class CoursesService {
           include: {
             lessons: {
               where: { type: { in: ["quiz", "assignment"] } },
-              select: { id: true, title: true, type: true, max_score: true },
+              select: { id: true, title: true, type: true, assessment_kind: true, max_score: true },
             },
           },
         },
@@ -686,6 +696,7 @@ export class CoursesService {
         title: `${lesson.title} (Copy)`,
         description: lesson.description,
         type: lesson.type,
+        assessment_kind: lesson.assessment_kind,
         sort_order: (maxSort._max.sort_order ?? 0) + 1,
         duration_minutes: lesson.duration_minutes,
         is_published: false,

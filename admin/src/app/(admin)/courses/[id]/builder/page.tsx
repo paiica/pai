@@ -27,6 +27,7 @@ import { sanitizeHtml } from "@/lib/sanitize-html";
 import "@/lib/course-builder-setup";
 import {
   VideoEditor, QuizEditor, HtmlEditor, AssignmentEditor, LessonSettings, type LessonPaths, type QuizQuestion,
+  assessmentKindLabel, lessonFieldsFromPicker,
 } from "@paii/course-builder";
 
 function adminLessonPaths(courseId: string, moduleId: string, lessonId: string): LessonPaths {
@@ -237,6 +238,9 @@ function CourseSidebar({
                     <span className={cn("flex-1 text-sm truncate", isSelected ? "text-white font-medium" : "text-slate-700")}>
                       {lesson.title}
                     </span>
+                    {assessmentKindLabel(lesson) && (
+                      <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium flex-shrink-0", isSelected ? "bg-white/15 text-white" : "bg-amber-50 text-amber-700")}>{assessmentKindLabel(lesson)}</span>
+                    )}
                     {sublessons.length > 0 && (
                       <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full", isSelected ? "bg-blue-500 text-blue-100" : "bg-slate-100 text-slate-400")}>
                         {sublessons.length}
@@ -1627,7 +1631,7 @@ function AiAssistantPanel({
                 <>
                   <div className="p-3 bg-violet-50 rounded-xl border border-violet-100">
                     <p className="text-[10px] font-semibold text-violet-500 uppercase tracking-wide">
-                      {LESSON_TYPE_LABEL[effectiveLessonType(selectedLesson.lesson)] ?? selectedLesson.lesson.type}
+                      {assessmentKindLabel(selectedLesson.lesson) ?? LESSON_TYPE_LABEL[effectiveLessonType(selectedLesson.lesson)] ?? selectedLesson.lesson.type}
                     </p>
                     <p className="text-sm font-semibold text-violet-900 mt-0.5">{selectedLesson.lesson.title}</p>
                     <p className="text-xs text-violet-500 mt-0.5">{selectedLesson.module.title}</p>
@@ -1963,7 +1967,7 @@ export default function CourseBuilderPage() {
     await toast.promise(
       (async () => {
         const res = await api.post<any>(`/admin/courses/${courseId}/modules/${mod.id}/lessons`, {
-          title: newLessonTitle, type: isLab ? "reading" : newLessonType, order_index: mod.lessons.length,
+          title: newLessonTitle, ...(isLab ? { type: "reading" } : lessonFieldsFromPicker(newLessonType)), order_index: mod.lessons.length,
         }, token) as any;
         if (isLab) {
           const lessonId = (res?.data ?? res)?.id;
@@ -2090,7 +2094,7 @@ export default function CourseBuilderPage() {
                 {/* Lesson header */}
                 <div className="flex items-center gap-2 mb-1">
                   {(() => { const effType = effectiveLessonType(selectedLesson.lesson); const Icon = LESSON_ICONS[effType] ?? FileText; const col = LESSON_COLORS[effType] ?? "text-slate-600 bg-slate-100"; return <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0", col)}><Icon size={14} /></div>; })()}
-                  <p className="text-xs text-slate-400">{LESSON_TYPE_LABEL[effectiveLessonType(selectedLesson.lesson)] ?? selectedLesson.lesson.type} · {selectedLesson.module.title}</p>
+                  <p className="text-xs text-slate-400">{assessmentKindLabel(selectedLesson.lesson) ?? LESSON_TYPE_LABEL[effectiveLessonType(selectedLesson.lesson)] ?? selectedLesson.lesson.type} · {selectedLesson.module.title}</p>
                 </div>
                 <h1 className="text-2xl font-bold text-navy-900 mb-6">{selectedLesson.lesson.title}</h1>
 
@@ -2158,7 +2162,9 @@ export default function CourseBuilderPage() {
               <option value="lab">Lab</option>
               <option value="download">Download / PDF</option>
               <option value="quiz">Quiz</option>
+              <option value="course_exam">Course exam</option>
               <option value="assignment">Assignment</option>
+              <option value="project">Project</option>
               <option value="live_session">Live Session</option>
             </select>
             <div className="flex gap-2 justify-end">

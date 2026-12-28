@@ -15,6 +15,11 @@ export class CreateLessonDto {
   @IsEnum(LessonType)
   type: LessonType;
 
+  // "project" (assignments) or "course_exam" (quizzes); null clears it.
+  @IsOptional()
+  @IsIn(["project", "course_exam"])
+  assessment_kind?: "project" | "course_exam" | null;
+
   @IsOptional()
   @IsInt()
   @Min(0)

@@ -6,6 +6,8 @@
 
 export type ReportItem = {
   type: "quiz" | "assignment" | string;
+  /** "project" (assignment) or "course_exam" (quiz); null = plain. */
+  assessment_kind?: string | null;
   title: string;
   score?: number | null;
   passed?: boolean | null;
@@ -13,6 +15,12 @@ export type ReportItem = {
   grade?: number | null;
   max_score?: number | null;
 };
+
+/** The Type column: Course exam / Project when the lesson is labelled so. */
+export function itemTypeLabel(i: ReportItem, L: Pick<ReportLabels, "quiz" | "assignment" | "project" | "courseExam">): string {
+  if (i.type === "quiz") return i.assessment_kind === "course_exam" ? L.courseExam : L.quiz;
+  return i.assessment_kind === "project" ? L.project : L.assignment;
+}
 
 export type ReportGroup = {
   key: string;
@@ -52,6 +60,8 @@ export type ReportLabels = {
   result: string;
   quiz: string;
   assignment: string;
+  project: string;
+  courseExam: string;
   passed: string;
   notPassed: string;
   notYetGraded: string;
@@ -140,7 +150,7 @@ export function buildGradeReportHtml(r: ReportInput): string {
       const mark = i.type === "quiz" && i.passing_score ? `<div class="sub">${esc(L.passMark(i.passing_score))}</div>` : "";
       return `<tr>
         <td>${esc(i.title)}${mark}</td>
-        <td class="nowrap">${esc(i.type === "quiz" ? L.quiz : L.assignment)}</td>
+        <td class="nowrap">${esc(itemTypeLabel(i, L))}</td>
         <td class="num strong">${score}</td>
         <td>${result}</td>
       </tr>`;

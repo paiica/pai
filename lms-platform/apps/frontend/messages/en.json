@@ -1012,6 +1012,8 @@
     "reportResult": "Result",
     "reportQuiz": "Quiz",
     "reportAssignment": "Assignment",
+    "reportProject": "Project",
+    "reportCourseExam": "Course exam",
     "reportGradingNotes": "Grading notes",
     "reportGradingNotesBody": "Quizzes are scored automatically against each quiz’s pass mark. Assignments are assessed by course instructors. Course grades and averages are rounded to the nearest whole percent.",
     "reportRecordStatement": "This report was generated from {name}’s learning record at the Professional AI Institute on {date} and reflects the grades recorded at that time.",
