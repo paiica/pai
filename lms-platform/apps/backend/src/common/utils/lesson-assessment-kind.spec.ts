@@ -53,8 +53,8 @@ describe("lesson assessment kind", () => {
     });
   });
 
-  it("starts a course exam at one attempt, nothing else", () => {
-    expect(assessmentKindCreateDefaults("course_exam")).toEqual({ max_attempts: 1 });
+  it("starts a course exam at one attempt with a 60-minute limit", () => {
+    expect(assessmentKindCreateDefaults("course_exam")).toEqual({ max_attempts: 1, time_limit_minutes: 60 });
     expect(assessmentKindCreateDefaults("project")).toEqual({});
     expect(assessmentKindCreateDefaults(null)).toEqual({});
   });

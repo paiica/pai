@@ -31,7 +31,10 @@ export function normalizeAssessmentKindUpdate(
   data.assessment_kind = resolveAssessmentKind(type, kind);
 }
 
-/** Settings a new lesson of this kind starts with. Course exams: one attempt. */
+/** A new Course exam starts timed. Editable in the quiz settings. */
+export const COURSE_EXAM_DEFAULT_MINUTES = 60;
+
+/** Settings a new lesson of this kind starts with. Course exams: one attempt, timed. */
 export function assessmentKindCreateDefaults(kind: AssessmentKind | null): Record<string, any> {
-  return kind === "course_exam" ? { max_attempts: 1 } : {};
+  return kind === "course_exam" ? { max_attempts: 1, time_limit_minutes: COURSE_EXAM_DEFAULT_MINUTES } : {};
 }

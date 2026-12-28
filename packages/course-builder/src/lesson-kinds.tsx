@@ -31,7 +31,8 @@ export function lessonPickerValue(lesson: { type: string; assessment_kind?: stri
 
 /**
  * The fields to save for a menu value. Switching a lesson to Course exam
- * starts it at one attempt (it can be raised again in the quiz settings).
+ * starts it at one attempt with a 60-minute limit (both editable in the
+ * quiz settings).
  */
 export function lessonFieldsFromPicker(value: string, previous?: string) {
   const type = KIND_TYPE[value] ?? value;
@@ -39,7 +40,7 @@ export function lessonFieldsFromPicker(value: string, previous?: string) {
   return {
     type,
     assessment_kind,
-    ...(value === "course_exam" && previous !== undefined && previous !== "course_exam" ? { max_attempts: 1 } : {}),
+    ...(value === "course_exam" && previous !== undefined && previous !== "course_exam" ? { max_attempts: 1, time_limit_minutes: 60 } : {}),
   };
 }
 
