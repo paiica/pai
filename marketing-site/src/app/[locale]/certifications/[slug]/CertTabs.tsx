@@ -75,6 +75,26 @@ export default function CertTabs({
   const t = useTranslations("CertTabs");
   const [active, setActive] = useState<string>(overview ? "overview" : "right_for_you");
   const navRef = useRef<HTMLDivElement>(null);
+  // The big tab row scrolls with the page; once it has gone up behind the
+  // header and enroll bar, a compact copy pins in its place. Two bars rather
+  // than one that shrinks, so the page never jumps when the size changes.
+  const [pinned, setPinned] = useState(false);
+
+  useEffect(() => {
+    function onScroll() {
+      const nav = navRef.current;
+      if (!nav) return;
+      const headerH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-height")) || 148;
+      setPinned(nav.getBoundingClientRect().bottom < headerH + 56);
+    }
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
 
   // Scroll-spy: update active tab as sections enter viewport
   useEffect(() => {
@@ -100,8 +120,9 @@ export default function CertTabs({
   function scrollTo(id: string) {
     const el = document.getElementById(`cert-section-${id}`);
     if (!el) return;
-    const navHeight = navRef.current?.offsetHeight ?? 64;
-    const top = el.getBoundingClientRect().top + window.scrollY - navHeight - 80;
+    // Sections are read under the compact bar (about 52px), whichever bar
+    // was clicked.
+    const top = el.getBoundingClientRect().top + window.scrollY - 52 - 80;
     window.scrollTo({ top, behavior: "smooth" });
   }
 
@@ -121,21 +142,47 @@ export default function CertTabs({
 
   return (
     <>
-      {/* ── Sticky tab nav ── */}
-      <div
-        ref={navRef}
-        className="border-b border-sand-200 bg-white sticky z-20"
-        style={{ top: "calc(var(--header-height, 148px) + 56px)" }}
-      >
+      {/* ── Big in-page tabs ── */}
+      <div ref={navRef} className="border-b border-sand-200 bg-white">
         <div className="container-lg">
-          <nav className="flex overflow-x-auto -mb-px">
+          <nav className="flex overflow-x-auto -mb-px lg:justify-center lg:gap-2">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 onClick={() => scrollTo(t.id)}
-                className={`flex-shrink-0 px-5 py-4 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap ${
+                aria-current={active === t.id ? "true" : undefined}
+                className={`flex-shrink-0 px-4 py-4 text-base whitespace-nowrap border-b-4 transition-colors leading-snug
+                  lg:whitespace-normal lg:max-w-[13rem] lg:px-6 lg:pt-8 lg:pb-6 lg:text-[1.375rem] lg:font-normal ${
                   active === t.id
-                    ? "border-ink-900 text-ink-900"
+                    ? "border-teal-600 text-ink-900 font-semibold lg:font-medium"
+                    : "border-transparent text-slate-500 font-medium hover:text-ink-800 hover:border-slate-300"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </div>
+
+      {/* ── Compact copy, pinned once the big tabs have scrolled away ── */}
+      <div
+        aria-hidden={!pinned}
+        className={`fixed left-0 right-0 z-30 border-b border-sand-200 bg-white/95 backdrop-blur shadow-sm transition-all duration-200 ${
+          pinned ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2 pointer-events-none invisible"
+        }`}
+        style={{ top: "calc(var(--header-height, 148px) + 56px)" }}
+      >
+        <div className="container-lg">
+          <nav className="flex overflow-x-auto -mb-px lg:justify-center">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => scrollTo(t.id)}
+                tabIndex={pinned ? 0 : -1}
+                className={`flex-shrink-0 px-4 lg:px-5 py-3.5 text-[15px] font-semibold border-b-[3px] transition-colors whitespace-nowrap ${
+                  active === t.id
+                    ? "border-teal-600 text-ink-900"
                     : "border-transparent text-slate-500 hover:text-ink-800 hover:border-slate-300"
                 }`}
               >
