@@ -395,7 +395,11 @@ export default function StudentSidebar() {
         className={cn(
           "flex flex-col h-screen bg-white border-e border-slate-100 transition-all duration-300",
           "fixed inset-y-0 start-0 z-50 w-[260px]",
-          "lg:sticky lg:top-0 lg:translate-x-0 lg:z-auto",
+          // lg:rtl:translate-x-0 too: Tailwind emits rtl:translate-x-full
+          // (below) after lg:translate-x-0 with the same specificity, so in
+          // Arabic the phone "slide it off-screen" rule otherwise wins on
+          // desktop as well and the menu disappears off the right edge.
+          "lg:sticky lg:top-0 lg:translate-x-0 lg:rtl:translate-x-0 lg:z-auto",
           mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full",
           collapsed && "lg:w-[68px]"
         )}
