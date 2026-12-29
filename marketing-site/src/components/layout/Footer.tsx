@@ -172,7 +172,7 @@ export default async function Footer() {
               <h4 className="text-xs font-bold uppercase tracking-widest text-white mb-4">{col.title}</h4>
               <ul className="space-y-2.5">
                 {col.links.map((l) => (
-                  <li key={l.href}>
+                  <li key={`${l.href}-${l.label}`}>
                     <Link href={l.href} className="text-sm text-white hover:text-white transition-colors">
                       {l.label}
                     </Link>
@@ -187,7 +187,7 @@ export default async function Footer() {
               <h4 className="text-xs font-bold uppercase tracking-widest text-white mb-4">{lastColumn.title}</h4>
               <ul className="space-y-2.5 mb-7">
                 {lastColumn.links.map((l) => (
-                  <li key={l.href}>
+                  <li key={`${l.href}-${l.label}`}>
                     <Link href={l.href} className="text-sm text-white hover:text-white transition-colors">
                       {l.label}
                     </Link>
@@ -225,7 +225,7 @@ export default async function Footer() {
           </p>
           <div className="flex items-center gap-5">
             {bottomLinks.map((l) => (
-              <Link key={l.href} href={l.href} className="text-xs text-white hover:text-white transition-colors">
+              <Link key={`${l.href}-${l.label}`} href={l.href} className="text-xs text-white hover:text-white transition-colors">
                 {l.label}
               </Link>
             ))}

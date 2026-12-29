@@ -28,6 +28,7 @@ type MarketingMeta   = {
   hero_badge_label:    string;
   prerequisites:       string;
   enrollment_includes: string[];
+  exam_delivery?:      string;
 };
 
 const DEFAULT_MARKETING: MarketingMeta = {
@@ -40,7 +41,6 @@ const DEFAULT_MARKETING: MarketingMeta = {
     "Practice exam & study guides",
     "Digital certificate + Open Badge",
     "LinkedIn credential integration",
-    "10-day refund before your exam attempt",
   ],
 };
 
@@ -104,6 +104,7 @@ function safeMeta(val: unknown): MarketingMeta {
       social_proof:        m.social_proof          ?? DEFAULT_MARKETING.social_proof,
       hero_badge_label:    m.hero_badge_label      ?? DEFAULT_MARKETING.hero_badge_label,
       prerequisites:       m.prerequisites          ?? "",
+      exam_delivery:       m.exam_delivery          ?? "",
       enrollment_includes: safeArray<string>(m.enrollment_includes, DEFAULT_MARKETING.enrollment_includes),
     };
   }
@@ -324,6 +325,7 @@ export default function CertEditorPage() {
   const [socialProof,          setSocialProof]          = useState(DEFAULT_MARKETING.social_proof);
   const [heroBadgeLabel,       setHeroBadgeLabel]       = useState(DEFAULT_MARKETING.hero_badge_label);
   const [prerequisites,        setPrerequisites]        = useState("");
+  const [examDelivery,         setExamDelivery]         = useState("");
   const [enrollmentIncludes,   setEnrollmentIncludes]   = useState<string[]>(DEFAULT_MARKETING.enrollment_includes);
 
   useEffect(() => {
@@ -361,6 +363,7 @@ export default function CertEditorPage() {
     setSocialProof(meta.social_proof);
     setHeroBadgeLabel(meta.hero_badge_label);
     setPrerequisites(meta.prerequisites);
+    setExamDelivery(meta.exam_delivery ?? "");
     setEnrollmentIncludes(meta.enrollment_includes);
   }, [cert]);
 
@@ -381,11 +384,16 @@ export default function CertEditorPage() {
         related_slugs:         relatedSlugs,
         certificate_preview_url: certPreviewUrl,
         marketing_meta: {
+          // Keep keys this form doesn't edit (e.g. ones another editor or
+          // setting saved) — the backend replaces marketing_meta wholesale.
+          ...(cert?.marketing_meta && typeof cert.marketing_meta === "object" && !Array.isArray(cert.marketing_meta)
+            ? (cert.marketing_meta as Record<string, unknown>) : {}),
           reviews_rating:      reviewsRating,
           reviews_count:       reviewsCount,
           social_proof:        socialProof,
           hero_badge_label:    heroBadgeLabel,
           prerequisites,
+          exam_delivery:       examDelivery.trim(),
           enrollment_includes: enrollmentIncludes,
         },
         price:                 parseFloat(price) || 0,
@@ -629,6 +637,9 @@ export default function CertEditorPage() {
             </Field>
             <Field label="Prerequisites Note" hint="Optional — shown under the breadcrumb if set">
               <input className="input-base" placeholder="e.g. CAIP recommended before taking this program" value={prerequisites} onChange={(e) => setPrerequisites(e.target.value)} />
+            </Field>
+            <Field label="Exam Delivery" hint="Shown in the key-facts bar on the certification page. Leave empty for “Online, proctored”.">
+              <input className="input-base" placeholder="Online, proctored" value={examDelivery} onChange={(e) => setExamDelivery(e.target.value)} />
             </Field>
           </div>
           <div className="border-t border-slate-100 pt-5">
