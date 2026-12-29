@@ -342,8 +342,8 @@ export default function StudentDashboard() {
         </div>
 
         {/* Stats strip — two labelled groups so each number says what it
-            counts: certifications (enrolled → studying → lessons finished →
-            certified) and courses. Each number also has a hover hint. */}
+            counts: certifications (enrolled → studying → certified) and
+            courses. Each number also has a hover hint. */}
         <div className="flex flex-wrap items-start gap-x-10 gap-y-5 pt-5 pb-5 border-t border-white/10">
           {[
             {
@@ -352,7 +352,6 @@ export default function StudentDashboard() {
               items: [
                 { key: "enrolled", label: t("statEnrolled"), hint: t("statEnrolledHint"), value: allEnrollments.length },
                 { key: "studying", label: t("statStudying"), hint: t("statStudyingHint"), value: allEnrollments.filter((e: any) => e.status === "active").length },
-                { key: "finished", label: t("statLessonsFinished"), hint: t("statLessonsFinishedHint"), value: allEnrollments.filter((e: any) => e.status === "completed").length },
                 { key: "certified", label: t("statCertified"), hint: t("statCertifiedHint"), value: allCerts.filter((c: any) => c.status !== "revoked").length },
               ],
             },
