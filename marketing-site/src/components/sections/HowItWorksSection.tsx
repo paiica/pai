@@ -79,7 +79,7 @@ export default function HowItWorksSection() {
             Begin Your Application <ArrowRight size={16} className="rtl:-scale-x-100" />
           </Link>
           <p className="text-sm text-ink-900 mt-4">
-            10-day refund before your exam attempt · No prerequisites for CAIP
+            Secure checkout · No prerequisites for CAIP
           </p>
         </div>
       </div>

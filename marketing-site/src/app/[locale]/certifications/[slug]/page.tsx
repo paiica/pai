@@ -29,7 +29,7 @@ type FaqItem         = { question: string; answer: string };
 type Testimonial     = { name: string; role: string; company: string; quote: string; avatar_initials: string };
 type MarketingMeta   = {
   reviews_rating: string; reviews_count: string; social_proof: string;
-  hero_badge_label: string; prerequisites: string; enrollment_includes: string[];
+  hero_badge_label: string; prerequisites: string; enrollment_includes: string[]; exam_delivery?: string;
   page_tabs?: PageTabsData;
 };
 
@@ -200,7 +200,6 @@ export default async function CertificationDetailPage({ params }: { params: Prom
     t("defaultIncludePracticeExam"),
     t("defaultIncludeDigitalCert"),
     t("defaultIncludeLinkedin"),
-    t("defaultIncludeMoneyBack"),
   ]);
 
   const certPreviewUrl = cert.certificate_preview_url || "";
@@ -239,7 +238,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
     { icon: Timer, label: t("examDurationLabel"), value: t("minutesValue", { count: examMinutes }) },
     { icon: Target, label: t("passingScoreLabel"), value: `${cert.passing_score}%` },
     { icon: CalendarCheck, label: t("validityLabel"), value: t("yearsValue", { count: validityYears }) },
-    { icon: Monitor, label: t("examDeliveryLabel"), value: t("examDeliveryValue") },
+    { icon: Monitor, label: t("examDeliveryLabel"), value: meta?.exam_delivery?.trim() || t("examDeliveryValue") },
     {
       icon: RotateCcw, label: t("retakesLabel"),
       // Included retakes first (with the fee after them as a note); with none
@@ -265,7 +264,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
       ].filter(Boolean).join(" · ") || t("contactUs"),
     },
     { label: t("policyValidity"), value: t("yearsValue", { count: validityYears }) },
-    { label: t("policyRefund"), value: t("defaultIncludeMoneyBack") },
+    { label: t("policyRefund"), value: t("policyRefundValue") },
     { label: t("policyPayment"), value: t("securePayment") },
   ];
 
