@@ -237,6 +237,14 @@ export default function StudentDashboard() {
   );
   const pendingInvitations: any[] = (invitations ?? []).filter((i: any) => i.status === "pending");
 
+  // Same list as My Courses (standalone + bundled with a certification),
+  // for the Courses half of the stats strip.
+  const { data: myCourses } = useSWR(
+    accessToken ? ["/prep-courses/my/all-courses", accessToken] : null,
+    ([url, t]) => fetcher(url, t),
+  );
+  const allCourses: any[] = Array.isArray(myCourses) ? myCourses : [];
+
   const { data: membership } = useSWR(
     accessToken ? ["/memberships/me", accessToken] : null,
     ([url, t]) => fetcher(url, t),
@@ -333,17 +341,43 @@ export default function StudentDashboard() {
           </Link>
         </div>
 
-        {/* Stats strip */}
-        <div className="flex items-center gap-8 pt-5 pb-5 border-t border-white/10">
+        {/* Stats strip — two labelled groups so each number says what it
+            counts: certifications (enrolled → studying → lessons finished →
+            certified) and courses. Each number also has a hover hint. */}
+        <div className="flex flex-wrap items-start gap-x-10 gap-y-5 pt-5 pb-5 border-t border-white/10">
           {[
-            { label: t("enrolled"),    value: allEnrollments.length },
-            { label: t("inProgressLabel"), value: allEnrollments.filter((e: any) => e.status === "active").length },
-            { label: t("completed"),   value: allEnrollments.filter((e: any) => e.status === "completed").length },
-            { label: t("certificatesLabel"),value: allCerts.filter((c: any) => c.status !== "revoked").length },
-          ].map(({ label, value }) => (
-            <div key={label}>
-              <div className="text-white font-black text-2xl">{value}</div>
-              <div className="text-white/40 text-xs">{label}</div>
+            {
+              heading: t("statsCertifications"),
+              href: "/certificates",
+              items: [
+                { key: "enrolled", label: t("statEnrolled"), hint: t("statEnrolledHint"), value: allEnrollments.length },
+                { key: "studying", label: t("statStudying"), hint: t("statStudyingHint"), value: allEnrollments.filter((e: any) => e.status === "active").length },
+                { key: "finished", label: t("statLessonsFinished"), hint: t("statLessonsFinishedHint"), value: allEnrollments.filter((e: any) => e.status === "completed").length },
+                { key: "certified", label: t("statCertified"), hint: t("statCertifiedHint"), value: allCerts.filter((c: any) => c.status !== "revoked").length },
+              ],
+            },
+            {
+              heading: t("statsCourses"),
+              href: "/learn/my-courses",
+              items: [
+                { key: "courses", label: t("statCourses"), hint: t("statCoursesHint"), value: allCourses.length },
+                { key: "coursesDone", label: t("statCoursesCompleted"), hint: t("statCoursesCompletedHint"), value: allCourses.filter((c: any) => !!c.completed_at).length },
+              ],
+            },
+          ].map((group) => (
+            <div key={group.heading}>
+              <Link href={group.href} className="block text-white/50 hover:text-white/80 text-[10px] font-bold uppercase tracking-widest mb-2 transition-colors">
+                {group.heading}
+              </Link>
+              <div className="flex items-start gap-6 sm:gap-8">
+                {group.items.map(({ key, label, hint, value }) => (
+                  <div key={key} title={hint} className="cursor-help">
+                    <div className="text-white font-black text-2xl">{value}</div>
+                    <div className="text-white/60 text-xs">{label}</div>
+                    <span className="sr-only">{hint}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
         </div>

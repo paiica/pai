@@ -123,7 +123,21 @@
     "start": "بدء",
     "couldNotLoadCertifications": "تعذر تحميل شهاداتك",
     "couldNotLoadBody": "تأكد من اتصالك بالإنترنت وحاول مرة أخرى.",
-    "retry": "إعادة المحاولة"
+    "retry": "إعادة المحاولة",
+    "statsCertifications": "شهاداتك",
+    "statsCourses": "دوراتك",
+    "statEnrolled": "مسجّل",
+    "statEnrolledHint": "الشهادات المسجّل فيها",
+    "statStudying": "قيد الدراسة",
+    "statStudyingHint": "الشهادات التي ما زلت تدرس دروسها",
+    "statLessonsFinished": "دروس مكتملة",
+    "statLessonsFinishedHint": "الشهادات التي أنهيت جميع دروسها. قد يكون الامتحان ما زال أمامك.",
+    "statCertified": "حاصل على الشهادة",
+    "statCertifiedHint": "الشهادات الصادرة لك",
+    "statCourses": "الدورات",
+    "statCoursesHint": "كل الدورات المتاحة لك، مستقلة أو ضمن شهادة",
+    "statCoursesCompleted": "مكتملة",
+    "statCoursesCompletedHint": "الدورات التي أكملتها"
   },
   "MyLearning": {
     "myLearning": "تعلّمي",

@@ -123,7 +123,21 @@
     "start": "Commencer",
     "couldNotLoadCertifications": "Impossible de charger vos certifications",
     "couldNotLoadBody": "Vérifiez votre connexion internet et réessayez.",
-    "retry": "Réessayer"
+    "retry": "Réessayer",
+    "statsCertifications": "Vos certifications",
+    "statsCourses": "Vos cours",
+    "statEnrolled": "Inscrit",
+    "statEnrolledHint": "Certifications auxquelles vous êtes inscrit",
+    "statStudying": "En cours",
+    "statStudyingHint": "Certifications dont vous suivez encore les leçons",
+    "statLessonsFinished": "Leçons terminées",
+    "statLessonsFinishedHint": "Certifications dont vous avez terminé toutes les leçons. L'examen peut encore être à venir.",
+    "statCertified": "Certifié",
+    "statCertifiedHint": "Certificats qui vous ont été délivrés",
+    "statCourses": "Cours",
+    "statCoursesHint": "Tous les cours auxquels vous avez accès, seuls ou inclus dans une certification",
+    "statCoursesCompleted": "Terminés",
+    "statCoursesCompletedHint": "Cours que vous avez terminés"
   },
   "MyLearning": {
     "myLearning": "Mon apprentissage",
