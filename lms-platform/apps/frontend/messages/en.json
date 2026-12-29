@@ -130,8 +130,6 @@
     "statEnrolledHint": "Certifications you are enrolled in",
     "statStudying": "Studying",
     "statStudyingHint": "Certifications whose lessons you are still working through",
-    "statLessonsFinished": "Lessons finished",
-    "statLessonsFinishedHint": "Certifications where you finished every lesson. The exam may still be ahead.",
     "statCertified": "Certified",
     "statCertifiedHint": "Certificates issued to you",
     "statCourses": "Courses",

@@ -130,8 +130,6 @@
     "statEnrolledHint": "الشهادات المسجّل فيها",
     "statStudying": "قيد الدراسة",
     "statStudyingHint": "الشهادات التي ما زلت تدرس دروسها",
-    "statLessonsFinished": "دروس مكتملة",
-    "statLessonsFinishedHint": "الشهادات التي أنهيت جميع دروسها. قد يكون الامتحان ما زال أمامك.",
     "statCertified": "حاصل على الشهادة",
     "statCertifiedHint": "الشهادات الصادرة لك",
     "statCourses": "الدورات",
