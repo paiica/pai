@@ -123,7 +123,21 @@
     "start": "Start",
     "couldNotLoadCertifications": "Could not load your certifications",
     "couldNotLoadBody": "Make sure you're connected to the internet and try again.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "statsCertifications": "Your certifications",
+    "statsCourses": "Your courses",
+    "statEnrolled": "Enrolled",
+    "statEnrolledHint": "Certifications you are enrolled in",
+    "statStudying": "Studying",
+    "statStudyingHint": "Certifications whose lessons you are still working through",
+    "statLessonsFinished": "Lessons finished",
+    "statLessonsFinishedHint": "Certifications where you finished every lesson. The exam may still be ahead.",
+    "statCertified": "Certified",
+    "statCertifiedHint": "Certificates issued to you",
+    "statCourses": "Courses",
+    "statCoursesHint": "Every course you have access to, on its own or included with a certification",
+    "statCoursesCompleted": "Completed",
+    "statCoursesCompletedHint": "Courses you have completed"
   },
   "MyLearning": {
     "myLearning": "My Learning",
