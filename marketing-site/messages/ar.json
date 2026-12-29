@@ -374,6 +374,7 @@
     "paymentReceivedInReview": "تم استلام الدفع · قيد المراجعة"
   },
   "CertTabs": {
+    "tabOverview": "نظرة عامة",
     "yearsExperienceItem": "أكثر من {count} سنوات خبرة مهنية",
     "trainingHoursItem": "أكثر من {count} ساعة تدريب ذات صلة",
     "industryFocusItem": "التركيز القطاعي: {list}",

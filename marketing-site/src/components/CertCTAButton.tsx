@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { sendGAEvent } from "@next/third-parties/google";
-import { Award, ShoppingCart, Clock, Loader2, CheckCircle2 } from "lucide-react";
+import { ShoppingCart, Clock, Loader2, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { useCart } from "@/contexts/cart-context";
 
@@ -83,7 +83,7 @@ export default function CertCTAButton({
   if (!hydrated) {
     return (
       <div className={`${base} opacity-50 pointer-events-none`}>
-        <Award size={18} /> {t("applyNow")}
+        {t("applyNow")}
       </div>
     );
   }
@@ -93,7 +93,7 @@ export default function CertCTAButton({
   if (!user) {
     return (
       <button onClick={goToApply} disabled={submitting} className={`${base} disabled:opacity-60`}>
-        {submitting ? <Loader2 size={18} className="animate-spin" /> : <Award size={18} />}
+        {submitting && <Loader2 size={18} className="animate-spin" />}
         {submitting ? t("redirecting") : t("applyNow")}
       </button>
     );
@@ -137,7 +137,7 @@ export default function CertCTAButton({
   if (appStatus === "pending_payment") {
     return (
       <button onClick={goToApply} disabled={submitting} className={`${base} disabled:opacity-60`}>
-        {submitting ? <Loader2 size={18} className="animate-spin" /> : <Award size={18} />}
+        {submitting && <Loader2 size={18} className="animate-spin" />}
         {submitting ? t("redirecting") : t("completeApplication")}
       </button>
     );
@@ -145,7 +145,7 @@ export default function CertCTAButton({
 
   return (
     <button onClick={goToApply} disabled={submitting} className={`${base} disabled:opacity-60`}>
-      {submitting ? <Loader2 size={18} className="animate-spin" /> : <Award size={18} />}
+      {submitting && <Loader2 size={18} className="animate-spin" />}
       {/* No application yet (signed in or not) is "Apply now"; "Complete
           application" is only for one they've actually started. */}
       {submitting ? t("redirecting") : appStatus === "rejected" || appStatus === "withdrawn" ? t("applyAgain") : t("applyNow")}

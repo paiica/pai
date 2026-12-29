@@ -374,6 +374,7 @@
     "paymentReceivedInReview": "Paiement reçu · En cours d'examen"
   },
   "CertTabs": {
+    "tabOverview": "Aperçu",
     "yearsExperienceItem": "{count}+ ans d'expérience professionnelle",
     "trainingHoursItem": "{count}+ heures de formation pertinente",
     "industryFocusItem": "Secteur d'activité : {list}",

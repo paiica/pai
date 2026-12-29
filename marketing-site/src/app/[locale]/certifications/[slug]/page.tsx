@@ -424,70 +424,73 @@ export default async function CertificationDetailPage({ params }: { params: Prom
           </div>
         </section>
 
-        {/* ── ABOUT + WHAT'S INCLUDED + PRICING & POLICIES ── */}
-        {/* The CMS description on the left; on the right, a column that stays
-            in view while reading: everything the fee includes, then the
-            pricing terms and how the credential can be verified. */}
-        <section className="pt-16 pb-16 bg-white">
-          <div className="container-lg grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
-            <div className="lg:col-span-2 min-w-0">
-              {/* The short description is already in the hero, so only the
-                  long one is shown here. */}
-              {(cert.long_description || skills.length > 0) && <span className="badge-teal">{t("aboutThisCertification")}</span>}
-              {cert.long_description && (
-                <FormattedDescription
-                  text={cert.long_description}
-                  className="text-lg text-ink-900 leading-relaxed mt-5"
-                />
-              )}
-              {skills.length > 0 && (
-                <div className="flex flex-wrap gap-2 mt-6">
-                  {skills.map((s) => (
-                    <span key={s} className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full">
-                      <Tag size={10} /> {s}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <aside className="space-y-6 lg:sticky lg:self-start" style={{ top: "calc(var(--header-height, 88px) + 88px)" }}>
-              <div className="rounded-2xl border border-sand-200 bg-sand-50 p-6">
-                <h2 className="text-lg font-display font-bold text-ink-900 mb-4">{t("whatsIncluded")}</h2>
-                <ul className="space-y-3">
-                  {includedItems.map((item) => (
-                    <li key={item} className="flex items-start gap-2.5 text-sm text-ink-900 leading-relaxed">
-                      <CheckCircle2 size={16} className="text-teal-600 flex-shrink-0 mt-0.5" /> {item}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="rounded-2xl border border-sand-200 bg-white p-6 shadow-card">
-                <h2 className="text-lg font-display font-bold text-ink-900 mb-4">{t("pricingAndPolicies")}</h2>
-                <dl className="divide-y divide-sand-200 text-sm">
-                  {policies.map(({ label, value }) => (
-                    <div key={label} className="flex items-start justify-between gap-4 py-2.5 first:pt-0">
-                      <dt className="text-ink-500 flex-shrink-0">{label}</dt>
-                      <dd className="font-semibold text-ink-900 text-end">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="flex flex-wrap gap-x-4 gap-y-2 mt-5 pt-4 border-t border-sand-200 text-xs text-ink-500">
-                  {[t("globallyVerifiable"), t("linkedinIntegration"), t("openBadgeStandard"), t("qrCodeVerification")].map((f) => (
-                    <span key={f} className="inline-flex items-center gap-1.5"><Shield size={12} className="text-teal-600" /> {f}</span>
-                  ))}
-                </div>
-                <Link href="/verify" className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800 mt-4">
-                  {t("verifyACredential")} <ArrowRight size={14} className="rtl:-scale-x-100" />
-                </Link>
-              </div>
-            </aside>
-          </div>
-        </section>
-
         {/* ── TABBED CONTENT ── */}
+        {/* The tab bar sits right under the key facts so the in-page
+            navigation is reachable straight away. Its first stop,
+            "Overview", is the CMS long description beside a column (kept in
+            view while reading) with "What's included" and "Pricing &
+            policies". */}
+        <div className="h-10 lg:h-12" aria-hidden="true" />
         <CertTabs
+          overview={
+            (cert.long_description || skills.length > 0 || includedItems.length > 0) ? (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
+              <div className="lg:col-span-2 min-w-0">
+                {/* The short description is already in the hero, so only the
+                    long one is shown here. */}
+                {(cert.long_description || skills.length > 0) && <span className="badge-teal">{t("aboutThisCertification")}</span>}
+                {cert.long_description && (
+                  <FormattedDescription
+                    text={cert.long_description}
+                    className="text-lg text-ink-900 leading-relaxed mt-5"
+                  />
+                )}
+                {skills.length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-6">
+                    {skills.map((s) => (
+                      <span key={s} className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full">
+                        <Tag size={10} /> {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <aside className="space-y-6 lg:sticky lg:self-start" style={{ top: "calc(var(--header-height, 88px) + 136px)" }}>
+                <div className="rounded-2xl border border-sand-200 bg-sand-50 p-6">
+                  <h2 className="text-lg font-display font-bold text-ink-900 mb-4">{t("whatsIncluded")}</h2>
+                  <ul className="space-y-3">
+                    {includedItems.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5 text-sm text-ink-900 leading-relaxed">
+                        <CheckCircle2 size={16} className="text-teal-600 flex-shrink-0 mt-0.5" /> {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="rounded-2xl border border-sand-200 bg-white p-6 shadow-card">
+                  <h2 className="text-lg font-display font-bold text-ink-900 mb-4">{t("pricingAndPolicies")}</h2>
+                  <dl className="divide-y divide-sand-200 text-sm">
+                    {policies.map(({ label, value }) => (
+                      <div key={label} className="flex items-start justify-between gap-4 py-2.5 first:pt-0">
+                        <dt className="text-ink-500 flex-shrink-0">{label}</dt>
+                        <dd className="font-semibold text-ink-900 text-end">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 mt-5 pt-4 border-t border-sand-200 text-xs text-ink-500">
+                    {[t("globallyVerifiable"), t("linkedinIntegration"), t("openBadgeStandard"), t("qrCodeVerification")].map((f) => (
+                      <span key={f} className="inline-flex items-center gap-1.5"><Shield size={12} className="text-teal-600" /> {f}</span>
+                    ))}
+                  </div>
+                  <Link href="/verify" className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800 mt-4">
+                    {t("verifyACredential")} <ArrowRight size={14} className="rtl:-scale-x-100" />
+                  </Link>
+                </div>
+              </aside>
+            </div>
+            ) : undefined
+          }
           acronym={cert.acronym}
           applyUrl={applyUrl}
           learningOutcomes={learningOutcomes}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CheckCircle2, BookOpen, ArrowRight, ChevronDown } from "lucide-react";
 import Link from "@/components/LocaleLink";
@@ -32,6 +32,9 @@ type Props = {
   industryFocus?: string[];
   requiredEducation?: string[];
   requiredDocuments?: string[];
+  /** Optional first section ("Overview"), e.g. the certification's long
+   *  description. When given it also gets the first tab. */
+  overview?: ReactNode;
 };
 
 function buildEligibilityItems(opts: {
@@ -59,7 +62,7 @@ function buildEligibilityItems(opts: {
   return items;
 }
 
-const SECTION_IDS = ["right_for_you", "path", "prepare", "faqs", "maintenance"] as const;
+const SECTION_IDS = ["overview", "right_for_you", "path", "prepare", "faqs", "maintenance"] as const;
 
 export default function CertTabs({
   acronym, applyUrl,
@@ -67,9 +70,10 @@ export default function CertTabs({
   totalCourses, totalModules, totalHours,
   pageTabs,
   minYearsExperience, minTrainingHours, industryFocus, requiredEducation, requiredDocuments,
+  overview,
 }: Props) {
   const t = useTranslations("CertTabs");
-  const [active, setActive] = useState<string>("right_for_you");
+  const [active, setActive] = useState<string>(overview ? "overview" : "right_for_you");
   const navRef = useRef<HTMLDivElement>(null);
 
   // Scroll-spy: update active tab as sections enter viewport
@@ -102,6 +106,7 @@ export default function CertTabs({
   }
 
   const tabs = [
+    ...(overview ? [{ id: "overview", label: t("tabOverview") }] : []),
     { id: "right_for_you", label: t("tabRightForYou", { acronym }) },
     { id: "path",          label: t("tabPath") },
     { id: "prepare",       label: t("tabPrepare") },
@@ -143,6 +148,12 @@ export default function CertTabs({
 
       {/* ── All sections, always visible ── */}
       <div>
+        {overview && (
+          <section id="cert-section-overview" className="section-padding bg-white border-b border-sand-100">
+            <div className="container-lg">{overview}</div>
+          </section>
+        )}
+
         {/* Section 1 — Is [CERT] Right for You? */}
         <section
           id="cert-section-right_for_you"
