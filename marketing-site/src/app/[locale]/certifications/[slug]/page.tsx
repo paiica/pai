@@ -9,9 +9,11 @@ import StickyEnrollBar from "./StickyEnrollBar";
 import CertTabs from "./CertTabs";
 import type { PageTabsData } from "./cert-types";
 import {
-  CheckCircle2, Award, ArrowRight, ChevronRight,
-  Shield, Quote, Tag,
+  CheckCircle2, ArrowRight, ChevronRight,
+  Shield, Quote, Tag, Clock, Layers, ListChecks, Timer, Target,
+  CalendarCheck, Monitor, RotateCcw,
 } from "lucide-react";
+import CertEmblem, { emblemPalette } from "@/components/CertEmblem";
 import CertCTAButton from "@/components/CertCTAButton";
 import FormattedDescription from "@/components/FormattedDescription";
 import InstructorCard from "@/components/InstructorCard";
@@ -66,17 +68,41 @@ type Cert = {
   }[];
 };
 
-// Hero sphere gradient per certification level — a lit-sphere radial (light
-// source upper-left, fading to a dark edge) so the mark reads as dimensional
-// rather than a flat color fill, and the color itself signals the tier.
-const LEVEL_SPHERE_GRADIENT: Record<string, string> = {
-  pre_certificate: "radial-gradient(circle at 32% 28%, #e2e8f0 0%, #64748b 42%, #1e293b 100%)",
-  foundation: "radial-gradient(circle at 32% 28%, #99f6e4 0%, #14b8a6 42%, #0a3d3a 100%)",
-  advanced:   "radial-gradient(circle at 32% 28%, #7dd3fc 0%, #0891b2 42%, #0c2b3d 100%)",
-  executive:  "radial-gradient(circle at 32% 28%, #fde68a 0%, #d97706 42%, #451a03 100%)",
-  specialist: "radial-gradient(circle at 32% 28%, #d8b4fe 0%, #9333ea 42%, #2e1065 100%)",
-  other:      "radial-gradient(circle at 32% 28%, #e2e8f0 0%, #64748b 42%, #1e293b 100%)",
-};
+type DiscountRule = { scope: string; certification_id?: string | null; discount_type: string; discount_value: string | number; applies_to?: string };
+
+// The best membership discount on this certification, worked out from the
+// public membership plans with the same rules checkout applies (see the
+// backend's MembershipsService.getDiscountForCertification): a plan rule
+// for all certifications or for this one, for purchases. Nothing is shown
+// unless an admin has set such a rule, so the page never promises a member
+// price checkout wouldn't honour. Fixed amounts are stored in the base
+// currency, so they're converted at the displayed price's rate.
+async function getMemberOffer(certId: string, price: number, priceRate: number) {
+  if (!(price > 0)) return null;
+  try {
+    const res = await fetch(`${API}/membership-plans`, { next: { revalidate: 300 } });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const plans: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+    let best: { saving: number; percent: number | null } | null = null;
+    for (const plan of plans) {
+      for (const r of (plan?.discount_rules ?? []) as DiscountRule[]) {
+        const forThisCert = r.scope === "all_certifications" || (r.scope === "specific_certification" && r.certification_id === certId);
+        const forPurchase = !r.applies_to || r.applies_to === "both" || r.applies_to === "purchase";
+        if (!forThisCert || !forPurchase) continue;
+        const v = Number(r.discount_value) || 0;
+        const isPct = r.discount_type === "percentage";
+        const saving = isPct ? (price * v) / 100 : v * priceRate;
+        if (saving > 0 && (!best || saving > best.saving)) best = { saving, percent: isPct ? v : null };
+      }
+    }
+    if (!best) return null;
+    const saving = Math.min(price, Math.round(best.saving * 100) / 100);
+    return { price: Math.round((price - saving) * 100) / 100, saving, percent: best.percent };
+  } catch {
+    return null;
+  }
+}
 
 async function getCert(slug: string, locale: string, currency?: string): Promise<Cert | null> {
   try {
@@ -194,132 +220,269 @@ export default async function CertificationDetailPage({ params }: { params: Prom
     ...(ratingValue > 0 && reviewCount > 0 && { aggregateRating: { "@type": "AggregateRating", ratingValue, reviewCount } }),
   };
 
+  // ── Hero, key facts and policy panels ───────────────────────────────────
+  const palette = emblemPalette(cert.level);
+  const memberOffer = isComingSoon ? null : await getMemberOffer(cert.id, certPrice, priceRate);
+
+  const examQuestions = cert.exam_questions_count > 0 ? cert.exam_questions_count : 75;
+  const examMinutes   = cert.exam_duration_minutes > 0 ? cert.exam_duration_minutes : 90;
+  const validityYears = cert.validity_years > 0 ? cert.validity_years : 2;
+  const retakeFeeText = retakeFee > 0 ? `${currencySymbol}${retakeFee.toLocaleString()} ${currencyCode}` : "";
+
+  const keyFacts: { icon: typeof Clock; label: string; value: string; note?: string | null }[] = [
+    ...(Number(cert.total_hours) > 0 ? [{ icon: Clock, label: t("factLearning"), value: t("factLearningValue", { count: Number(cert.total_hours) }) }] : []),
+    ...(courseCount > 0 ? [{
+      icon: Layers, label: t("factProgram"),
+      value: moduleCount > 0 ? t("coursesAcrossModules", { courses: courseCount, modules: moduleCount }) : t("coursesCount", { count: courseCount }),
+    }] : []),
+    { icon: ListChecks, label: t("factExam"), value: t("examFormatValue", { count: examQuestions }) },
+    { icon: Timer, label: t("examDurationLabel"), value: t("minutesValue", { count: examMinutes }) },
+    { icon: Target, label: t("passingScoreLabel"), value: `${cert.passing_score}%` },
+    { icon: CalendarCheck, label: t("validityLabel"), value: t("yearsValue", { count: validityYears }) },
+    { icon: Monitor, label: t("examDeliveryLabel"), value: t("examDeliveryValue") },
+    {
+      icon: RotateCcw, label: t("retakesLabel"),
+      // Included retakes first (with the fee after them as a note); with none
+      // included, the fee itself is the answer rather than "Contact us".
+      value: cert.max_retakes_included > 0
+        ? t("retakesIncluded", { count: cert.max_retakes_included })
+        : retakeFeeText ? t("retakeFeeValue", { price: retakeFeeText }) : t("contactUs"),
+      note: cert.max_retakes_included > 0 && retakeFeeText ? t("retakeFeeNote", { price: retakeFeeText }) : null,
+    },
+  ];
+
+  // The CMS "includes" list (or its defaults), exactly as entered.
+  const includedItems = enrollmentIncludes.filter(Boolean);
+
+  const policies: { label: string; value: string }[] = [
+    ...(certPrice > 0 ? [{ label: t("policyFee"), value: `${currencySymbol}${certPrice.toLocaleString()} ${currencyCode} · ${t("oneTimeFeeLifetime")}` }] : []),
+    ...(memberOffer ? [{ label: t("memberPrice"), value: `${currencySymbol}${memberOffer.price.toLocaleString()} ${currencyCode}` }] : []),
+    {
+      label: t("policyRetakes"),
+      value: [
+        cert.max_retakes_included > 0 ? t("retakesIncluded", { count: cert.max_retakes_included }) : null,
+        retakeFeeText ? t("retakeFeeValue", { price: retakeFeeText }) : null,
+      ].filter(Boolean).join(" · ") || t("contactUs"),
+    },
+    { label: t("policyValidity"), value: t("yearsValue", { count: validityYears }) },
+    { label: t("policyRefund"), value: t("defaultIncludeMoneyBack") },
+    { label: t("policyPayment"), value: t("securePayment") },
+  ];
+
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(courseJsonLd) }} />
       <Navbar />
-      {!isComingSoon && <StickyEnrollBar title={cert.title} acronym={cert.acronym} price={certPrice} applyUrl={applyUrl} currencySymbol={currencySymbol} />}
+      {!isComingSoon && <StickyEnrollBar certId={cert.id} slug={cert.slug} title={cert.title} acronym={cert.acronym} level={cert.level} price={certPrice} memberPrice={memberOffer?.price ?? null} currencySymbol={currencySymbol} />}
 
       <main id="main-content" tabIndex={-1}>
         {/* ── HERO ── */}
-        <section className="pb-32 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
-          <div className="absolute inset-0 opacity-[0.06]"
-            style={{ backgroundImage: "radial-gradient(circle at 1px 1px, rgba(201,145,58,0.9) 1px, transparent 0)", backgroundSize: "48px 48px" }} />
+        {/* Two columns: the certification's emblem on the left, and everything
+            needed to decide on the right (what it is, who it's for, the price
+            and the button). All text comes from the certification's CMS
+            fields; only the layout is set here. */}
+        <section
+          className="bg-hero-dark relative overflow-hidden"
+          style={{ paddingTop: "calc(var(--header-height, 88px) + 40px)" }}
+        >
+          {/* Level-coloured light behind the emblem, plus a faint grid */}
+          <div
+            aria-hidden="true"
+            className="absolute -top-24 start-[-10%] w-[70%] h-[130%] rounded-full blur-3xl opacity-40 pointer-events-none"
+            style={{ background: `radial-gradient(circle, ${palette.glow} 0%, transparent 65%)` }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 opacity-[0.07] pointer-events-none"
+            style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)", backgroundSize: "64px 64px", maskImage: "radial-gradient(ellipse at 30% 40%, #000 0%, transparent 70%)", WebkitMaskImage: "radial-gradient(ellipse at 30% 40%, #000 0%, transparent 70%)" }}
+          />
+
           <div className="container-lg relative">
-            <div className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-3">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-white/60 text-xs font-semibold mb-8 lg:mb-10">
               <Link href="/" className="hover:text-white">{tc("home")}</Link>
               <ChevronRight size={12} className="rtl:-scale-x-100" />
               <Link href="/certifications" className="hover:text-white">{t("certificationsBreadcrumb")}</Link>
               <ChevronRight size={12} className="rtl:-scale-x-100" />
-              <span className="text-white">{cert.acronym}</span>
-            </div>
-            {prerequisites && <p className="text-xs text-white/60 mb-4 font-medium">{prerequisites}</p>}
+              <span className="text-white" aria-current="page">{cert.acronym}</span>
+            </nav>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 items-start">
-              <div className="lg:col-span-2">
-                <span className="badge-dark inline-block mb-6">{heroBadgeLabel}</span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pb-24 lg:pb-28">
+              {/* Emblem */}
+              <div className="lg:col-span-5 flex justify-center lg:justify-start">
+                <CertEmblem
+                  acronym={cert.acronym}
+                  level={cert.level}
+                  title={`${cert.acronym} — ${cert.title}`}
+                  className="w-56 h-56 sm:w-72 sm:h-72 lg:w-[26rem] lg:h-[26rem] drop-shadow-2xl"
+                />
+              </div>
 
-                <div className="flex flex-col sm:flex-row items-start gap-6 sm:gap-8 mb-6">
-                  {/* Signature graphic — acronym mark on a level-tinted lit sphere */}
-                  <div
-                    className="relative w-32 h-32 sm:w-44 sm:h-44 lg:w-60 lg:h-60 rounded-full flex-shrink-0 shadow-2xl"
-                    style={{ background: LEVEL_SPHERE_GRADIENT[cert.level] ?? LEVEL_SPHERE_GRADIENT.foundation }}
-                  >
-                    <div className="absolute inset-0 flex items-center justify-center px-4">
-                      <div className="border-2 border-white/80 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 bg-ink-900/15 backdrop-blur-sm">
-                        <span className="font-display font-black text-white text-base sm:text-xl tracking-tight leading-none whitespace-nowrap">{cert.acronym}</span>
+              {/* Decision column */}
+              <div className="lg:col-span-7 max-w-2xl">
+                <span className="inline-flex items-center rounded-full border border-white/40 px-3.5 py-1 text-xs font-semibold text-white mb-5">
+                  {heroBadgeLabel}
+                </span>
+
+                <h1 className="text-4xl md:text-5xl font-display font-semibold text-white leading-[1.1] tracking-tight">
+                  {cert.title} <span className="whitespace-nowrap">({cert.acronym})</span>
+                </h1>
+
+                {prerequisites && (
+                  <p className="text-lg md:text-xl font-semibold text-white mt-5">{prerequisites}</p>
+                )}
+
+                {cert.description && (
+                  <p className="text-base md:text-lg text-white/80 leading-relaxed mt-3">{cert.description}</p>
+                )}
+
+                <div className="h-px bg-white/15 my-7" />
+
+                {isComingSoon ? (
+                  <div>
+                    <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-200 font-semibold text-sm px-4 py-2">
+                      <Clock size={15} /> {t("enrollmentOpeningSoon")}
+                    </div>
+                    <p className="text-white/60 text-sm mt-3">{t("comingSoonBody")}</p>
+                    {certPrice > 0 && (
+                      <p className="text-white/60 text-xs mt-2">
+                        {currencySymbol}{certPrice.toLocaleString()} {currencyCode} · {t("priceSubjectToChange")}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <div className="flex flex-wrap items-end gap-x-10 gap-y-5">
+                      {memberOffer ? (
+                        <>
+                          <div>
+                            <div className="text-sm font-bold text-white">{t("memberPrice")}</div>
+                            <div className="text-3xl font-display font-bold text-white mt-0.5">{currencySymbol}{memberOffer.price.toLocaleString()}</div>
+                          </div>
+                          <div>
+                            <div className="text-sm text-white/70">{t("fullPrice")}</div>
+                            <div className="text-3xl font-display text-white/80 mt-0.5">{currencySymbol}{certPrice.toLocaleString()}</div>
+                          </div>
+                        </>
+                      ) : (
+                        <div>
+                          <div className="text-sm text-white/70">{t("certificationFee")}</div>
+                          <div className="text-3xl font-display font-bold text-white mt-0.5">
+                            {certPrice > 0 ? `${currencySymbol}${certPrice.toLocaleString()}` : t("free")}
+                          </div>
+                        </div>
+                      )}
+                      <div className="sm:ms-auto w-full sm:w-auto">
+                        <CertCTAButton
+                          certId={cert.id}
+                          certSlug={cert.slug}
+                          title={cert.title}
+                          price={certPrice}
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-teal-50 text-ink-900 font-bold text-base px-8 py-3.5 rounded-full shadow-lg transition-colors"
+                        />
                       </div>
                     </div>
-                  </div>
-
-                  <div>
-                    <h1 className="text-3xl md:text-4xl lg:text-5xl font-display font-black text-white leading-tight">{cert.title}</h1>
-                    <p className="text-white text-xl mt-2">({cert.acronym})</p>
-                  </div>
-                </div>
-
-                <FormattedDescription
-                  text={cert.long_description || cert.description}
-                  className="text-lg text-white leading-relaxed max-w-2xl mb-5"
-                />
-
-                {/* Skills tags */}
-                {skills.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {skills.map((s) => (
-                      <span key={s} className="inline-flex items-center gap-1 text-xs font-semibold text-white/80 bg-white/10 border border-white/20 px-3 py-1 rounded-full">
-                        <Tag size={10} /> {s}
-                      </span>
-                    ))}
+                    <p className="text-xs text-white/60 mt-4">
+                      {currencyCode}{resolved?.is_converted ? ` · ${t("approx")}` : ""} · {t("oneTimeFeeLifetime")}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-4 text-sm font-semibold">
+                      <Link href="/membership" className="inline-flex items-center gap-1.5 text-white hover:text-teal-200">
+                        {memberOffer
+                          ? memberOffer.percent
+                            ? t("saveWithMembershipPct", { pct: memberOffer.percent })
+                            : t("saveWithMembershipAmount", { amount: `${currencySymbol}${memberOffer.saving.toLocaleString()}` })
+                          : t("learnAboutMembership")}
+                        <ChevronRight size={14} className="rtl:-scale-x-100" />
+                      </Link>
+                      <Link href="/corporate" className="inline-flex items-center gap-1.5 text-white/70 hover:text-white">
+                        {t("corporateGroupPricing")} <ChevronRight size={14} className="rtl:-scale-x-100" />
+                      </Link>
+                    </div>
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </section>
 
-              {/* Enrollment card */}
-              {isComingSoon ? (
-                <div className="bg-white rounded-2xl p-7 shadow-xl border border-amber-200">
-                  <div className="flex items-center gap-2 mb-4">
-                    <span className="text-2xl">🕐</span>
-                    <span className="text-lg font-display font-black text-amber-700">{t("comingSoon")}</span>
-                  </div>
-                  <p className="text-sm text-ink-900 leading-relaxed mb-6">
-                    {t("comingSoonBody")}
-                  </p>
-                  <div className="space-y-2.5 mb-6">
-                    {[
-                      cert.total_hours > 0 ? t("hoursOfContent", { count: cert.total_hours }) : null,
-                      cert.exam_duration_minutes > 0 ? t("minOnlineExam", { count: cert.exam_duration_minutes }) : null,
-                      cert.validity_years > 0 ? t("yearCredentialValidity", { count: cert.validity_years }) : null,
-                    ].filter(Boolean).map((item) => (
-                      <div key={item!} className="flex items-center gap-2.5 text-sm text-ink-900">
-                        <CheckCircle2 size={15} className="text-amber-500 flex-shrink-0" />
-                        {item}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="w-full flex items-center justify-center gap-2 bg-amber-50 border-2 border-amber-200 text-amber-800 font-bold py-3 rounded-xl text-sm cursor-default">
-                    🕐 {t("enrollmentOpeningSoon")}
-                  </div>
-                  <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
-                    {t("priceSubjectToChange")}
-                  </div>
+        {/* ── KEY FACTS ── */}
+        {/* A white bar lifted over the hero's bottom edge. It merges the old
+            exam strip with the facts from the old price card, so nothing
+            that was shown before is lost. */}
+        <section className="relative z-10 -mt-14 lg:-mt-16">
+          <div className="container-lg">
+            <dl className="bg-white rounded-2xl shadow-xl border border-sand-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-none lg:grid-flow-col lg:auto-cols-fr">
+              {keyFacts.map(({ icon: Icon, label, value, note }) => (
+                <div key={label} className="p-4 lg:p-5 border-sand-200 lg:border-e lg:last:border-e-0">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">
+                    <Icon size={13} className="text-teal-600 flex-shrink-0" /> {label}
+                  </dt>
+                  <dd className="font-display font-bold text-ink-900 text-[15px] mt-1.5 leading-snug">{value}</dd>
+                  {note && <dd className="text-[11px] text-ink-500 mt-0.5">{note}</dd>}
                 </div>
-              ) : (
-                <div className="bg-white rounded-2xl p-7 shadow-xl border border-sand-200">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-display font-black text-ink-900 mb-0.5">{currencySymbol}{certPrice.toLocaleString()}</span>
-                    <span className="text-xs font-semibold text-ink-900/50">{currencyCode}{resolved?.is_converted ? " · approx." : ""}</span>
-                  </div>
-                  <div className="text-ink-900 text-sm mb-5">{t("oneTimeFeeLifetime")}</div>
-                  <div className="space-y-2.5 mb-6">
-                    {[
-                      cert.total_hours > 0 ? t("hoursOfContent", { count: cert.total_hours }) : null,
-                      courseCount > 0 && moduleCount > 0 ? t("coursesAcrossModules", { courses: courseCount, modules: moduleCount }) : courseCount > 0 ? t("coursesCount", { count: courseCount }) : null,
-                      cert.exam_duration_minutes > 0 ? t("minOnlineProctoredExam", { count: cert.exam_duration_minutes }) : null,
-                      cert.validity_years > 0 ? t("yearCredentialValidity", { count: cert.validity_years }) : null,
-                      ...enrollmentIncludes,
-                    ].filter(Boolean).map((item) => (
-                      <div key={item!} className="flex items-center gap-2.5 text-sm text-ink-900">
-                        <CheckCircle2 size={15} className="text-ink-900 flex-shrink-0" />
-                        {item}
-                      </div>
-                    ))}
-                  </div>
-                  <CertCTAButton
-                    certId={cert.id}
-                    certSlug={cert.slug}
-                    title={cert.title}
-                    price={certPrice}
-                  />
-                  <Link href="/corporate" className="w-full flex items-center justify-center gap-1.5 text-ink-900/60 font-medium py-2 text-xs transition-colors hover:text-ink-900">
-                    {t("corporateGroupPricing")} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
-                  </Link>
-                  <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
-                    🔒 {t("secureCheckoutGuarantee")}
-                  </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        {/* ── ABOUT + WHAT'S INCLUDED + PRICING & POLICIES ── */}
+        {/* The CMS description on the left; on the right, a column that stays
+            in view while reading: everything the fee includes, then the
+            pricing terms and how the credential can be verified. */}
+        <section className="pt-16 pb-16 bg-white">
+          <div className="container-lg grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-12">
+            <div className="lg:col-span-2 min-w-0">
+              {/* The short description is already in the hero, so only the
+                  long one is shown here. */}
+              {(cert.long_description || skills.length > 0) && <span className="badge-teal">{t("aboutThisCertification")}</span>}
+              {cert.long_description && (
+                <FormattedDescription
+                  text={cert.long_description}
+                  className="text-lg text-ink-900 leading-relaxed mt-5"
+                />
+              )}
+              {skills.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-6">
+                  {skills.map((s) => (
+                    <span key={s} className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-100 px-3 py-1 rounded-full">
+                      <Tag size={10} /> {s}
+                    </span>
+                  ))}
                 </div>
               )}
             </div>
+
+            <aside className="space-y-6 lg:sticky lg:self-start" style={{ top: "calc(var(--header-height, 88px) + 88px)" }}>
+              <div className="rounded-2xl border border-sand-200 bg-sand-50 p-6">
+                <h2 className="text-lg font-display font-bold text-ink-900 mb-4">{t("whatsIncluded")}</h2>
+                <ul className="space-y-3">
+                  {includedItems.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-sm text-ink-900 leading-relaxed">
+                      <CheckCircle2 size={16} className="text-teal-600 flex-shrink-0 mt-0.5" /> {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-sand-200 bg-white p-6 shadow-card">
+                <h2 className="text-lg font-display font-bold text-ink-900 mb-4">{t("pricingAndPolicies")}</h2>
+                <dl className="divide-y divide-sand-200 text-sm">
+                  {policies.map(({ label, value }) => (
+                    <div key={label} className="flex items-start justify-between gap-4 py-2.5 first:pt-0">
+                      <dt className="text-ink-500 flex-shrink-0">{label}</dt>
+                      <dd className="font-semibold text-ink-900 text-end">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex flex-wrap gap-x-4 gap-y-2 mt-5 pt-4 border-t border-sand-200 text-xs text-ink-500">
+                  {[t("globallyVerifiable"), t("linkedinIntegration"), t("openBadgeStandard"), t("qrCodeVerification")].map((f) => (
+                    <span key={f} className="inline-flex items-center gap-1.5"><Shield size={12} className="text-teal-600" /> {f}</span>
+                  ))}
+                </div>
+                <Link href="/verify" className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800 mt-4">
+                  {t("verifyACredential")} <ArrowRight size={14} className="rtl:-scale-x-100" />
+                </Link>
+              </div>
+            </aside>
           </div>
         </section>
 
@@ -341,32 +504,6 @@ export default async function CertificationDetailPage({ params }: { params: Prom
           requiredEducation={cert.required_education}
           requiredDocuments={cert.required_documents}
         />
-
-        {/* ── EXAM INFO STRIP ── */}
-        <section className="py-10 bg-sand-50 border-t border-sand-200 border-b">
-          <div className="container-lg">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6 text-center">
-              {[
-                { label: t("examFormatLabel"), value: t("examFormatValue", { count: cert.exam_questions_count > 0 ? cert.exam_questions_count : 75 }) },
-                { label: t("examDurationLabel"), value: cert.exam_duration_minutes > 0 ? t("minutesValue", { count: cert.exam_duration_minutes }) : t("minutesValue", { count: 90 }) },
-                { label: t("examDeliveryLabel"), value: t("examDeliveryValue") },
-                { label: t("passingScoreLabel"), value: `${cert.passing_score}%` },
-                { label: t("validityLabel"), value: cert.validity_years > 0 ? t("yearsValue", { count: cert.validity_years }) : t("yearsValue", { count: 2 }) },
-                {
-                  label: t("retakesLabel"),
-                  value: cert.max_retakes_included > 0 ? t("retakesIncluded", { count: cert.max_retakes_included }) : t("contactUs"),
-                  note: retakeFee > 0 ? t("retakeFeeNote", { price: `${currencySymbol}${retakeFee.toLocaleString()} ${currencyCode}` }) : null,
-                },
-              ].map((item) => (
-                <div key={item.label}>
-                  <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">{item.label}</div>
-                  <div className="font-display font-bold text-ink-900 text-sm">{item.value}</div>
-                  {"note" in item && item.note && <div className="text-[11px] text-slate-400 mt-0.5">{item.note}</div>}
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* ── TESTIMONIALS ── */}
         {testimonials.length > 0 && (
@@ -490,9 +627,13 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                     🕐 {t("enrollmentOpeningSoon")}
                   </span>
                 ) : (
-                  <a href={applyUrl} className="btn-primary !py-4 !px-8 !text-base justify-center">
-                    <Award size={18} /> {t("applyNowPrice", { price: `${currencySymbol}${certPrice.toLocaleString()} ${currencyCode}` })}
-                  </a>
+                  <CertCTAButton
+                    certId={cert.id}
+                    certSlug={cert.slug}
+                    title={cert.title}
+                    price={certPrice}
+                    className="btn-primary !py-4 !px-8 !text-base justify-center"
+                  />
                 )}
                 <Link href="/certifications" className="btn-outline-white !py-4 !px-8 !text-base justify-center">
                   {t("viewAllCertifications")}

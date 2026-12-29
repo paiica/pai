@@ -9,7 +9,7 @@ import { useCart } from "@/contexts/cart-context";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
-type AppStatus = "pending_payment" | "pending_review" | "approved" | "rejected" | "withdrawn";
+type AppStatus = "pending_payment" | "payment_submitted" | "pending_review" | "approved" | "rejected" | "withdrawn";
 
 export default function CertCTAButton({
   certId,
@@ -107,10 +107,11 @@ export default function CertCTAButton({
     );
   }
 
-  if (appStatus === "pending_review") {
+  // Paid and waiting for an admin to review: nothing for the student to do.
+  if (appStatus === "payment_submitted" || appStatus === "pending_review") {
     return (
       <div className={`${base} !bg-amber-500 pointer-events-none`}>
-        <Clock size={18} /> {t("applicationUnderReview")}
+        <Clock size={18} /> {appStatus === "payment_submitted" ? t("paymentReceivedInReview") : t("applicationUnderReview")}
       </div>
     );
   }
@@ -131,11 +132,13 @@ export default function CertCTAButton({
     );
   }
 
+  // Started an application but hasn't paid for it yet: the apply form picks
+  // up where they left off.
   if (appStatus === "pending_payment") {
     return (
       <button onClick={goToApply} disabled={submitting} className={`${base} disabled:opacity-60`}>
         {submitting ? <Loader2 size={18} className="animate-spin" /> : <Award size={18} />}
-        {submitting ? t("redirecting") : t("completePayment")}
+        {submitting ? t("redirecting") : t("completeApplication")}
       </button>
     );
   }
@@ -143,7 +146,9 @@ export default function CertCTAButton({
   return (
     <button onClick={goToApply} disabled={submitting} className={`${base} disabled:opacity-60`}>
       {submitting ? <Loader2 size={18} className="animate-spin" /> : <Award size={18} />}
-      {submitting ? t("redirecting") : appStatus === "rejected" || appStatus === "withdrawn" ? t("applyAgain") : t("completeApplication")}
+      {/* No application yet (signed in or not) is "Apply now"; "Complete
+          application" is only for one they've actually started. */}
+      {submitting ? t("redirecting") : appStatus === "rejected" || appStatus === "withdrawn" ? t("applyAgain") : t("applyNow")}
     </button>
   );
 }
