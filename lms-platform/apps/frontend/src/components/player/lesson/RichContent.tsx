@@ -27,10 +27,16 @@ export default function RichContent({
   if (!isHTML(body)) {
     return <p className={textClassName}>{body}</p>;
   }
+  // `relative` makes this box the positioning reference for the hidden
+  // checkbox/radio inside imported expand sections, flip cards, tabs and
+  // knowledge checks (they're position:absolute). Without it they're placed
+  // against a layer outside the player's scrolling area, and clicking their
+  // label scrolls the whole (overflow-hidden) player frame to reach them —
+  // the lesson appears to vanish.
   return (
     <div
       ref={contentRef}
-      className={htmlClassName}
+      className={`relative ${htmlClassName}`}
       onClick={(e) => {
         if (onSublesson) handleSublessonClick(e, onSublesson);
         if (onInternalLesson) handleInternalLessonClick(e, onInternalLesson);

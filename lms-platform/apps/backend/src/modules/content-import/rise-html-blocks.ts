@@ -230,7 +230,7 @@ const LESSON_STYLE_BLOCK = `
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-  .pv-lesson { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #403d57; line-height: 1.7; font-size: 17px; }
+  .pv-lesson { position: relative; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #403d57; line-height: 1.7; font-size: 17px; }
   .pv-lesson > * { max-width: 760px; margin-left: auto; margin-right: auto; }
   .pv-lesson > *:first-child { margin-top: 0; }
   .pv-lesson img { max-width: 900px; width: 100%; border-radius: 12px; display: block; margin: 32px auto; cursor: zoom-in; }
