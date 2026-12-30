@@ -525,8 +525,14 @@ export class PaymentsService {
     // still has to meet the certification's own academic and assessment
     // requirements — this only waives the fee.
     const membershipFreeCert = basePrice > 0 ? await this.memberships.getFreeCertificationEligibility(userId, cert.id) : { eligible: false };
+    // A course they bought whose price already includes this certification's
+    // fee (the course's "Certification Fee Included" setting) — same
+    // treatment as a membership grant: the fee is $0, nothing else changes.
+    const includedByCourse = basePrice > 0 && !membershipFreeCert.eligible
+      ? await this.prepCourses.getCourseIncludingCertificationFee(userId, cert.id)
+      : null;
 
-    if (membershipFreeCert.eligible) {
+    if (membershipFreeCert.eligible || includedByCourse) {
       price = 0;
     } else {
       if (promoCode && price > 0) {

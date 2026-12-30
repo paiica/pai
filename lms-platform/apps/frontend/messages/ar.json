@@ -648,6 +648,7 @@
     "typeCourse": "دورة",
     "typeCertification": "شهادة",
     "memberPrice": "سعر الأعضاء — خصم {percentage}٪ ({source})",
+    "feeIncludedByCourse": "الرسوم مشمولة في دورتك: {course}",
     "removeItemTitle": "إزالة العنصر",
     "free": "مجاني",
     "enrollFree": "التسجيل مجانًا",

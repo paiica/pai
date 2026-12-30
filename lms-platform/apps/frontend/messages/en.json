@@ -648,6 +648,7 @@
     "typeCourse": "Course",
     "typeCertification": "Certification",
     "memberPrice": "Member price — {percentage}% off ({source})",
+    "feeIncludedByCourse": "Fee included with your course: {course}",
     "removeItemTitle": "Remove item",
     "free": "Free",
     "enrollFree": "Enroll Free",

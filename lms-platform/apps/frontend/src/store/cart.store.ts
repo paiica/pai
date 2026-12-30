@@ -18,6 +18,7 @@ export interface CartItem {
   final_price?: number;                  // price after member discount, if any (equals price when there's none)
   member_discount_percentage?: number;
   member_discount_source?: string;       // acronym of the certification granting the discount
+  fee_included_by_course?: string;       // title of a course they bought whose price covers this certification's fee
   thumbnail_url?: string;
   level?: string;
   cert_acronym?: string;
@@ -56,6 +57,7 @@ function fromApi(i: any): CartItem {
     final_price: i.final_price,
     member_discount_percentage: i.member_discount_percentage,
     member_discount_source: i.member_discount_source,
+    fee_included_by_course: i.fee_included_by_course,
     thumbnail_url: i.thumbnail_url,
     level: i.level,
     cert_acronym: i.cert_acronym,
