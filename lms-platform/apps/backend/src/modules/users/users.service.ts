@@ -10,6 +10,7 @@ import { CertificatesService } from "../certificates/certificates.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { SupportService } from "../support/support.service";
 import { toCsv } from "../../common/utils/csv";
+import { STUDENT_VISIBLE_COURSE_STATUSES, STUDENT_VISIBLE_COURSE_STATUSES_SQL } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class UsersService {
@@ -66,7 +67,7 @@ export class UsersService {
     const activeCertIds = [...new Set(enrollments.filter((e) => e.status === "active").map((e) => e.certification_id))];
     const bundled = activeCertIds.length
       ? await this.prisma.courseCertRecommendation.findMany({
-          where: { certification_id: { in: activeCertIds }, is_required: true, is_free: true, course: { status: "active" } },
+          where: { certification_id: { in: activeCertIds }, is_required: true, is_free: true, course: { status: { in: [...STUDENT_VISIBLE_COURSE_STATUSES] } } },
           select: { course_id: true },
         })
       : [];
@@ -303,7 +304,7 @@ export class UsersService {
       JOIN lms.course_cert_recommendations ccr
         ON ccr.certification_id = e.certification_id AND ccr.is_required = true AND ccr.is_free = true
       JOIN lms.courses c ON c.id = ccr.course_id
-      WHERE e.user_id = $1 AND e.status = 'active' AND c.status = 'active'
+      WHERE e.user_id = $1 AND e.status = 'active' AND c.status IN ${STUDENT_VISIBLE_COURSE_STATUSES_SQL}
       ORDER BY e.enrolled_at DESC
     `, userId);
 

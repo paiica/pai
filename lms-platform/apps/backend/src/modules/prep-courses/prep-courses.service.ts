@@ -1,5 +1,5 @@
 import {
-  Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger,
+  Injectable, NotFoundException, ForbiddenException, BadRequestException, ConflictException, Logger,
 } from "@nestjs/common";
 // ─── Types ───────────────────────────────────────────────────────────────────
 import { Role } from "@prisma/client";
@@ -17,7 +17,7 @@ import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
 import { ProgramsService } from "../programs/programs.service";
-import { requiredCourseStatus } from "../../common/utils/required-course-progress";
+import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL } from "../../common/utils/required-course-progress";
 import { renderBlockItems, wrapLessonContent, ImportPlan, stripHtmlExcerpt } from "../content-import/rise-html-blocks";
 import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
@@ -1307,7 +1307,7 @@ export class PrepCoursesService {
       JOIN lms.course_cert_recommendations ccr
         ON ccr.certification_id = e.certification_id AND ccr.is_required = true AND ccr.is_free = true
       JOIN lms.courses c ON c.id = ccr.course_id
-      WHERE e.user_id = $1 AND e.status = 'active' AND c.status = 'active'
+      WHERE e.user_id = $1 AND e.status = 'active' AND c.status IN ${STUDENT_VISIBLE_COURSE_STATUSES_SQL}
       ORDER BY e.enrolled_at DESC
     `, userId);
 
@@ -1945,7 +1945,45 @@ export class PrepCoursesService {
     return { message: "Enrollment deleted" };
   }
 
-  async adminDelete(id: string) {
+  // What deleting a course would destroy for real students. Deleting cascades
+  // to every lesson's progress and submissions — including the progress of
+  // students who have the course free through a certification and so have
+  // no CourseEnrollment of their own — and silently drops the course from
+  // every certification that requires it.
+  async getDeleteImpact(id: string) {
+    const [enrollments, progress, requiredBy] = await Promise.all([
+      this.prisma.courseEnrollment.count({ where: { course_id: id } }),
+      this.prisma.lessonProgress.findMany({
+        where: { lesson: { module: { course_id: id } } },
+        select: { user_id: true },
+        distinct: ["user_id"],
+      }),
+      this.prisma.courseCertRecommendation.findMany({
+        where: { course_id: id, is_required: true },
+        select: { certification: { select: { acronym: true } } },
+      }),
+    ]);
+    return {
+      enrollments,
+      students_with_progress: progress.length,
+      required_by: requiredBy.map((r) => r.certification.acronym),
+    };
+  }
+
+  async adminDelete(id: string, opts: { force?: boolean } = {}) {
+    if (!opts.force) {
+      const impact = await this.getDeleteImpact(id);
+      if (impact.enrollments > 0 || impact.students_with_progress > 0 || impact.required_by.length > 0) {
+        const parts: string[] = [];
+        if (impact.enrollments > 0) parts.push(`${impact.enrollments} enrolled student${impact.enrollments === 1 ? "" : "s"}`);
+        if (impact.students_with_progress > 0) parts.push(`${impact.students_with_progress} student${impact.students_with_progress === 1 ? " has" : "s have"} progress in it`);
+        if (impact.required_by.length > 0) parts.push(`required by ${impact.required_by.join(", ")}`);
+        throw new ConflictException({
+          message: `This course is in use (${parts.join("; ")}). Deleting it permanently erases their progress and submissions. Archive it instead to keep their access.`,
+          errors: { delete_impact: impact },
+        });
+      }
+    }
     // Module/Lesson cascade at the DB level, which would silently skip R2
     // cleanup (that only happens in the per-module/per-lesson delete methods
     // above) — clean up every lesson under this course first.

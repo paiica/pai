@@ -12,7 +12,7 @@ import { SubmitQuizDto } from "./dto/submit-quiz.dto";
 import { SubmitAssignmentDto } from "./dto/submit-assignment.dto";
 import { UpdateProgressDto } from "./dto/update-progress.dto";
 import { CurrencyService } from "../currency/currency.service";
-import { outlineLessonWhere } from "../../common/utils/required-course-progress";
+import { outlineLessonWhere, STUDENT_VISIBLE_COURSE_STATUSES } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class LearningService {
@@ -123,8 +123,11 @@ export class LearningService {
       include: { course: { select: { id: true, title: true, slug: true, price: true, regional_prices: true, status: true, sort_order: true, ai_professor_enabled: true } } },
       orderBy: { course: { sort_order: "asc" } },
     });
+    // Archiving a course hides it from the catalogue, but never takes it away
+    // from students who already have it — the same as a direct enrollment
+    // (getMyEnrollments has no status filter). Drafts stay hidden.
     const requiredCourses = requiredRows
-      .filter((r) => r.course.status === "active")
+      .filter((r) => (STUDENT_VISIBLE_COURSE_STATUSES as string[]).includes(r.course.status))
       .map((r) => ({ ...r.course, is_free: r.is_free }));
     const freeCourses = requiredCourses.filter((c) => c.is_free);
     const paidCourses = requiredCourses.filter((c) => !c.is_free);
@@ -623,7 +626,9 @@ export class LearningService {
     // separately, through their own CourseEnrollment — they don't factor
     // into this percentage at all.
     const freeRequired = await this.prisma.courseCertRecommendation.findMany({
-      where: { certification_id: enrollment.certification_id, is_required: true, is_free: true },
+      // Only courses the student can actually see in the player count toward
+      // the percentage, or a draft course would hold it below 100% forever.
+      where: { certification_id: enrollment.certification_id, is_required: true, is_free: true, course: { status: { in: [...STUDENT_VISIBLE_COURSE_STATUSES] } } },
       select: { course_id: true },
     });
     if (freeRequired.length > 0) {

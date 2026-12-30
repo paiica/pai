@@ -102,6 +102,15 @@ export function RequiredCourseWaivers({ enrollmentId, token }: { enrollmentId: s
                 className="accent-navy-600 flex-shrink-0"
               />
               <span className="truncate text-slate-700">{c.course_title}</span>
+              {c.course_status && c.course_status !== "active" && (
+                <span
+                  className="badge bg-amber-50 text-amber-700 border border-amber-100 capitalize flex-shrink-0"
+                  title={c.course_status === "draft" ? "Not visible to students" : "Hidden from the catalogue; students who have it keep access"}
+                >
+                  {c.course_status}
+                </span>
+              )}
+              {!c.is_free && <span className="badge bg-slate-50 text-slate-500 border border-slate-200 flex-shrink-0">Paid</span>}
             </span>
             <span className="flex items-center gap-2 flex-shrink-0">
               {c.waived ? (

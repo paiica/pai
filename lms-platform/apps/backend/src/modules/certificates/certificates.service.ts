@@ -458,6 +458,20 @@ export class CertificatesService {
       fee_paid: feePaid,
       certification_payment_status: certFree ? "succeeded" : enrollment.certification_payment_status,
       certificate_issued: certificateIssued,
+      // What is behind "Required course(s) not yet completed", so the admin
+      // doesn't have to dig: each required course still blocking (not done,
+      // not waived), and the certification's own content progress, which
+      // must also reach 100%.
+      incomplete_required_courses: requiredCourseStatus
+        .filter((c) => !c.completed && !c.waived)
+        .map((c) => ({
+          course_id: c.course_id,
+          course_title: c.course_title,
+          course_status: c.course_status,
+          is_free: c.is_free,
+          purchased: c.purchased,
+        })),
+      content_progress: enrollment.progress_percentage,
       eligible_to_issue: courseCompletion && (examExempt || examPassed) && (feeWaived || feePaid) && !certificateIssued,
       blocking_reasons: blockingReasons,
     };
@@ -942,7 +956,7 @@ export class CertificatesService {
     const enrollmentId = enrollment.id;
     const required = await this.prisma.courseCertRecommendation.findMany({
       where: { certification_id: enrollment.certification_id, is_required: true },
-      include: { course: { select: { id: true, title: true, slug: true } } },
+      include: { course: { select: { id: true, title: true, slug: true, status: true } } },
     });
     if (!required.length) return [];
 
@@ -963,6 +977,10 @@ export class CertificatesService {
           course_id: r.course_id,
           course_title: r.course.title,
           course_slug: r.course.slug,
+          // draft/archived — lets the admin see a requirement the student
+          // can't act on (an unreleased course, or a paid one that can no
+          // longer be bought) and waive it or restore the course.
+          course_status: r.course.status,
           is_free: r.is_free,
           purchased,
           completed,

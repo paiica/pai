@@ -12,7 +12,8 @@ import {
   CheckCircle2, XCircle, ShieldAlert, Calendar, Star, Copy,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { deleteCourseGuarded, describeImpact } from "@/lib/course-delete";
 import { cn } from "@/lib/utils";
 import { DeleteCourseEnrollmentButton } from "@/components/CourseEnrollmentActions";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -245,9 +246,30 @@ export default function AdminCoursesPage() {
     if (!(await confirm({ description: `Delete ${ids.length} course${ids.length !== 1 ? "s" : ""}? This cannot be undone.`, danger: true }))) return;
     setBulkWorking(true);
     try {
-      await Promise.all(ids.map((id) => api.delete(`/admin/courses/${id}`, token)));
+      // Courses nobody has are deleted straight away. Courses in use come back
+      // as 409 with what would be lost; those get one combined warning.
+      const results = await Promise.allSettled(ids.map((id) => api.delete(`/admin/courses/${id}`, token)));
+      const inUse: { id: string; text: string }[] = [];
+      let failed = 0;
+      results.forEach((r, i) => {
+        if (r.status === "fulfilled") return;
+        const impact = r.reason instanceof ApiError && r.reason.status === 409 ? (r.reason.data as any)?.errors?.delete_impact : null;
+        if (impact) inUse.push({ id: ids[i], text: `${courses.find((c) => c.id === ids[i])?.title ?? "Course"}: ${describeImpact(impact)}` });
+        else failed++;
+      });
+      let deleted = ids.length - inUse.length - failed;
+      if (inUse.length > 0 && (await confirm({
+        title: `${inUse.length} selected course${inUse.length === 1 ? " is" : "s are"} in use`,
+        description: `${inUse.map((c) => c.text).join("; ")}. Deleting permanently erases those students' progress and submissions. Archive instead to keep their access. Delete anyway?`,
+        danger: true,
+        confirmLabel: "Delete anyway",
+      }))) {
+        const forced = await Promise.allSettled(inUse.map((c) => api.delete(`/admin/courses/${c.id}?force=true`, token)));
+        forced.forEach((r) => (r.status === "fulfilled" ? deleted++ : failed++));
+      }
       await mutate();
-      toast.success(`${ids.length} course${ids.length !== 1 ? "s" : ""} deleted`);
+      if (deleted > 0) toast.success(`${deleted} course${deleted !== 1 ? "s" : ""} deleted`);
+      if (failed > 0) toast.error(`${failed} deletion${failed !== 1 ? "s" : ""} failed`);
       clearSelection();
     } catch {
       toast.error("Some deletions failed");
@@ -362,10 +384,14 @@ export default function AdminCoursesPage() {
 
   async function deleteCourse(course: Course) {
     if (!(await confirm({ description: `Delete course "${course.title}"? This cannot be undone.`, danger: true }))) return;
-    await toast.promise(
-      api.delete(`/admin/courses/${course.id}`, token).then(mutate),
-      { loading: "Deleting…", success: "Deleted", error: "Failed" }
-    );
+    try {
+      if (await deleteCourseGuarded(course, token, confirm)) {
+        await mutate();
+        toast.success("Deleted");
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    }
   }
 
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);

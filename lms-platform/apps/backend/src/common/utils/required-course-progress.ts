@@ -17,6 +17,16 @@ import type { PrismaClient } from "@prisma/client";
 
 type Db = Pick<PrismaClient, "lesson" | "lessonProgress" | "courseEnrollment">;
 
+// Course statuses a student who already has a course keeps seeing it in.
+// Archiving takes a course out of the catalogue and stops new purchases, but
+// never removes it from students who have it — whether through their own
+// enrollment or as a free required course of their certification. Drafts
+// were never released, so they stay hidden. Use this list everywhere a
+// student's bundled courses are listed so the player, "My courses" and the
+// admin profile always agree.
+export const STUDENT_VISIBLE_COURSE_STATUSES = ["active", "archived"] as ("active" | "archived")[];
+export const STUDENT_VISIBLE_COURSE_STATUSES_SQL = "('active', 'archived')";
+
 export function outlineLessonWhere(courseId: string) {
   return {
     is_published: true,
