@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Controller, Get, Post, Put, Patch, Delete, Body, Param, UploadedFile, UseGuards, UseInterceptors, ParseUUIDPipe, Res,
+  BadRequestException, Controller, Get, Post, Put, Patch, Delete, Body, Param, UploadedFile, UseGuards, UseInterceptors, ParseUUIDPipe, Res, Query,
 } from "@nestjs/common";
 import type { Response } from "express";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -99,9 +99,9 @@ export class AdminPrepCoursesController {
   }
 
   @Delete(":id")
-  @ApiOperation({ summary: "Delete a course" })
-  remove(@Param("id", ParseUUIDPipe) id: string) {
-    return this.service.adminDelete(id);
+  @ApiOperation({ summary: "Delete a course. Refused (409, with what would be lost) when students have it or a certification requires it, unless ?force=true" })
+  remove(@Param("id", ParseUUIDPipe) id: string, @Query("force") force?: string) {
+    return this.service.adminDelete(id, { force: force === "true" });
   }
 
   @Post(":id/teachers")

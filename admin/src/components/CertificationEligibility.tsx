@@ -29,6 +29,32 @@ const FEE_STATUS_COLOR: Record<string, string> = {
 // the centralized eligibility engine tracks: exam status, fee status,
 // course completion, and certificate issuance — surfaced exactly as the
 // backend computes them, never re-derived client-side.
+// Names what is behind "Required course(s) not yet completed": each required
+// course still blocking, with why the student can't simply finish it, plus
+// the certification's own content if that is what's short of 100%.
+function requiredCourseNote(c: any): string {
+  if (c.course_status === "archived") return c.is_free || c.purchased ? "archived; the student keeps access" : "archived and can no longer be bought; restore it or exempt the student";
+  if (c.course_status === "draft") return "draft, not visible to students; publish it or exempt the student";
+  if (!c.purchased) return "paid course, not purchased yet";
+  return c.is_free ? "included free, in progress" : "purchased, in progress";
+}
+
+function CourseBlockers({ data }: { data: any }) {
+  const courses: any[] = data.incomplete_required_courses ?? [];
+  const contentShort = typeof data.content_progress === "number" && data.content_progress < 100;
+  if (!courses.length && !contentShort) return null;
+  return (
+    <ul className="list-[circle] list-inside ml-4 mt-0.5 space-y-0.5">
+      {courses.map((c) => (
+        <li key={c.course_id}>
+          <span className="font-medium">{c.course_title}</span> ({requiredCourseNote(c)})
+        </li>
+      ))}
+      {contentShort && <li>Certification lessons {data.content_progress}% complete</li>}
+    </ul>
+  );
+}
+
 export function CertificationEligibility({ enrollmentId, token }: { enrollmentId: string; token: string }) {
   const { data, isLoading } = useSWR(
     token ? [`/certificates/${enrollmentId}/eligibility`, token] : null,
@@ -83,7 +109,12 @@ export function CertificationEligibility({ enrollmentId, token }: { enrollmentId
         <div className="flex items-start gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2">
           <AlertCircle size={13} className="flex-shrink-0 mt-0.5" />
           <ul className="list-disc list-inside space-y-0.5">
-            {data.blocking_reasons.map((r: string, i: number) => <li key={i}>{r}</li>)}
+            {data.blocking_reasons.map((r: string, i: number) => (
+              <li key={i}>
+                {r}
+                {r.startsWith("Required course") && <CourseBlockers data={data} />}
+              </li>
+            ))}
           </ul>
         </div>
       )}

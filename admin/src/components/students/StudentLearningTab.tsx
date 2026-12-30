@@ -198,6 +198,14 @@ function CourseRow({ enrollment, progress, progressLoading, token, studentName, 
             {!nested && includedAcronym && (
               <span className="badge bg-violet-50 text-violet-600 border border-violet-100">Included with {includedAcronym}</span>
             )}
+            {course?.status && course.status !== "active" && (
+              <span
+                className="badge bg-amber-50 text-amber-700 border border-amber-100 capitalize"
+                title={course.status === "draft" ? "Not visible to students" : "Hidden from the catalogue; this student keeps access"}
+              >
+                {course.status}
+              </span>
+            )}
             {Number(course?.pdu_value) > 0 && (
               <span className="badge bg-teal-50 text-teal-700 border border-teal-100">{course.pdu_value} PDU</span>
             )}
@@ -309,6 +317,9 @@ function CertificationPanel({
             </div>
             <div>
               <SectionLabel icon={BookOpen} count={includedCourses.length}>Included prep courses</SectionLabel>
+              <p className="text-[11px] text-slate-400 -mt-1 mb-2">
+                Required courses that come free with this certification. Paid required courses appear with the student&apos;s other courses. The full list, with each course&apos;s status, is under Manage enrollment.
+              </p>
               {includedCourses.length === 0 ? (
                 <Empty>No prep courses come with this certification.</Empty>
               ) : (

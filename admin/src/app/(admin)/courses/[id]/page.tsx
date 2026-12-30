@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
+import { deleteCourseGuarded } from "@/lib/course-delete";
 import { cn } from "@/lib/utils";
 import { uploadHeroImage, deleteOldUpload } from "@/components/HeroImageFrame";
 import CardImageUpload from "@/components/CardImageUpload";
@@ -550,10 +551,14 @@ export default function CourseDetailPage() {
 
   async function deleteCourse() {
     if (!(await confirm({ description: `Delete course "${course.title}"? This cannot be undone.`, danger: true }))) return;
-    await toast.promise(
-      api.delete(`/admin/courses/${courseId}`, token).then(() => router.push("/courses?tab=manage")),
-      { loading: "Deleting…", success: "Deleted", error: "Failed" }
-    );
+    try {
+      if (await deleteCourseGuarded({ id: courseId, title: course.title }, token, confirm)) {
+        toast.success("Deleted");
+        router.push("/courses?tab=manage");
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed");
+    }
   }
 
   async function assignInstructor(userId: string, isLead: boolean) {
