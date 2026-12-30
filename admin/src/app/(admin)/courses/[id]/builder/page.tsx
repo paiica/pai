@@ -49,7 +49,7 @@ function ReadingContent({ html }: { html: string }) {
     if (!ref.current) return;
     return enhanceSortingExercises(ref.current);
   }, [html]);
-  return <div ref={ref} className="prose prose-slate prose-lg max-w-none text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
+  return <div ref={ref} className="relative prose prose-slate prose-lg max-w-none text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 const MonacoEditor = dynamic(
@@ -691,7 +691,7 @@ function ReadingEditor({ lesson, courseId, moduleId, token, onSaved, sublessons 
         {htmlMode ? (
           preview ? (
             <div
-              className="min-h-[280px] rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 leading-relaxed
+              className="relative min-h-[280px] rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 leading-relaxed
                 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:mb-3 [&_h1]:mt-2
                 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mb-2 [&_h2]:mt-4
                 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-3
@@ -1131,7 +1131,7 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
             )}
             {lesson.type === "video" && lesson.content && (
               (lesson.content as string).trim().startsWith("<") ? (
-                <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed mb-6" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content) }} />
+                <div className="relative prose prose-sm max-w-none text-slate-700 leading-relaxed mb-6" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content) }} />
               ) : (
                 <p className="text-slate-700 text-sm leading-relaxed whitespace-pre-wrap mb-6">{lesson.content}</p>
               )
@@ -1235,7 +1235,7 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
                     <p className="font-semibold text-amber-800 text-sm mb-2">Instructions</p>
                     {(lesson.content as string).trim().startsWith("<") ? (
                       <div
-                        className="text-sm text-slate-700 leading-relaxed [&_h1]:text-lg [&_h1]:font-bold [&_h1]:mb-2 [&_h1]:mt-1 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mb-2 [&_h2]:mt-3 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2 [&_li]:mb-0.5 [&_strong]:font-semibold"
+                        className="relative text-sm text-slate-700 leading-relaxed [&_h1]:text-lg [&_h1]:font-bold [&_h1]:mb-2 [&_h1]:mt-1 [&_h2]:text-base [&_h2]:font-bold [&_h2]:mb-2 [&_h2]:mt-3 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:mb-1.5 [&_h3]:mt-2 [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2 [&_li]:mb-0.5 [&_strong]:font-semibold"
                         dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content as string) }}
                       />
                     ) : (

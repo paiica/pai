@@ -52,7 +52,7 @@ function ReadingContent({ html, className }: { html: string; className: string }
     if (!ref.current) return;
     return enhanceSortingExercises(ref.current);
   }, [html]);
-  return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
+  return <div ref={ref} className={`relative ${className ?? ""}`} dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }} />;
 }
 
 function fetcher(url: string, token: string) {
@@ -1332,7 +1332,7 @@ function StudentCourseView({ modules, course, token }: { modules: Module[]; cour
               <div className="p-5 bg-amber-50 border border-amber-100 rounded-xl">
                 <p className="font-semibold text-amber-800 text-sm mb-2">Instructions</p>
                 {(lesson.content as string).trim().startsWith("<") ? (
-                  <div className="text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content) }} />
+                  <div className="relative text-sm text-slate-700 leading-relaxed" dangerouslySetInnerHTML={{ __html: sanitizeHtml(lesson.content) }} />
                 ) : (
                   <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{lesson.content}</p>
                 )}
