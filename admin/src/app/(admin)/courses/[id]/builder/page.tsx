@@ -440,6 +440,70 @@ function AiLabGenerator({ token, onGenerated }: { token: string; onGenerated: (c
 // Exercise cells additionally carry `prompt` (shown to students) and
 // `test_code` (never sent to students — LabsService strips it server-side
 // and always grades exercises in its own sandbox, see labs.service.ts).
+// Same light markdown the student LabPanel uses for lab captions and
+// exercise prompts (escaped first, so cell text can't inject HTML).
+function renderLabMarkdown(src: string): string {
+  return src
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/^### (.*)$/gm, "<h4>$1</h4>")
+    .replace(/^## (.*)$/gm, "<h3>$1</h3>")
+    .replace(/^# (.*)$/gm, "<h2>$1</h2>")
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s"]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\n/g, "<br/>");
+}
+
+// Read-only view of a lesson's lab for the admin Student View: what the
+// student sees under the lesson (captions, code cells, exercise task and
+// starter code). Code doesn't run here and an exercise's hidden tests are
+// never shown, matching the student player.
+function LabPreview({ cells }: { cells: LabCell[] }) {
+  return (
+    <section className="mt-10 rounded-2xl border border-teal-200 bg-teal-50/40 p-5">
+      <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+        <h2 className="flex items-center gap-2 text-base font-bold text-navy-900">
+          <FlaskConical size={16} className="text-teal-600" /> Lab
+        </h2>
+        <span className="text-[11px] text-slate-500">Preview only. Students run code and check exercises in the course player.</span>
+      </div>
+      <div className="space-y-3">
+        {cells.map((cell, i) => {
+          if (cell.type === "markdown") {
+            return (
+              <div key={i} className="text-sm text-slate-700 leading-relaxed [&_code]:bg-slate-100 [&_code]:px-1 [&_code]:rounded"
+                dangerouslySetInnerHTML={{ __html: renderLabMarkdown(cell.content) }} />
+            );
+          }
+          const isExercise = cell.type === "exercise";
+          return (
+            <div key={i} className={cn("rounded-xl overflow-hidden border bg-white", isExercise ? "border-navy-200" : "border-slate-200")}>
+              <div className="flex items-center justify-between px-3 py-2 border-b border-slate-100 bg-slate-50">
+                <span className={cn("text-[11px] font-semibold uppercase tracking-wide", isExercise ? "text-navy-700" : "text-slate-500")}>
+                  {isExercise ? "Exercise" : "Code"}
+                </span>
+                {cell.runnable === false && (
+                  <span className="text-[11px] text-amber-600">{cell.skip_reason ?? "Not runnable in this sandbox"}</span>
+                )}
+              </div>
+              {isExercise && cell.prompt && (
+                <div className="px-4 py-3 text-sm text-slate-700 leading-relaxed border-b border-slate-100 [&_code]:bg-slate-100 [&_code]:px-1 [&_code]:rounded"
+                  dangerouslySetInnerHTML={{ __html: renderLabMarkdown(cell.prompt) }} />
+              )}
+              <pre className="m-0 px-4 py-3 bg-[#171527] text-[#e5e4ef] text-[13px] leading-relaxed overflow-x-auto font-mono whitespace-pre">{cell.content || " "}</pre>
+              {isExercise && (
+                <div className="px-4 py-2 text-[11px] text-slate-500 bg-slate-50 border-t border-slate-100">
+                  {cell.test_code?.trim() ? "Graded by hidden tests when the student clicks Check my work." : "No tests set yet, so this exercise can't be checked."}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function LabCellsEditor({ cells, onChange, token }: { cells: LabCell[]; onChange: (cells: LabCell[]) => void; token: string }) {
   const runtime = useMemo(() => detectLabRuntime(cells), [cells]);
   function updateCell(i: number, patch: Partial<LabCell>) {
@@ -1139,6 +1203,10 @@ function StudentCourseView({ modules, course, onExit }: { modules: Module[]; cou
 
             {(lesson.type === "reading" || lesson.type === "live_session") && lesson.content && (
               <ReadingContent html={lesson.content} />
+            )}
+
+            {Array.isArray(lesson.lab_cells_json) && lesson.lab_cells_json.length > 0 && (
+              <LabPreview cells={lesson.lab_cells_json} />
             )}
 
             {lesson.download_url && !(/\.pdf$/i.test(lesson.download_url)) && (
