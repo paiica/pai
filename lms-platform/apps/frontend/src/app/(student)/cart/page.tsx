@@ -451,6 +451,11 @@ function AccountCart() {
                           <Tag size={9} /> {t("memberPrice", { percentage: item.member_discount_percentage, source: item.member_discount_source ?? "" })}
                         </span>
                       )}
+                      {item.fee_included_by_course && (
+                        <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full">
+                          <Tag size={9} /> {t("feeIncludedByCourse", { course: item.fee_included_by_course })}
+                        </span>
+                      )}
                     </div>
                     <button
                       onClick={() => removeItem(item.id)}

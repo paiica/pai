@@ -1182,6 +1182,24 @@ export class PrepCoursesService {
     return this.attachResolvedPriceMany(rows, currency);
   }
 
+  // The course, if any, whose purchase already covers this certification's
+  // fee for this student: a course linked to the certification with
+  // "Certification Fee Included" on, that they actually paid for (not
+  // granted free by a membership or a 100% promo). A refund deletes the
+  // course enrollment, so it stops counting by itself.
+  async getCourseIncludingCertificationFee(userId: string, certificationId: string): Promise<{ id: string; title: string } | null> {
+    const row = await this.prisma.courseEnrollment.findFirst({
+      where: {
+        user_id: userId,
+        amount_paid: { gt: 0 },
+        course: { certification_id: certificationId, certification_fee_included: true },
+      },
+      orderBy: { enrolled_at: "asc" },
+      select: { course: { select: { id: true, title: true } } },
+    });
+    return row?.course ?? null;
+  }
+
   // A student's course-purchase discount from holding a certification —
   // takes the best (highest percentage) among every certification they hold
   // an unrevoked Certificate for, never stacks multiple. Certificate status

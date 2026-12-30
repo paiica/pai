@@ -648,6 +648,7 @@
     "typeCourse": "Cours",
     "typeCertification": "Certification",
     "memberPrice": "Prix membre — {percentage}% de réduction ({source})",
+    "feeIncludedByCourse": "Frais inclus dans votre cours : {course}",
     "removeItemTitle": "Retirer l'article",
     "free": "Gratuit",
     "enrollFree": "S'inscrire gratuitement",

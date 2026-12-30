@@ -28,6 +28,12 @@ export class CartService {
     // of the total and the checkout; the student removes it themselves.
     return Promise.all(dtos.map(async (d) => ({
       ...d,
+      // Same rule checkout applies (quoteCertification): a course they bought
+      // already covers this certification's fee, so it costs them nothing.
+      ...(d.type === "certification" && d.price > 0
+        ? await this.prepCourses.getCourseIncludingCertificationFee(userId, d.certification_id).then((c) =>
+            c ? { final_price: 0, fee_included_by_course: c.title } : {})
+        : {}),
       unavailable_reason: d.type === "course"
         ? await courseBlockReason(this.prisma, this.prepCourses, userId, d.course_id)
         : await certificationBlockReason(this.prisma, userId, d.certification_id),

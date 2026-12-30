@@ -1042,9 +1042,9 @@ export default function CourseDetailPage() {
                 <div>
                   <p className="text-xs font-semibold text-slate-700">Certification Fee Included</p>
                   <p className="text-[11px] text-slate-400">
-                    Shown to students as a pricing hint — this course's price is meant to already cover the linked
-                    certification's fee. An admin still has to click "Waive Fee" on the student's profile when
-                    reviewing their certification application; this does not waive it automatically.
+                    This course's price covers the linked certification's fee. Students who paid for this course get
+                    that certification for $0 at checkout (not if they got the course free, or it was refunded), and
+                    the course page says the fee is included. Doesn't refund a fee already paid.
                   </p>
                 </div>
                 <button

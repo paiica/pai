@@ -175,6 +175,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ slug: s
               <p className="text-sm text-navy-800 leading-relaxed mb-4">{course.subtitle}</p>
             )}
 
+            {/* Course price already covers the linked certification's fee:
+                buying it makes that certification free at checkout. */}
+            {course.certification_fee_included && course.cert_acronym && (
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50/80 border border-emerald-200 rounded-full px-3 py-1 mb-4">
+                <CheckCircle size={13} /> Includes the {course.cert_acronym} certification fee
+              </p>
+            )}
+
             {/* Quick stats */}
             <div className="flex items-center gap-4 mb-4 flex-wrap">
               {course.duration_hours > 0 && (

@@ -612,7 +612,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
     });
 
     // Session side: createCartCheckoutSession.
-    function buildCartService(opts: { promo?: (code: string, subtotal: number, ctx: any) => any; promoUsesLeft?: number; currencyCode?: string; memberDiscount?: number; includedCourses?: Record<string, string>; certIncludes?: { course_title: string; acronym: string } } = {}) {
+    function buildCartService(opts: { promo?: (code: string, subtotal: number, ctx: any) => any; promoUsesLeft?: number; currencyCode?: string; memberDiscount?: number; includedCourses?: Record<string, string>; certIncludes?: { course_title: string; acronym: string }; certFeeIncludedBy?: string } = {}) {
       const courses: Record<string, any> = {
         "course-1": { id: "course-1", title: "Intro to AI", subtitle: "Start here", price: "50.00", is_listed: true, created_by: null, category: null, regional_prices: null },
         "course-free": { id: "course-free", title: "Free Primer", price: "0", is_listed: true, created_by: null, category: null, regional_prices: null },
@@ -629,7 +629,7 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
         $executeRawUnsafe: jest.fn().mockResolvedValue(1),
         certification: { findUnique: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(certs[where.slug] ?? null)) },
         enrollment: { findFirst: jest.fn().mockResolvedValue(null) },
-        application: { findFirst: jest.fn().mockResolvedValue(null) },
+        application: { findFirst: jest.fn().mockResolvedValue(null), upsert: jest.fn().mockResolvedValue({}) },
         user: { findUnique: jest.fn().mockResolvedValue({ id: "user-1", email: "student@test.com", profile: { first_name: "Jane", last_name: "Doe" } }) },
         cartItem: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
       };
@@ -657,6 +657,8 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
           return Promise.resolve(acronym ? { id: "cert-x", acronym, title: acronym, enrollment_id: "enr-x" } : null);
         }),
         getMemberDiscount: jest.fn().mockResolvedValue({ percentage: opts.memberDiscount ?? 0, certification: null }),
+        // A paid course whose price covers this certification's fee.
+        getCourseIncludingCertificationFee: jest.fn().mockResolvedValue(opts.certFeeIncludedBy ? { id: "course-paid", title: opts.certFeeIncludedBy } : null),
       } as any;
       const institutions = {
         hasActiveAccessPassSeat: jest.fn().mockResolvedValue(false),
@@ -797,6 +799,23 @@ describe("PaymentsService — Stripe webhook fulfillment and refunds", () => {
       expect(mail.sendFreeEnrollmentConfirmation).toHaveBeenCalledWith(expect.objectContaining({ itemName: "Free Primer" }));
       expect(result.free_items).toEqual([{ type: "course", id: "course-free", title: "Free Primer", enrolled: true }]);
       // The single paid course went through the existing single-course checkout.
+      const params = mockSessionsCreate.mock.calls[0][0];
+      expect(params.metadata).toEqual(expect.objectContaining({ checkout_type: "course", course_id: "course-1" }));
+      expect(params.line_items).toHaveLength(1);
+    });
+
+    it("charges nothing for a certification whose fee came with a course the student paid for", async () => {
+      const { service, prisma, mail, prepCourses } = buildCartService({ certFeeIncludedBy: "AIP Prep Course" });
+
+      const result: any = await service.createCartCheckoutSession("user-1", { course_ids: ["course-1"], certification_slugs: ["aip"] });
+
+      expect(prepCourses.getCourseIncludingCertificationFee).toHaveBeenCalledWith("user-1", "cert-1");
+      expect(prisma.application.upsert).toHaveBeenCalledWith(expect.objectContaining({
+        create: expect.objectContaining({ certification_id: "cert-1", amount_paid: 0, payment_status: "succeeded", status: "payment_submitted" }),
+      }));
+      expect(mail.sendFreeEnrollmentConfirmation).toHaveBeenCalledWith(expect.objectContaining({ type: "certification" }));
+      expect(result.free_items).toEqual([expect.objectContaining({ type: "certification", id: "cert-1" })]);
+      // Only the course is charged.
       const params = mockSessionsCreate.mock.calls[0][0];
       expect(params.metadata).toEqual(expect.objectContaining({ checkout_type: "course", course_id: "course-1" }));
       expect(params.line_items).toHaveLength(1);
