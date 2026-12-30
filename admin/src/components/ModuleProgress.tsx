@@ -31,6 +31,8 @@ function fmt(iso: string | null | undefined, withTime = false) {
     : d.toLocaleDateString("en-CA", { year: "numeric", month: "short", day: "numeric" });
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export function ModuleProgress({ progress, loading }: { progress?: LearningProgress | null; loading?: boolean }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
 
@@ -43,7 +45,7 @@ export function ModuleProgress({ progress, loading }: { progress?: LearningProgr
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2 text-xs text-slate-500 flex-wrap">
         <span className="font-semibold text-slate-700">
-          {progress.completed_lessons} of {progress.total_lessons} lessons completed
+          {plural(progress.modules.length, "module")} · {progress.completed_lessons} of {plural(progress.total_lessons, "lesson")} completed
         </span>
         <span>Last activity: {fmt(progress.last_activity_at, true)}</span>
       </div>
@@ -65,8 +67,11 @@ export function ModuleProgress({ progress, loading }: { progress?: LearningProgr
                 <div className="w-20 h-1.5 bg-slate-100 rounded-full overflow-hidden flex-shrink-0">
                   <div className={cn("h-full rounded-full", done ? "bg-emerald-500" : "bg-teal-500")} style={{ width: `${pct}%` }} />
                 </div>
-                <span className={cn("text-xs w-12 text-right flex-shrink-0", done ? "text-emerald-600 font-semibold" : "text-slate-500")}>
-                  {m.completed_count}/{m.total_count}
+                <span
+                  className={cn("text-xs w-24 text-right flex-shrink-0 whitespace-nowrap", done ? "text-emerald-600 font-semibold" : "text-slate-500")}
+                  title={`${m.completed_count} of ${plural(m.total_count, "lesson")} in this module completed`}
+                >
+                  {m.completed_count}/{m.total_count} {m.total_count === 1 ? "lesson" : "lessons"}
                 </span>
               </button>
               {isOpen && (
