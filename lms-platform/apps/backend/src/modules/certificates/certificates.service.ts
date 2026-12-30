@@ -5,6 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { MembershipsService } from "../membership/memberships.service";
+import { requiredCourseStatus } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class CertificatesService {
@@ -955,27 +956,8 @@ export class CertificatesService {
 
     return Promise.all(
       required.map(async (r) => {
-        let purchased: boolean;
-        let completed: boolean;
-        if (r.is_free) {
-          const [total, done] = await Promise.all([
-            this.prisma.lesson.count({ where: { module: { course_id: r.course_id }, is_published: true, visible_in_structure: true } }),
-            this.prisma.lessonProgress.count({
-              where: {
-                enrollment_id: enrollmentId, user_id: enrollment.user_id, completed: true,
-                lesson: { module: { course_id: r.course_id }, visible_in_structure: true },
-              },
-            }),
-          ]);
-          purchased = true;
-          completed = total > 0 && done >= total;
-        } else {
-          const ce = await this.prisma.courseEnrollment.findFirst({
-            where: { user_id: enrollment.user_id, course_id: r.course_id },
-          });
-          purchased = !!ce;
-          completed = !!ce?.completed_at;
-        }
+        // Same rule as the exam-booking gate — see required-course-progress.ts.
+        const { purchased, completed } = await requiredCourseStatus(this.prisma, enrollment.user_id, r.course_id, r.is_free);
         const waiver = waiverByCourse.get(r.course_id);
         return {
           course_id: r.course_id,

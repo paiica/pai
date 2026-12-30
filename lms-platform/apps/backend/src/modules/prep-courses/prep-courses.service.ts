@@ -17,6 +17,7 @@ import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
 import { ProgramsService } from "../programs/programs.service";
+import { requiredCourseStatus } from "../../common/utils/required-course-progress";
 import { renderBlockItems, wrapLessonContent, ImportPlan, stripHtmlExcerpt } from "../content-import/rise-html-blocks";
 import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
@@ -1151,29 +1152,11 @@ export class PrepCoursesService {
     const missing: string[] = [];
     for (const r of required) {
       if (waivedCourseIds.has(r.course_id)) continue;
-      let done: boolean;
-      if (r.is_free) {
-        // Free required course — bundled into the certification's own
-        // player, so completion is tracked via LessonProgress against this
-        // certification enrollment, not a separate CourseEnrollment (there
-        // isn't one — nothing was ever purchased).
-        const [totalLessons, completedLessons] = await Promise.all([
-          this.prisma.lesson.count({ where: { module: { course_id: r.course_id }, is_published: true } }),
-          this.prisma.lessonProgress.count({
-            where: {
-              enrollment_id: enrollmentId, user_id: userId, completed: true,
-              lesson: { module: { course_id: r.course_id } },
-            },
-          }),
-        ]);
-        done = totalLessons > 0 && completedLessons >= totalLessons;
-      } else {
-        // Paid required course — real purchase, own CourseEnrollment.
-        done = !!(await this.prisma.courseEnrollment.findFirst({
-          where: { user_id: userId, course_id: r.course_id, completed_at: { not: null } },
-        }));
-      }
-      if (!done) missing.push(r.course.title);
+      // Done if every outline lesson is completed in either player, or a
+      // separate enrollment in the same course is completed — the same rule
+      // the student's tracker shows (see required-course-progress.ts).
+      const { completed } = await requiredCourseStatus(this.prisma, userId, r.course_id, r.is_free);
+      if (!completed) missing.push(r.course.title);
     }
     return missing;
   }

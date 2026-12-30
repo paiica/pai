@@ -85,6 +85,19 @@ function CertBannerCard({
       });
   }, [certId, currency]);
   const requiredCourses = certCourses.filter((c) => c.is_required);
+  // Done/not-done for each required course comes from the same endpoint the
+  // certification tracker uses, so the two screens always agree: finished in
+  // the certification's player, in the course's own player, as a completed
+  // separate enrollment, or exempted by an admin.
+  const token = useAuthStore((s) => s.accessToken);
+  const { data: requiredStatusRaw } = useSWR(
+    token && enrollment.id ? [`/certificates/${enrollment.id}/my-required-courses`, token] : null,
+    ([url, tk]) => fetcher(url, tk),
+    { revalidateOnFocus: true },
+  );
+  const requiredStatus = new Map<string, { completed: boolean; waived: boolean }>(
+    (Array.isArray(requiredStatusRaw) ? requiredStatusRaw : []).map((s: any) => [s.course_id, s]),
+  );
   const recommendedCourses = certCourses.filter((c) => !c.is_required);
   const pct = enrollment.progress_percentage ?? 0;
   const isCompleted = pct === 100;
@@ -217,7 +230,8 @@ function CertBannerCard({
                     {requiredCourses.map((course: any, idx: number) => {
                       const prepEnrollment = prepEnrollments.find((e: any) => e.course_id === course.id);
                       const coursePct = prepEnrollment?.progress_percentage ?? 0;
-                      const isDone = coursePct === 100;
+                      const status = requiredStatus.get(course.id);
+                      const isDone = status ? status.completed || status.waived : coursePct === 100;
                       const price = parseFloat(course.price) || 0;
                       const inCart = hasItem(course.id);
 

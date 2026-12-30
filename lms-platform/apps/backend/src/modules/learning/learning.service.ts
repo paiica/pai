@@ -12,6 +12,7 @@ import { SubmitQuizDto } from "./dto/submit-quiz.dto";
 import { SubmitAssignmentDto } from "./dto/submit-assignment.dto";
 import { UpdateProgressDto } from "./dto/update-progress.dto";
 import { CurrencyService } from "../currency/currency.service";
+import { outlineLessonWhere } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class LearningService {
@@ -602,21 +603,20 @@ export class LearningService {
       include: {
         certification: {
           include: {
+            // Same lessons the player lists (getCourseOutline).
             modules: {
+              where: { is_published: true },
               include: {
-                lessons: { where: { is_published: true }, select: { id: true } },
+                lessons: { where: { is_published: true, visible_in_structure: true }, select: { id: true } },
               },
             },
           },
         },
-        lesson_progress: { where: { completed: true }, select: { lesson_id: true } },
       },
     });
     if (!enrollment) return;
 
-    let totalLessons = enrollment.certification.modules.reduce(
-      (sum, m) => sum + m.lessons.length, 0
-    );
+    const outlineLessonIds: string[] = enrollment.certification.modules.flatMap((m) => m.lessons.map((l) => l.id));
     // Same merge as getCourseOutline: lessons from FREE required courses
     // count toward the certification's total (they're tracked via this same
     // enrollment's LessonProgress). Paid required courses are tracked
@@ -627,16 +627,23 @@ export class LearningService {
       select: { course_id: true },
     });
     if (freeRequired.length > 0) {
-      const perCourseCounts = await Promise.all(
+      const perCourse = await Promise.all(
         freeRequired.map((r) =>
-          this.prisma.lesson.count({
-            where: { module: { course_id: r.course_id }, is_published: true },
-          })
+          this.prisma.lesson.findMany({ where: outlineLessonWhere(r.course_id), select: { id: true } })
         )
       );
-      totalLessons += perCourseCounts.reduce((a, b) => a + b, 0);
+      for (const lessons of perCourse) outlineLessonIds.push(...lessons.map((l) => l.id));
     }
-    const completedLessons = enrollment.lesson_progress.length;
+    const totalLessons = outlineLessonIds.length;
+    // Completed in whichever player recorded it — the outline reads progress
+    // by student and lesson, so the percentage does too.
+    const completedLessons = outlineLessonIds.length
+      ? (await this.prisma.lessonProgress.findMany({
+          where: { user_id: userId, completed: true, lesson_id: { in: outlineLessonIds } },
+          select: { lesson_id: true },
+          distinct: ["lesson_id"],
+        })).length
+      : 0;
     const pct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
     // Note: enrollment.status only moves to "completed" once the admin grants a
