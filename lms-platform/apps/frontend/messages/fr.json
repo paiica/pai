@@ -205,6 +205,8 @@
     "statusInProgress": "En cours",
     "statusNotStarted": "Non commencé",
     "includedWith": "Inclus avec {acronym}",
+    "courseUpdated": "Mis à jour · {count, plural, one {# nouvelle leçon} other {# nouvelles leçons}}",
+    "courseUpdatedBanner": "Ce cours a été mis à jour depuis que vous l'avez terminé : {count, plural, one {# nouvelle leçon} other {# nouvelles leçons}} à parcourir. Votre réussite reste acquise.",
     "enrolledOn": "Inscrit le {date}"
   },
   "Programs": {

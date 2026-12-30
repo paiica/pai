@@ -4,7 +4,11 @@ import type { PrismaClient } from "@prisma/client";
 // course", shared by the student tracker, the exam-booking gate and the
 // certification's progress percentage so they can never disagree.
 //
-// A course counts as done when EITHER
+// A course counts as done when ANY of these holds
+//   - the student has a CourseCompletion for it: once finished, a course stays
+//     finished even if lessons or modules are added later (the new lessons
+//     are shown to the student as an update to go through, see
+//     courseUpdateInfo), or
 //   - every lesson in its outline is completed by this student, in whichever
 //     player recorded it (the certification's player for a bundled course, or
 //     the course's own player), or
@@ -15,7 +19,7 @@ import type { PrismaClient } from "@prisma/client";
 // lessons, in published modules, that are visible in the course structure
 // (Sublessons are excluded — they're never listed, so they can't block).
 
-type Db = Pick<PrismaClient, "lesson" | "lessonProgress" | "courseEnrollment">;
+type Db = Pick<PrismaClient, "lesson" | "lessonProgress" | "courseEnrollment" | "courseCompletion">;
 
 // Course statuses a student who already has a course keeps seeing it in.
 // Archiving takes a course out of the catalogue and stops new purchases, but
@@ -48,24 +52,77 @@ export async function courseLessonStats(db: Db, userId: string, courseId: string
   return { total, done: done.length };
 }
 
-export function isCourseDone(stats: { total: number; done: number }, standaloneCompleted: boolean) {
-  return standaloneCompleted || (stats.total > 0 && stats.done >= stats.total);
+export function isCourseDone(stats: { total: number; done: number }, standaloneCompleted: boolean, everCompleted = false) {
+  return everCompleted || standaloneCompleted || (stats.total > 0 && stats.done >= stats.total);
+}
+
+// Records, once and for good, that the student finished the course if every
+// lesson in its outline is now completed. Called after every lesson
+// completion (both players' progress recalculation). Never throws on a
+// duplicate and never moves an existing completion date.
+export async function recordCourseCompletionIfDone(db: Db, userId: string, courseId: string): Promise<boolean> {
+  const stats = await courseLessonStats(db, userId, courseId);
+  if (!(stats.total > 0 && stats.done >= stats.total)) return false;
+  await db.courseCompletion.upsert({
+    where: { user_id_course_id: { user_id: userId, course_id: courseId } },
+    create: { user_id: userId, course_id: courseId },
+    update: {},
+  });
+  return true;
+}
+
+// For a course the student has finished: how many lessons in it they haven't
+// done yet (lessons added after they finished). The course stays completed;
+// these are shown as "This course has been updated" until the student goes
+// through them, at which point the count is 0 and the notice disappears.
+export function newLessonsSinceCompletion(stats: { total: number; done: number }, completed: boolean): number {
+  return completed ? Math.max(0, stats.total - stats.done) : 0;
 }
 
 export async function requiredCourseStatus(db: Db, userId: string, courseId: string, isFree: boolean) {
-  const [standalone, stats] = await Promise.all([
+  const [standalone, stats, completion] = await Promise.all([
     db.courseEnrollment.findFirst({
       where: { user_id: userId, course_id: courseId },
       select: { id: true, completed_at: true },
     }),
     courseLessonStats(db, userId, courseId),
+    db.courseCompletion.findUnique({
+      where: { user_id_course_id: { user_id: userId, course_id: courseId } },
+      select: { completed_at: true },
+    }),
   ]);
   const standaloneCompleted = !!standalone?.completed_at;
+  const completed = isCourseDone(stats, standaloneCompleted, !!completion);
   return {
     // A bundled (free) course is part of the certification — always "owned".
     purchased: isFree || !!standalone,
     // A paid course is only usable through its own purchase, so its lesson
     // progress only exists if they bought it; counting it either way is safe.
-    completed: isCourseDone(stats, standaloneCompleted),
+    completed,
+    new_lessons: newLessonsSinceCompletion(stats, completed),
   };
+}
+
+// SQL columns for course lists built with raw queries: the course's outline
+// size, how much of it the student has done, and when they finished the
+// course (if ever). userCol/courseCol are trusted column references from our
+// own queries (e.g. "ce.user_id", "c.id"), never user input.
+export function courseCompletionSql(userCol: string, courseCol: string): string {
+  const outline = `FROM lms.lessons l JOIN lms.modules m ON m.id = l.module_id
+          WHERE m.course_id = ${courseCol} AND l.is_published = true AND l.visible_in_structure = true AND m.is_published = true`;
+  return `
+        (SELECT COUNT(*) ${outline})::int AS outline_total,
+        (SELECT COUNT(*) ${outline}
+            AND EXISTS (SELECT 1 FROM lms.lesson_progress lp WHERE lp.lesson_id = l.id AND lp.user_id = ${userCol} AND lp.completed = true)
+        )::int AS outline_done,
+        (SELECT cc.completed_at FROM lms.course_completions cc WHERE cc.user_id = ${userCol} AND cc.course_id = ${courseCol}) AS course_completed_at`;
+}
+
+// From a row with courseCompletionSql's columns (plus any completed_at the
+// list already had): the permanent completion date, and the number of lessons
+// added since — shown to the student as "This course has been updated".
+export function courseCompletionInfo(row: { outline_total?: number; outline_done?: number; course_completed_at?: Date | null }, completedAt: Date | null) {
+  const completed_at = row.course_completed_at ?? completedAt ?? null;
+  const stats = { total: row.outline_total ?? 0, done: row.outline_done ?? 0 };
+  return { completed_at, new_lessons_since_completion: newLessonsSinceCompletion(stats, !!completed_at) };
 }

@@ -10,7 +10,7 @@ import { CertificatesService } from "../certificates/certificates.service";
 import { AuditLogService } from "../audit-log/audit-log.service";
 import { SupportService } from "../support/support.service";
 import { toCsv } from "../../common/utils/csv";
-import { STUDENT_VISIBLE_COURSE_STATUSES, STUDENT_VISIBLE_COURSE_STATUSES_SQL } from "../../common/utils/required-course-progress";
+import { STUDENT_VISIBLE_COURSE_STATUSES, STUDENT_VISIBLE_COURSE_STATUSES_SQL, courseCompletionSql, courseCompletionInfo } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class UsersService {
@@ -282,6 +282,7 @@ export class UsersService {
         c.id AS course_id, c.title, c.slug, c.pdu_value, c.status,
         cert.acronym AS cert_acronym,
         e.enrolled_at,
+        ${courseCompletionSql("e.user_id", "c.id")},
         (
           SELECT COUNT(*) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
@@ -318,7 +319,8 @@ export class UsersService {
         return {
           id: b.id,
           enrolled_at: b.enrolled_at,
-          completed_at: progress_percentage === 100 ? b.last_completed_at : null,
+          // Finished stays finished even if lessons were added later.
+          ...courseCompletionInfo(b, progress_percentage === 100 ? b.last_completed_at : null),
           progress_percentage,
           amount_paid: 0,
           source: "certification" as const,

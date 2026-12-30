@@ -17,7 +17,7 @@ import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
 import { ProgramsService } from "../programs/programs.service";
-import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL } from "../../common/utils/required-course-progress";
+import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL, recordCourseCompletionIfDone, courseCompletionSql, courseCompletionInfo } from "../../common/utils/required-course-progress";
 import { renderBlockItems, wrapLessonContent, ImportPlan, stripHtmlExcerpt } from "../content-import/rise-html-blocks";
 import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
@@ -94,7 +94,8 @@ export class PrepCoursesService {
 
   async getCourseLearnView(enrollmentId: string, userId: string) {
     const rows = await this.prisma.$queryRawUnsafe<any[]>(`
-      SELECT ce.id, ce.course_id, ce.progress_percentage, ce.enrolled_at,
+      SELECT ce.id, ce.course_id, ce.progress_percentage, ce.enrolled_at, ce.completed_at,
+        ${courseCompletionSql("ce.user_id", "ce.course_id")},
              c.title, c.slug, c.description, c.thumbnail_url, c.level, c.duration_hours,
              c.ai_professor_enabled,
              cert.acronym AS cert_acronym, cert.title AS cert_title
@@ -146,7 +147,11 @@ export class PrepCoursesService {
       : [];
     const resume_lesson_id = pickResumeLesson(outlineLessonIds, userProgress);
 
-    return { ...enrollment, modules, resume_lesson_id, program: programEnrollment?.program ?? null };
+    return {
+      ...enrollment,
+      ...courseCompletionInfo(enrollment, enrollment.completed_at ?? null),
+      modules, resume_lesson_id, program: programEnrollment?.program ?? null,
+    };
   }
 
   async getCourseLessonContent(enrollmentId: string, lessonId: string, userId: string) {
@@ -624,6 +629,14 @@ export class PrepCoursesService {
         ...(justCompleted ? { completed_at: new Date() } : {}),
       },
     });
+
+    // The permanent record (see CourseCompletion): best-effort, so it can
+    // never break the student's "mark this lesson complete" action.
+    try {
+      await recordCourseCompletionIfDone(this.prisma, enrollment.user_id, enrollment.course_id);
+    } catch (err) {
+      this.logger.error("recordCourseCompletionIfDone failed", err);
+    }
 
     // Cheap no-op for the overwhelming majority of course completions that
     // aren't part of any Program — see ProgramsService.onCourseCompleted.
@@ -1254,7 +1267,8 @@ export class PrepCoursesService {
   async getMyEnrollments(userId: string) {
     return this.prisma.$queryRawUnsafe<any[]>(`
       SELECT ce.*, c.title, c.slug, c.subtitle, c.thumbnail_url, c.level, c.duration_hours,
-        cert.acronym AS cert_acronym, cert.title AS cert_title
+        cert.acronym AS cert_acronym, cert.title AS cert_title,
+        ${courseCompletionSql("ce.user_id", "ce.course_id")}
       FROM lms.course_enrollments ce
       JOIN lms.courses c ON c.id = ce.course_id
       LEFT JOIN lms.certifications cert ON cert.id = c.certification_id
@@ -1281,6 +1295,7 @@ export class PrepCoursesService {
         c.title, c.slug, c.subtitle, c.thumbnail_url, c.level, c.duration_hours,
         cert.acronym AS cert_acronym, cert.title AS cert_title,
         e.id AS cert_enrollment_id,
+        ${courseCompletionSql("e.user_id", "c.id")},
         (
           SELECT COUNT(*) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
@@ -1344,7 +1359,9 @@ export class PrepCoursesService {
           thumbnail_url: b.thumbnail_url, level: b.level, duration_hours: b.duration_hours,
           cert_acronym: b.cert_acronym, cert_title: b.cert_title,
           progress_percentage,
-          completed_at: progress_percentage === 100 ? b.last_completed_at : null,
+          // Once finished, always finished; lessons added later are counted
+          // in new_lessons_since_completion instead.
+          ...courseCompletionInfo(b, progress_percentage === 100 ? b.last_completed_at : null),
           source: "certification" as const,
           cert_enrollment_id: b.cert_enrollment_id,
           resume_lesson_id: b.next_lesson_id ?? b.first_lesson_id ?? null,
@@ -1359,6 +1376,7 @@ export class PrepCoursesService {
     for (const b of bundled) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, { acronym: b.cert_acronym, title: b.cert_title });
     const directMapped = direct.map((d) => ({
       ...d,
+      ...courseCompletionInfo(d, d.completed_at ?? null),
       source: "direct" as const,
       included_with_acronym: includedBy.get(d.course_id)?.acronym ?? null,
     }));

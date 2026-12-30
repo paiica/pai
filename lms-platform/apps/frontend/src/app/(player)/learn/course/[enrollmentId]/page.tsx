@@ -67,6 +67,14 @@ export default function CoursePrepOverviewPage() {
         </div>
       </div>
 
+      {/* Finished, then the course was updated: completion stands; this note
+          goes away once the student has gone through the new lessons. */}
+      {data.completed_at && (data.new_lessons_since_completion ?? 0) > 0 && (
+        <div className="mb-6 px-4 py-3 rounded-xl bg-sky-50 border border-sky-100 text-sm text-sky-800">
+          This course has been updated since you completed it, with {data.new_lessons_since_completion} new lesson{data.new_lessons_since_completion === 1 ? "" : "s"} to go through. Your completion still counts.
+        </div>
+      )}
+
       {/* Start / progress CTA */}
       {firstLesson && (
         <Link
