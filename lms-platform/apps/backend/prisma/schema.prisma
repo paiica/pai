@@ -483,6 +483,7 @@ model User {
   admin_permission         AdminPermission?
   cart_items               CartItem[]
   granted_course_waivers   EnrollmentCourseWaiver[] @relation("CourseWaiverGrantedBy")
+  course_completions       CourseCompletion[]
   granted_exam_exemptions  Enrollment[] @relation("ExamExemptionGrantedBy")
   granted_fee_waivers      Enrollment[] @relation("FeeWaiverGrantedBy")
   marked_payments_paid     Enrollment[] @relation("ManualPaymentMarkedBy")
@@ -1289,6 +1290,7 @@ model Course {
   required_for     CoursePrerequisite[] @relation("CourseIsPrereqFor")
 
   enrollment_waivers EnrollmentCourseWaiver[]
+  completions        CourseCompletion[]
   program_courses    ProgramCourse[]
   program_course_waivers ProgramCourseWaiver[]
 
@@ -1763,6 +1765,26 @@ model Enrollment {
 // "must purchase" and "must complete" checks for one specific required
 // course on one specific certification enrollment, without touching the
 // requirement for any other student or any other required course.
+// A student finished this course: every lesson in its outline was completed
+// at completed_at. Permanent: adding or editing lessons later never undoes
+// it; lessons added after it are shown to the student as an update to go
+// through instead (see required-course-progress.ts). One row per student and
+// course, however they had it (own enrollment, or free with a
+// certification).
+model CourseCompletion {
+  id           String   @id @default(uuid())
+  user_id      String
+  user         User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  course_id    String
+  course       Course   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  completed_at DateTime @default(now())
+
+  @@unique([user_id, course_id])
+  @@index([course_id])
+  @@map("course_completions")
+  @@schema("lms")
+}
+
 model EnrollmentCourseWaiver {
   id             String     @id @default(uuid())
   enrollment_id  String

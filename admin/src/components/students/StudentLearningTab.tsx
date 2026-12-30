@@ -213,6 +213,8 @@ function CourseRow({ enrollment, progress, progressLoading, token, studentName, 
           <p className="text-[11px] text-slate-400 mt-0.5">
             Enrolled {fmtDate(enrollment.enrolled_at)}
             {enrollment.completed_at && ` · Completed ${fmtDate(enrollment.completed_at)}`}
+            {enrollment.new_lessons_since_completion > 0 &&
+              ` · Course updated since: ${enrollment.new_lessons_since_completion} new lesson${enrollment.new_lessons_since_completion === 1 ? "" : "s"} not yet viewed`}
             {assignments.length > 0 && ` · ${assignments.length} assignment${assignments.length === 1 ? "" : "s"}`}
           </p>
         </div>

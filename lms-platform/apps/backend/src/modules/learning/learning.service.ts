@@ -1,6 +1,8 @@
 import {
-  Injectable, NotFoundException, ForbiddenException, BadRequestException,
+  Injectable, NotFoundException, ForbiddenException, BadRequestException, Logger,
 } from "@nestjs/common";
+
+const completionLogger = new Logger("CourseCompletion");
 import { PrismaService } from "../prisma/prisma.service";
 import { checkTimedSubmission, quizTimerView, startQuizAttempt } from "../../common/utils/quiz-timer";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -12,7 +14,7 @@ import { SubmitQuizDto } from "./dto/submit-quiz.dto";
 import { SubmitAssignmentDto } from "./dto/submit-assignment.dto";
 import { UpdateProgressDto } from "./dto/update-progress.dto";
 import { CurrencyService } from "../currency/currency.service";
-import { outlineLessonWhere, STUDENT_VISIBLE_COURSE_STATUSES } from "../../common/utils/required-course-progress";
+import { outlineLessonWhere, STUDENT_VISIBLE_COURSE_STATUSES, recordCourseCompletionIfDone, newLessonsSinceCompletion } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class LearningService {
@@ -160,6 +162,45 @@ export class LearningService {
       rawModules = [...rawModules, ...perCourse.flat()] as any;
     }
 
+    // For each free course the student has finished: lessons added since,
+    // shown as "This course has been updated" until they go through them.
+    // Progress is read by student and lesson, so lessons done in the
+    // course's own player count too.
+    const linkedCourseUpdates = new Map<string, { completed_at: Date | null; new_lessons_since_completion: number }>();
+    if (freeCourses.length > 0) {
+      const lessonsByCourse = new Map<string, string[]>();
+      for (const m of rawModules as any[]) {
+        if (!m._source_course_id) continue;
+        const ids = lessonsByCourse.get(m._source_course_id) ?? [];
+        ids.push(...m.lessons.map((l: any) => l.id));
+        lessonsByCourse.set(m._source_course_id, ids);
+      }
+      const allIds = [...lessonsByCourse.values()].flat();
+      const [completions, doneRows] = await Promise.all([
+        this.prisma.courseCompletion.findMany({
+          where: { user_id: userId, course_id: { in: freeCourses.map((c) => c.id) } },
+          select: { course_id: true, completed_at: true },
+        }),
+        allIds.length
+          ? this.prisma.lessonProgress.findMany({
+              where: { user_id: userId, completed: true, lesson_id: { in: allIds } },
+              select: { lesson_id: true },
+              distinct: ["lesson_id"],
+            })
+          : Promise.resolve([] as { lesson_id: string }[]),
+      ]);
+      const done = new Set(doneRows.map((r) => r.lesson_id));
+      const completedAt = new Map(completions.map((c) => [c.course_id, c.completed_at]));
+      for (const c of freeCourses) {
+        const ids = lessonsByCourse.get(c.id) ?? [];
+        const at = completedAt.get(c.id) ?? null;
+        linkedCourseUpdates.set(c.id, {
+          completed_at: at,
+          new_lessons_since_completion: newLessonsSinceCompletion({ total: ids.length, done: ids.filter((id) => done.has(id)).length }, !!at),
+        });
+      }
+    }
+
     // Completion and "where they stopped" are read by student and lesson,
     // whichever player recorded them: a free required course's lessons can
     // be done in that course's own player, whose rows carry the course
@@ -223,7 +264,10 @@ export class LearningService {
         passing_score: enrollment.certification.passing_score,
         ai_professor_enabled: enrollment.certification.ai_professor_enabled,
       },
-      linked_courses: freeCourses.map((c) => ({ id: c.id, title: c.title, slug: c.slug, ai_professor_enabled: c.ai_professor_enabled })),
+      linked_courses: freeCourses.map((c) => ({
+        id: c.id, title: c.title, slug: c.slug, ai_professor_enabled: c.ai_professor_enabled,
+        ...(linkedCourseUpdates.get(c.id) ?? { completed_at: null, new_lessons_since_completion: 0 }),
+      })),
       locked_courses: lockedCourses,
       modules,
       // Where "Continue" takes the student; null once every lesson is done.
@@ -631,24 +675,45 @@ export class LearningService {
       where: { certification_id: enrollment.certification_id, is_required: true, is_free: true, course: { status: { in: [...STUDENT_VISIBLE_COURSE_STATUSES] } } },
       select: { course_id: true },
     });
+    // A course the student has finished counts in full, even if lessons were
+    // added to it afterwards (those show as an update, not as unfinished
+    // work) — otherwise editing a course would knock finished students below
+    // 100% and re-block their exam and certificate.
+    let finishedCourseLessons = 0;
     if (freeRequired.length > 0) {
       const perCourse = await Promise.all(
-        freeRequired.map((r) =>
-          this.prisma.lesson.findMany({ where: outlineLessonWhere(r.course_id), select: { id: true } })
-        )
+        freeRequired.map(async (r) => {
+          let finished = false;
+          try {
+            finished = await recordCourseCompletionIfDone(this.prisma, userId, r.course_id);
+            if (!finished) {
+              finished = !!(await this.prisma.courseCompletion.findUnique({
+                where: { user_id_course_id: { user_id: userId, course_id: r.course_id } },
+                select: { id: true },
+              }));
+            }
+          } catch (err) {
+            completionLogger.warn(`Course completion check failed for ${r.course_id}: ${(err as Error).message}`);
+          }
+          const lessons = await this.prisma.lesson.findMany({ where: outlineLessonWhere(r.course_id), select: { id: true } });
+          return { lessons, finished };
+        })
       );
-      for (const lessons of perCourse) outlineLessonIds.push(...lessons.map((l) => l.id));
+      for (const c of perCourse) {
+        if (c.finished) finishedCourseLessons += c.lessons.length;
+        else outlineLessonIds.push(...c.lessons.map((l) => l.id));
+      }
     }
-    const totalLessons = outlineLessonIds.length;
+    const totalLessons = outlineLessonIds.length + finishedCourseLessons;
     // Completed in whichever player recorded it — the outline reads progress
     // by student and lesson, so the percentage does too.
-    const completedLessons = outlineLessonIds.length
+    const completedLessons = finishedCourseLessons + (outlineLessonIds.length
       ? (await this.prisma.lessonProgress.findMany({
           where: { user_id: userId, completed: true, lesson_id: { in: outlineLessonIds } },
           select: { lesson_id: true },
           distinct: ["lesson_id"],
         })).length
-      : 0;
+      : 0);
     const pct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
     // Note: enrollment.status only moves to "completed" once the admin grants a

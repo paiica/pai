@@ -46,7 +46,7 @@ const COURSE_ACCENTS = [
 function CourseCard({
   course, modules, enrollmentId, index, defaultOpen,
 }: {
-  course: { id: string; title: string } | null;
+  course: { id: string; title: string; completed_at?: string | null; new_lessons_since_completion?: number } | null;
   modules: any[];
   enrollmentId: string;
   index: number;
@@ -60,8 +60,12 @@ function CourseCard({
   const totalCount = allLessons.length;
   const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
-  const statusLabel = pct === 100 ? "Done" : pct > 0 ? `${pct}%` : "Not started";
-  const statusClass  = pct === 100
+  // A course the student finished stays "Done" even after lessons are added
+  // to it; the new lessons show as an update until they've gone through them.
+  const finished = pct === 100 || !!course?.completed_at;
+  const newLessons: number = course?.new_lessons_since_completion ?? 0;
+  const statusLabel = finished ? "Done" : pct > 0 ? `${pct}%` : "Not started";
+  const statusClass  = finished
     ? "bg-emerald-50 text-emerald-700 border border-emerald-100"
     : pct > 0
     ? "bg-amber-50 text-amber-700"
@@ -101,6 +105,11 @@ function CourseCard({
               {completedCount}/{totalCount}
             </span>
           </div>
+          {finished && newLessons > 0 && (
+            <p className="text-[10px] text-sky-700 mt-1">
+              Updated since you completed it: {newLessons} new lesson{newLessons === 1 ? "" : "s"} to go through. Your completion still counts.
+            </p>
+          )}
         </div>
 
         {/* Status + chevron */}

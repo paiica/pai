@@ -205,6 +205,8 @@
     "statusInProgress": "قيد التقدم",
     "statusNotStarted": "لم تبدأ",
     "includedWith": "مشمولة ضمن {acronym}",
+    "courseUpdated": "تم التحديث · دروس جديدة: {count}",
+    "courseUpdatedBanner": "تم تحديث هذه الدورة منذ أن أكملتها، وفيها دروس جديدة للمراجعة: {count}. يظل إكمالك للدورة محتسبًا.",
     "enrolledOn": "تم التسجيل في {date}"
   },
   "Programs": {

@@ -82,6 +82,13 @@ function CourseRow({ enrollment }: { enrollment: any }) {
               {t("includedWith", { acronym: includedAcronym })}
             </span>
           )}
+          {/* Finished, then lessons were added: still completed, with a small
+              note that disappears once the student has gone through them. */}
+          {status === "completed" && enrollment.new_lessons_since_completion > 0 && (
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100">
+              {t("courseUpdated", { count: enrollment.new_lessons_since_completion })}
+            </span>
+          )}
         </div>
         <p className="font-display font-bold text-navy-900 text-[15px] leading-snug truncate mb-1.5">{enrollment.title}</p>
         <div className="flex items-center gap-3 mb-2 flex-wrap">
