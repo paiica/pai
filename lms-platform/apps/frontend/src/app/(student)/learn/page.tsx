@@ -55,8 +55,8 @@ function StepMarker({ state, n }: { state: StepState; n: number }) {
     <span
       className={cn(
         "relative z-10 w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 border-2 text-xs font-bold",
-        state === "done" && "bg-navy-900 border-navy-900 text-white",
-        state === "current" && "bg-white border-navy-900 text-navy-900",
+        state === "done" && "bg-gold-600 border-gold-600 text-white",
+        state === "current" && "bg-white border-navy-900 text-navy-900 ring-4 ring-gold-100",
         state === "locked" && "bg-white border-slate-200 text-slate-400",
       )}
       aria-hidden
@@ -70,7 +70,7 @@ function StepMarker({ state, n }: { state: StepState; n: number }) {
 function CertSeal({ acronym }: { acronym?: string }) {
   const text = (acronym ?? "").replace(/\s+/g, " ").trim();
   return (
-    <div className="w-16 h-16 rounded-full flex-shrink-0 bg-navy-900 ring-2 ring-offset-2 ring-navy-200 flex items-center justify-center" aria-hidden>
+    <div className="w-16 h-16 rounded-full flex-shrink-0 bg-navy-900 ring-2 ring-offset-2 ring-gold-400 flex items-center justify-center" aria-hidden>
       <span className={cn("font-display font-black text-white tracking-widest text-center leading-tight px-1", text.length <= 4 ? "text-[13px]" : "text-[10px]")}>
         {text}
       </span>
@@ -225,7 +225,7 @@ function CertProgramCard({
           </p>
           <h3 id={`cert-${enrollment.id}`} className="font-display font-bold text-navy-900 text-xl leading-snug">{cert?.title}</h3>
           <p className="text-sm text-slate-500 mt-1">
-            <span className={cn("font-semibold", isSuspended ? "text-amber-700" : issued ? "text-emerald-700" : "text-navy-800")}>{statusText}</span>
+            <span className={cn("font-semibold", isSuspended ? "text-amber-700" : issued ? "text-gold-700" : "text-navy-800")}>{statusText}</span>
             <span className="text-slate-400"> · {t("enrolledOn", { date: fmtDate(enrollment.enrolled_at) })}</span>
             {upcoming && !examOk && <span className="text-slate-400"> · {t("examOn", { date: fmtDateTime(upcoming.exam_session.scheduled_at) })}</span>}
           </p>
@@ -233,7 +233,7 @@ function CertProgramCard({
         <Link
           href={next.href}
           className={cn(
-            "inline-flex items-center justify-center gap-2 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-navy-900",
+            "inline-flex items-center justify-center gap-2 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gold-500",
             isSuspended ? "bg-amber-600 hover:bg-amber-500" : "bg-navy-900 hover:bg-navy-800",
           )}
         >
@@ -252,7 +252,7 @@ function CertProgramCard({
                   <span
                     className={cn(
                       "hidden md:block absolute top-3.5 start-7 end-0 h-0.5",
-                      s.state === "done" ? "bg-navy-900" : "bg-slate-200",
+                      s.state === "done" ? "bg-gold-500" : "bg-slate-200",
                     )}
                     aria-hidden
                   />
@@ -302,14 +302,14 @@ function CertProgramCard({
                     const waived = !!status?.waived && !status?.completed;
                     const price = parseFloat(course.price) || 0;
                     const inCart = hasItem(course.id);
-                    const actionClass = "flex-shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900";
+                    const actionClass = "flex-shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
 
                     return (
                       <li key={course.id} className="flex items-center gap-4 px-4 py-3.5">
                         <span
                           className={cn(
                             "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-[11px] font-bold border-2",
-                            isDone ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300 text-slate-500",
+                            isDone ? "bg-gold-600 border-gold-600 text-white" : "border-slate-300 text-slate-500",
                           )}
                           aria-hidden
                         >
@@ -408,8 +408,8 @@ function PrepCourseBanner({ enrollment }: { enrollment: any }) {
       href={pct >= 100 ? `/learn/course/${enrollment.id}` : `/learn/course/${enrollment.id}/continue`}
       className="flex items-center gap-4 px-5 py-4 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-slate-300 transition-all group"
     >
-      <div className="w-12 h-12 rounded-xl flex-shrink-0 bg-gradient-to-br from-violet-50 to-purple-100 ring-4 ring-violet-100 flex items-center justify-center">
-        <GraduationCap size={20} className="text-violet-500" />
+      <div className="w-12 h-12 rounded-xl flex-shrink-0 bg-gold-50 ring-4 ring-gold-100/60 flex items-center justify-center">
+        <GraduationCap size={20} className="text-gold-700" />
       </div>
       <div className="flex-1 min-w-0">
         {enrollment.cert_acronym && (
@@ -418,7 +418,7 @@ function PrepCourseBanner({ enrollment }: { enrollment: any }) {
         <p className="font-display font-bold text-navy-900 text-[15px] leading-snug truncate mb-2">{enrollment.title}</p>
         <div className="flex items-center gap-2">
           <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-violet-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full bg-gold-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
           </div>
           <span className="text-[10px] font-semibold text-slate-400 flex-shrink-0">{pct}%</span>
         </div>
@@ -685,7 +685,7 @@ export default function MyCoursesPage() {
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
                     className={cn(
-                      "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900",
+                      "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500",
                       tab === key
                         ? "bg-navy-900 text-white shadow-sm"
                         : "text-slate-400 hover:text-slate-700"
