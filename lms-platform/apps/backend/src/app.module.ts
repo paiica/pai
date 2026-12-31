@@ -37,6 +37,7 @@ import { PrepCoursesModule } from "./modules/prep-courses/prep-courses.module";
 import { PromoCodesModule } from "./modules/promo-codes/promo-codes.module";
 import { OnlineToolsModule } from "./modules/online-tools/online-tools.module";
 import { ExamSessionsModule } from "./modules/exam-sessions/exam-sessions.module";
+import { ProctoringModule } from "./modules/proctoring/proctoring.module";
 import { AiModule } from "./modules/ai/ai.module";
 import { MailSchedulerModule } from "./modules/mail/mail-scheduler.module";
 import { AffiliateModule } from "./modules/affiliate/affiliate.module";
@@ -116,6 +117,7 @@ import { JwtAuthGuard } from "./common/guards/jwt-auth.guard";
     PromoCodesModule,
     OnlineToolsModule,
     ExamSessionsModule,
+    ProctoringModule,
     AiModule,
     LanguagesModule,
     TranslationsModule,

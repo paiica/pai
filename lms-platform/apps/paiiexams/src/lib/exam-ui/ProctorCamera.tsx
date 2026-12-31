@@ -26,9 +26,11 @@ interface ProctorCameraProps {
   onSnapshot: (url: string, faceDetected: boolean) => void;
   onNoFace: () => void;
   token: string;
+  // The live camera stream, for the proctor's live view.
+  onStream?: (stream: MediaStream | null) => void;
 }
 
-export function ProctorCamera({ onSnapshot, onNoFace, token }: ProctorCameraProps) {
+export function ProctorCamera({ onSnapshot, onNoFace, token, onStream }: ProctorCameraProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -104,10 +106,11 @@ export function ProctorCamera({ onSnapshot, onNoFace, token }: ProctorCameraProp
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
         setCamActive(true);
+        onStream?.(stream);
       })
       .catch(() => setCamError("Camera access denied"));
 
-    return () => { streamRef.current?.getTracks().forEach((t) => t.stop()); };
+    return () => { onStream?.(null); streamRef.current?.getTracks().forEach((t) => t.stop()); };
   }, []);
 
   useEffect(() => {

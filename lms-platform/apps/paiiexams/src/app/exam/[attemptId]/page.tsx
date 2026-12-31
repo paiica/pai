@@ -7,7 +7,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   Shield, Mic, MicOff, Maximize,
   ChevronLeft, ChevronRight, Clock, CheckCircle, Loader2,
-  XCircle, Flag, ListChecks, ShieldAlert,
+  XCircle, Flag, ListChecks, ShieldAlert, AlertTriangle, PauseCircle, Ban, Eye,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
@@ -20,6 +20,7 @@ import { useTimeAnnouncer } from "@/lib/exam-ui/useTimeAnnouncer";
 import { useQuestionFlags } from "@/lib/exam-ui/useQuestionFlags";
 import { ProctorCamera } from "@/lib/exam-ui/ProctorCamera";
 import { useNoiseDetector } from "@/lib/exam-ui/useNoiseDetector";
+import { useLiveProctoring } from "@/lib/exam-ui/useLiveProctoring";
 import { ViolationBanner } from "@/lib/exam-ui/ViolationBanner";
 import { StructuredExamRoom } from "./StructuredExamRoom";
 
@@ -58,6 +59,10 @@ function ExamRoomContent() {
   const { flags, toggleFlag, clearFlags } = useQuestionFlags(attemptId);
   const isFullscreen = useRef(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Live proctoring: the camera stream the proctor watches, and whether the
+  // proctor has paused the exam (the countdown stands still meanwhile).
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const livePausedRef = useRef(false);
 
   // ── Auth: exchange SSO token if present in URL ──────────────────────────────
 
@@ -105,7 +110,10 @@ function ExamRoomContent() {
             }
           }
         }
-        if (data.status !== "in_progress") {
+        if (data.status !== "in_progress" && data.terminated_at) {
+          setSubmitted(true);
+          setResult({ terminated: true, reason: data.termination_reason ?? null });
+        } else if (data.status !== "in_progress") {
           setSubmitted(true);
           setResult({
             passed: data.passed,
@@ -135,6 +143,7 @@ function ExamRoomContent() {
     if (!ready || submitted) return;
     timerRef.current = setInterval(() => {
       setTimeLeft((t) => {
+        if (livePausedRef.current) return t;
         if (t <= 1) {
           clearInterval(timerRef.current!);
           // A brief, non-dismissible notice before the attempt actually
@@ -303,10 +312,36 @@ function ExamRoomContent() {
 
   const { micActive, level: audioLevel } = useNoiseDetector(handleNoise);
 
+  // ── Live proctoring ─────────────────────────────────────────────────────────
+
+  const live = useLiveProctoring({ attemptId, token: accessToken, active: ready && !submitted, camera: cameraStream });
+  livePausedRef.current = live.paused;
+
+  // Back from a pause: pick the countdown up from the server's value (the
+  // paused time was given back).
+  useEffect(() => {
+    if (live.resumeRemaining) setTimeLeft(live.resumeRemaining.seconds);
+  }, [live.resumeRemaining]);
+
+  // Ended by the proctor: stop the exam here too.
+  useEffect(() => {
+    if (!live.terminated || submitted) return;
+    clearInterval(timerRef.current!);
+    setReviewOpen(false);
+    setResult({ terminated: true, reason: live.terminated.reason });
+    setSubmitted(true);
+    clearFlags();
+    document.exitFullscreen().catch(() => {});
+  }, [live.terminated, submitted]);
+
   // ── Submit ────────────────────────────────────────────────────────────────────
 
   async function handleSubmit() {
     if (submitting || submitted) return;
+    if (livePausedRef.current) {
+      setViolation("Your exam is paused by the proctor. You can submit once they resume it.");
+      return;
+    }
     setSubmitting(true);
     try {
       const token = accessToken;
@@ -330,6 +365,39 @@ function ExamRoomContent() {
   }
 
   // ── Results screen ────────────────────────────────────────────────────────────
+
+  if (submitted && result?.terminated) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-8">
+        <div className="max-w-md w-full text-center space-y-6">
+          <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-red-900 border-2 border-red-500">
+            <Ban size={44} className="text-red-400" />
+          </div>
+          <div>
+            <h1 className="text-3xl font-black text-red-400">Exam ended by the proctor</h1>
+            {result.reason && (
+              <p className="text-slate-300 mt-3">Reason: <span className="text-white">{result.reason}</span></p>
+            )}
+            <p className="text-slate-400 text-sm mt-3">
+              This attempt has been recorded as not passed. Contact the exam team if you believe this was a mistake.
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              if (window.opener) {
+                window.close();
+              } else {
+                window.location.href = (process.env.NEXT_PUBLIC_PORTAL_URL || "https://learn.paii.ca") + "/dashboard";
+              }
+            }}
+            className="px-6 py-3 bg-navy-700 hover:bg-navy-600 text-white rounded-xl font-semibold transition-colors"
+          >
+            Close & Return to Portal
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (submitted && result?.pending_grading) {
     return (
@@ -463,6 +531,39 @@ function ExamRoomContent() {
 
       <LiveAnnouncer message={timeAnnouncement} />
 
+      {/* Proctor paused the exam: nothing can be answered until they resume */}
+      {live.paused && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="proctor-pause-title" className="fixed inset-0 z-[70] bg-slate-950/95 flex items-center justify-center p-6">
+          <div className="max-w-md w-full text-center space-y-4 p-8 bg-slate-900 border border-amber-500 rounded-2xl shadow-xl">
+            <PauseCircle size={44} className="text-amber-400 mx-auto" aria-hidden="true" />
+            <h2 id="proctor-pause-title" className="text-xl font-bold text-white">Your exam is paused by the proctor</h2>
+            {live.pauseMessage && <p className="text-slate-200">{live.pauseMessage}</p>}
+            <p className="text-sm text-slate-400">Your timer is stopped and you won&apos;t lose this time. Stay in front of your camera; the exam continues when the proctor resumes it.</p>
+          </div>
+        </div>
+      )}
+
+      {/* A proctor's warning: stays until the candidate acknowledges it */}
+      {!live.paused && live.warnings[0] && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="proctor-warning-title" className="fixed inset-0 z-[65] bg-slate-950/80 flex items-center justify-center p-6">
+          <div className="max-w-md w-full space-y-4 p-6 bg-slate-900 border border-red-500 rounded-2xl shadow-xl">
+            <div className="flex items-center gap-2">
+              <AlertTriangle size={20} className="text-red-400 flex-shrink-0" aria-hidden="true" />
+              <h2 id="proctor-warning-title" className="text-lg font-bold text-white">Message from your proctor</h2>
+            </div>
+            <p className="text-slate-100 whitespace-pre-wrap">{live.warnings[0].message}</p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => live.acknowledge(live.warnings[0].id)}
+              className={cn(FOCUS_RING, "w-full px-4 py-2.5 rounded-xl bg-red-700 hover:bg-red-600 text-white text-sm font-semibold transition-colors")}
+            >
+              I understand
+            </button>
+          </div>
+        </div>
+      )}
+
       <ReviewDialog
         open={reviewOpen && !timeUpNotice}
         items={reviewItems}
@@ -480,6 +581,13 @@ function ExamRoomContent() {
           <span className="text-slate-400 text-xs">{attempt?.enrollment?.certification?.acronym ?? "Exam"}</span>
         </div>
         <div className="flex items-center gap-4">
+          {/* Tells the candidate when a proctor is watching live */}
+          {live.watched && (
+            <span className="flex items-center gap-1.5 text-[11px] text-red-300" title="A proctor is watching your camera live">
+              <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />
+              <Eye size={12} aria-hidden="true" /> Live proctor
+            </span>
+          )}
           {/* Audio level */}
           <div className="flex items-center gap-1.5">
             {micActive ? <Mic size={13} className="text-slate-400" /> : <MicOff size={13} className="text-red-400" />}
@@ -517,7 +625,10 @@ function ExamRoomContent() {
             violations log, question navigator) has to be hidden to keep
             proctoring intact. */}
         <aside aria-label="Proctoring and progress" className="w-full lg:w-52 flex-shrink-0 flex flex-col bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 gap-3 max-h-[45vh] lg:max-h-none overflow-y-auto lg:overflow-visible">
-          <ProctorCamera onSnapshot={handleSnapshot} onNoFace={handleNoFace} token={accessToken ?? ""} />
+          <ProctorCamera onSnapshot={handleSnapshot} onNoFace={handleNoFace} token={accessToken ?? ""} onStream={setCameraStream} />
+          <p className="text-[10px] text-slate-500 leading-snug">
+            A proctor may watch your camera and listen to your microphone live during this exam, and may message you, pause or end it.
+          </p>
 
           {/* Progress */}
           <div className="space-y-1.5">

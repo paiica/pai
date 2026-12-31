@@ -3,6 +3,7 @@ import { ExamAttemptStatus, Prisma } from "@prisma/client";
 import { v4 as uuidv4 } from "uuid";
 import { PrismaService } from "../prisma/prisma.service";
 import { countCycleAttempts } from "./attempt-cycle";
+import { PAUSED_MESSAGE } from "../proctoring/proctoring-rules";
 import { MailService } from "../mail/mail.service";
 import { CertificatesService } from "../certificates/certificates.service";
 import { PrepCoursesService } from "../prep-courses/prep-courses.service";
@@ -134,6 +135,8 @@ export class ExamsService {
     // Per-candidate accommodation from the booking (ExamBooking.extra_time_minutes).
     // Self-serve starts have no booking and pass nothing.
     extraTimeMinutes: number = 0,
+    // The booked session this attempt starts from (live proctoring roster).
+    examSessionId: string | null = null,
   ) {
     const extra = normalizeExtraTimeMinutes(extraTimeMinutes);
     const baseSeconds = durationSecondsOverride ?? enrollment.certification.exam_duration_minutes * 60;
@@ -151,6 +154,7 @@ export class ExamsService {
             passing_score: enrollment.certification.passing_score,
             time_limit_seconds: attemptTimeLimitSeconds(baseSeconds, extra),
             extra_time_minutes: extra,
+            exam_session_id: examSessionId,
             answers: { questions },
           },
         });
@@ -177,6 +181,7 @@ export class ExamsService {
     structuredExam: { id: string; passing_score: number; sections: Array<{ questions: Array<{ id: string }> }> },
     durationSecondsOverride: number,
     extraTimeMinutes: number = 0,
+    examSessionId: string | null = null,
   ) {
     const extra = normalizeExtraTimeMinutes(extraTimeMinutes);
     const totalQuestions = structuredExam.sections.reduce((sum, s) => sum + s.questions.length, 0);
@@ -194,6 +199,7 @@ export class ExamsService {
             passing_score: structuredExam.passing_score,
             time_limit_seconds: attemptTimeLimitSeconds(durationSecondsOverride, extra),
             extra_time_minutes: extra,
+            exam_session_id: examSessionId,
             answers: { is_structured: true, exam_id: structuredExam.id, timed_out: false },
           },
         });
@@ -214,9 +220,10 @@ export class ExamsService {
   async autosaveAnswers(userId: string, attemptId: string, answers: Record<string, unknown>) {
     const attempt = await this.prisma.examAttempt.findFirst({
       where: { id: attemptId, user_id: userId, status: ExamAttemptStatus.in_progress },
-      select: { id: true },
+      select: { id: true, paused_at: true },
     });
     if (!attempt) throw new NotFoundException("Active exam attempt not found");
+    if (attempt.paused_at) throw new BadRequestException(PAUSED_MESSAGE);
 
     await this.prisma.examAttempt.update({
       where: { id: attemptId },
@@ -230,6 +237,7 @@ export class ExamsService {
       where: { id: attemptId, user_id: userId, status: ExamAttemptStatus.in_progress },
     });
     if (!attempt) throw new NotFoundException("Active exam attempt not found");
+    if (attempt.paused_at) throw new BadRequestException(PAUSED_MESSAGE);
 
     const attemptMeta = attempt.answers as any;
     if (attemptMeta?.is_structured) {
@@ -415,7 +423,9 @@ export class ExamsService {
     // instead of restarting at the full limit (or trusting the client clock).
     const withTiming = {
       ...attempt,
-      remaining_seconds: remainingSeconds(attempt.started_at, attempt.time_limit_seconds),
+      // While a proctor has the attempt paused, the clock stands still at the
+      // moment it was paused.
+      remaining_seconds: remainingSeconds(attempt.started_at, attempt.time_limit_seconds, attempt.paused_at?.getTime() ?? Date.now()),
     };
 
     const meta = attempt.answers as any;

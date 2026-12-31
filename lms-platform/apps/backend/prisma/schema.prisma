@@ -2043,6 +2043,20 @@ model ExamAttempt {
   topic_breakdown    Json?
   proctor_session_id String?
 
+  // Live proctoring. The booked session this attempt was started from (set
+  // by the exam-link and booking start paths), so the proctor's live view can
+  // list every candidate in the session.
+  exam_session_id String?
+  exam_session    ExamSession? @relation(fields: [exam_session_id], references: [id], onDelete: SetNull)
+  // Set while a proctor has paused the attempt: answers and submit are
+  // refused and, on resume, the paused time is added to time_limit_seconds.
+  paused_at DateTime?
+  // Ended by a proctor. The attempt is then final as failed (it counts as
+  // one of the student's attempts), with who ended it and why.
+  terminated_at      DateTime?
+  terminated_by      String?
+  termination_reason String?   @db.Text
+
   // Audit trail for admin score overrides — a certification-issuing action,
   // so who did it, when, and why must be recoverable after the fact.
   overridden_by   String?
@@ -2061,9 +2075,12 @@ model ExamAttempt {
 
   attempt_sections ExamAttemptSection[]
   student_answers  StudentAnswer[]
+  proctor_actions  ProctorAction[]
+  proctor_signals  ProctorSignal[]
 
   @@index([enrollment_id])
   @@index([user_id])
+  @@index([exam_session_id])
   @@map("exam_attempts")
   @@schema("lms")
 }
@@ -2087,11 +2104,49 @@ model ExamSession {
   updated_at       DateTime      @updatedAt
 
   bookings ExamBooking[]
+  attempts ExamAttempt[]
 
   @@index([certification_id])
   @@index([scheduled_at])
   @@index([structured_exam_id])
   @@map("exam_sessions")
+  @@schema("lms")
+}
+
+// A proctor's action on a live attempt: a warning shown to the student (and
+// acknowledged by them), a pause, a resume, or a termination. Kept as the
+// audit trail shown on the attempt's results page.
+model ProctorAction {
+  id              String      @id @default(uuid())
+  attempt_id      String
+  attempt         ExamAttempt @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+  kind            String // warning | pause | resume | terminate
+  message         String?     @db.Text
+  created_by      String?
+  created_at      DateTime    @default(now())
+  acknowledged_at DateTime?
+
+  @@index([attempt_id, created_at])
+  @@map("proctor_actions")
+  @@schema("lms")
+}
+
+// Short-lived WebRTC connection set-up messages between a proctor's browser
+// and a student's exam room (offer from the proctor, answer from the
+// student). The video itself goes browser to browser, never through here.
+model ProctorSignal {
+  id         String      @id @default(uuid())
+  attempt_id String
+  attempt    ExamAttempt @relation(fields: [attempt_id], references: [id], onDelete: Cascade)
+  proctor_id String
+  direction  String // to_student | to_proctor
+  kind       String // offer | answer
+  payload    Json
+  created_at DateTime    @default(now())
+
+  @@index([attempt_id, direction, created_at])
+  @@index([created_at])
+  @@map("proctor_signals")
   @@schema("lms")
 }
 

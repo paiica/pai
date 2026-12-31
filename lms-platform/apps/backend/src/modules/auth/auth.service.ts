@@ -734,6 +734,11 @@ export class AuthService {
       where: { enrollment_id: enrollment.id, status: "in_progress" },
     });
     if (existing) {
+      // Resumed from this booking's link: make sure the session's live
+      // proctoring view lists it.
+      if (!existing.exam_session_id) {
+        await this.prisma.examAttempt.update({ where: { id: existing.id }, data: { exam_session_id: session.id } }).catch(() => {});
+      }
       const tokens = await this.generateTokenPair(booking.user.id, booking.user.email, booking.user.role);
       return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: existing.id };
     }
@@ -756,6 +761,7 @@ export class AuthService {
           structuredExam,
           session.duration_minutes * 60,
           booking.extra_time_minutes ?? 0,
+          session.id,
         );
         const tokens = await this.generateTokenPair(booking.user.id, booking.user.email, booking.user.role);
         return { ...tokens, user: this.sanitizeUser(booking.user), attempt_id: attempt.id };
@@ -791,6 +797,7 @@ export class AuthService {
         // Session duration plus this candidate's approved extra time, if any.
         time_limit_seconds: attemptTimeLimitSeconds(session.duration_minutes * 60, extraTime),
         extra_time_minutes: extraTime,
+        exam_session_id: session.id,
         answers: { questions: shuffled },
       },
     });
