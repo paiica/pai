@@ -353,7 +353,13 @@ export class ExamSessionsService {
     const existingInProgress = await this.prisma.examAttempt.findFirst({
       where: { enrollment_id: enrollment.id, status: "in_progress" },
     });
-    if (existingInProgress) return { attemptId: existingInProgress.id };
+    if (existingInProgress) {
+      // Resumed from this booking: make sure the session's live view lists it.
+      if (!existingInProgress.exam_session_id) {
+        await this.prisma.examAttempt.update({ where: { id: existingInProgress.id }, data: { exam_session_id: session.id } }).catch(() => {});
+      }
+      return { attemptId: existingInProgress.id };
+    }
 
     // Same check book() enforces — re-checked here in case a required course
     // got added (or the student's completion got reset) after they booked.
@@ -379,6 +385,7 @@ export class ExamSessionsService {
           structuredExam,
           session.duration_minutes * 60,
           booking.extra_time_minutes ?? 0,
+          session.id,
         );
         return { attemptId: attempt.id };
       }
@@ -415,6 +422,7 @@ export class ExamSessionsService {
       shuffled,
       session.duration_minutes * 60, // booked sessions use the session's own duration, not the cert default
       booking.extra_time_minutes ?? 0,
+      session.id,
     );
 
     return { attemptId: attempt.id };

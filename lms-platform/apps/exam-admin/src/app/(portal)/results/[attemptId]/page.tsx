@@ -38,6 +38,9 @@ interface AttemptDetail {
   started_at: string;
   submitted_at: string | null;
   time_used_seconds: number | null;
+  // Set when a proctor ended the exam during live proctoring.
+  terminated_at?: string | null;
+  termination_reason?: string | null;
   sections: Section[];
   user: {
     email: string;
@@ -67,6 +70,7 @@ export default function MarkingPage() {
   const { accessToken } = useAuthStore();
 
   const [attempt, setAttempt]     = useState<AttemptDetail | null>(null);
+  const [proctorActions, setProctorActions] = useState<{ id: string; kind: string; message: string | null; created_at: string; acknowledged_at: string | null }[]>([]);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState<string | null>(null);
 
@@ -100,6 +104,10 @@ export default function MarkingPage() {
       .then((r) => loadAttempt(r.data ?? r))
       .catch((e) => setError(e.message ?? "Failed to load attempt."))
       .finally(() => setLoading(false));
+    // Warnings, pauses and termination from live proctoring, if any.
+    api.get<any>(`/proctoring/admin/attempts/${attemptId}/actions`, accessToken)
+      .then((r) => setProctorActions((r?.data ?? r) ?? []))
+      .catch(() => setProctorActions([]));
   }, [accessToken, attemptId]);
 
   async function handleSectionScores() {
@@ -211,9 +219,36 @@ export default function MarkingPage() {
             ? "bg-green-500/10 border-green-500/30 text-green-400"
             : "bg-red-500/10 border-red-500/30 text-red-400"
         }`}>
-          {attempt.status === "in_progress" ? "In Progress" : isPassed ? "Passed" : "Failed"}
+          {attempt.status === "in_progress" ? "In Progress" : attempt.terminated_at ? "Terminated by proctor" : isPassed ? "Passed" : "Failed"}
         </div>
       </div>
+
+      {attempt.terminated_at && (
+        <div className="card p-4 border-red-900 text-sm">
+          <p className="text-red-300 font-semibold">A proctor ended this exam at {fmt(attempt.terminated_at)}.</p>
+          {attempt.termination_reason && <p className="text-slate-300 mt-1">Reason: {attempt.termination_reason}</p>}
+          <p className="text-slate-500 text-xs mt-1">It counts as a failed attempt. Use the score override below if it should be corrected.</p>
+        </div>
+      )}
+
+      {proctorActions.length > 0 && (
+        <div className="card p-5">
+          <h3 className="text-slate-300 text-xs font-semibold uppercase tracking-wide mb-3">Live proctoring</h3>
+          <ul className="space-y-1.5 text-xs">
+            {proctorActions.map((a) => (
+              <li key={a.id} className="flex gap-3">
+                <span className="text-slate-500 tabular-nums shrink-0">{new Date(a.created_at).toLocaleTimeString()}</span>
+                <span className="text-slate-300">
+                  {a.kind === "warning" ? `Warning: "${a.message}"${a.acknowledged_at ? " (acknowledged)" : " (not acknowledged)"}`
+                    : a.kind === "pause" ? `Paused${a.message ? `: "${a.message}"` : ""}`
+                    : a.kind === "resume" ? "Resumed"
+                    : `Terminated: "${a.message}"`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

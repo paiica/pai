@@ -342,6 +342,10 @@ export default function SessionDetailPage() {
         {previewErr && (
           <p className="text-red-400 text-xs shrink-0">{previewErr}</p>
         )}
+        <Link href={`/sessions/${sessionId}/proctor`} className="btn-primary shrink-0">
+          <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse" aria-hidden="true" />
+          Proctor live
+        </Link>
         <button onClick={handlePreview} disabled={previewing} className="btn-ghost shrink-0">
           {previewing ? (
             <svg className="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
