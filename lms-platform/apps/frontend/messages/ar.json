@@ -234,7 +234,10 @@
     "requirementNotEnrolled": "غير مسجّل بعد",
     "hoursShort": "{h} س",
     "open": "فتح",
-    "optional": "اختيارية"
+    "optional": "اختيارية",
+    "recommendedNext": "الموصى به تالياً",
+    "courseOfTotal": "الدورة {n} من {total}",
+    "bestAfter": "يُفضّل بعد: {title}"
   },
   "MyCourses": {
     "myCourses": "دوراتي",
@@ -276,7 +279,9 @@
     "openCertification": "فتح الشهادة",
     "otherCourses": "دورات أخرى",
     "otherCoursesHint": "دورات سجّلت فيها بشكل مستقل.",
-    "exploreCourses": "استكشف الدورات"
+    "exploreCourses": "استكشف الدورات",
+    "courseOfTotal": "الدورة {n} من {total}",
+    "recommendedNext": "الموصى به تالياً"
   },
   "Programs": {
     "myPrograms": "برامجي",

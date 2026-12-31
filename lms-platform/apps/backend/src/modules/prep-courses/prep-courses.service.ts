@@ -1040,14 +1040,24 @@ export class PrepCoursesService {
   }
 
   async adminSetRecommendations(courseId: string, items: { certification_id: string; is_required?: boolean; is_free?: boolean }[]) {
+    // Saving from the course side must not lose the course's position in
+    // each certification's order: keep it where the link already existed,
+    // and put a newly linked course at the end of that certification's list.
+    const existing = await this.prisma.$queryRawUnsafe<{ certification_id: string; sort_order: number }[]>(
+      `SELECT certification_id, sort_order FROM lms.course_cert_recommendations WHERE course_id = $1`, courseId
+    );
+    const kept = new Map(existing.map((r) => [r.certification_id, r.sort_order]));
     await this.prisma.$executeRawUnsafe(
       `DELETE FROM lms.course_cert_recommendations WHERE course_id = $1`, courseId
     );
     for (const item of items) {
+      const position = kept.has(item.certification_id) ? kept.get(item.certification_id)! : null;
       await this.prisma.$executeRawUnsafe(
-        `INSERT INTO lms.course_cert_recommendations (course_id, certification_id, is_required, is_free)
-         VALUES ($1, $2, $3::boolean, $4::boolean) ON CONFLICT DO NOTHING`,
-        courseId, item.certification_id, item.is_required ?? false, (item.is_required && item.is_free) ?? false,
+        `INSERT INTO lms.course_cert_recommendations (course_id, certification_id, is_required, is_free, sort_order)
+         VALUES ($1, $2, $3::boolean, $4::boolean,
+           COALESCE($5::int, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM lms.course_cert_recommendations WHERE certification_id = $2)))
+         ON CONFLICT DO NOTHING`,
+        courseId, item.certification_id, item.is_required ?? false, (item.is_required && item.is_free) ?? false, position,
       );
     }
     return this.adminGetRecommendations(courseId);
@@ -1063,24 +1073,29 @@ export class PrepCoursesService {
       SELECT c.id, c.title, c.slug,
              (r.course_id IS NOT NULL) AS is_selected,
              COALESCE(r.is_required, false) AS is_required,
-             COALESCE(r.is_free, false) AS is_free
+             COALESCE(r.is_free, false) AS is_free,
+             COALESCE(r.sort_order, 0) AS sort_order
       FROM lms.courses c
       LEFT JOIN lms.course_cert_recommendations r
         ON r.course_id = c.id AND r.certification_id = $1
       WHERE c.status = 'active'
-      ORDER BY c.title
+      -- Linked courses first, in this certification's order; the rest A–Z.
+      ORDER BY (r.course_id IS NULL), r.sort_order ASC, c.title ASC
     `, certificationId);
   }
 
-  async adminSetCoursesForCertification(certificationId: string, items: { course_id: string; is_required?: boolean; is_free?: boolean }[]) {
+  // The list's order is the certification's recommended course order: an
+  // explicit sort_order per item when given, otherwise its position.
+  async adminSetCoursesForCertification(certificationId: string, items: { course_id: string; is_required?: boolean; is_free?: boolean; sort_order?: number }[]) {
     await this.prisma.$executeRawUnsafe(
       `DELETE FROM lms.course_cert_recommendations WHERE certification_id = $1`, certificationId
     );
-    for (const item of items) {
+    for (const [i, item] of items.entries()) {
+      const position = Number.isInteger(item.sort_order) ? (item.sort_order as number) : i + 1;
       await this.prisma.$executeRawUnsafe(
-        `INSERT INTO lms.course_cert_recommendations (course_id, certification_id, is_required, is_free)
-         VALUES ($1, $2, $3::boolean, $4::boolean) ON CONFLICT DO NOTHING`,
-        item.course_id, certificationId, item.is_required ?? false, (item.is_required && item.is_free) ?? false,
+        `INSERT INTO lms.course_cert_recommendations (course_id, certification_id, is_required, is_free, sort_order)
+         VALUES ($1, $2, $3::boolean, $4::boolean, $5::int) ON CONFLICT DO NOTHING`,
+        item.course_id, certificationId, item.is_required ?? false, (item.is_required && item.is_free) ?? false, position,
       );
     }
     return this.adminGetCoursesForCertification(certificationId);
@@ -1190,7 +1205,9 @@ export class PrepCoursesService {
       JOIN lms.courses c ON c.id = r.course_id AND c.status = 'active'
       LEFT JOIN lms.certifications cert ON cert.id = c.certification_id
       WHERE r.certification_id = $1
-      ORDER BY r.is_required DESC, c.title
+      -- Required courses first, in the certification's recommended order
+      -- (set on its Prep Courses tab), the same order the player uses.
+      ORDER BY r.is_required DESC, r.sort_order ASC, c.title ASC
     `, certificationId);
     return this.attachResolvedPriceMany(rows, currency);
   }
@@ -1296,6 +1313,22 @@ export class PrepCoursesService {
         c.title, c.slug, c.subtitle, c.thumbnail_url, c.level, c.duration_hours,
         cert.acronym AS cert_acronym, cert.title AS cert_title,
         e.id AS cert_enrollment_id,
+        -- Position in the certification's recommended order across all its
+        -- required courses (included and bought separately), same as the
+        -- player's "Course 2 of 4".
+        (
+          SELECT COUNT(*) FROM lms.course_cert_recommendations r2
+          JOIN lms.courses c2 ON c2.id = r2.course_id
+          WHERE r2.certification_id = e.certification_id AND r2.is_required = true
+            AND c2.status IN ${STUDENT_VISIBLE_COURSE_STATUSES_SQL}
+            AND (r2.sort_order < ccr.sort_order OR (r2.sort_order = ccr.sort_order AND c2.title < c.title))
+        )::int + 1 AS path_sequence,
+        (
+          SELECT COUNT(*) FROM lms.course_cert_recommendations r2
+          JOIN lms.courses c2 ON c2.id = r2.course_id
+          WHERE r2.certification_id = e.certification_id AND r2.is_required = true
+            AND c2.status IN ${STUDENT_VISIBLE_COURSE_STATUSES_SQL}
+        )::int AS path_total,
         ${courseCompletionSql("e.user_id", "c.id")},
         ${courseActivitySql("e.user_id", "c.id")},
         (
@@ -1367,6 +1400,8 @@ export class PrepCoursesService {
           source: "certification" as const,
           cert_enrollment_id: b.cert_enrollment_id,
           resume_lesson_id: b.next_lesson_id ?? b.first_lesson_id ?? null,
+          path_sequence: b.path_sequence ?? null,
+          path_total: b.path_total ?? null,
           ...activityInfo(b),
         };
       });
@@ -1375,14 +1410,16 @@ export class PrepCoursesService {
     // theirs also includes (bought before the certification, or before the
     // checkout refused that): keep its own row, progress and player, but say
     // it's included so it doesn't read as a separate purchase.
-    const includedBy = new Map<string, { acronym: string; title: string; enrollment_id: string }>();
-    for (const b of bundled) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, { acronym: b.cert_acronym, title: b.cert_title, enrollment_id: b.cert_enrollment_id });
+    const includedBy = new Map<string, { acronym: string; title: string; enrollment_id: string; sequence: number | null; total: number | null }>();
+    for (const b of bundled) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, { acronym: b.cert_acronym, title: b.cert_title, enrollment_id: b.cert_enrollment_id, sequence: b.path_sequence ?? null, total: b.path_total ?? null });
     const directMapped = direct.map((d) => ({
       ...d,
       ...courseCompletionInfo(d, d.completed_at ?? null),
       source: "direct" as const,
       included_with_acronym: includedBy.get(d.course_id)?.acronym ?? null,
       included_with_enrollment_id: includedBy.get(d.course_id)?.enrollment_id ?? null,
+      path_sequence: includedBy.get(d.course_id)?.sequence ?? null,
+      path_total: includedBy.get(d.course_id)?.total ?? null,
       ...activityInfo(d),
     }));
 
