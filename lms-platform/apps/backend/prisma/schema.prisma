@@ -772,6 +772,14 @@ model Module {
   duration_hours Decimal @db.Decimal(5, 1) @default(0)
   is_published   Boolean @default(false)
 
+  // When students could first see this, set once by a database trigger the
+  // first time it is saved as published (see migration
+  // 20261231030000_add_new_lessons_rule_and_course_updates). For a student
+  // who had already started the course, lessons added after they started are
+  // "New, recommended" and don't count toward completion, progress or exam
+  // eligibility. Null for content never published yet.
+  added_at DateTime?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
@@ -860,6 +868,14 @@ model Lesson {
   sublesson_required   Boolean                @default(false)
   track_views          Boolean                @default(true)
   open_behavior        SublessonOpenBehavior  @default(modal)
+
+  // When students could first see this, set once by a database trigger the
+  // first time it is saved as published (see migration
+  // 20261231030000_add_new_lessons_rule_and_course_updates). For a student
+  // who had already started the course, lessons added after they started are
+  // "New, recommended" and don't count toward completion, progress or exam
+  // eligibility. Null for content never published yet.
+  added_at DateTime?
 
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -1269,6 +1285,7 @@ model Course {
   certification_fee_included Boolean @default(false)
 
   modules          Module[]
+  updates          CourseUpdate[]
   instructors      CourseTeacher[]
   enrollments      CourseEnrollment[]
   cert_recommendations CourseCertRecommendation[]
@@ -1782,6 +1799,23 @@ model CourseCompletion {
   @@unique([user_id, course_id])
   @@index([course_id])
   @@map("course_completions")
+  @@schema("lms")
+}
+
+// A dated "What's new" note on a course, written by an admin in the course
+// editor and shown to students in the player ("Jan 2027: added Module 5 on
+// model evaluation"). Optionally notifies the course's current students.
+model CourseUpdate {
+  id           String   @id @default(uuid())
+  course_id    String
+  course       Course   @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  summary      String   @db.Text
+  published_on DateTime @default(now())
+  created_by   String?
+  created_at   DateTime @default(now())
+
+  @@index([course_id, published_on])
+  @@map("course_updates")
   @@schema("lms")
 }
 

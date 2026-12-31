@@ -8,6 +8,7 @@ import { BookOpen, Clock, Play, ChevronRight, Loader2 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { WhatsNew, NewLessonBadge } from "@/components/player/CourseUpdates";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data ?? r);
@@ -75,6 +76,10 @@ export default function CoursePrepOverviewPage() {
         </div>
       )}
 
+      {Array.isArray(data.updates) && data.updates.length > 0 && (
+        <div className="mb-6"><WhatsNew updates={data.updates} /></div>
+      )}
+
       {/* Start / progress CTA */}
       {firstLesson && (
         <Link
@@ -109,6 +114,7 @@ export default function CoursePrepOverviewPage() {
                     >
                       <BookOpen size={13} className="text-slate-400 flex-shrink-0" />
                       <span className="text-sm text-slate-700 flex-1 group-hover:text-navy-900 transition-colors">{lesson.title}</span>
+                      {lesson.is_new_for_you && <NewLessonBadge />}
                       {lesson.duration_minutes > 0 && (
                         <span className="text-xs text-slate-400">{lesson.duration_minutes}m</span>
                       )}

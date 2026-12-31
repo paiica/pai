@@ -399,6 +399,32 @@ export class AdminPrepCoursesController {
     return this.service.deleteLessonResource(lessonId, resourceId);
   }
 
+  @Get(":id/updates")
+  @ApiOperation({ summary: "List this course's What's new notes" })
+  listUpdates(@Param("id", ParseUUIDPipe) id: string) {
+    return this.service.adminListCourseUpdates(id);
+  }
+
+  @Post(":id/updates")
+  @ApiOperation({ summary: "Add a What's new note, optionally notifying the course's current students" })
+  addUpdate(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: { summary?: string; published_on?: string; notify?: boolean },
+    @CurrentUser("id") adminId: string,
+  ) {
+    return this.service.adminAddCourseUpdate(id, body ?? {}, adminId);
+  }
+
+  @Delete(":id/updates/:updateId")
+  @ApiOperation({ summary: "Delete a What's new note" })
+  deleteUpdate(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("updateId", ParseUUIDPipe) updateId: string,
+    @CurrentUser("id") adminId: string,
+  ) {
+    return this.service.adminDeleteCourseUpdate(id, updateId, adminId);
+  }
+
   @Get(":id/recommendations")
   @ApiOperation({ summary: "Get recommended certifications for this course" })
   getRecommendations(@Param("id", ParseUUIDPipe) id: string) {
