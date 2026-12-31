@@ -126,3 +126,19 @@ export function courseCompletionInfo(row: { outline_total?: number; outline_done
   const stats = { total: row.outline_total ?? 0, done: row.outline_done ?? 0 };
   return { completed_at, new_lessons_since_completion: newLessonsSinceCompletion(stats, !!completed_at) };
 }
+
+// For the student's "My courses" page: when they last worked on the course,
+// the next lesson to do (first not-completed lesson of the outline, in
+// curriculum order) and roughly how many minutes of lessons are left. Same
+// outline definition as courseCompletionSql. Read-only.
+export function courseActivitySql(userCol: string, courseCol: string): string {
+  const outline = `FROM lms.lessons l JOIN lms.modules m ON m.id = l.module_id
+          WHERE m.course_id = ${courseCol} AND l.is_published = true AND l.visible_in_structure = true AND m.is_published = true`;
+  const notDone = `NOT EXISTS (SELECT 1 FROM lms.lesson_progress lp WHERE lp.lesson_id = l.id AND lp.user_id = ${userCol} AND lp.completed = true)`;
+  const upNext = `${outline} AND ${notDone} ORDER BY m.sort_order ASC, l.sort_order ASC LIMIT 1`;
+  return `
+        (SELECT MAX(lp.updated_at) ${outline.replace("FROM lms.lessons l", "FROM lms.lesson_progress lp JOIN lms.lessons l ON l.id = lp.lesson_id")} AND lp.user_id = ${userCol}) AS last_activity_at,
+        (SELECT l.id ${upNext}) AS up_next_lesson_id,
+        (SELECT l.title ${upNext}) AS up_next_lesson_title,
+        (SELECT COALESCE(SUM(l.duration_minutes), 0) ${outline} AND ${notDone})::int AS minutes_left`;
+}

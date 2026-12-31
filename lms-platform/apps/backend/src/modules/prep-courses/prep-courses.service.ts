@@ -17,7 +17,7 @@ import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
 import { ProgramsService } from "../programs/programs.service";
-import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL, recordCourseCompletionIfDone, courseCompletionSql, courseCompletionInfo } from "../../common/utils/required-course-progress";
+import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL, recordCourseCompletionIfDone, courseCompletionSql, courseCompletionInfo, courseActivitySql } from "../../common/utils/required-course-progress";
 import { renderBlockItems, wrapLessonContent, ImportPlan, stripHtmlExcerpt } from "../content-import/rise-html-blocks";
 import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
@@ -1268,7 +1268,8 @@ export class PrepCoursesService {
     return this.prisma.$queryRawUnsafe<any[]>(`
       SELECT ce.*, c.title, c.slug, c.subtitle, c.thumbnail_url, c.level, c.duration_hours,
         cert.acronym AS cert_acronym, cert.title AS cert_title,
-        ${courseCompletionSql("ce.user_id", "ce.course_id")}
+        ${courseCompletionSql("ce.user_id", "ce.course_id")},
+        ${courseActivitySql("ce.user_id", "ce.course_id")}
       FROM lms.course_enrollments ce
       JOIN lms.courses c ON c.id = ce.course_id
       LEFT JOIN lms.certifications cert ON cert.id = c.certification_id
@@ -1296,6 +1297,7 @@ export class PrepCoursesService {
         cert.acronym AS cert_acronym, cert.title AS cert_title,
         e.id AS cert_enrollment_id,
         ${courseCompletionSql("e.user_id", "c.id")},
+        ${courseActivitySql("e.user_id", "c.id")},
         (
           SELECT COUNT(*) FROM lms.lessons l
           JOIN lms.modules m ON m.id = l.module_id
@@ -1365,6 +1367,7 @@ export class PrepCoursesService {
           source: "certification" as const,
           cert_enrollment_id: b.cert_enrollment_id,
           resume_lesson_id: b.next_lesson_id ?? b.first_lesson_id ?? null,
+          ...activityInfo(b),
         };
       });
 
@@ -1372,13 +1375,15 @@ export class PrepCoursesService {
     // theirs also includes (bought before the certification, or before the
     // checkout refused that): keep its own row, progress and player, but say
     // it's included so it doesn't read as a separate purchase.
-    const includedBy = new Map<string, { acronym: string; title: string }>();
-    for (const b of bundled) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, { acronym: b.cert_acronym, title: b.cert_title });
+    const includedBy = new Map<string, { acronym: string; title: string; enrollment_id: string }>();
+    for (const b of bundled) if (!includedBy.has(b.course_id)) includedBy.set(b.course_id, { acronym: b.cert_acronym, title: b.cert_title, enrollment_id: b.cert_enrollment_id });
     const directMapped = direct.map((d) => ({
       ...d,
       ...courseCompletionInfo(d, d.completed_at ?? null),
       source: "direct" as const,
       included_with_acronym: includedBy.get(d.course_id)?.acronym ?? null,
+      included_with_enrollment_id: includedBy.get(d.course_id)?.enrollment_id ?? null,
+      ...activityInfo(d),
     }));
 
     return [...directMapped, ...bundledMapped].sort(
@@ -3076,4 +3081,18 @@ export class PrepCoursesService {
     await this.prisma.$executeRawUnsafe(`DELETE FROM lms.lessons WHERE id = $1`, lessonId);
     return { message: "Lesson deleted" };
   }
+}
+
+// Fields courseActivitySql adds, in the shape "My courses" uses: lesson
+// counts (the player's outline), last activity, the next lesson and an
+// estimate of the minutes left.
+function activityInfo(row: { outline_total?: number; outline_done?: number; last_activity_at?: Date | null; up_next_lesson_id?: string | null; up_next_lesson_title?: string | null; minutes_left?: number }) {
+  return {
+    lessons_total: row.outline_total ?? 0,
+    lessons_done: Math.min(row.outline_done ?? 0, row.outline_total ?? 0),
+    last_activity_at: row.last_activity_at ?? null,
+    next_lesson_id: row.up_next_lesson_id ?? null,
+    next_lesson_title: row.up_next_lesson_title ?? null,
+    minutes_left: row.minutes_left ?? 0,
+  };
 }
