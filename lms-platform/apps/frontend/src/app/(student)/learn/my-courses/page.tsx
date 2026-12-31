@@ -73,8 +73,9 @@ function Thumbnail({ e, className }: { e: any; className?: string }) {
   }
   const label = e.cert_acronym || (e.title ?? "").split(/\s+/).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase();
   return (
-    <div className={cn("bg-gradient-to-br from-navy-900 to-navy-700 flex items-center justify-center", className)}>
-      <span className="font-display font-black tracking-widest text-white/80 text-lg">{label}</span>
+    <div className={cn("relative overflow-hidden bg-gradient-to-br from-navy-900 to-navy-700 flex items-center justify-center", className)}>
+      <span className="absolute -top-10 -end-10 w-40 h-40 rounded-full bg-gold-400/25 blur-2xl" aria-hidden />
+      <span className="relative font-display font-black tracking-widest text-white/80 text-lg">{label}</span>
     </div>
   );
 }
@@ -88,7 +89,7 @@ function ProgressBar({ pct, done }: { pct: number; done: boolean }) {
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <div className={cn("h-full rounded-full transition-all", done ? "bg-emerald-500" : "bg-navy-900")} style={{ width: `${pct}%` }} />
+      <div className={cn("h-full rounded-full transition-all", done ? "bg-gold-600" : "bg-gold-500")} style={{ width: `${pct}%` }} />
     </div>
   );
 }
@@ -103,11 +104,12 @@ function ContinuePanel({ e }: { e: any }) {
       <h2 id="continue-heading" className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">
         {started ? t("continueLearning") : t("startLearning")}
       </h2>
-      <div className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col sm:flex-row">
+      <div className="relative rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col sm:flex-row shadow-[0_14px_36px_-16px_rgba(20,184,166,0.45)]">
+        <span className="absolute top-0 inset-x-0 h-1 bg-gold-500 z-10" aria-hidden />
         <Thumbnail e={e} className="w-full sm:w-64 aspect-video sm:aspect-auto sm:min-h-[176px] flex-shrink-0" />
         <div className="flex-1 min-w-0 p-6 flex flex-col">
           {e.cert_acronym && (
-            <p className="text-[11px] font-bold tracking-widest text-slate-400 uppercase mb-1">{e.cert_acronym}</p>
+            <p className="text-[11px] font-bold tracking-widest text-gold-700 uppercase mb-1">{e.cert_acronym}</p>
           )}
           <h3 className="font-display font-bold text-navy-900 text-xl leading-snug mb-2">{e.title}</h3>
           {e.next_lesson_title && (
@@ -124,7 +126,7 @@ function ContinuePanel({ e }: { e: any }) {
               </p>
               <Link
                 href={courseHref(e)}
-                className="inline-flex items-center gap-2 bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900 focus-visible:ring-offset-2"
+                className="inline-flex items-center gap-2 bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
               >
                 <PlayCircle size={16} aria-hidden /> {started ? t("resume") : t("start")}
               </Link>
@@ -153,12 +155,12 @@ function CourseCard({ e }: { e: any }) {
   return (
     <Link
       href={courseHref(e)}
-      className="group flex flex-col rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden hover:shadow-md hover:border-slate-300 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900 focus-visible:ring-offset-2"
+      className="group flex flex-col rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden hover:shadow-md hover:border-slate-300 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
     >
       <div className="relative">
         <Thumbnail e={e} className="w-full aspect-video" />
         {status === "completed" && (
-          <span className="absolute top-3 start-3 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full bg-white/95 text-emerald-700 shadow-sm">
+          <span className="absolute top-3 start-3 inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-full bg-white/95 text-gold-700 shadow-sm">
             <CheckCircle2 size={12} aria-hidden /> {statusLabel}
           </span>
         )}
@@ -168,7 +170,7 @@ function CourseCard({ e }: { e: any }) {
           {status !== "completed" && (
             <span className={cn(
               "text-[11px] font-semibold px-2 py-0.5 rounded-full",
-              status === "started" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-500",
+              status === "started" ? "bg-gold-50 text-gold-700" : "bg-slate-100 text-slate-500",
             )}>
               {statusLabel}
             </span>
@@ -233,7 +235,7 @@ function PathSection({ pathId, items, allInPath, cert }: { pathId: string; items
         </div>
         <Link
           href={`/learn/${pathId}`}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-900 border border-slate-200 bg-white rounded-xl px-3.5 py-2 hover:border-slate-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900 focus-visible:ring-offset-2"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-900 border border-slate-200 bg-white rounded-xl px-3.5 py-2 hover:border-slate-300 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
         >
           {t("openCertification")} <ArrowRight size={13} className="rtl:rotate-180" aria-hidden />
         </Link>
@@ -308,7 +310,7 @@ export default function MyCoursesListPage() {
           </div>
           <Link
             href="/learn"
-            className="inline-flex items-center gap-2 bg-white border border-slate-200 text-navy-700 text-xs font-semibold px-4 py-2.5 rounded-xl hover:border-slate-300 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900 focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 bg-white border border-slate-200 text-navy-700 text-xs font-semibold px-4 py-2.5 rounded-xl hover:border-slate-300 transition-colors shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 focus-visible:ring-offset-2"
           >
             <BookOpen size={13} aria-hidden /> {t("myLearning")}
           </Link>
@@ -352,7 +354,7 @@ export default function MyCoursesListPage() {
                     aria-selected={tab === key}
                     onClick={() => setTab(key)}
                     className={cn(
-                      "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-navy-900",
+                      "px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500",
                       tab === key ? "bg-navy-900 text-white shadow-sm" : "text-slate-500 hover:text-slate-800",
                     )}
                   >
