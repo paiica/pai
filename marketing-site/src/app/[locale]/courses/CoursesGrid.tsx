@@ -204,7 +204,7 @@ export default function CoursesGrid({ courses, certs: allCerts }: { courses: Cou
   return (
     <div>
       {certs.length > 0 && (
-        <div role="group" aria-label={t("certificationFilter")} className="mb-7 flex gap-7 overflow-x-auto border-b border-sand-400">
+        <div role="group" aria-label={t("certificationFilter")} className="mb-7 flex flex-wrap gap-x-7 border-b border-sand-400">
           {[{ acronym: null, label: t("allCourses"), count: courses.length }, ...certs.map((c) => ({ acronym: c.acronym, label: c.acronym, count: c.count }))].map((tab) => (
             <button
               key={tab.label}
