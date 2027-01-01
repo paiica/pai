@@ -12,8 +12,9 @@ export default () => ({
     url: process.env.DATABASE_URL,
   },
 
+  // Optional: only the health check connects to Redis. Empty = not set up.
   redis: {
-    host: process.env.REDIS_HOST || "localhost",
+    host: process.env.REDIS_HOST || "",
     port: parseInt(process.env.REDIS_PORT || "6379", 10),
     password: process.env.REDIS_PASSWORD || undefined,
   },
