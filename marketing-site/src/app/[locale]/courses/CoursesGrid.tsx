@@ -1,23 +1,29 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "@/components/LocaleLink";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
-import { Clock, Search, X, ArrowRight } from "lucide-react";
-
-type CourseListItem = {
-  id: string; slug: string; title: string; subtitle?: string | null;
-  price: string | number; compare_at_price?: string | number | null;
-  resolved_price?: { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
-  level?: string | null; cert_acronym?: string | null;
-  module_count?: number; duration_hours?: number; thumbnail_url?: string | null;
-  institution_name?: string | null; institution_slug?: string | null;
-};
+import { useLocale, useTranslations } from "next-intl";
+import { ArrowRight, Search, X } from "lucide-react";
+import Link from "@/components/LocaleLink";
+import CourseCover from "./CourseCover";
+import {
+  TOPICS, coursePrice, crediblePdus, formatMoney, formatNumber, needsCurrencyCode, num, topicOf,
+  type CertPath, type CourseListItem, type Topic,
+} from "./course-catalog";
 
 const LEVEL_LABEL_KEYS: Record<string, string> = {
   beginner: "levelBeginner", intermediate: "levelIntermediate", advanced: "levelAdvanced",
 };
+const TOPIC_LABEL_KEYS: Record<Topic, string> = {
+  foundations: "topicFoundations", building: "topicBuilding", data: "topicData", governance: "topicGovernance",
+};
+const SORTS = ["recommended", "shortest", "price", "title"] as const;
+type Sort = (typeof SORTS)[number];
+const SORT_LABEL_KEYS: Record<Sort, string> = {
+  recommended: "sortRecommended", shortest: "sortShortest", price: "sortPrice", title: "sortTitle",
+};
+
+type Role = { acronym: string; required: boolean };
 
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -25,8 +31,8 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`text-sm font-semibold px-4 py-2 rounded-full border-2 transition-colors ${
-        active ? "border-teal-700 bg-teal-700 text-white" : "border-sand-300 bg-white text-ink-700 hover:border-teal-300"
+      className={`min-h-[44px] text-sm font-semibold px-4 rounded-full border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 ${
+        active ? "border-teal-700 bg-teal-700 text-white" : "border-sand-400 bg-white text-ink-700 hover:border-teal-700 hover:text-teal-700"
       }`}
     >
       {children}
@@ -34,200 +40,194 @@ function FilterChip({ active, onClick, children }: { active: boolean; onClick: (
   );
 }
 
-export default function CoursesGrid({ courses }: { courses: CourseListItem[] }) {
-  const t = useTranslations("Courses");
-  const [search, setSearch] = useState("");
-  const [level, setLevel] = useState<string | "all">("all");
-  const [price, setPrice] = useState<"all" | "free" | "paid">("all");
-
-  // Beginner → Advanced, not alphabetical; unknown levels go last.
-  const LEVEL_ORDER = ["foundation", "beginner", "intermediate", "advanced", "expert"];
-  const availableLevels = useMemo(
-    () =>
-      Array.from(new Set(courses.map((c) => c.level).filter((l): l is string => !!l))).sort((a, b) => {
-        const ia = LEVEL_ORDER.indexOf(a.toLowerCase());
-        const ib = LEVEL_ORDER.indexOf(b.toLowerCase());
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      }),
-    [courses],
+function Fact({ label, value, missing }: { label: string; value: string | null; missing: string }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-sand-600">{label}</dt>
+      <dd className="mt-0.5 text-sm font-semibold text-ink-900">
+        {value ?? <><span aria-hidden="true">–</span><span className="sr-only">{missing}</span></>}
+      </dd>
+    </div>
   );
-  // Only offer Free / Paid when the catalogue actually has both.
-  const hasFree = courses.some((c) => Number(c.price) === 0);
-  const hasPaid = courses.some((c) => Number(c.price) > 0);
-  const showPriceFilter = hasFree && hasPaid;
+}
 
-  const filtered = courses.filter((course) => {
-    if (level !== "all" && course.level !== level) return false;
-    if (price === "free" && Number(course.price) !== 0) return false;
-    if (price === "paid" && Number(course.price) === 0) return false;
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      const haystack = [course.title, course.subtitle, course.cert_acronym].filter(Boolean).join(" ").toLowerCase();
-      if (!haystack.includes(q)) return false;
+function CourseCard({ course, role }: { course: CourseListItem; role?: Role }) {
+  const t = useTranslations("Courses");
+  const locale = useLocale();
+  const topic = topicOf(course.slug);
+  const hours = num(course.duration_hours);
+  const pdus = crediblePdus(hours, num(course.pdu_value));
+  const price = coursePrice(course);
+  const levelKey = course.level ? LEVEL_LABEL_KEYS[course.level] : undefined;
+
+  return (
+    <li className="group relative flex flex-col overflow-hidden rounded-xl border border-sand-300 bg-white transition-shadow duration-200 hover:shadow-card-hover focus-within:ring-2 focus-within:ring-teal-700 focus-within:ring-offset-2">
+      <div className="relative aspect-[2/1] overflow-hidden">
+        {course.thumbnail_url ? (
+          <Image src={course.thumbnail_url} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover" />
+        ) : (
+          <CourseCover slug={course.slug} className="absolute inset-0 h-full w-full" />
+        )}
+        {role && (
+          <span className="absolute bottom-3 start-3 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-ink-900">
+            {t(role.required ? "requiredFor" : "recommendedFor", { acronym: role.acronym })}
+          </span>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col p-6">
+        {topic && <p className="mb-2 text-sm font-semibold text-teal-700">{t(TOPIC_LABEL_KEYS[topic])}</p>}
+        <h3 className="font-display text-xl font-bold leading-snug text-ink-900">
+          {/* The link covers the whole card. */}
+          <Link href={`/courses/${course.slug}`} className="!no-underline outline-none transition-colors after:absolute after:inset-0 group-hover:text-teal-700">
+            {course.title}
+          </Link>
+        </h3>
+        {course.institution_name && (
+          <Link
+            href={course.institution_slug ? `/institutions/${course.institution_slug}` : "/institutions"}
+            className="relative z-10 mt-1.5 w-fit text-sm font-semibold text-teal-700"
+          >
+            {t("byInstitution", { name: course.institution_name })}
+          </Link>
+        )}
+        {course.subtitle && <p className="mt-2.5 line-clamp-2 text-sm leading-relaxed text-ink-600">{course.subtitle}</p>}
+
+        <div className="mt-auto pt-6">
+          <dl className="grid grid-cols-3 gap-3 border-t border-sand-300 pt-4">
+            <Fact label={t("levelLabel")} value={levelKey ? t(levelKey) : course.level || null} missing={t("notListed")} />
+            <Fact label={t("hoursLabel")} value={hours > 0 ? formatNumber(hours, locale) : null} missing={t("notListed")} />
+            <Fact label={t("pdusLabel")} value={pdus > 0 ? formatNumber(pdus, locale) : null} missing={t("notListed")} />
+          </dl>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <bdi className="text-xl font-bold text-ink-900">
+                {price.amount === 0 ? t("free") : formatMoney(price.amount, price.symbol)}
+              </bdi>
+              {price.amount > 0 && needsCurrencyCode(price.symbol) && <span className="text-xs text-sand-600">{price.code}</span>}
+              {price.compareAt !== null && (
+                <s className="text-sm text-sand-600">
+                  <span className="sr-only">{t("regularPrice")} </span>
+                  <bdi>{formatMoney(price.compareAt, price.symbol)}</bdi>
+                </s>
+              )}
+            </p>
+            <ArrowRight size={18} aria-hidden="true" className="flex-shrink-0 text-teal-700 transition-transform group-hover:translate-x-1 motion-reduce:transform-none rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+export default function CoursesGrid({ courses, paths }: { courses: CourseListItem[]; paths: CertPath[] }) {
+  const t = useTranslations("Courses");
+  const locale = useLocale();
+  const [search, setSearch] = useState("");
+  const [topic, setTopic] = useState<Topic | null>(null);
+  const [cert, setCert] = useState<string | null>(null);
+  const [sort, setSort] = useState<Sort>("recommended");
+
+  // Which certification each course serves, and the order "Recommended"
+  // uses: required courses in path order, then recommended ones, then the
+  // rest as the API lists them. A course in two paths keeps its first role.
+  const { roles, rank } = useMemo(() => {
+    const roles = new Map<string, Role>();
+    for (const required of [true, false]) {
+      for (const p of paths) {
+        for (const slug of required ? p.required.map((c) => c.slug) : p.recommendedSlugs) {
+          if (!roles.has(slug)) roles.set(slug, { acronym: p.acronym, required });
+        }
+      }
     }
-    return true;
-  });
+    const order = [...roles.keys(), ...courses.map((c) => c.slug).filter((s) => !roles.has(s))];
+    return { roles, rank: new Map(order.map((s, i) => [s, i])) };
+  }, [courses, paths]);
+
+  const topics = TOPICS.filter((x) => courses.some((c) => topicOf(c.slug) === x));
+  const certCourses = (p: CertPath) => [...p.required.map((c) => c.slug), ...p.recommendedSlugs];
+  const certs = paths.filter((p) => courses.some((c) => certCourses(p).includes(c.slug)));
+
+  const query = search.trim().toLowerCase();
+  const activePath = certs.find((p) => p.acronym === cert);
+  const visible = courses
+    .filter((c) => {
+      if (topic && topicOf(c.slug) !== topic) return false;
+      if (activePath && !certCourses(activePath).includes(c.slug)) return false;
+      if (!query) return true;
+      return [c.title, c.subtitle, roles.get(c.slug)?.acronym].filter(Boolean).join(" ").toLowerCase().includes(query);
+    })
+    .sort((a, b) => {
+      if (sort === "shortest") return (num(a.duration_hours) || Infinity) - (num(b.duration_hours) || Infinity) || 0;
+      if (sort === "price") return coursePrice(a).amount - coursePrice(b).amount;
+      if (sort === "title") return a.title.localeCompare(b.title, locale);
+      return rank.get(a.slug)! - rank.get(b.slug)!;
+    });
+
+  const filtered = !!(query || topic || cert);
+  const clearAll = () => { setSearch(""); setTopic(null); setCert(null); };
 
   return (
     <div>
-      <div className="flex flex-col lg:flex-row gap-4 mb-10">
-        <div className="relative flex-1 max-w-md">
-          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-sand-500" />
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md">
+          <Search size={17} aria-hidden="true" className="absolute start-4 top-1/2 -translate-y-1/2 text-sand-600" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t("searchPlaceholder")}
             aria-label={t("searchPlaceholder")}
-            className="w-full pl-11 pr-9 py-3 text-sm rounded-full border-2 border-sand-300 bg-white focus:outline-none focus:border-teal-400"
+            className="h-12 w-full rounded-lg border border-sand-400 bg-white pe-12 ps-11 text-sm text-ink-900 placeholder:text-sand-600 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
           />
           {search && (
-            <button
-              type="button"
-              aria-label={t("clearSearch")}
-              onClick={() => setSearch("")}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-sand-500 hover:text-ink-700"
-            >
-              <X size={14} />
+            <button type="button" aria-label={t("clearSearch")} onClick={() => setSearch("")} className="absolute end-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center text-sand-600 hover:text-ink-900">
+              <X size={16} aria-hidden="true" />
             </button>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {availableLevels.length > 1 && (
-            <>
-              <FilterChip active={level === "all"} onClick={() => setLevel("all")}>{t("allLevels")}</FilterChip>
-              {availableLevels.map((l) => (
-                <FilterChip key={l} active={level === l} onClick={() => setLevel(l)}>
-                  {LEVEL_LABEL_KEYS[l] ? t(LEVEL_LABEL_KEYS[l]) : l}
-                </FilterChip>
-              ))}
-              {showPriceFilter && <div className="w-px h-6 bg-sand-300 mx-1" />}
-            </>
-          )}
-          {showPriceFilter && (
-            <>
-              <FilterChip active={price === "all"} onClick={() => setPrice("all")}>{t("allPrices")}</FilterChip>
-              <FilterChip active={price === "free"} onClick={() => setPrice(price === "free" ? "all" : "free")}>{t("free")}</FilterChip>
-              <FilterChip active={price === "paid"} onClick={() => setPrice(price === "paid" ? "all" : "paid")}>{t("paid")}</FilterChip>
-            </>
-          )}
-        </div>
+        <label className="flex items-center gap-3 text-sm text-sand-600">
+          <span className="flex-shrink-0">{t("sortLabel")}</span>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            className="h-12 min-w-[11rem] flex-1 rounded-lg border border-sand-400 bg-white px-3 text-sm font-semibold text-ink-900 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-700/20"
+          >
+            {SORTS.map((s) => <option key={s} value={s}>{t(SORT_LABEL_KEYS[s])}</option>)}
+          </select>
+        </label>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="py-20 text-center text-sand-600 text-sm">{t("noMatches")}</div>
+      <div role="group" aria-label={t("filterLabel")} className="mt-5 flex flex-wrap items-center gap-2">
+        {topics.length > 1 && (
+          <>
+            <FilterChip active={topic === null} onClick={() => setTopic(null)}>{t("allTopics")}</FilterChip>
+            {topics.map((x) => (
+              <FilterChip key={x} active={topic === x} onClick={() => setTopic(topic === x ? null : x)}>{t(TOPIC_LABEL_KEYS[x])}</FilterChip>
+            ))}
+          </>
+        )}
+        {topics.length > 1 && certs.length > 0 && <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-sand-400 sm:block" />}
+        {certs.map((p) => (
+          <FilterChip key={p.acronym} active={cert === p.acronym} onClick={() => setCert(cert === p.acronym ? null : p.acronym)}>
+            {t("forCertification", { acronym: p.acronym })}
+          </FilterChip>
+        ))}
+      </div>
+
+      <div className="mb-6 mt-8 flex min-h-[28px] items-center gap-4 text-sm">
+        <p role="status" className="text-sand-700">{t("resultCount", { count: visible.length, n: formatNumber(visible.length, locale) })}</p>
+        {filtered && (
+          <button type="button" onClick={clearAll} className="font-semibold text-teal-700 underline-offset-4 hover:underline">{t("clearFilters")}</button>
+        )}
+      </div>
+
+      {visible.length === 0 ? (
+        <p className="rounded-xl border border-sand-300 bg-white px-6 py-16 text-center text-ink-700">{t("noMatches")}</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((course) => {
-            const resolved = course.resolved_price;
-            const coursePrice = resolved ? resolved.price : Number(course.price);
-            const compareAtPrice = resolved ? resolved.compare_at_price : (course.compare_at_price != null ? Number(course.compare_at_price) : null);
-            const isLaunchPricing = compareAtPrice != null && compareAtPrice > coursePrice;
-            const currencySymbol = resolved?.symbol ?? "$";
-            const currencyCode = resolved?.currency_code ?? "USD";
-            const modules = Math.max(0, Math.round(Number(course.module_count) || 0));
-            const railSegments = Math.min(Math.max(modules, 1), 8);
-            return (
-              <div
-                key={course.id}
-                className="relative bg-white rounded-2xl border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden"
-              >
-                {course.thumbnail_url ? (
-                  <div className="relative h-[140px] overflow-hidden flex-shrink-0">
-                    <Image src={course.thumbnail_url} alt="" fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
-                  </div>
-                ) : modules > 0 && (
-                  <div
-                    className="absolute -top-6 -right-3 font-display font-black leading-none text-sand-100 select-none pointer-events-none"
-                    style={{ fontSize: "160px" }}
-                    aria-hidden="true"
-                  >
-                    {String(modules).padStart(2, "0")}
-                  </div>
-                )}
-                <div className="relative p-6 flex flex-col flex-1">
-                  <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full border border-sand-300 bg-sand-50 text-ink-900">
-                        {t("courseBadge")}
-                      </span>
-                      {course.level && (
-                        <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-700 uppercase tracking-[0.15em] pl-3 border-l-2 border-teal-500">
-                          {LEVEL_LABEL_KEYS[course.level] ? t(LEVEL_LABEL_KEYS[course.level]) : course.level}
-                        </span>
-                      )}
-                    </div>
-                    {course.cert_acronym && (
-                      <span className="text-[10px] font-mono font-semibold text-sand-600 uppercase tracking-widest">
-                        {course.cert_acronym}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className={`font-display font-black text-ink-900 text-xl leading-snug ${course.institution_name ? "mb-1" : "mb-3"}`}>
-                    {course.title}
-                  </h3>
-                  {course.institution_name && (
-                    <Link
-                      href={course.institution_slug ? `/institutions/${course.institution_slug}` : "/institutions"}
-                      className="inline-block text-xs font-semibold text-teal-700 hover:text-teal-600 mb-3 w-fit"
-                    >
-                      {t("byInstitution", { name: course.institution_name })}
-                    </Link>
-                  )}
-                  {course.subtitle && (
-                    <p className="text-sm text-ink-900/70 leading-relaxed mb-5 flex-1 line-clamp-2">
-                      {course.subtitle}
-                    </p>
-                  )}
-
-                  {modules > 0 && (
-                    <div className="flex items-center gap-1 mb-3">
-                      {Array.from({ length: railSegments }).map((_, i) => (
-                        <div key={i} className="h-1.5 flex-1 rounded-full bg-teal-500/70" />
-                      ))}
-                    </div>
-                  )}
-                  <div className="flex items-center gap-3 text-xs text-sand-600 mb-5">
-                    {modules > 0 && <span>{t("moduleCount", { count: modules })}</span>}
-                    {(course.duration_hours ?? 0) > 0 && (
-                      <span className="flex items-center gap-1"><Clock size={11} /> {course.duration_hours}h</span>
-                    )}
-                  </div>
-
-                  <div className="mt-auto pt-4 border-t border-sand-200">
-                    {isLaunchPricing && (
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
-                          {t("launchPricing")}
-                        </span>
-                        <span className="text-[11px] text-sand-600">{t("limitedTime")}</span>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-baseline gap-1.5">
-                        {isLaunchPricing && (
-                          <span className="text-sm font-mono text-sand-600 line-through">
-                            {currencySymbol}{compareAtPrice!.toLocaleString()}
-                          </span>
-                        )}
-                        <span className="text-xl font-mono font-bold text-ink-900">
-                          {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
-                        </span>
-                        {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>}
-                      </span>
-                      <Link
-                        href={`/courses/${course.slug}`}
-                        className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-teal-600 transition-colors"
-                      >
-                        {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" />
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+          {visible.map((c) => <CourseCard key={c.id} course={c} role={roles.get(c.slug)} />)}
+        </ul>
       )}
     </div>
   );
