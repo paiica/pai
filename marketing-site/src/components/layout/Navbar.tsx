@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import NavbarClient from "@/components/layout/NavbarClient";
+import { resolveHeaderButton } from "@/lib/header-button";
 
 type NavChild = { id: string; label: string; href: string; open_new_tab: boolean; group_label: string };
 type NavItem  = { id: string; label: string; href: string; open_new_tab: boolean; children: NavChild[] };
@@ -48,9 +49,9 @@ async function getCertifications(locale: string): Promise<NavCertification[]> {
   }
 }
 
-async function getSiteSettings(): Promise<Record<string, any> | null> {
+async function getSiteSettings(locale: string): Promise<Record<string, any> | null> {
   try {
-    const res = await fetch(`${API}/site-settings/public`, { next: { revalidate: 60 } });
+    const res = await fetch(`${API}/site-settings/public?lang=${locale}`, { next: { revalidate: 60 } });
     if (!res.ok) {
       console.error(`[site-settings] fetch returned ${res.status} from ${API}/site-settings/public`);
       return null;
@@ -72,11 +73,11 @@ export default async function Navbar() {
   const [navItems, certifications, settings] = await Promise.all([
     getNavItems(locale, getFallbackNav(t)),
     getCertifications(locale),
-    getSiteSettings(),
+    getSiteSettings(locale),
   ]);
 
   const logoUrl = settings?.site_logo_url ?? null;
   const logoHeight = Math.max(16, parseInt(settings?.logo_height) || 22);
 
-  return <NavbarClient initialNavItems={navItems} certifications={certifications} logoUrl={logoUrl} logoHeight={logoHeight} />;
+  return <NavbarClient initialNavItems={navItems} certifications={certifications} logoUrl={logoUrl} logoHeight={logoHeight} headerButton={resolveHeaderButton(settings)} />;
 }

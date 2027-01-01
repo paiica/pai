@@ -7,6 +7,7 @@ import { Plus, Trash2, Eye, EyeOff, GripVertical, Save, X, ExternalLink, Chevron
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
 import { useConfirm } from "@/components/ConfirmDialog";
+import HeaderButtonSettings from "@/components/HeaderButtonSettings";
 
 type Cert = {
   id: string; slug: string; title: string;
@@ -515,6 +516,11 @@ export default function NavigationPage() {
     });
   }
 
+  // Every page already in the menu, once each, as link suggestions.
+  const menuPages = Array.from(
+    new Map(items.flatMap((i) => [i, ...(i.children ?? [])]).filter((i) => i.href).map((i) => [i.href, { label: i.label, href: i.href }])).values()
+  );
+
   async function addItem(parentId?: string) {
     if (!newLabel || !newHref) { toast.error("Label and URL are required"); return; }
     setAdding(true);
@@ -554,12 +560,14 @@ export default function NavigationPage() {
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-display font-black text-navy-900">Navigation Menu</h1>
-          <p className="text-slate-500 text-sm mt-1">Manage the header menu items on the marketing site.</p>
+          <p className="text-slate-500 text-sm mt-1">Manage the header menu items and button on the marketing site.</p>
         </div>
         <button onClick={() => { setShowAdd(!showAdd); setShowAddChild(null); }} className="btn-primary !py-2 !px-4 !text-sm">
           <Plus size={15} /> Add Item
         </button>
       </div>
+
+      <HeaderButtonSettings languages={languages} pages={menuPages} />
 
       {showAdd && (
         <AddForm
