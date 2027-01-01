@@ -1,15 +1,21 @@
 import {
   isCourseDone, outlineLessonWhere, requiredCourseStatus, recordCourseCompletionIfDone, courseCompletionInfo,
+  addedAfterStart, countedLessonWhere,
 } from "./required-course-progress";
 
 // The one rule for "required course finished", shared by the student's
 // tracker, the exam-booking gate and the certification progress bar.
 // Nothing here touches a database.
 describe("required course progress", () => {
-  function db(opts: { total: number; done: string[]; standalone?: { completed_at: Date | null } | null; finishedAt?: Date | null }) {
+  function db(opts: { total: number; done: string[]; standalone?: { completed_at: Date | null } | null; finishedAt?: Date | null; startedAt?: Date; countedTotal?: number }) {
     return {
-      lesson: { count: jest.fn().mockResolvedValue(opts.total) },
-      lessonProgress: { findMany: jest.fn().mockResolvedValue(opts.done.map((lesson_id) => ({ lesson_id }))) },
+      // Under the new-lessons rule the where carries an AND (only once the
+      // student has started); countedTotal is the outline minus new lessons.
+      lesson: { count: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.AND ? (opts.countedTotal ?? opts.total) : opts.total)) },
+      lessonProgress: {
+        findMany: jest.fn().mockResolvedValue(opts.done.map((lesson_id) => ({ lesson_id }))),
+        findFirst: jest.fn().mockResolvedValue(opts.startedAt ? { started_at: opts.startedAt } : null),
+      },
       courseEnrollment: { findFirst: jest.fn().mockResolvedValue(opts.standalone ? { id: "ce-1", ...opts.standalone } : null) },
       courseCompletion: {
         findUnique: jest.fn().mockResolvedValue(opts.finishedAt ? { completed_at: opts.finishedAt } : null),
@@ -27,6 +33,27 @@ describe("required course progress", () => {
       select: { lesson_id: true },
       distinct: ["lesson_id"],
     });
+  });
+
+  it("does not hold a student who had started to lessons added after", async () => {
+    // 3 lessons when they started, 2 added later: they did the original 3.
+    const d = db({ total: 5, countedTotal: 3, done: ["l1", "l2", "l3"], startedAt: new Date("2026-11-01T00:00:00Z") });
+    await expect(requiredCourseStatus(d, "u1", "c1", true)).resolves.toEqual({ purchased: true, completed: true, new_lessons: 2 });
+  });
+
+  it("gives a student who has not started the whole current course", async () => {
+    const d = db({ total: 5, countedTotal: 3, done: ["l1", "l2", "l3"] });
+    await expect(requiredCourseStatus(d, "u1", "c1", true)).resolves.toEqual({ purchased: true, completed: false, new_lessons: 0 });
+  });
+
+  it("flags only content added after the start", () => {
+    const start = new Date("2026-11-01T00:00:00Z");
+    expect(addedAfterStart(start, "2026-12-01T00:00:00Z", null)).toBe(true);
+    expect(addedAfterStart(start, null, new Date("2026-12-01T00:00:00Z"))).toBe(true);
+    expect(addedAfterStart(start, "2026-10-01T00:00:00Z", null)).toBe(false);
+    expect(addedAfterStart(start, null, null)).toBe(false);
+    expect(addedAfterStart(null, "2026-12-01T00:00:00Z", null)).toBe(false);
+    expect(countedLessonWhere("c1", null)).toEqual(outlineLessonWhere("c1"));
   });
 
   it("is not done while outline lessons remain", async () => {

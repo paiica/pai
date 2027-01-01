@@ -17,7 +17,7 @@ import { ContentImportService } from "../content-import/content-import.service";
 import { UploadsService } from "../uploads/uploads.service";
 import { AiService } from "../ai/ai.service";
 import { ProgramsService } from "../programs/programs.service";
-import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL, recordCourseCompletionIfDone, courseCompletionSql, courseCompletionInfo, courseActivitySql } from "../../common/utils/required-course-progress";
+import { requiredCourseStatus, STUDENT_VISIBLE_COURSE_STATUSES_SQL, recordCourseCompletionIfDone, courseCompletionSql, courseCompletionInfo, countedLessonWhereFor, addedAfterStart, courseActivitySql } from "../../common/utils/required-course-progress";
 import { renderBlockItems, wrapLessonContent, ImportPlan, stripHtmlExcerpt } from "../content-import/rise-html-blocks";
 import { localize, localizeMany } from "../../common/utils/localize";
 import { TranslationsService } from "../translations/translations.service";
@@ -25,6 +25,9 @@ import { AuditLogService } from "../audit-log/audit-log.service";
 import { CurrencyService } from "../currency/currency.service";
 import { SiteSettingsService } from "../site-settings/site-settings.service";
 import { assessmentKindCreateDefaults, normalizeAssessmentKindUpdate, resolveAssessmentKind } from "../../common/utils/lesson-assessment-kind";
+
+// A "What's new" note is a sentence or two, not an article.
+export const MAX_COURSE_UPDATE_LENGTH = 500;
 
 @Injectable()
 export class PrepCoursesService {
@@ -108,13 +111,14 @@ export class PrepCoursesService {
     const enrollment = rows[0];
 
     const modules = await this.prisma.$queryRawUnsafe<any[]>(`
-      SELECT m.id, m.title, m.description, m.sort_order::int,
+      SELECT m.id, m.title, m.description, m.sort_order::int, m.added_at,
         COALESCE((
           SELECT json_agg(json_build_object(
             'id', l.id, 'title', l.title, 'type', l.type::text, 'assessment_kind', l.assessment_kind,
             'duration_minutes', l.duration_minutes::int,
             'is_free_preview', l.is_free_preview::bool,
             'sort_order', l.sort_order::int,
+            'added_at', l.added_at,
             'completed', EXISTS (
               SELECT 1 FROM lms.lesson_progress lp
               WHERE lp.lesson_id = l.id AND lp.user_id = $2 AND lp.completed = true
@@ -142,15 +146,30 @@ export class PrepCoursesService {
     const userProgress = outlineLessonIds.length
       ? await this.prisma.lessonProgress.findMany({
           where: { user_id: userId, lesson_id: { in: outlineLessonIds } },
-          select: { lesson_id: true, completed: true, updated_at: true },
+          select: { lesson_id: true, completed: true, updated_at: true, started_at: true },
         })
       : [];
     const resume_lesson_id = pickResumeLesson(outlineLessonIds, userProgress);
 
+    // New-lessons rule: lessons added after the student started this course
+    // are flagged "New, recommended" — shown, but not counted against them.
+    const startedAt = userProgress.reduce<Date | null>((min, p) => (!min || p.started_at < min ? p.started_at : min), null);
+    for (const m of modules) {
+      for (const l of (Array.isArray(m.lessons) ? m.lessons : [])) {
+        l.is_new_for_you = !l.completed && addedAfterStart(startedAt, l.added_at, m.added_at);
+      }
+    }
+    const updates = await this.prisma.courseUpdate.findMany({
+      where: { course_id: enrollment.course_id },
+      orderBy: { published_on: "desc" },
+      take: 5,
+      select: { id: true, summary: true, published_on: true },
+    });
+
     return {
       ...enrollment,
       ...courseCompletionInfo(enrollment, enrollment.completed_at ?? null),
-      modules, resume_lesson_id, program: programEnrollment?.program ?? null,
+      modules, resume_lesson_id, program: programEnrollment?.program ?? null, updates,
     };
   }
 
@@ -591,20 +610,7 @@ export class PrepCoursesService {
   }
 
   private async recalculateCourseProgress(courseEnrollmentId: string) {
-    const enrollment = await this.prisma.courseEnrollment.findUnique({
-      where: { id: courseEnrollmentId },
-      include: {
-        course: {
-          include: {
-            modules: {
-              include: {
-                lessons: { where: { is_published: true }, select: { id: true } },
-              },
-            },
-          },
-        },
-      },
-    });
+    const enrollment = await this.prisma.courseEnrollment.findUnique({ where: { id: courseEnrollmentId } });
     if (!enrollment) return;
 
     // Counted by student + lesson, not by course_enrollment_id: LessonProgress
@@ -612,7 +618,12 @@ export class PrepCoursesService {
     // lesson first completed somewhere else (the certification player, for
     // a course that's also bundled into a certification) keeps that other
     // enrollment's id on its row and was never counted here.
-    const lessonIds = enrollment.course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+    // The lessons that count for this student: the player's outline, under
+    // the new-lessons rule (lessons added after they started don't count).
+    const lessonIds = (await this.prisma.lesson.findMany({
+      where: await countedLessonWhereFor(this.prisma, enrollment.user_id, enrollment.course_id),
+      select: { id: true },
+    })).map((l) => l.id);
     const totalLessons = lessonIds.length;
     const completedLessons = totalLessons
       ? await this.prisma.lessonProgress.count({
@@ -1025,6 +1036,66 @@ export class PrepCoursesService {
     );
 
     return graded;
+  }
+
+  // ─── What's new notes ────────────────────────────────────────────────
+
+  async adminListCourseUpdates(courseId: string) {
+    return this.prisma.courseUpdate.findMany({ where: { course_id: courseId }, orderBy: { published_on: "desc" } });
+  }
+
+  async adminAddCourseUpdate(courseId: string, body: { summary?: string; published_on?: string; notify?: boolean }, adminId: string) {
+    const summary = (body.summary ?? "").trim();
+    if (!summary) throw new BadRequestException("Write what changed");
+    if (summary.length > MAX_COURSE_UPDATE_LENGTH) throw new BadRequestException(`Keep it under ${MAX_COURSE_UPDATE_LENGTH} characters`);
+    const publishedOn = body.published_on ? new Date(body.published_on) : new Date();
+    if (Number.isNaN(publishedOn.getTime())) throw new BadRequestException("Invalid date");
+    const course = await this.prisma.course.findUnique({ where: { id: courseId }, select: { id: true, title: true } });
+    if (!course) throw new NotFoundException("Course not found");
+
+    const update = await this.prisma.courseUpdate.create({
+      data: { course_id: courseId, summary, published_on: publishedOn, created_by: adminId },
+    });
+
+    let notified = 0;
+    if (body.notify) {
+      const userIds = await this.currentStudentsOfCourse(courseId);
+      if (userIds.length) {
+        await this.prisma.notification.createMany({
+          data: userIds.map((user_id) => ({
+            user_id, type: "system_announcement" as const,
+            title: `${course.title} has been updated`,
+            body: summary,
+            data: { course_id: courseId, course_update_id: update.id },
+          })),
+        });
+      }
+      notified = userIds.length;
+    }
+    await this.auditLog.log({ userId: adminId, action: "course_update.created", entityType: "Course", entityId: courseId, newValue: { summary, published_on: publishedOn, notified } });
+    return { ...update, notified };
+  }
+
+  async adminDeleteCourseUpdate(courseId: string, updateId: string, adminId: string) {
+    const existing = await this.prisma.courseUpdate.findFirst({ where: { id: updateId, course_id: courseId } });
+    if (!existing) throw new NotFoundException("Note not found");
+    await this.prisma.courseUpdate.delete({ where: { id: updateId } });
+    await this.auditLog.log({ userId: adminId, action: "course_update.deleted", entityType: "Course", entityId: courseId, oldValue: { summary: existing.summary } });
+    return { deleted: true };
+  }
+
+  // Everyone who currently has the course: their own enrollment, or an
+  // active certification enrollment that includes it free.
+  private async currentStudentsOfCourse(courseId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRawUnsafe<{ user_id: string }[]>(`
+      SELECT user_id FROM lms.course_enrollments WHERE course_id = $1
+      UNION
+      SELECT e.user_id FROM lms.enrollments e
+      JOIN lms.course_cert_recommendations r
+        ON r.certification_id = e.certification_id AND r.course_id = $1 AND r.is_required = true AND r.is_free = true
+      WHERE e.status = 'active'
+    `, courseId);
+    return rows.map((r) => r.user_id);
   }
 
   // ─── Recommendations (course ↔ cert, many-to-many) ───────────────────

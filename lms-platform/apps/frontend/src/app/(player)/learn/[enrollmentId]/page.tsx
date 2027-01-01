@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { formatResolvedPrice, type ResolvedPrice } from "@/lib/currency";
 import { CertIcon } from "@/lib/cert-icons";
 import toast from "react-hot-toast";
+import { WhatsNew, NewLessonBadge } from "@/components/player/CourseUpdates";
 
 function fetcher(url: string, token: string) {
   return api.get<any>(url, token).then((r) => r.data);
@@ -62,7 +63,7 @@ function GuideNote({ guide }: { guide: CourseGuide }) {
 function CourseCard({
   course, modules, enrollmentId, index, defaultOpen, number, guide = null,
 }: {
-  course: { id: string; title: string; completed_at?: string | null; new_lessons_since_completion?: number } | null;
+  course: { id: string; title: string; completed_at?: string | null; new_lessons_since_completion?: number; updates?: { id: string; summary: string; published_on: string }[] } | null;
   modules: any[];
   enrollmentId: string;
   index: number;
@@ -151,6 +152,7 @@ function CourseCard({
       {/* Expandable module + lesson list */}
       <div className={cn("overflow-hidden transition-all duration-300 ease-in-out", open ? "max-h-[1200px]" : "max-h-0")}>
         <div className="px-5 pb-5 space-y-3">
+          <WhatsNew updates={course?.updates} />
           {modules.map((mod: any, mi: number) => (
             <div key={mod.id} className="rounded-xl border border-slate-100 overflow-hidden">
               {/* Module header */}
@@ -196,6 +198,7 @@ function CourseCard({
                       )}>
                         {lesson.title}
                       </span>
+                      {lesson.is_new_for_you && <NewLessonBadge />}
                       <span className="text-[10px] text-slate-400 flex items-center gap-1 flex-shrink-0">
                         <Clock size={9} /> {lesson.duration_minutes}m
                       </span>

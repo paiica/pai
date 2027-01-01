@@ -39,8 +39,54 @@ export function outlineLessonWhere(courseId: string) {
   };
 }
 
-export async function courseLessonStats(db: Db, userId: string, courseId: string) {
-  const where = outlineLessonWhere(courseId);
+// ─── New-lessons rule ────────────────────────────────────────────────────
+// A student who had already started a course isn't held to lessons added
+// after they started: those show as "New, recommended" and don't count
+// toward completion, progress or exam eligibility. A student who hasn't
+// started yet gets the whole current course. "Added" is Lesson.added_at /
+// Module.added_at, stamped by a database trigger the first time content
+// becomes visible; content published before the rule existed has none and
+// always counts.
+
+// When the student first opened any lesson of the course's outline, if ever.
+export async function courseStartedAt(db: Pick<Db, "lessonProgress">, userId: string, courseId: string): Promise<Date | null> {
+  const first = await db.lessonProgress.findFirst({
+    where: { user_id: userId, lesson: outlineLessonWhere(courseId) },
+    orderBy: { started_at: "asc" },
+    select: { started_at: true },
+  });
+  return first?.started_at ?? null;
+}
+
+// Whether a lesson (or its module) was added after the student started.
+export function addedAfterStart(startedAt: Date | null, lessonAddedAt?: Date | string | null, moduleAddedAt?: Date | string | null): boolean {
+  if (!startedAt) return false;
+  const t = startedAt.getTime();
+  return [lessonAddedAt, moduleAddedAt].some((a) => a != null && new Date(a).getTime() > t);
+}
+
+// The outline lessons that count for this student under the rule.
+export function countedLessonWhere(courseId: string, startedAt: Date | null) {
+  const base = outlineLessonWhere(courseId);
+  if (!startedAt) return base;
+  return {
+    ...base,
+    AND: [
+      { OR: [{ added_at: null }, { added_at: { lte: startedAt } }] },
+      { module: { OR: [{ added_at: null }, { added_at: { lte: startedAt } }] } },
+    ],
+  };
+}
+
+export async function countedLessonWhereFor(db: Pick<Db, "lessonProgress">, userId: string, courseId: string) {
+  return countedLessonWhere(courseId, await courseStartedAt(db, userId, courseId));
+}
+
+// Lesson totals for a student. By default under the new-lessons rule (what
+// completion and the exam gate use); { all: true } counts the whole current
+// outline (what "updated, N new lessons" uses).
+export async function courseLessonStats(db: Db, userId: string, courseId: string, opts: { all?: boolean } = {}) {
+  const where = opts.all ? outlineLessonWhere(courseId) : await countedLessonWhereFor(db, userId, courseId);
   const [total, done] = await Promise.all([
     db.lesson.count({ where }),
     db.lessonProgress.findMany({
@@ -80,12 +126,13 @@ export function newLessonsSinceCompletion(stats: { total: number; done: number }
 }
 
 export async function requiredCourseStatus(db: Db, userId: string, courseId: string, isFree: boolean) {
-  const [standalone, stats, completion] = await Promise.all([
+  const [standalone, stats, allStats, completion] = await Promise.all([
     db.courseEnrollment.findFirst({
       where: { user_id: userId, course_id: courseId },
       select: { id: true, completed_at: true },
     }),
     courseLessonStats(db, userId, courseId),
+    courseLessonStats(db, userId, courseId, { all: true }),
     db.courseCompletion.findUnique({
       where: { user_id_course_id: { user_id: userId, course_id: courseId } },
       select: { completed_at: true },
@@ -99,7 +146,7 @@ export async function requiredCourseStatus(db: Db, userId: string, courseId: str
     // A paid course is only usable through its own purchase, so its lesson
     // progress only exists if they bought it; counting it either way is safe.
     completed,
-    new_lessons: newLessonsSinceCompletion(stats, completed),
+    new_lessons: newLessonsSinceCompletion(allStats, completed),
   };
 }
 

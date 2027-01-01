@@ -74,6 +74,101 @@ type CourseContent = {
   related_course_slugs?: string[];
 };
 
+// "What's new" notes on a course: short, dated, shown to students in the
+// player. Optionally sends a notification to the course's current students.
+function WhatsNewCard({ courseId, token }: { courseId: string; token: string }) {
+  const fieldId = useId();
+  const confirm = useConfirm();
+  const { data: raw, mutate } = useSWR(
+    token && courseId ? [`/admin/courses/${courseId}/updates`, token] : null,
+    ([url, t]) => api.get<any>(url, t)
+  );
+  const updates: { id: string; summary: string; published_on: string }[] = (() => {
+    const d = (raw as any)?.data ?? raw;
+    return Array.isArray(d) ? d : [];
+  })();
+  const [summary, setSummary] = useState("");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [notify, setNotify] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  async function add() {
+    if (!summary.trim()) { toast.error("Write what changed"); return; }
+    setSaving(true);
+    try {
+      const res: any = await api.post(`/admin/courses/${courseId}/updates`, { summary: summary.trim(), published_on: date, notify }, token);
+      const n = (res?.data ?? res)?.notified;
+      toast.success(notify ? `Note added, ${n ?? 0} student${n === 1 ? "" : "s"} notified` : "Note added");
+      setSummary(""); setNotify(false);
+      mutate();
+    } catch (err: any) {
+      toast.error(err?.message ?? "Failed to add note");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(id: string) {
+    if (!(await confirm({ description: "Delete this note? Notifications already sent stay sent.", danger: true }))) return;
+    await toast.promise(
+      api.delete(`/admin/courses/${courseId}/updates/${id}`, token).then(() => mutate()),
+      { loading: "Deleting…", success: "Deleted", error: "Failed" }
+    );
+  }
+
+  return (
+    <div className="card p-6 space-y-4">
+      <div>
+        <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">What's new</p>
+        <p className="text-[11px] text-slate-400 mt-1">
+          Short notes on what changed, shown to students on the course page (latest 5). Lessons published after a student
+          started the course are marked &quot;New · optional&quot; for them and don't count against their progress or exam eligibility.
+        </p>
+      </div>
+      {updates.length > 0 && (
+        <div className="space-y-2">
+          {updates.map((u) => (
+            <div key={u.id} className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
+              <span className="text-[11px] text-slate-400 w-20 flex-shrink-0 pt-0.5">{new Date(u.published_on).toLocaleDateString()}</span>
+              <p className="text-sm text-slate-700 flex-1 whitespace-pre-line">{u.summary}</p>
+              <button onClick={() => remove(u.id)} className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-600" title="Delete">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl space-y-3">
+        <div>
+          <label htmlFor={`${fieldId}-summary`} className="block text-xs font-semibold text-slate-700 mb-1.5">What changed</label>
+          <textarea
+            id={`${fieldId}-summary`}
+            className="input-base text-sm"
+            rows={2}
+            maxLength={500}
+            placeholder="e.g., Added a lab on evaluating models and refreshed the regulation module for 2027."
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <label htmlFor={`${fieldId}-date`} className="text-xs font-semibold text-slate-700">Date</label>
+            <input id={`${fieldId}-date`} type="date" className="input-base py-1 text-sm w-auto" value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+            Notify current students
+          </label>
+          <button onClick={add} disabled={saving} className="btn-primary text-sm ml-auto flex items-center gap-2">
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add note
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DocumentsTab({ courseId, token }: { courseId: string; token: string }) {
   const fieldId = useId();
   const confirm = useConfirm();
@@ -1156,6 +1251,8 @@ export default function CourseDetailPage() {
               </div>
             </div>
           )}
+
+          <WhatsNewCard courseId={courseId} token={token} />
 
           {/* Prerequisites & Co-requisites */}
           {allCourses.length > 0 && (

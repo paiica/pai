@@ -14,7 +14,7 @@ import { SubmitQuizDto } from "./dto/submit-quiz.dto";
 import { SubmitAssignmentDto } from "./dto/submit-assignment.dto";
 import { UpdateProgressDto } from "./dto/update-progress.dto";
 import { CurrencyService } from "../currency/currency.service";
-import { outlineLessonWhere, STUDENT_VISIBLE_COURSE_STATUSES, recordCourseCompletionIfDone, newLessonsSinceCompletion } from "../../common/utils/required-course-progress";
+import { STUDENT_VISIBLE_COURSE_STATUSES, recordCourseCompletionIfDone, newLessonsSinceCompletion, countedLessonWhereFor, addedAfterStart } from "../../common/utils/required-course-progress";
 
 @Injectable()
 export class LearningService {
@@ -157,7 +157,7 @@ export class LearningService {
                 select: {
                   id: true, title: true, type: true,
                   duration_minutes: true, is_free_preview: true,
-                  due_date: true,
+                  due_date: true, added_at: true,
                 },
               },
             },
@@ -214,11 +214,24 @@ export class LearningService {
     const userProgress = outlineLessonIds.length
       ? await this.prisma.lessonProgress.findMany({
           where: { user_id: userId, lesson_id: { in: outlineLessonIds } },
-          select: { lesson_id: true, completed: true, updated_at: true },
+          select: { lesson_id: true, completed: true, updated_at: true, started_at: true },
         })
       : [];
     for (const p of userProgress) if (p.completed) completedLessonIds.add(p.lesson_id);
     const resumeLessonId = pickResumeLesson(outlineLessonIds, userProgress);
+
+    // New-lessons rule: when the student started each bundled course (their
+    // first opened lesson in it), so lessons added after that are flagged
+    // "New, recommended" — shown, but not counted against them.
+    const startedByCourse = new Map<string, Date>();
+    const courseOfLesson = new Map<string, string>();
+    for (const m of rawModules as any[]) if (m._source_course_id) for (const l of m.lessons) courseOfLesson.set(l.id, m._source_course_id);
+    for (const p of userProgress) {
+      const cid = courseOfLesson.get(p.lesson_id);
+      if (!cid) continue;
+      const prev = startedByCourse.get(cid);
+      if (!prev || p.started_at < prev) startedByCourse.set(cid, p.started_at);
+    }
 
     const modules = rawModules.map((mod: any) => ({
       ...mod,
@@ -226,6 +239,8 @@ export class LearningService {
         ...lesson,
         completed: completedLessonIds.has(lesson.id),
         progress: progressMap.get(lesson.id) ?? null,
+        is_new_for_you: !!mod._source_course_id && !completedLessonIds.has(lesson.id)
+          && addedAfterStart(startedByCourse.get(mod._source_course_id) ?? null, lesson.added_at, mod.added_at),
       })),
       completed_count: mod.lessons.filter((l: any) => completedLessonIds.has(l.id)).length,
       total_count: mod.lessons.length,
@@ -254,6 +269,15 @@ export class LearningService {
       }));
     }
 
+    // "What's new" notes for each bundled course, newest first.
+    const courseUpdates = freeCourses.length
+      ? await this.prisma.courseUpdate.findMany({
+          where: { course_id: { in: freeCourses.map((c) => c.id) } },
+          orderBy: { published_on: "desc" },
+          select: { id: true, course_id: true, summary: true, published_on: true },
+        })
+      : [];
+
     return {
       enrollment: {
         id: enrollment.id,
@@ -274,6 +298,7 @@ export class LearningService {
         id: c.id, title: c.title, slug: c.slug, ai_professor_enabled: c.ai_professor_enabled,
         sequence: c.sequence, sequence_total: c.sequence_total,
         ...(linkedCourseUpdates.get(c.id) ?? { completed_at: null, new_lessons_since_completion: 0 }),
+        updates: courseUpdates.filter((u) => u.course_id === c.id).slice(0, 5).map(({ course_id: _c, ...u }) => u),
       })),
       locked_courses: lockedCourses,
       modules,
@@ -702,7 +727,9 @@ export class LearningService {
           } catch (err) {
             completionLogger.warn(`Course completion check failed for ${r.course_id}: ${(err as Error).message}`);
           }
-          const lessons = await this.prisma.lesson.findMany({ where: outlineLessonWhere(r.course_id), select: { id: true } });
+          // Under the new-lessons rule: lessons added after the student
+          // started this course don't count toward the percentage.
+          const lessons = await this.prisma.lesson.findMany({ where: await countedLessonWhereFor(this.prisma, userId, r.course_id), select: { id: true } });
           return { lessons, finished };
         })
       );
