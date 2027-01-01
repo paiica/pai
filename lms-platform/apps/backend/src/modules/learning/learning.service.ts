@@ -123,14 +123,19 @@ export class LearningService {
     const requiredRows = await this.prisma.courseCertRecommendation.findMany({
       where: { certification_id: enrollment.certification_id, is_required: true },
       include: { course: { select: { id: true, title: true, slug: true, price: true, regional_prices: true, status: true, sort_order: true, ai_professor_enabled: true } } },
-      orderBy: { course: { sort_order: "asc" } },
+      // The certification's recommended course order (the arrows on its
+      // Prep Courses tab), then title so equal numbers stay predictable.
+      orderBy: [{ sort_order: "asc" }, { course: { title: "asc" } }],
     });
     // Archiving a course hides it from the catalogue, but never takes it away
     // from students who already have it — the same as a direct enrollment
     // (getMyEnrollments has no status filter). Drafts stay hidden.
     const requiredCourses = requiredRows
       .filter((r) => (STUDENT_VISIBLE_COURSE_STATUSES as string[]).includes(r.course.status))
-      .map((r) => ({ ...r.course, is_free: r.is_free }));
+      .map((r) => ({ ...r.course, is_free: r.is_free }))
+      // Position in that order across ALL required courses (free and paid),
+      // shown as "Course 2 of 4" and used for the guided "Recommended next".
+      .map((c, i, all) => ({ ...c, sequence: i + 1, sequence_total: all.length }));
     const freeCourses = requiredCourses.filter((c) => c.is_free);
     const paidCourses = requiredCourses.filter((c) => !c.is_free);
 
@@ -255,6 +260,7 @@ export class LearningService {
         const ce = byId.get(c.id);
         return {
           id: c.id, title: c.title, slug: c.slug, price: Number(c.price),
+          sequence: c.sequence, sequence_total: c.sequence_total,
           resolved_price: await this.currencyService.resolvePrice(Number(c.price), null, c.regional_prices, currency),
           enrollment_id: ce?.id ?? null,
           progress_percentage: ce?.progress_percentage ?? 0,
@@ -290,6 +296,7 @@ export class LearningService {
       },
       linked_courses: freeCourses.map((c) => ({
         id: c.id, title: c.title, slug: c.slug, ai_professor_enabled: c.ai_professor_enabled,
+        sequence: c.sequence, sequence_total: c.sequence_total,
         ...(linkedCourseUpdates.get(c.id) ?? { completed_at: null, new_lessons_since_completion: 0 }),
         updates: courseUpdates.filter((u) => u.course_id === c.id).slice(0, 5).map(({ course_id: _c, ...u }) => u),
       })),

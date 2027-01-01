@@ -3,10 +3,10 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
-  BookOpen, Calendar, ArrowRight, CheckCircle, GraduationCap,
-  ShoppingCart, Layers, ExternalLink, ChevronDown, Clock, Trophy, Play, Sparkles,
+  BookOpen, ArrowRight, CheckCircle, GraduationCap, Check,
+  ShoppingCart, Layers, ExternalLink, ChevronDown, Clock, Trophy, Sparkles,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { useCartStore } from "@/store/cart.store";
@@ -37,13 +37,6 @@ const LEVEL_COLOR: Record<string, string> = {
   advanced:     "bg-purple-50 text-purple-700 border border-purple-100",
 };
 
-const CERT_ACCENTS = [
-  { badge: "from-amber-400 via-orange-400 to-rose-400",    bar: "bg-amber-400",   ring: "ring-amber-300/50"   },
-  { badge: "from-blue-500 via-indigo-500 to-violet-500",   bar: "bg-blue-500",    ring: "ring-blue-300/50"    },
-  { badge: "from-violet-500 via-purple-500 to-fuchsia-500",bar: "bg-violet-500",  ring: "ring-violet-300/50"  },
-  { badge: "from-emerald-400 via-teal-500 to-cyan-500",    bar: "bg-emerald-500", ring: "ring-emerald-300/50" },
-  { badge: "from-rose-500 via-pink-500 to-fuchsia-400",    bar: "bg-rose-500",    ring: "ring-rose-300/50"    },
-];
 
 // ─── Section label ────────────────────────────────────────────────────────────
 
@@ -55,24 +48,59 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 // ─── Cert accordion card ──────────────────────────────────────────────────────
 
-function CertBannerCard({
-  enrollment, index, prepEnrollments, onAddToCart, hasItem, resumeLessonByCourse,
+type StepState = "done" | "current" | "locked";
+
+function StepMarker({ state, n }: { state: StepState; n: number }) {
+  return (
+    <span
+      className={cn(
+        "relative z-10 w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 border-2 text-xs font-bold",
+        state === "done" && "bg-gold-600 border-gold-600 text-white",
+        state === "current" && "bg-white border-navy-900 text-navy-900 ring-4 ring-gold-100",
+        state === "locked" && "bg-white border-slate-200 text-slate-400",
+      )}
+      aria-hidden
+    >
+      {state === "done" ? <Check size={14} strokeWidth={3} /> : n}
+    </span>
+  );
+}
+
+// The certification's formal mark: one restrained style for every program.
+function CertSeal({ acronym }: { acronym?: string }) {
+  const text = (acronym ?? "").replace(/\s+/g, " ").trim();
+  return (
+    <div className="w-16 h-16 rounded-full flex-shrink-0 bg-navy-900 ring-2 ring-offset-2 ring-gold-400 flex items-center justify-center" aria-hidden>
+      <span className={cn("font-display font-black text-white tracking-widest text-center leading-tight px-1", text.length <= 4 ? "text-[13px]" : "text-[10px]")}>
+        {text}
+      </span>
+    </div>
+  );
+}
+
+function CertProgramCard({
+  enrollment, prepEnrollments, onAddToCart, hasItem, resumeLessonByCourse, certificate,
 }: {
-  enrollment: any; index: number; prepEnrollments: any[];
+  enrollment: any; prepEnrollments: any[];
   onAddToCart: (course: any) => void; hasItem: (id: string) => boolean;
   resumeLessonByCourse: Map<string, string>;
+  certificate: any | null;
 }) {
   const t = useTranslations("MyLearning");
-  const [open, setOpen] = useState(false);
+  const locale = useLocale();
   const cert = enrollment.certification;
   const certId = cert?.id;
   const currency = useCurrencyStore((s) => s.currency);
+  const token = useAuthStore((s) => s.accessToken);
+  const isSuspended = enrollment.status === "suspended";
+  const live = !!token && !!enrollment.id && !isSuspended;
+
+  const fmtDate = (v: string | Date) => new Date(v).toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
+  const fmtDateTime = (v: string | Date) => new Date(v).toLocaleString(locale, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
   // Every course the admin selected on this cert's Prep Courses tab —
   // required or not. is_required (set via the "Required for exam" checkbox)
-  // is the single source of truth for the Required/Recommended pill, not
-  // whether the course also happens to have an unrelated direct
-  // certification_id link.
+  // is the single source of truth for the Required/Recommended split.
   const [certCourses, setCertCourses] = useState<any[]>([]);
   useEffect(() => {
     if (!certId) return;
@@ -85,322 +113,331 @@ function CertBannerCard({
       });
   }, [certId, currency]);
   const requiredCourses = certCourses.filter((c) => c.is_required);
+  const recommendedCourses = certCourses.filter((c) => !c.is_required);
+
   // Done/not-done for each required course comes from the same endpoint the
-  // certification tracker uses, so the two screens always agree: finished in
-  // the certification's player, in the course's own player, as a completed
-  // separate enrollment, or exempted by an admin.
-  const token = useAuthStore((s) => s.accessToken);
+  // certification tracker and the exam gate use, so the screens always agree.
   const { data: requiredStatusRaw } = useSWR(
-    token && enrollment.id ? [`/certificates/${enrollment.id}/my-required-courses`, token] : null,
-    ([url, tk]) => fetcher(url, tk),
+    live ? [`/certificates/${enrollment.id}/my-required-courses`, token] : null,
+    ([url, tk]) => fetcher(url, tk as string),
     { revalidateOnFocus: true },
   );
   const requiredStatus = new Map<string, { completed: boolean; waived: boolean }>(
     (Array.isArray(requiredStatusRaw) ? requiredStatusRaw : []).map((s: any) => [s.course_id, s]),
   );
-  const recommendedCourses = certCourses.filter((c) => !c.is_required);
-  const pct = enrollment.progress_percentage ?? 0;
-  const isCompleted = pct === 100;
-  const isSuspended = enrollment.status === "suspended";
-  const accent = CERT_ACCENTS[index % CERT_ACCENTS.length];
-  const enrolledDate = new Date(enrollment.enrolled_at).toLocaleDateString("en-CA", {
-    month: "short", day: "numeric", year: "numeric",
-  });
+  // The same eligibility breakdown the issuing rules use: courses, exam, fee
+  // and whether the credential is already issued.
+  const { data: elig } = useSWR(
+    live ? [`/certificates/${enrollment.id}/my-eligibility`, token] : null,
+    ([url, tk]) => fetcher(url, tk as string),
+  );
+  const { data: booking } = useSWR(
+    live && certId ? [`/exam-sessions/my-booking?certification_id=${certId}`, token] : null,
+    ([url, tk]) => fetcher(url, tk as string),
+  );
+  const { data: attemptsRaw } = useSWR(
+    live ? [`/exams/enrollments/${enrollment.id}/attempts`, token] : null,
+    ([url, tk]) => fetcher(url, tk as string),
+  );
+  const { data: retake } = useSWR(
+    live ? [`/exams/enrollments/${enrollment.id}/retake-status`, token] : null,
+    ([url, tk]) => fetcher(url, tk as string),
+  );
+  const attempts: any[] = Array.isArray(attemptsRaw) ? attemptsRaw : [];
 
-  const statusText  = isSuspended ? t("accessPaused") : isCompleted ? t("completed") : pct > 0 ? t("pctComplete", { pct }) : t("notStarted");
-  const statusClass = isSuspended
-    ? "bg-amber-50 text-amber-700"
-    : isCompleted
-    ? "bg-emerald-50 text-emerald-700"
-    : pct > 0
-    ? "bg-amber-50 text-amber-700"
-    : "bg-slate-100 text-slate-500";
-  const dotClass = isSuspended ? "bg-amber-400" : isCompleted ? "bg-emerald-500" : pct > 0 ? "bg-amber-400" : "bg-slate-300";
+  const pct = enrollment.progress_percentage ?? 0;
+  const requiredTotal = requiredStatus.size || requiredCourses.length;
+
+  // Guided order: required courses arrive in the certification's order (set
+  // on its Prep Courses tab). The first unfinished one is "Recommended next";
+  // nothing is locked.
+  const courseDone = (course: any) => {
+    const status = requiredStatus.get(course.id);
+    const pe = prepEnrollments.find((e: any) => e.course_id === course.id);
+    return status ? status.completed || status.waived : (pe?.progress_percentage ?? 0) === 100;
+  };
+  const courseHref = (course: any) => {
+    const pe = prepEnrollments.find((e: any) => e.course_id === course.id);
+    if (course.is_free) return resumeLessonByCourse.has(course.id) ? `/learn/${enrollment.id}/lesson/${resumeLessonByCourse.get(course.id)}` : `/learn/${enrollment.id}`;
+    if (pe) return `/learn/course/${pe.id}/continue`;
+    return `/learn/${enrollment.id}`;
+  };
+  const guided = requiredCourses.length > 1;
+  const nextCourseIdx = requiredCourses.findIndex((c) => !courseDone(c));
+  const nextCourse = nextCourseIdx >= 0 ? requiredCourses[nextCourseIdx] : null;
+  const guideFor = (idx: number): { kind: "next" } | { kind: "after"; title: string } | null => {
+    if (!guided || courseDone(requiredCourses[idx])) return null;
+    if (idx === nextCourseIdx) return { kind: "next" };
+    if (idx > 0 && !courseDone(requiredCourses[idx - 1])) return { kind: "after", title: requiredCourses[idx - 1].title };
+    return null;
+  };
+  const requiredDone = [...requiredStatus.values()].filter((s) => s.completed || s.waived).length;
+
+  // ── The four steps of the path ──
+  const coursesDone = !!elig?.course_completion;
+  const institutionExempt = !!enrollment.institution_deal?.exam_exempt;
+  const examExempt = !!elig?.exam_exempt || institutionExempt;
+  const passed = attempts.filter((a) => a.passed).sort((a, b) => +new Date(b.submitted_at ?? 0) - +new Date(a.submitted_at ?? 0))[0];
+  const examPassed = !!elig?.exam_passed || !!passed;
+  const inProgress = attempts.find((a) => a.status === "in_progress");
+  const upcoming = booking?.exam_session?.scheduled_at && new Date(booking.exam_session.scheduled_at).getTime() > Date.now() - 6 * 3600 * 1000 ? booking : null;
+  const failedCount = attempts.filter((a) => a.status === "failed").length;
+  const attemptsLeft = retake ? Math.max(0, (retake.max_attempts ?? 0) - (retake.attempts_used ?? 0)) : null;
+  const examOk = examExempt || examPassed;
+  const issued = !!certificate || !!elig?.certificate_issued;
+  const feeDue = !!elig && !elig.fee_paid && !elig.fee_waived;
+
+  const s1: StepState = coursesDone ? "done" : "current";
+  const s2: StepState = coursesDone || examExempt ? "done" : "locked";
+  const s3: StepState = examOk ? "done" : coursesDone ? "current" : "locked";
+  const s4: StepState = issued ? "done" : examOk && coursesDone ? "current" : "locked";
+
+  const step1Detail = coursesDone
+    ? t("stepCoursesDone")
+    : requiredTotal > 0
+      ? t("stepCoursesProgress", { done: requiredDone, total: requiredTotal, pct })
+      : t("stepContentProgress", { pct });
+  const step2Detail = examExempt && !coursesDone ? t("stepEligibilityNotNeeded") : coursesDone ? t("stepEligible") : t("stepEligibilityLocked");
+  let step3Detail: string;
+  if (examExempt) step3Detail = institutionExempt && enrollment.institution_deal?.institution?.name
+    ? t("stepExamExemptBy", { name: enrollment.institution_deal.institution.name })
+    : t("stepExamExempt");
+  else if (examPassed) step3Detail = passed?.score_percentage != null ? t("stepExamPassedScore", { score: Number(passed.score_percentage) }) : t("stepExamPassed");
+  else if (inProgress) step3Detail = t("stepExamInProgress");
+  else if (upcoming) step3Detail = t("stepExamBooked", { date: fmtDateTime(upcoming.exam_session.scheduled_at) });
+  else if (retake?.exhausted) step3Detail = t("stepExamNoAttempts");
+  else if (failedCount > 0 && retake?.needs_payment) step3Detail = t("stepExamRetakeFee");
+  else if (failedCount > 0 && attemptsLeft !== null) step3Detail = t("stepExamAttemptsLeft", { count: attemptsLeft });
+  else step3Detail = coursesDone ? t("stepExamBook") : t("stepExamLocked");
+  let step4Detail: string;
+  if (issued) step4Detail = certificate ? t("stepCredentialIssued", { date: fmtDate(certificate.issued_at), number: certificate.certificate_number }) : t("stepCredentialIssuedShort");
+  else if (examOk && coursesDone && feeDue) step4Detail = t("stepCredentialFeeDue");
+  else if (examOk && coursesDone) step4Detail = t("stepCredentialPending");
+  else step4Detail = t("stepCredentialLocked");
+
+  const steps = [
+    { state: s1, title: t("stepCourses"), detail: step1Detail },
+    { state: s2, title: t("stepEligibility"), detail: step2Detail },
+    { state: s3, title: t("stepExam"), detail: step3Detail },
+    { state: s4, title: t("stepCredential"), detail: step4Detail },
+  ];
+
+  // ── The one next thing to do ──
+  let next: { label: string; href: string };
+  if (isSuspended) next = { label: t("viewDetails"), href: `/certificates/${certId ?? ""}` };
+  else if (issued) next = { label: t("actionViewCredential"), href: "/certificates" };
+  else if (inProgress) next = { label: t("actionResumeExam"), href: `/learn/${enrollment.id}/exam` };
+  else if (!coursesDone) next = {
+    label: pct > 0 ? t("actionContinueLearning") : t("actionStartLearning"),
+    // The next course in the recommended order, else wherever they stopped.
+    href: nextCourse ? courseHref(nextCourse) : `/learn/${enrollment.id}/continue`,
+  };
+  else if (!examOk) next = {
+    label: upcoming ? t("actionViewBooking") : retake?.needs_payment ? t("actionPayRetake") : t("actionBookExam"),
+    href: `/learn/${enrollment.id}/exam`,
+  };
+  else if (feeDue) next = { label: t("actionPayFee"), href: `/certificates/${certId ?? ""}` };
+  else next = { label: t("actionViewProgram"), href: `/learn/${enrollment.id}` };
+
+  const statusText = isSuspended ? t("accessPaused") : issued ? t("statusCertified") : pct >= 100 && coursesDone ? t("statusExamStage") : pct > 0 ? t("pctComplete", { pct }) : t("notStarted");
+  const [open, setOpen] = useState(!issued);
 
   return (
-    <div>
-    <div className={cn(
-      "rounded-2xl bg-white overflow-hidden border transition-all duration-200",
-      open ? "border-slate-300 shadow-lg" : "border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300"
-    )}>
+    <article className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden" aria-labelledby={`cert-${enrollment.id}`}>
       {/* Header */}
-      <div
-        className="flex items-center gap-4 px-5 py-4 cursor-pointer select-none"
-        onClick={() => setOpen((o) => !o)}
-      >
-        <div className={cn(
-          "w-16 h-16 rounded-2xl flex-shrink-0 flex flex-col items-center justify-center ring-4 gap-1 relative overflow-hidden shadow-lg",
-          `bg-gradient-to-br ${accent.badge}`, accent.ring
-        )}>
-          {/* shine overlay */}
-          <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-white/5 to-transparent pointer-events-none" />
-          {/* bottom shadow */}
-          <div className="absolute bottom-0 inset-x-0 h-1/3 bg-black/10 pointer-events-none" />
-          {cert?.acronym?.split(/\s+/).map((word: string, i: number) => (
-            <span
-              key={i}
-              className={cn(
-                "relative font-black text-white tracking-widest leading-none text-center uppercase block drop-shadow",
-                cert.acronym.replace(/\s/g, "").length <= 4 ? "text-[13px]" : "text-[11px]"
-              )}
-            >
-              {word}
-            </span>
-          ))}
-        </div>
-
+      <div className="p-6 flex flex-col sm:flex-row sm:items-center gap-5">
+        <CertSeal acronym={cert?.acronym} />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-black tracking-widest text-slate-400 uppercase">{cert?.acronym}</span>
-            <span className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full", statusClass)}>
-              <span className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", dotClass)} />
-              {statusText}
-            </span>
-          </div>
-          <p className="font-display font-bold text-navy-900 text-[15px] leading-snug truncate mb-1">{cert?.title}</p>
-          {requiredCourses.length > 0 && (
-            <p className="text-[10px] text-slate-400 mb-2">
-              {t("coursesModulesCount", {
-                courseCount: requiredCourses.length,
-                moduleCount: requiredCourses.reduce((s, c) => s + (c.module_count || 0), 0),
-              })}
+          <p className="text-xs font-semibold text-slate-500 mb-1">
+            {t("certificationProgram")}{cert?.acronym ? ` · ${cert.acronym}` : ""}
+          </p>
+          <h3 id={`cert-${enrollment.id}`} className="font-display font-bold text-navy-900 text-xl leading-snug">{cert?.title}</h3>
+          <p className="text-sm text-slate-500 mt-1">
+            <span className={cn("font-semibold", isSuspended ? "text-amber-700" : issued ? "text-gold-700" : "text-navy-800")}>{statusText}</span>
+            <span className="text-slate-400"> · {t("enrolledOn", { date: fmtDate(enrollment.enrolled_at) })}</span>
+            {upcoming && !examOk && <span className="text-slate-400"> · {t("examOn", { date: fmtDateTime(upcoming.exam_session.scheduled_at) })}</span>}
+          </p>
+          {!isSuspended && !coursesDone && guided && nextCourse && (
+            <p className="text-sm text-slate-600 mt-1 truncate">
+              <span className="text-gold-700 font-semibold">{t("recommendedNext")}</span>{" "}
+              {t("courseOfTotal", { n: nextCourseIdx + 1, total: requiredCourses.length })} · {nextCourse.title}
             </p>
           )}
-          <div className="flex items-center gap-2">
-            <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div
-                className={cn("h-full rounded-full transition-all duration-500", isCompleted ? "bg-emerald-500" : accent.bar)}
-
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-            <span className="text-[10px] font-semibold text-slate-400 flex-shrink-0 w-8 text-right">{pct}%</span>
-          </div>
         </div>
-
-        <div className="flex flex-col items-end gap-2 flex-shrink-0">
-          <span className="text-[10px] text-slate-400 flex items-center gap-1">
-            <Calendar size={9} /> {enrolledDate}
-          </span>
-          <div className="flex items-center gap-2">
-            <Link
-              href={isSuspended ? `/certificates/${certId ?? ""}` : isCompleted ? `/learn/${enrollment.id}` : `/learn/${enrollment.id}/continue`}
-              target={isSuspended ? undefined : "_blank"}
-              rel={isSuspended ? undefined : "noopener noreferrer"}
-              onClick={(e) => e.stopPropagation()}
-              className={cn(
-                "inline-flex items-center gap-1.5 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors",
-                isSuspended ? "bg-amber-600 hover:bg-amber-500" : "bg-navy-900 hover:bg-navy-700",
-              )}
-            >
-              {isSuspended ? null : <Play size={11} className="fill-white" />}
-              {isSuspended ? t("viewDetails") : isCompleted ? t("review") : pct > 0 ? t("continue") : t("start")}
-            </Link>
-            <div className={cn(
-              "w-7 h-7 rounded-lg flex items-center justify-center transition-all duration-200 flex-shrink-0",
-              open ? "bg-navy-900" : "bg-slate-100 hover:bg-slate-200"
-            )}>
-              <ChevronDown
-                size={14}
-                className={cn("transition-transform duration-200", open ? "rotate-180 text-white" : "text-slate-400")}
-              />
-            </div>
-          </div>
-        </div>
+        <Link
+          href={next.href}
+          className={cn(
+            "inline-flex items-center justify-center gap-2 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors flex-shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gold-500",
+            isSuspended ? "bg-amber-600 hover:bg-amber-500" : "bg-navy-900 hover:bg-navy-800",
+          )}
+        >
+          {next.label} <ArrowRight size={15} className="rtl:rotate-180" aria-hidden />
+        </Link>
       </div>
 
-      {/* Expandable course list — required courses only; recommended courses
-          render below as their own always-visible section, not gated behind
-          this toggle, and are excluded from the course/module totals above. */}
-      <div className={cn("overflow-hidden transition-all duration-300 ease-in-out", open ? "max-h-[900px] overflow-y-auto" : "max-h-0")}>
-        <div className="px-5 pb-5 space-y-6">
-          {requiredCourses.length === 0 ? (
-            <div className="rounded-xl border border-slate-100 bg-slate-50/80 py-6">
-              <p className="text-xs text-slate-400 text-center">
-                {certCourses.length === 0 ? t("noCoursesLinkedYet") : t("noRequiredCourses")}
-              </p>
-            </div>
-          ) : (
-            <>
-              {requiredCourses.length > 0 && (
-                <div>
-                  <p className="text-[11px] font-black text-slate-500 uppercase tracking-widest mb-0.5">{t("requiredCourses")}</p>
-                  <p className="text-[11px] text-slate-400 mb-3">{t("mustBeCompleted")}</p>
-                  <div className="relative">
-                    {requiredCourses.map((course: any, idx: number) => {
-                      const prepEnrollment = prepEnrollments.find((e: any) => e.course_id === course.id);
-                      const coursePct = prepEnrollment?.progress_percentage ?? 0;
-                      const status = requiredStatus.get(course.id);
-                      const isDone = status ? status.completed || status.waived : coursePct === 100;
-                      const price = parseFloat(course.price) || 0;
-                      const inCart = hasItem(course.id);
+      {/* Path to certification */}
+      {!isSuspended && (
+        <div className="px-6 pb-6">
+          <h4 className="sr-only">{t("pathToCertification")}</h4>
+          <ol className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-0 border-t border-slate-100 pt-5">
+            {steps.map((s, i) => (
+              <li key={i} className="relative flex md:flex-col gap-3 md:pe-4" aria-current={s.state === "current" ? "step" : undefined}>
+                {i < steps.length - 1 && (
+                  <span
+                    className={cn(
+                      "hidden md:block absolute top-3.5 start-7 end-0 h-0.5",
+                      s.state === "done" ? "bg-gold-500" : "bg-slate-200",
+                    )}
+                    aria-hidden
+                  />
+                )}
+                <StepMarker state={s.state} n={i + 1} />
+                <div className="min-w-0">
+                  <p className={cn("text-sm font-semibold", s.state === "locked" ? "text-slate-400" : "text-navy-900")}>{s.title}</p>
+                  <p className={cn("text-xs mt-0.5 leading-relaxed", s.state === "locked" ? "text-slate-400" : "text-slate-600")}>{s.detail}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
-                      return (
-                        <div key={course.id} className={cn("relative flex gap-3.5", idx < requiredCourses.length - 1 ? "pb-6" : "")}>
-                          {idx < requiredCourses.length - 1 && (
-                            <div className="absolute left-4 top-9 bottom-0 w-0.5 bg-slate-200" />
+      {/* Requirements checklist */}
+      {!isSuspended && (
+        <div className="border-t border-slate-100">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="w-full flex items-center justify-between gap-3 px-6 py-4 text-start hover:bg-slate-50/70 transition-colors focus:outline-none focus-visible:bg-slate-50"
+          >
+            <span>
+              <span className="block text-sm font-semibold text-navy-900">{t("requirementsTitle")}</span>
+              <span className="block text-xs text-slate-500 mt-0.5">
+                {requiredTotal > 0 ? t("requirementsSummary", { done: requiredDone, total: requiredTotal }) : t("mustBeCompleted")}
+              </span>
+            </span>
+            <ChevronDown size={16} className={cn("text-slate-400 transition-transform flex-shrink-0", open && "rotate-180")} aria-hidden />
+          </button>
+
+          {open && (
+            <div className="px-6 pb-6">
+              {requiredCourses.length === 0 ? (
+                <p className="text-sm text-slate-500 rounded-xl border border-slate-100 bg-slate-50/80 py-5 text-center">
+                  {certCourses.length === 0 ? t("noCoursesLinkedYet") : t("noRequiredCourses")}
+                </p>
+              ) : (
+                <ol className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                  {requiredCourses.map((course: any, idx: number) => {
+                    const prepEnrollment = prepEnrollments.find((e: any) => e.course_id === course.id);
+                    const coursePct = prepEnrollment?.progress_percentage ?? 0;
+                    const status = requiredStatus.get(course.id);
+                    const isDone = status ? status.completed || status.waived : coursePct === 100;
+                    const waived = !!status?.waived && !status?.completed;
+                    const price = parseFloat(course.price) || 0;
+                    const inCart = hasItem(course.id);
+                    const actionClass = "flex-shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500";
+
+                    return (
+                      <li key={course.id} className="flex items-center gap-4 px-4 py-3.5">
+                        <span
+                          className={cn(
+                            "w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-[11px] font-bold border-2",
+                            isDone ? "bg-gold-600 border-gold-600 text-white" : "border-slate-300 text-slate-500",
                           )}
-                          <div className={cn(
-                            "relative z-10 w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 border-2 bg-white",
-                            isDone ? "border-emerald-500 bg-emerald-500" : coursePct > 0 ? "border-amber-400" : "border-slate-300"
-                          )}>
+                          aria-hidden
+                        >
+                          {isDone ? <Check size={12} strokeWidth={3} /> : idx + 1}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-navy-900 leading-snug truncate">{course.title}</p>
+                          {(() => {
+                            const g = guideFor(idx);
+                            if (!g) return null;
+                            return g.kind === "next" ? (
+                              <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-700 border border-gold-200">{t("recommendedNext")}</span>
+                            ) : (
+                              <span className="block mt-0.5 text-[11px] text-slate-500">{t("bestAfter", { title: g.title })}</span>
+                            );
+                          })()}
+                          <p className="text-xs text-slate-500 mt-0.5">
                             {isDone
-                              ? <CheckCircle size={16} className="text-white" />
-                              : <span className="text-xs font-black text-slate-500">{idx + 1}</span>}
-                          </div>
-                          <div className="flex-1 min-w-0 pt-1">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-navy-900 truncate leading-snug">
-                                  {course.title}
-                                  {course.subtitle && (
-                                    <span className="font-normal text-slate-400 ml-1.5 text-xs">· {course.subtitle}</span>
-                                  )}
-                                </p>
-                                <div className="flex items-center gap-2 mt-0.5">
-                                  {course.module_count > 0 && (
-                                    <span className="text-[10px] text-slate-400">{t("moduleCount", { count: course.module_count })}</span>
-                                  )}
-                                  {parseFloat(course.duration_hours) > 0 && (
-                                    <>
-                                      {course.module_count > 0 && <span className="text-[10px] text-slate-300">·</span>}
-                                      <span className="text-[10px] text-slate-400 flex items-center gap-0.5">
-                                        <Clock size={9} /> {parseFloat(course.duration_hours)}h
-                                      </span>
-                                    </>
-                                  )}
-                                  {course.level && (
-                                    <span className={cn(
-                                      "text-[10px] font-semibold px-1.5 py-0.5 rounded-md capitalize",
-                                      LEVEL_COLOR[course.level] ?? "bg-slate-100 text-slate-600"
-                                    )}>
-                                      {course.level}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              {course.is_free ? (
-                                <Link
-                                  href={
-                                    resumeLessonByCourse.has(course.id)
-                                      ? `/learn/${enrollment.id}/lesson/${resumeLessonByCourse.get(course.id)}`
-                                      : `/learn/${enrollment.id}`
-                                  }
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white transition-colors"
-                                >
-                                  {t("includedGoToCourse")}
-                                  <ArrowRight size={10} />
-                                </Link>
-                              ) : prepEnrollment ? (
-                                <Link
-                                  href={isDone ? `/learn/course/${prepEnrollment.id}` : `/learn/course/${prepEnrollment.id}/continue`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white transition-colors"
-                                >
-                                  {isDone ? t("review") : coursePct > 0 ? t("continue") : t("start")}
-                                  <ArrowRight size={10} />
-                                </Link>
-                              ) : inCart ? (
-                                <Link
-                                  href="/cart"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-3 py-1.5 rounded-lg border border-navy-200 text-navy-700 hover:bg-navy-50 transition-colors"
-                                >
-                                  <ShoppingCart size={10} /> {t("inCart")}
-                                </Link>
-                              ) : (
-                                <button
-                                  onClick={(e) => { e.stopPropagation(); onAddToCart(course); }}
-                                  className="flex-shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-700 text-white transition-colors"
-                                >
-                                  <ShoppingCart size={10} /> {price === 0 ? t("enrollFree") : t("buyFor", { price: price.toFixed(0) })}
-                                </button>
-                              )}
-                            </div>
-                            {course.is_free ? (
-                              <p className="text-[10px] text-emerald-600 font-medium mt-2">{t("freeIncluded")}</p>
-                            ) : !isDone && (
-                              <div className="flex items-center gap-2 mt-2">
-                                <div className="flex-1 h-1 bg-slate-200 rounded-full overflow-hidden">
-                                  <div
-                                    className={cn("h-full rounded-full transition-all", accent.bar)}
-                                    style={{ width: `${coursePct}%` }}
-                                  />
-                                </div>
-                                <span className="text-[10px] font-medium text-slate-400 flex-shrink-0 w-7 text-right">{coursePct}%</span>
-                              </div>
-                            )}
-                          </div>
+                              ? (waived ? t("requirementWaived") : t("requirementDone"))
+                              : course.is_free
+                                ? t("requirementIncluded")
+                                : prepEnrollment
+                                  ? t("pctComplete", { pct: coursePct })
+                                  : t("requirementNotEnrolled")}
+                            {course.module_count > 0 && <span className="text-slate-400"> · {t("moduleCount", { count: course.module_count })}</span>}
+                            {parseFloat(course.duration_hours) > 0 && <span className="text-slate-400"> · {t("hoursShort", { h: parseFloat(course.duration_hours) })}</span>}
+                          </p>
                         </div>
+                        {course.is_free ? (
+                          <Link
+                            href={resumeLessonByCourse.has(course.id) ? `/learn/${enrollment.id}/lesson/${resumeLessonByCourse.get(course.id)}` : `/learn/${enrollment.id}`}
+                            className={cn(actionClass, "border border-slate-200 text-navy-900 hover:border-slate-300")}
+                          >
+                            {isDone ? t("review") : t("open")}
+                          </Link>
+                        ) : prepEnrollment ? (
+                          <Link
+                            href={isDone ? `/learn/course/${prepEnrollment.id}` : `/learn/course/${prepEnrollment.id}/continue`}
+                            className={cn(actionClass, "border border-slate-200 text-navy-900 hover:border-slate-300")}
+                          >
+                            {isDone ? t("review") : coursePct > 0 ? t("continue") : t("start")}
+                          </Link>
+                        ) : waived ? null : inCart ? (
+                          <Link href="/cart" className={cn(actionClass, "border border-navy-200 text-navy-700 hover:bg-navy-50")}>
+                            {t("inCart")}
+                          </Link>
+                        ) : (
+                          <button onClick={() => onAddToCart(course)} className={cn(actionClass, "bg-navy-900 hover:bg-navy-800 text-white")}>
+                            {price === 0 ? t("enrollFree") : t("buyFor", { price: price.toFixed(0) })}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+
+              {/* Optional courses: clearly secondary, never counted above. */}
+              {recommendedCourses.length > 0 && (
+                <div className="mt-6">
+                  <p className="text-sm font-semibold text-navy-900">{t("recommendedCourses")}</p>
+                  <p className="text-xs text-slate-500 mb-3">{t("optionalPairsWell")}</p>
+                  <ul className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                    {recommendedCourses.map((course: any) => {
+                      const prepEnrollment = prepEnrollments.find((e: any) => e.course_id === course.id);
+                      const price = course.resolved_price ? course.resolved_price.price : parseFloat(course.price) || 0;
+                      const inCart = hasItem(course.id);
+                      return (
+                        <li key={course.id} className="flex items-center gap-4 px-4 py-3">
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-navy-900 truncate">{course.title}</p>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              {t("optional")}
+                              {!prepEnrollment && <span className="text-slate-400"> · {price === 0 ? t("free") : `${course.resolved_price?.symbol ?? "$"}${price.toFixed(0)}`}</span>}
+                            </p>
+                          </div>
+                          {prepEnrollment ? (
+                            <Link href={`/learn/course/${prepEnrollment.id}`} className="text-xs font-semibold text-navy-900 hover:underline">{t("open")}</Link>
+                          ) : inCart ? (
+                            <Link href="/cart" className="text-xs font-semibold text-navy-700 hover:underline">{t("inCart")}</Link>
+                          ) : (
+                            <button onClick={() => onAddToCart(course)} className="text-xs font-semibold text-navy-900 hover:underline">{t("addToCart")}</button>
+                          )}
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 </div>
               )}
-            </>
+            </div>
           )}
         </div>
-      </div>
-    </div>
-
-    {/* Recommended courses — always visible below the accordion, not part
-        of it, and never counted in the course/module totals above. */}
-    {recommendedCourses.length > 0 && (
-      <div className="mt-4 px-1">
-        <p className="text-[11px] font-black text-slate-500 uppercase tracking-widest mb-0.5">{t("recommendedCourses")}</p>
-        <p className="text-[11px] text-slate-400 mb-3">{t("optionalPairsWell")}</p>
-        <div className="flex gap-3 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-          {recommendedCourses.map((course: any) => {
-            const prepEnrollment = prepEnrollments.find((e: any) => e.course_id === course.id);
-            const price = course.resolved_price ? course.resolved_price.price : parseFloat(course.price) || 0;
-            const inCart = hasItem(course.id);
-
-            return (
-              <div key={course.id} className="w-52 flex-shrink-0 rounded-xl border border-slate-200 bg-white p-3 flex flex-col gap-2 hover:border-slate-300 hover:shadow-sm transition-all">
-                <div>
-                  <p className="font-semibold text-navy-900 text-xs leading-snug line-clamp-2 mb-1.5">{course.title}</p>
-                  <div className="flex items-center gap-1.5">
-                    {course.level && (
-                      <span className={cn("text-[10px] font-semibold px-1.5 py-0.5 rounded-md capitalize", LEVEL_COLOR[course.level] ?? "bg-slate-100 text-slate-600")}>
-                        {course.level}
-                      </span>
-                    )}
-                    <span className="text-[10px] font-black text-navy-900 ml-auto">
-                      {price === 0 ? t("free") : `${course.resolved_price?.symbol ?? "$"}${price.toFixed(0)}`}
-                    </span>
-                  </div>
-                </div>
-                <div className="mt-auto">
-                  {prepEnrollment ? (
-                    <Link href={`/learn/course/${prepEnrollment.id}`}
-                      target="_blank" rel="noopener noreferrer"
-                      className="w-full text-[11px] font-semibold py-1.5 rounded-lg flex items-center justify-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100 transition-colors">
-                      <CheckCircle size={10} /> {t("enrolled")}
-                    </Link>
-                  ) : inCart ? (
-                    <Link href="/cart"
-                      className="w-full text-[11px] font-semibold py-1.5 rounded-lg flex items-center justify-center gap-1 border border-navy-200 text-navy-700 hover:bg-navy-50 transition-colors">
-                      <ShoppingCart size={10} /> {t("inCart")}
-                    </Link>
-                  ) : (
-                    <button onClick={() => onAddToCart(course)}
-                      className="w-full bg-navy-900 hover:bg-navy-700 text-white text-[11px] font-semibold py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1">
-                      <ShoppingCart size={10} /> {t("addToCart")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    )}
-    </div>
+      )}
+    </article>
   );
 }
 
@@ -412,12 +449,10 @@ function PrepCourseBanner({ enrollment }: { enrollment: any }) {
   return (
     <Link
       href={pct >= 100 ? `/learn/course/${enrollment.id}` : `/learn/course/${enrollment.id}/continue`}
-      target="_blank"
-      rel="noopener noreferrer"
       className="flex items-center gap-4 px-5 py-4 rounded-2xl border border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-slate-300 transition-all group"
     >
-      <div className="w-12 h-12 rounded-xl flex-shrink-0 bg-gradient-to-br from-violet-50 to-purple-100 ring-4 ring-violet-100 flex items-center justify-center">
-        <GraduationCap size={20} className="text-violet-500" />
+      <div className="w-12 h-12 rounded-xl flex-shrink-0 bg-gold-50 ring-4 ring-gold-100/60 flex items-center justify-center">
+        <GraduationCap size={20} className="text-gold-700" />
       </div>
       <div className="flex-1 min-w-0">
         {enrollment.cert_acronym && (
@@ -426,7 +461,7 @@ function PrepCourseBanner({ enrollment }: { enrollment: any }) {
         <p className="font-display font-bold text-navy-900 text-[15px] leading-snug truncate mb-2">{enrollment.title}</p>
         <div className="flex items-center gap-2">
           <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <div className="h-full bg-violet-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full bg-gold-500 rounded-full transition-all" style={{ width: `${pct}%` }} />
           </div>
           <span className="text-[10px] font-semibold text-slate-400 flex-shrink-0">{pct}%</span>
         </div>
@@ -519,8 +554,6 @@ function CatalogCourseCard({
           {isEnrolled ? (
             <Link
               href={`/learn/course/${enrollmentId}/continue`}
-              target="_blank"
-              rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs text-emerald-600 font-semibold hover:text-emerald-700 transition-colors"
             >
               {t("continue")} <ArrowRight size={11} />
@@ -582,6 +615,15 @@ export default function MyCoursesPage() {
     `/prep-courses?currency=${currency}`,
     publicFetcher
   );
+  const { data: myCertificatesRaw } = useSWR(
+    token ? ["/certificates/my", token] : null,
+    ([url, t]) => authFetcher(url, t)
+  );
+  const certificateByEnrollment = new Map<string, any>(
+    (Array.isArray(myCertificatesRaw) ? myCertificatesRaw : [])
+      .filter((c: any) => c.status !== "revoked")
+      .map((c: any) => [c.enrollment_id, c]),
+  );
   const { data: memberDiscountRaw } = useSWR(
     token ? ["/prep-courses/my/member-discount", token] : null,
     ([url, t]) => authFetcher(url, t)
@@ -592,7 +634,7 @@ export default function MyCoursesPage() {
   const all: any[] = data?.data ?? data ?? [];
   // Suspended enrollments (e.g. an org removed this person mid-course) sit in
   // the "active" tab too — otherwise they'd just vanish with no explanation.
-  // CertBannerCard renders them with a distinct "Access paused" state.
+  // CertProgramCard renders them with a distinct "Access paused" state.
   const active = all.filter((e: any) => e.status === "active" || e.status === "suspended");
   const completed = all.filter((e: any) => e.status === "completed");
   const shown = tab === "active" ? active : completed;
@@ -672,6 +714,76 @@ export default function MyCoursesPage() {
           )}
         </div>
 
+        {/* ── Certification Programs ── */}
+        <section className="mb-12">
+          <div className="flex items-center justify-between mb-4">
+            <SectionLabel>{t("certificationPrograms")}</SectionLabel>
+            <div role="tablist" aria-label={t("certificationPrograms")} className="flex gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
+              {(["active", "completed"] as const).map((key) => {
+                const count = key === "active" ? active.length : completed.length;
+                return (
+                  <button
+                    key={key}
+                    role="tab"
+                    aria-selected={tab === key}
+                    onClick={() => setTab(key)}
+                    className={cn(
+                      "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500",
+                      tab === key
+                        ? "bg-navy-900 text-white shadow-sm"
+                        : "text-slate-400 hover:text-slate-700"
+                    )}
+                  >
+                    {key === "active" ? t("tabActive") : t("tabCompleted")}{count > 0 && <span className="ms-1 opacity-70">({count})</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2].map(i => (
+                <div key={i} className="rounded-2xl bg-white border border-slate-200 p-6 flex items-center gap-5 animate-pulse h-[220px]">
+                  <div className="w-16 h-16 rounded-full bg-slate-200 flex-shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3 bg-slate-200 rounded w-24" />
+                    <div className="h-4 bg-slate-200 rounded w-48" />
+                    <div className="h-1.5 bg-slate-200 rounded-full w-full" />
+                  </div>
+                  <div className="flex-shrink-0 w-7 h-7 rounded-lg bg-slate-200" />
+                </div>
+              ))}
+            </div>
+          ) : shown.length === 0 ? (
+            <div className="py-14 text-center border border-dashed border-slate-200 rounded-2xl bg-white">
+              <Trophy size={32} className="mx-auto mb-3 text-slate-300" />
+              <p className="font-semibold text-slate-500 text-sm mb-1">
+                {tab === "active" ? t("noActivePrograms") : t("noCompletedCertifications")}
+              </p>
+              <p className="text-xs text-slate-400">
+                {tab === "active"
+                  ? t("enrollToGetStarted")
+                  : t("completeToSeeHere")}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {shown.map((e: any) => (
+                <CertProgramCard
+                  key={e.id}
+                  enrollment={e}
+                  certificate={certificateByEnrollment.get(e.id) ?? null}
+                  prepEnrollments={prepEnrollments}
+                  onAddToCart={handleAddToCart}
+                  hasItem={hasItem}
+                  resumeLessonByCourse={resumeLessonByCourse}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* ── Standalone Courses ── */}
         {(loadingPrep || prepEnrollments.length > 0) && (
           <section className="mb-10">
@@ -699,74 +811,6 @@ export default function MyCoursesPage() {
             )}
           </section>
         )}
-
-        {/* ── Certification Programs ── */}
-        <section className="mb-12">
-          <div className="flex items-center justify-between mb-4">
-            <SectionLabel>{t("certificationPrograms")}</SectionLabel>
-            <div className="flex gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-              {(["active", "completed"] as const).map((key) => {
-                const count = key === "active" ? active.length : completed.length;
-                return (
-                  <button
-                    key={key}
-                    onClick={() => setTab(key)}
-                    className={cn(
-                      "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all capitalize",
-                      tab === key
-                        ? "bg-navy-900 text-white shadow-sm"
-                        : "text-slate-400 hover:text-slate-700"
-                    )}
-                  >
-                    {key === "active" ? t("tabActive") : t("tabCompleted")}{count > 0 && <span className="ml-1 opacity-70">({count})</span>}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2].map(i => (
-                <div key={i} className="rounded-2xl bg-white border border-slate-200 p-5 flex items-center gap-4 animate-pulse">
-                  <div className="w-16 h-16 rounded-2xl bg-slate-200 flex-shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-3 bg-slate-200 rounded w-24" />
-                    <div className="h-4 bg-slate-200 rounded w-48" />
-                    <div className="h-1.5 bg-slate-200 rounded-full w-full" />
-                  </div>
-                  <div className="flex-shrink-0 w-7 h-7 rounded-lg bg-slate-200" />
-                </div>
-              ))}
-            </div>
-          ) : shown.length === 0 ? (
-            <div className="py-14 text-center border border-dashed border-slate-200 rounded-2xl bg-white">
-              <Trophy size={32} className="mx-auto mb-3 text-slate-300" />
-              <p className="font-semibold text-slate-500 text-sm mb-1">
-                {tab === "active" ? t("noActivePrograms") : t("noCompletedCertifications")}
-              </p>
-              <p className="text-xs text-slate-400">
-                {tab === "active"
-                  ? t("enrollToGetStarted")
-                  : t("completeToSeeHere")}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {shown.map((e: any, i: number) => (
-                <CertBannerCard
-                  key={e.id}
-                  enrollment={e}
-                  index={i}
-                  prepEnrollments={prepEnrollments}
-                  onAddToCart={handleAddToCart}
-                  hasItem={hasItem}
-                  resumeLessonByCourse={resumeLessonByCourse}
-                />
-              ))}
-            </div>
-          )}
-        </section>
 
         {/* ── Browse Courses ── */}
         <section>
