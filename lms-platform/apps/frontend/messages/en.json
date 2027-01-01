@@ -234,7 +234,10 @@
     "requirementNotEnrolled": "Not enrolled yet",
     "hoursShort": "{h} h",
     "open": "Open",
-    "optional": "Optional"
+    "optional": "Optional",
+    "recommendedNext": "Recommended next",
+    "courseOfTotal": "Course {n} of {total}",
+    "bestAfter": "Best after: {title}"
   },
   "MyCourses": {
     "myCourses": "My Courses",
@@ -276,7 +279,9 @@
     "openCertification": "Open certification",
     "otherCourses": "Other courses",
     "otherCoursesHint": "Courses you enrolled in on their own.",
-    "exploreCourses": "Explore courses"
+    "exploreCourses": "Explore courses",
+    "courseOfTotal": "Course {n} of {total}",
+    "recommendedNext": "Recommended next"
   },
   "Programs": {
     "myPrograms": "My Programs",

@@ -147,6 +147,30 @@ function CertProgramCard({
 
   const pct = enrollment.progress_percentage ?? 0;
   const requiredTotal = requiredStatus.size || requiredCourses.length;
+
+  // Guided order: required courses arrive in the certification's order (set
+  // on its Prep Courses tab). The first unfinished one is "Recommended next";
+  // nothing is locked.
+  const courseDone = (course: any) => {
+    const status = requiredStatus.get(course.id);
+    const pe = prepEnrollments.find((e: any) => e.course_id === course.id);
+    return status ? status.completed || status.waived : (pe?.progress_percentage ?? 0) === 100;
+  };
+  const courseHref = (course: any) => {
+    const pe = prepEnrollments.find((e: any) => e.course_id === course.id);
+    if (course.is_free) return resumeLessonByCourse.has(course.id) ? `/learn/${enrollment.id}/lesson/${resumeLessonByCourse.get(course.id)}` : `/learn/${enrollment.id}`;
+    if (pe) return `/learn/course/${pe.id}/continue`;
+    return `/learn/${enrollment.id}`;
+  };
+  const guided = requiredCourses.length > 1;
+  const nextCourseIdx = requiredCourses.findIndex((c) => !courseDone(c));
+  const nextCourse = nextCourseIdx >= 0 ? requiredCourses[nextCourseIdx] : null;
+  const guideFor = (idx: number): { kind: "next" } | { kind: "after"; title: string } | null => {
+    if (!guided || courseDone(requiredCourses[idx])) return null;
+    if (idx === nextCourseIdx) return { kind: "next" };
+    if (idx > 0 && !courseDone(requiredCourses[idx - 1])) return { kind: "after", title: requiredCourses[idx - 1].title };
+    return null;
+  };
   const requiredDone = [...requiredStatus.values()].filter((s) => s.completed || s.waived).length;
 
   // ── The four steps of the path ──
@@ -203,7 +227,11 @@ function CertProgramCard({
   if (isSuspended) next = { label: t("viewDetails"), href: `/certificates/${certId ?? ""}` };
   else if (issued) next = { label: t("actionViewCredential"), href: "/certificates" };
   else if (inProgress) next = { label: t("actionResumeExam"), href: `/learn/${enrollment.id}/exam` };
-  else if (!coursesDone) next = { label: pct > 0 ? t("actionContinueLearning") : t("actionStartLearning"), href: `/learn/${enrollment.id}/continue` };
+  else if (!coursesDone) next = {
+    label: pct > 0 ? t("actionContinueLearning") : t("actionStartLearning"),
+    // The next course in the recommended order, else wherever they stopped.
+    href: nextCourse ? courseHref(nextCourse) : `/learn/${enrollment.id}/continue`,
+  };
   else if (!examOk) next = {
     label: upcoming ? t("actionViewBooking") : retake?.needs_payment ? t("actionPayRetake") : t("actionBookExam"),
     href: `/learn/${enrollment.id}/exam`,
@@ -229,6 +257,12 @@ function CertProgramCard({
             <span className="text-slate-400"> · {t("enrolledOn", { date: fmtDate(enrollment.enrolled_at) })}</span>
             {upcoming && !examOk && <span className="text-slate-400"> · {t("examOn", { date: fmtDateTime(upcoming.exam_session.scheduled_at) })}</span>}
           </p>
+          {!isSuspended && !coursesDone && guided && nextCourse && (
+            <p className="text-sm text-slate-600 mt-1 truncate">
+              <span className="text-gold-700 font-semibold">{t("recommendedNext")}</span>{" "}
+              {t("courseOfTotal", { n: nextCourseIdx + 1, total: requiredCourses.length })} · {nextCourse.title}
+            </p>
+          )}
         </div>
         <Link
           href={next.href}
@@ -317,6 +351,15 @@ function CertProgramCard({
                         </span>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-navy-900 leading-snug truncate">{course.title}</p>
+                          {(() => {
+                            const g = guideFor(idx);
+                            if (!g) return null;
+                            return g.kind === "next" ? (
+                              <span className="inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-700 border border-gold-200">{t("recommendedNext")}</span>
+                            ) : (
+                              <span className="block mt-0.5 text-[11px] text-slate-500">{t("bestAfter", { title: g.title })}</span>
+                            );
+                          })()}
                           <p className="text-xs text-slate-500 mt-0.5">
                             {isDone
                               ? (waived ? t("requirementWaived") : t("requirementDone"))

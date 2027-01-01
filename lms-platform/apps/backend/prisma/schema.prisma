@@ -1490,6 +1490,14 @@ model CourseCertRecommendation {
   // bought separately like any other standalone course.
   is_free          Boolean       @default(false)
 
+  // The certification's recommended order for its courses (lowest first),
+  // set with the arrows on the certification's Prep Courses tab. Guided, not
+  // enforced: it drives "Course 2 of 4", "Recommended next" and the order in
+  // the player, checklist and My Courses. Per certification, so the same
+  // course can sit in a different position in another certification, and
+  // separate from Course.sort_order (the public catalogue order).
+  sort_order       Int           @default(0)
+
   @@id([course_id, certification_id])
   @@index([certification_id])
   @@map("course_cert_recommendations")

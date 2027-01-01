@@ -43,14 +43,32 @@ const COURSE_ACCENTS = [
 
 // ─── Per-course accordion ─────────────────────────────────────────────────────
 
+// Guided order: the certification recommends an order but never locks a
+// course. "next" marks the first unfinished course in that order; "after"
+// notes a later course whose predecessor isn't finished yet.
+type CourseGuide = { kind: "next" } | { kind: "after"; title: string } | null;
+
+function GuideNote({ guide }: { guide: CourseGuide }) {
+  if (!guide) return null;
+  return guide.kind === "next" ? (
+    <span className="inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gold-50 text-gold-700 border border-gold-200">
+      Recommended next
+    </span>
+  ) : (
+    <span className="text-[10px] text-slate-500">Best after: {guide.title}</span>
+  );
+}
+
 function CourseCard({
-  course, modules, enrollmentId, index, defaultOpen,
+  course, modules, enrollmentId, index, defaultOpen, number, guide = null,
 }: {
   course: { id: string; title: string; completed_at?: string | null; new_lessons_since_completion?: number } | null;
   modules: any[];
   enrollmentId: string;
   index: number;
   defaultOpen: boolean;
+  number?: number | null;
+  guide?: CourseGuide;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const accent = COURSE_ACCENTS[index % COURSE_ACCENTS.length];
@@ -86,14 +104,15 @@ function CourseCard({
           "w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center font-black text-navy-700 text-sm",
           accent.bg
         )}>
-          {index + 1}
+          {number === null ? <FileText size={16} aria-hidden /> : (number ?? index + 1)}
         </div>
 
         {/* Course info + progress */}
         <div className="flex-1 min-w-0">
-          <p className="font-display font-bold text-navy-900 text-sm leading-snug truncate mb-1.5">
+          <p className="font-display font-bold text-navy-900 text-sm leading-snug truncate mb-1">
             {course?.title ?? "Course Content"}
           </p>
+          {guide && <div className="mb-1.5"><GuideNote guide={guide} /></div>}
           <div className="flex items-center gap-2">
             <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
@@ -195,7 +214,7 @@ function CourseCard({
 // ─── Locked (paid required) course card ────────────────────────────────────────
 
 function LockedCourseCard({
-  course, index, onAddToCart, inCart,
+  course, index, onAddToCart, inCart, number, guide = null,
 }: {
   course: {
     id: string; title: string; price: number; resolved_price?: ResolvedPrice;
@@ -204,6 +223,8 @@ function LockedCourseCard({
   index: number;
   onAddToCart: () => void;
   inCart: boolean;
+  number?: number;
+  guide?: CourseGuide;
 }) {
   const accent = COURSE_ACCENTS[index % COURSE_ACCENTS.length];
   const isDone = !!course.completed_at;
@@ -216,12 +237,13 @@ function LockedCourseCard({
           "w-10 h-10 rounded-xl flex-shrink-0 flex items-center justify-center font-black text-navy-700 text-sm",
           accent.bg
         )}>
-          {index + 1}
+          {number ?? index + 1}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-display font-bold text-navy-900 text-sm leading-snug truncate mb-1.5">
+          <p className="font-display font-bold text-navy-900 text-sm leading-snug truncate mb-1">
             {course.title}
           </p>
+          {guide && <div className="mb-1.5"><GuideNote guide={guide} /></div>}
           {purchased ? (
             <div className="flex items-center gap-2">
               <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -385,11 +407,35 @@ export default function CourseOverviewPage() {
       ]
     : [{ course: null, modules: modules ?? [] }];
 
-  // Auto-open the course containing the first incomplete lesson
+  // Every required course (included and bought separately) in the
+  // certification's recommended order, for the guided "Recommended next".
+  type Ordered = { kind: "free"; course: any; modules: any[] } | { kind: "paid"; course: any };
+  const ordered: Ordered[] = [
+    ...courseEntries.filter((e) => e.course).map((e) => ({ kind: "free" as const, course: e.course, modules: e.modules })),
+    ...lockedCourses.map((c) => ({ kind: "paid" as const, course: c })),
+  ].sort((a, b) => (a.course.sequence ?? 0) - (b.course.sequence ?? 0));
+  const isFinished = (o: Ordered) => {
+    if (o.kind === "paid") return !!o.course.completed_at;
+    const ls = o.modules.flatMap((m: any) => m?.lessons ?? []);
+    return !!o.course.completed_at || (ls.length > 0 && ls.every((l: any) => l.completed));
+  };
+  const guided = ordered.length > 1;
+  const nextIdx = ordered.findIndex((o) => !isFinished(o));
+  const guideFor = (i: number): CourseGuide => {
+    if (!guided || isFinished(ordered[i])) return null;
+    if (i === nextIdx) return { kind: "next" };
+    if (i > 0 && !isFinished(ordered[i - 1])) return { kind: "after", title: ordered[i - 1].course.title };
+    return null;
+  };
+  const nativeEntry = courseEntries.find((e) => !e.course) ?? null;
+
+  // Auto-open the recommended next course, or the first with unfinished lessons
   const firstIncompleteCourseIdx = courseEntries.findIndex(({ modules: mods }) =>
     mods.flatMap((m: any) => m?.lessons ?? []).some((l: any) => !l.completed)
   );
   const defaultOpenIdx = firstIncompleteCourseIdx >= 0 ? firstIncompleteCourseIdx : 0;
+  const nextFreeId = nextIdx >= 0 && ordered[nextIdx].kind === "free" ? ordered[nextIdx].course.id : null;
+  const openKey = nextFreeId ?? (courseEntries[defaultOpenIdx]?.course?.id ?? "default");
 
   return (
     <div className="max-w-2xl mx-auto px-6 py-8">
@@ -490,23 +536,37 @@ export default function CourseOverviewPage() {
 
       {/* Per-course accordion list — required courses only (free and paid) */}
       <div className="space-y-3">
-        {courseEntries.map(({ course, modules: courseMods }, i) => (
+        {nativeEntry && (
           <CourseCard
-            key={course?.id ?? "default"}
-            course={course}
-            modules={courseMods}
+            key="default"
+            course={null}
+            modules={nativeEntry.modules}
+            enrollmentId={enrollmentId}
+            index={0}
+            number={ordered.length > 0 ? null : 1}
+            defaultOpen={openKey === "default"}
+          />
+        )}
+        {ordered.map((o, i) => o.kind === "free" ? (
+          <CourseCard
+            key={o.course.id}
+            course={o.course}
+            modules={o.modules}
             enrollmentId={enrollmentId}
             index={i}
-            defaultOpen={i === defaultOpenIdx}
+            number={o.course.sequence ?? i + 1}
+            guide={guideFor(i)}
+            defaultOpen={openKey === o.course.id}
           />
-        ))}
-        {lockedCourses.map((course, i) => (
+        ) : (
           <LockedCourseCard
-            key={course.id}
-            course={course}
-            index={courseEntries.length + i}
-            onAddToCart={() => handleAddToCart(course)}
-            inCart={hasItem(course.id)}
+            key={o.course.id}
+            course={o.course}
+            index={i}
+            number={o.course.sequence ?? i + 1}
+            guide={guideFor(i)}
+            onAddToCart={() => handleAddToCart(o.course)}
+            inCart={hasItem(o.course.id)}
           />
         ))}
       </div>

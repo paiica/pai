@@ -187,6 +187,9 @@ function CourseCard({ e }: { e: any }) {
             </span>
           )}
         </div>
+        {e.path_total > 1 && e.path_sequence && (
+          <p className="text-[11px] font-semibold text-gold-700 mb-1">{t("courseOfTotal", { n: e.path_sequence, total: e.path_total })}</p>
+        )}
         <h3 className="font-display font-bold text-navy-900 text-[15px] leading-snug line-clamp-2 mb-4">{e.title}</h3>
         <div className="mt-auto">
           <ProgressBar pct={pct} done={status === "completed"} />
@@ -240,7 +243,8 @@ function PathSection({ pathId, items, allInPath, cert }: { pathId: string; items
           {t("openCertification")} <ArrowRight size={13} className="rtl:rotate-180" aria-hidden />
         </Link>
       </div>
-      <CardGrid items={items} />
+      {/* In the certification's recommended order (set on its Prep Courses tab). */}
+      <CardGrid items={[...items].sort((a, b) => (a.path_sequence ?? 999) - (b.path_sequence ?? 999))} />
     </section>
   );
 }

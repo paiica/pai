@@ -9,7 +9,7 @@ import {
   Loader2, Save, Plus, Trash2,
   Award, BookOpen, Users, HelpCircle, Settings, ChevronRight,
   Globe, EyeOff, Megaphone, Star, Quote, Tag, AlertCircle, RefreshCw, LayoutTemplate, Code2, Eye, Copy, Check, Upload,
-  GraduationCap, Sparkles, X, Layers, Wand2, ClipboardCheck, Wrench, Languages,
+  GraduationCap, Sparkles, X, Layers, Wand2, ClipboardCheck, Wrench, Languages, ArrowUp, ArrowDown,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth.store";
 import { api, ApiError } from "@/lib/api";
@@ -1290,8 +1290,24 @@ export default function CertEditorPage() {
     setFreeCourseIds(certCourses.filter((c) => c.is_free).map((c) => c.id));
   }, [certCoursesRaw]);
 
+  // The certification's recommended order for its required courses: the
+  // order of selectedCourseIds, changed with the arrows. Saved as each link's
+  // position (required courses first, in this order, then the rest). Guided,
+  // not enforced: students see "Course 2 of 4" and "Recommended next".
+  const orderedRequiredIds = selectedCourseIds.filter((cid) => requiredCourseIds.includes(cid));
+  function moveRequiredCourse(courseId: string, delta: -1 | 1) {
+    const list = [...orderedRequiredIds];
+    const i = list.indexOf(courseId);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    setSelectedCourseIds([...list, ...selectedCourseIds.filter((cid) => !requiredCourseIds.includes(cid))]);
+  }
+
   async function persistCertCourses() {
-    const courses = selectedCourseIds.map((course_id) => ({
+    const ordered = [...orderedRequiredIds, ...selectedCourseIds.filter((cid) => !requiredCourseIds.includes(cid))];
+    const courses = ordered.map((course_id, i) => ({
+      sort_order: i + 1,
       course_id,
       is_required: requiredCourseIds.includes(course_id),
       is_free: freeCourseIds.includes(course_id),
@@ -1678,6 +1694,50 @@ export default function CertEditorPage() {
               {savingCourses ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save
             </button>
           </div>
+
+          {orderedRequiredIds.length > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white">
+              <div className="px-4 py-3 border-b border-slate-100">
+                <p className="text-xs font-semibold text-navy-900">Course order</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  The order students are guided through the required courses: numbered &quot;Course 1 of {orderedRequiredIds.length}&quot;, with
+                  the first unfinished one shown as &quot;Recommended next&quot;. Students can still open any course. Use the arrows, then Save.
+                </p>
+              </div>
+              <ol className="divide-y divide-slate-100">
+                {orderedRequiredIds.map((cid, i) => {
+                  const c = certCourses.find((x: any) => x.id === cid);
+                  return (
+                    <li key={cid} className="flex items-center gap-3 px-4 py-2">
+                      <span className="w-6 h-6 rounded-full bg-navy-50 text-navy-700 text-[11px] font-bold flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                      <span className="flex-1 min-w-0 text-sm text-slate-700 truncate">{c?.title ?? cid}</span>
+                      <span className="text-[10px] text-slate-400 flex-shrink-0">{freeCourseIds.includes(cid) ? "Included free" : "Requires purchase"}</span>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => moveRequiredCourse(cid, -1)}
+                          disabled={i === 0}
+                          aria-label={`Move ${c?.title ?? "course"} up`}
+                          className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-500 hover:text-navy-900 hover:border-slate-300 disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          <ArrowUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveRequiredCourse(cid, 1)}
+                          disabled={i === orderedRequiredIds.length - 1}
+                          aria-label={`Move ${c?.title ?? "course"} down`}
+                          className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center text-slate-500 hover:text-navy-900 hover:border-slate-300 disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                          <ArrowDown size={13} />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
 
           {certCourses.length === 0 ? (
             <p className="text-sm text-slate-400 italic">No courses available yet.</p>
