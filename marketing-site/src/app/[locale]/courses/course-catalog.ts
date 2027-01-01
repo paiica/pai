@@ -20,23 +20,8 @@ export type CourseListItem = {
   institution_slug?: string | null;
 };
 
-export type PathCourse = { slug: string; title: string; hours: number; pdus: number };
-
-export type CertPath = {
-  acronym: string;
-  slug: string;
-  title: string;
-  level: string;
-  flagship: boolean;
-  /** Required courses, in the order the admin set. */
-  required: PathCourse[];
-  recommendedSlugs: string[];
-  /** True when every required course comes free with the certification. */
-  coursesIncluded: boolean;
-  examQuestions: number;
-  passingScore: number;
-  price: string | null;
-};
+/** The courses an admin linked to a certification, as slugs, in admin order. */
+export type CertCourses = { acronym: string; required: string[]; recommended: string[] };
 
 export type Topic = "foundations" | "building" | "data" | "governance";
 
