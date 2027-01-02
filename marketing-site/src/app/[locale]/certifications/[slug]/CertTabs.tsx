@@ -313,8 +313,8 @@ function StatBlock({ stats }: { stats: Stat[] }) {
   return (
     <div className="grid grid-cols-2 gap-8 mb-8">
       {stats.map((s, i) => (
-        <div key={i}>
-          <div className="text-4xl font-display font-black text-teal-600 mb-1">{s.value}</div>
+        <div key={i} className="min-w-0">
+          <div className="break-words text-xl sm:text-3xl font-display font-black leading-tight text-teal-700 mb-1">{s.value}</div>
           <div className="text-sm text-ink-900 leading-snug">{s.label}</div>
         </div>
       ))}
@@ -576,19 +576,20 @@ function PrepareTab({
                     </div>
                   </div>
                   {course.modules && course.modules.length > 0 && (
-                    <div className="border-t border-sand-200 bg-sand-50/60 px-4 py-2.5">
-                      <p className="text-[10px] uppercase tracking-wide text-slate-400 mb-1.5">
-                        {t("moduleCount", { count: course.modules.length })}
-                      </p>
-                      <ul className="space-y-1">
+                    <details className="group border-t border-sand-200 bg-sand-50/60">
+                      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold text-teal-700 hover:text-teal-800 [&::-webkit-details-marker]:hidden">
+                        {t("moduleListShow")} ({course.modules.length})
+                        <ChevronDown size={16} aria-hidden="true" className="flex-shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                      </summary>
+                      <ul className="space-y-1.5 px-4 pb-4">
                         {course.modules.map((mod, mi) => (
-                          <li key={mi} className="text-xs text-slate-600 flex items-center gap-1.5">
+                          <li key={mi} className="text-sm text-slate-600 flex items-center gap-1.5">
                             <span className="w-1 h-1 rounded-full bg-slate-300 flex-shrink-0" />
                             {mod.title}
                           </li>
                         ))}
                       </ul>
-                    </div>
+                    </details>
                   )}
                 </div>
               ))}

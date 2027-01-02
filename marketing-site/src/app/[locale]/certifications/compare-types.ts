@@ -79,7 +79,7 @@ export async function getCourseStats(api: string, certId: string): Promise<Cours
 
 // Maps one raw /courses record. Decimal columns (price, total_hours,
 // retake_fee) arrive as strings, hence the Number() coercion.
-export function toComparableCert(c: any, stats?: CourseStats | null): ComparableCert {
+export function toComparableCert(c: any, locale: string, stats?: CourseStats | null): ComparableCert {
   const meta = typeof c.marketing_meta === "object" && c.marketing_meta !== null ? c.marketing_meta : {};
   const modules: any[] = Array.isArray(c.modules) ? c.modules : [];
   const curriculum: any[] = Array.isArray(c.curriculum_overview) ? c.curriculum_overview : [];
@@ -97,7 +97,7 @@ export function toComparableCert(c: any, stats?: CourseStats | null): Comparable
     acronym: c.acronym ?? "",
     title: c.title ?? "",
     slug: String(c.slug ?? ""),
-    level: meta.audience_label || c.level || "",
+    level: c.translations?.[locale]?.marketing_meta?.audience_label || meta.audience_label || c.level || "",
     description: c.description ?? "",
     popular: meta.is_most_popular ? "true" : "false",
     status: c.status ?? "active",

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -7,7 +8,10 @@ import { Building2, Users2, BarChart3, Award, CheckCircle2, ArrowRight, Mail, Cl
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import InquiryForm from "@/components/InquiryForm";
+import { getCurrencyCookie } from "@/lib/currency";
+import { formatMoney, needsCurrencyCode } from "../courses/course-catalog";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -27,10 +31,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "Corporate Training & Group Enrollment",
     description: cms?.meta_description ?? "Upskill your entire organization with PAII's group certification programs. Volume pricing, dedicated support, and custom learning paths.",
-  };
+    path: "/corporate",
+    locale,
+  });
 }
 
 // Genuinely a sequence — a buyer evaluating this page wants to know what
@@ -59,12 +65,35 @@ const FEATURES = [
   { icon: CheckCircle2, title: "30-Day Pilot Available", desc: "Not sure? We offer a 30-day pilot enrollment for up to 5 seats at full features so you can evaluate before committing." },
 ];
 
+type CertPrice = { acronym: string; amount: number; symbol: string; code: string };
+
+// Team prices are always worked out from the certifications' current prices in
+// admin, so they can't drift above what one person pays.
+async function getCertPrices(locale: string, currency?: string): Promise<CertPrice[]> {
+  try {
+    const res = await fetch(`${API}/courses?lang=${locale}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`, { cache: "no-store" });
+    if (!res.ok) return [];
+    const json = await res.json();
+    const certs: any[] = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+    return certs
+      .filter((c) => c.status === "active")
+      .map((c) => ({
+        acronym: c.acronym,
+        amount: Number(c.resolved_price?.price ?? c.price) || 0,
+        symbol: c.resolved_price?.symbol ?? "$",
+        code: c.resolved_price?.currency_code ?? "USD",
+      }))
+      .filter((c) => c.amount > 0);
+  } catch {
+    return [];
+  }
+}
+
 const TIERS = [
   {
     name: "Team",
     seats: "3–9 seats",
-    discount: "15% off",
-    price: "From $1,201/seat",
+    percentOff: 15,
     features: ["All certification programs", "Team dashboard", "Bulk enrollment", "Email support"],
     cta: "Get Quote",
     popular: false,
@@ -72,8 +101,7 @@ const TIERS = [
   {
     name: "Organization",
     seats: "10–49 seats",
-    discount: "25% off",
-    price: "From $971/seat",
+    percentOff: 25,
     features: ["All certification programs", "Admin analytics dashboard", "Custom onboarding", "Dedicated account manager", "Quarterly progress reports"],
     cta: "Get Quote",
     popular: true,
@@ -81,8 +109,7 @@ const TIERS = [
   {
     name: "Enterprise",
     seats: "50+ seats",
-    discount: "Custom pricing",
-    price: "Contact us",
+    percentOff: 0,
     features: ["All certification programs", "White-label options", "Custom curriculum modules", "On-site kickoff workshops", "Executive reporting", "SLA guarantee"],
     cta: "Contact Sales",
     popular: false,
@@ -91,7 +118,9 @@ const TIERS = [
 
 export default async function CorporatePage() {
   const locale = await getLocale();
-  const cms = await getCmsPage(locale);
+  const [cms, prices] = await Promise.all([getCmsPage(locale), getCertPrices(locale, await getCurrencyCookie())]);
+  const money = (c: CertPrice, off: number) => formatMoney(Math.round(c.amount * (1 - off / 100)), c.symbol);
+  const cheapest = [...prices].sort((a, b) => a.amount - b.amount)[0];
   const tc = await getTranslations("Common");
   const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "For Organizations" }];
 
@@ -143,7 +172,7 @@ export default async function CorporatePage() {
 
         {/* Content — CMS if available, otherwise hardcoded */}
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <>
             {/* How it works */}
@@ -226,8 +255,25 @@ export default async function CorporatePage() {
                       )}
                       <div className="font-mono text-xs font-bold uppercase tracking-[0.15em] text-ink-900/50 mb-2">{tier.seats}</div>
                       <div className="text-2xl font-display font-black text-ink-900 mb-1">{tier.name}</div>
-                      <div className="text-teal-600 font-bold text-sm mb-4">{tier.discount}</div>
-                      <div className="text-3xl font-display font-black text-ink-900 mb-6">{tier.price}</div>
+                      <div className="text-teal-700 font-bold text-sm mb-4">{tier.percentOff ? `${tier.percentOff}% off every certification` : "Custom pricing"}</div>
+                      <div className="text-3xl font-display font-black text-ink-900 mb-4">
+                        {!tier.percentOff ? "Contact us" : cheapest ? (
+                          <>From {money(cheapest, tier.percentOff)}<span className="text-base font-semibold text-ink-900/70"> per seat</span></>
+                        ) : `${tier.percentOff}% off`}
+                      </div>
+                      {tier.percentOff > 0 && prices.length > 0 && (
+                        <dl className="mb-6 divide-y divide-sand-200 border-y border-sand-200 text-sm">
+                          {prices.map((c) => (
+                            <div key={c.acronym} className="flex items-baseline justify-between gap-3 py-2">
+                              <dt className="font-semibold text-ink-900">{c.acronym}</dt>
+                              <dd className="flex items-baseline gap-2">
+                                <s className="text-ink-900/60"><span className="sr-only">Individual price </span>{formatMoney(c.amount, c.symbol)}</s>
+                                <span className="font-bold text-ink-900">{money(c, tier.percentOff)}</span>
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
                       <ul className="space-y-2.5 mb-7 flex-1">
                         {tier.features.map((f) => (
                           <li key={f} className="flex items-start gap-2 text-sm text-ink-900/80">
@@ -249,6 +295,11 @@ export default async function CorporatePage() {
                     </div>
                   ))}
                 </div>
+                {cheapest && (
+                  <p className="mt-8 text-center text-sm text-ink-900/70">
+                    Price per person{needsCurrencyCode(cheapest.symbol) ? ` in ${cheapest.code}` : ""}, based on today&apos;s individual prices. Your written quote confirms the final amount.
+                  </p>
+                )}
               </div>
             </section>
 

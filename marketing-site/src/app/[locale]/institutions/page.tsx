@@ -10,7 +10,7 @@ import {
   Briefcase, FlaskConical, Presentation, Sparkles, Globe2, TrendingUp,
   Lightbulb, BadgeCheck, Network,
 } from "lucide-react";
-import { localizedAlternates, jsonLdScript } from "@/lib/seo";
+import { jsonLdScript, pageMetadata } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://paii.ca";
@@ -32,14 +32,14 @@ async function getInstitutions(): Promise<PublicInstitution[]> {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
-  const title = "PAII Academic Partnerships | Artificial Intelligence Education for Universities & Colleges";
+  const title = "Academic Partnerships for Universities and Colleges";
   const description = "Partner with the Professional Artificial Intelligence Institute (PAII) to bring AI curriculum integration, professional certifications, faculty development, research collaboration, and executive education to your institution.";
-  return {
-    title, description,
-    alternates: localizedAlternates("/institutions", locale),
-    openGraph: { title, description, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
-  };
+  return pageMetadata({
+    title,
+    description,
+    path: "/institutions",
+    locale,
+  });
 }
 
 // Qualitative only — deliberately no invented adoption/salary/market-size

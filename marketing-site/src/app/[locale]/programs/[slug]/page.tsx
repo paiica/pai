@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { pageMetadata } from "@/lib/seo";
+import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -11,7 +12,7 @@ import ProgramSectionNav from "./ProgramSectionNav";
 import FaqAccordion from "./FaqAccordion";
 import {
   CheckCircle2, GraduationCap, ChevronRight, Star,
-  Award, Quote, Clock, Layers, Briefcase,
+  Award, Quote, Clock, Layers, Briefcase, Lock,
 } from "lucide-react";
 import { getCurrencyCookie } from "@/lib/currency";
 
@@ -85,15 +86,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale, slug } = await params;
   const program = await getProgram(slug, locale);
   if (!program) return { title: "Not Found" };
-  return {
+  return pageMetadata({
     title: program.title,
-    description: program.short_description || program.description,
-    openGraph: {
-      title: `${program.title} | Professional Artificial Intelligence Institute`,
-      description: program.short_description || program.description,
-      images: program.thumbnail_url ? [program.thumbnail_url] : undefined,
-    },
-  };
+    description: [program.short_description, program.description],
+    image: program.thumbnail_url,
+    path: `/programs/${slug}`,
+    locale: await getLocale(),
+  });
 }
 
 export default async function ProgramDetailPage({ params }: { params: Promise<{ locale: string; slug: string }> }) {
@@ -235,7 +234,7 @@ export default async function ProgramDetailPage({ params }: { params: Promise<{ 
                 </div>
                 <ProgramCTAButton programId={program.id} title={program.title} price={programPrice} currencyCode={resolved?.currency_code} currencySymbol={currencySymbol} />
                 <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
-                  🔒 {t("secureCheckout")}
+                  <Lock size={12} aria-hidden="true" className="me-1 inline-block align-[-1px]" /> {t("secureCheckout")}
                 </div>
               </div>
             </div>

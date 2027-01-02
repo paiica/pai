@@ -4,6 +4,8 @@ import { encryptSettingValue, decryptSettingValue } from "../../common/utils/set
 
 const PUBLIC_KEYS = [
   "site_title", "site_description", "favicon_url", "site_logo_url", "logo_height", "google_analytics_id", "lead_popup_pages",
+  // The button at the end of the marketing site's header (Design > Navigation).
+  "header_button_enabled", "header_button_href", "header_button_label",
   // Certificate design — centrally control logo/seal/signature/template for
   // every certificate (accredited certification, program, course-completion)
   // instead of duplicating them per row. A per-Certification/Program
@@ -21,7 +23,7 @@ const PUBLIC_KEYS = [
 // (not a schema change, SiteSetting is a plain key-value table) — that overlay
 // their English counterpart when a translated value has actually been set for
 // the requested locale. Works for any enabled language, not just Arabic.
-const LOCALIZABLE_SETTING_KEYS = ["site_title", "site_description"];
+const LOCALIZABLE_SETTING_KEYS = ["site_title", "site_description", "header_button_label"];
 
 // Live Stripe/Resend/S3/etc credentials — never safe to hand back in full,
 // even to a logged-in admin. getApiSettings()/getPaymentSettings() already

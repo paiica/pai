@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -27,11 +28,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const cms = await getCmsPage(locale);
   const title = cms?.title || "Verify a PAII Credential";
   const description = cms?.meta_description || "Verify the authenticity of a PAII certificate or credential.";
-  return {
-    title, description,
-    openGraph: { title, description },
-    twitter: { card: "summary_large_image", title, description },
-  };
+  return pageMetadata({
+    title,
+    description,
+    path: "/verify",
+    locale,
+  });
 }
 
 export default async function VerifyPage({

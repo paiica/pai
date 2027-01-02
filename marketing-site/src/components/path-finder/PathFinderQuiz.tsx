@@ -7,15 +7,13 @@ import { Link } from "@/i18n/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
-type Acronym = "CAIP" | "CAIM" | "CAIE" | "CAIDA" | "CAAE";
+type Acronym = "CAIP" | "CAIM" | "CAIE";
 
 // Weights are grounded in each certification's real target_audience/skills
 // data (verified directly against the database, not guessed) — e.g. CAIE's
 // real audience is teachers/instructional designers, CAIM's is leaders and
-// operational managers, CAIDA's is data analysts/engineers, CAAE's is
-// software/ML engineers building AI agents. CAIP is the broadest,
-// business-generalist credential, so it's the sensible fallback when no
-// other certification scores a clear lead.
+// operational managers. CAIP is the broadest credential, so it also covers
+// data and technical answers and wins ties.
 type Weights = Partial<Record<Acronym, number>>;
 
 // Option `key` is a stable id used to look up its translated label (via
@@ -30,9 +28,9 @@ const QUESTIONS: Question[] = [
       { key: "student", weights: { CAIP: 2 } },
       { key: "educator", weights: { CAIE: 3 } },
       { key: "business", weights: { CAIP: 2, CAIM: 1 } },
-      { key: "data", weights: { CAIDA: 3 } },
-      { key: "tech", weights: { CAAE: 2, CAIP: 1 } },
-      { key: "practitioner", weights: { CAAE: 2, CAIDA: 1 } },
+      { key: "data", weights: { CAIP: 3 } },
+      { key: "tech", weights: { CAIP: 3 } },
+      { key: "practitioner", weights: { CAIP: 3 } },
       { key: "manager", weights: { CAIM: 3 } },
       { key: "careerChanger", weights: { CAIP: 2 } },
     ],
@@ -41,34 +39,34 @@ const QUESTIONS: Question[] = [
     id: "experience",
     options: [
       { key: "beginner", weights: { CAIP: 2 } },
-      { key: "some", weights: { CAIP: 1, CAIDA: 1 } },
-      { key: "intermediate", weights: { CAIDA: 1, CAIM: 1 } },
-      { key: "advanced", weights: { CAAE: 2, CAIM: 1 } },
+      { key: "some", weights: { CAIP: 1 } },
+      { key: "intermediate", weights: { CAIP: 1, CAIM: 1 } },
+      { key: "advanced", weights: { CAIM: 1 } },
     ],
   },
   {
     id: "goal",
     options: [
       { key: "fundamentals", weights: { CAIP: 3 } },
-      { key: "apply", weights: { CAIP: 2, CAIDA: 1 } },
+      { key: "apply", weights: { CAIP: 2 } },
       { key: "teach", weights: { CAIE: 3 } },
       { key: "tools", weights: { CAIP: 2 } },
       { key: "lead", weights: { CAIM: 3 } },
-      { key: "build", weights: { CAAE: 3 } },
-      { key: "advance", weights: { CAIP: 1, CAIM: 1, CAIDA: 1 } },
+      { key: "build", weights: { CAIP: 3 } },
+      { key: "advance", weights: { CAIP: 1, CAIM: 1 } },
     ],
   },
   {
     id: "interest",
     options: [
       { key: "fundamentals", weights: { CAIP: 3 } },
-      { key: "genai", weights: { CAIP: 1, CAAE: 1 } },
+      { key: "genai", weights: { CAIP: 2 } },
       { key: "education", weights: { CAIE: 3 } },
-      { key: "implementation", weights: { CAAE: 2, CAIDA: 1 } },
-      { key: "data", weights: { CAIDA: 3 } },
+      { key: "implementation", weights: { CAIP: 2, CAIM: 1 } },
+      { key: "data", weights: { CAIP: 3 } },
       { key: "leadership", weights: { CAIM: 3 } },
       { key: "responsible", weights: { CAIP: 1, CAIM: 1 } },
-      { key: "technology", weights: { CAAE: 2 } },
+      { key: "technology", weights: { CAIP: 2 } },
     ],
   },
 ];
@@ -109,7 +107,7 @@ export default function PathFinderQuiz() {
     // CAIP is the deliberate tiebreak/fallback — it's PAII's broadest,
     // flagship credential, the reasonable default when answers don't point
     // clearly at a specialist certification.
-    const ranked = (Object.entries(scores) as [Acronym, number][]).sort((a, b) => b[1] - a[1]);
+    const ranked = (Object.entries(scores) as [Acronym, number][]).sort((a, b) => b[1] - a[1] || Number(b[0] === "CAIP") - Number(a[0] === "CAIP"));
     const topAcronym = ranked[0]?.[0] ?? "CAIP";
 
     try {

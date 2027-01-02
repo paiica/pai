@@ -89,7 +89,7 @@ export default function WhyPAISection({ cmsContent = {} }: { cmsContent?: Record
         {/* Proof strip — the credential's numbers, stated once and plainly,
             rather than folded into every pillar's prose below. */}
         {stats.length > 0 && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 max-w-3xl mx-auto mb-14 pb-14 border-b border-sand-200">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 max-w-3xl mx-auto mb-10 pb-10 border-b border-sand-200">
             {stats.map((s, i) => (
               <StatCard key={i} value={s.value} label={s.label} delay={i * 90} />
             ))}

@@ -18,7 +18,10 @@ const nextConfig: NextConfig = {
   },
   images: {
     remotePatterns: [
+      // Keep in step with src/lib/images.ts. The second is the bucket admin
+      // uploads are served from.
       { protocol: "https", hostname: "**.paii.ca" },
+      { protocol: "https", hostname: "pub-0c606097bb0a40d79793d3b80d5cb8c0.r2.dev" },
     ],
   },
   async headers() {

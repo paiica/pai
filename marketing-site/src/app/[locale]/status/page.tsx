@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -27,10 +27,10 @@ const STATUS_META: Record<string, { label: string; icon: typeof CheckCircle2; cl
   outage: { label: "Outage", icon: XCircle, className: "text-red-600" },
 };
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "System Status | PAII",
   description: "Current operational status of PAII's systems, and a history of past incidents.",
-};
+});
 
 export default async function StatusPage() {
   const tc = await getTranslations("Common");
@@ -53,10 +53,10 @@ export default async function StatusPage() {
               <Breadcrumbs items={breadcrumb} />
             </div>
             <span className="badge-dark mb-5">System Status</span>
-            <div className={`flex items-center justify-center gap-2 text-2xl sm:text-3xl font-display font-black text-white mb-3`}>
+            <h1 className={`flex items-center justify-center gap-2 text-2xl sm:text-3xl font-display font-black text-white mb-3`}>
               <OverallIcon size={28} className={STATUS_META[overall].className} />
               {overall === "operational" ? "All Systems Operational" : STATUS_META[overall].label}
-            </div>
+            </h1>
             <p className="text-white/80 text-sm">Updated automatically — refresh for the latest status.</p>
           </div>
         </section>

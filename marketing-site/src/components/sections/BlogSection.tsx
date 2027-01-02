@@ -58,7 +58,7 @@ export default async function BlogSection({ cmsContent = {} }: { cmsContent?: Re
     <section className="section-padding bg-sand-100">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
 
-        <div className="flex items-end justify-between mb-12">
+        <div className="flex items-end justify-between mb-8">
           <div>
             <span className="badge-teal mb-4">{badge}</span>
             <h2 className="section-title">{title}</h2>

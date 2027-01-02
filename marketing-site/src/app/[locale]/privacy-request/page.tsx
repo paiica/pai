@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -6,10 +6,10 @@ import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PrivacyRequestForm from "@/components/sections/PrivacyRequestForm";
 import Link from "@/components/LocaleLink";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Privacy Request | PAII",
   description: "Submit a data subject rights request — access, correction, deletion, portability, or opt out of marketing email.",
-};
+});
 
 export default async function PrivacyRequestPage() {
   const tc = await getTranslations("Common");

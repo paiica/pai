@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -8,6 +9,7 @@ import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import LeadershipProfileCard from "@/components/sections/LeadershipProfileCard";
 import { getRoster, toMember } from "@/data/leadership";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -27,12 +29,13 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "PAII Leadership & Governance | Professional Artificial Intelligence Institute",
-    description:
-      cms?.meta_description ??
+    description: cms?.meta_description ??
       "Meet the leadership of the Professional Artificial Intelligence Institute (PAII), advancing AI education, professional certification, research and global innovation.",
-  };
+    path: "/leadership",
+    locale,
+  });
 }
 
 export default async function LeadershipPage() {
@@ -70,7 +73,7 @@ export default async function LeadershipPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <>
             {/* Founder & President — highest institutional leadership position */}

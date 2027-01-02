@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -37,10 +38,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title || "Events",
     description: cms?.meta_description || "Live training events, workshops, and seminars from the Professional Artificial Intelligence Institute.",
-  };
+    path: "/events",
+    locale,
+  });
 }
 
 async function getEvents(locale: string, currency?: string): Promise<EventListItem[]> {
