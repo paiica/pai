@@ -1122,7 +1122,7 @@ export default function CourseDetailPage() {
             {certs.length > 0 && (
               <div>
                 <label htmlFor={`${fieldId}-linked-certification-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Linked Certification <span className="text-slate-400 font-normal">(optional)</span>
+                  Main Certification <span className="text-slate-400 font-normal">(badge and fee, optional)</span>
                 </label>
                 <select
                   id={`${fieldId}-linked-certification-optional`}
@@ -1135,6 +1135,10 @@ export default function CourseDetailPage() {
                     <option key={c.id} value={c.id}>{c.acronym} — {c.title}</option>
                   ))}
                 </select>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Sets the certification badge shown on this course. It doesn&apos;t make the course required, free or part of
+                  the certification&apos;s pathway: use Certification Pathways below for that.
+                </p>
               </div>
             )}
             {form.certification_id && (
@@ -1142,7 +1146,7 @@ export default function CourseDetailPage() {
                 <div>
                   <p className="text-xs font-semibold text-slate-700">Certification Fee Included</p>
                   <p className="text-[11px] text-slate-400">
-                    This course's price covers the linked certification's fee. Students who paid for this course get
+                    This course's price covers the main certification's fee. Students who paid for this course get
                     that certification for $0 at checkout (not if they got the course free, or it was refunded), and
                     the course page says the fee is included. Doesn't refund a fee already paid.
                   </p>
@@ -1164,15 +1168,19 @@ export default function CourseDetailPage() {
             )}
           </div>
 
-          {/* Related Certifications — recommends this course on OTHER certifications'
-              dashboards, independent of the direct Linked Certification above. */}
+          {/* Certification Pathways — which certifications list this course, and
+              whether it's recommended or required there. Independent of the Main
+              Certification above, which is listed first and tagged (not hidden),
+              so its required/free settings can be seen and changed here too. */}
           {certs.length > 0 && (
             <div className="card p-6 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Related Certifications</p>
+                  <p className="text-xs font-bold text-navy-900 uppercase tracking-widest">Certification Pathways</p>
                   <p className="text-[11px] text-slate-400 mt-1">
-                    This course appears as "Recommended" on student dashboards for the selected certifications.
+                    Tick each certification that should list this course. It shows as recommended unless you also
+                    tick &quot;Required for exam&quot;. These are the same settings as the certification&apos;s Prep
+                    Courses tab, where you can also set the course order.
                   </p>
                 </div>
                 <button
@@ -1185,7 +1193,10 @@ export default function CourseDetailPage() {
                 </button>
               </div>
               <div className="space-y-2">
-                {certs.filter((c: any) => c.id !== form.certification_id).map((c: any) => {
+                {[
+                  ...certs.filter((c: any) => c.id === form.certification_id),
+                  ...certs.filter((c: any) => c.id !== form.certification_id),
+                ].map((c: any) => {
                   const selected = recommendedCertIds.includes(c.id);
                   return (
                     <div key={c.id} className="flex items-center justify-between gap-2.5 p-2 rounded-lg hover:bg-slate-50 transition-colors">
@@ -1208,6 +1219,11 @@ export default function CourseDetailPage() {
                           {" — "}
                           {c.title}
                         </span>
+                        {c.id === form.certification_id && (
+                          <span className="flex-shrink-0 rounded-full bg-navy-50 px-2 py-0.5 text-[10px] font-semibold text-navy-700">
+                            Main certification
+                          </span>
+                        )}
                       </label>
                       {selected && (
                         <div className="flex items-center gap-3 flex-shrink-0">

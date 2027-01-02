@@ -531,7 +531,7 @@ export default function AdminCoursesPage() {
             {certs.length > 0 && (
               <div>
                 <label htmlFor={`${fieldId}-linked-certification-optional`} className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Linked Certification <span className="text-slate-400 font-normal">(optional)</span>
+                  Main Certification <span className="text-slate-400 font-normal">(badge and fee, optional)</span>
                 </label>
                 <select
                   id={`${fieldId}-linked-certification-optional`}
@@ -544,6 +544,10 @@ export default function AdminCoursesPage() {
                     <option key={c.id} value={c.id}>{c.acronym} — {c.title}</option>
                   ))}
                 </select>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Sets the certification badge shown on this course. It doesn&apos;t make the course required, free or part of
+                  the certification&apos;s pathway: set that on the course page after creating it.
+                </p>
               </div>
             )}
 
