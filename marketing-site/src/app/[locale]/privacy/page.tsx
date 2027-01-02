@@ -59,7 +59,7 @@ export default async function PrivacyPage() {
           {cms?.content ? (
             <div
               className="prose prose-slate max-w-none text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }}
+              dangerouslySetInnerHTML={{ __html: cms.hero_enabled ? demoteH1(sanitizeHtml(cms.content)) : sanitizeHtml(cms.content) }}
             />
           ) : (
             <>

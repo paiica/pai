@@ -65,6 +65,14 @@ async function getSiteSettings(locale?: string): Promise<Record<string, string>>
   }
 }
 
+// The home page's title. The institute's full name made it too long for
+// search results, which cut it off.
+const HOME_TITLE: Record<string, string> = {
+  en: "AI Certifications for Professionals | PAII",
+  fr: "Certifications en IA pour professionnels | PAII",
+  ar: "شهادات الذكاء الاصطناعي للمهنيين | PAII",
+};
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const settings = await getSiteSettings(locale);
@@ -76,7 +84,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://paii.ca"),
     title: {
-      default: `${siteName} — AI Certifications for Modern Professionals`,
+      default: HOME_TITLE[locale] ?? HOME_TITLE.en,
       // Short, so the page's own name isn't cut off in search results.
       template: "%s | PAII",
     },

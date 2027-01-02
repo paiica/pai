@@ -53,10 +53,10 @@ export default async function StatusPage() {
               <Breadcrumbs items={breadcrumb} />
             </div>
             <span className="badge-dark mb-5">System Status</span>
-            <div className={`flex items-center justify-center gap-2 text-2xl sm:text-3xl font-display font-black text-white mb-3`}>
+            <h1 className={`flex items-center justify-center gap-2 text-2xl sm:text-3xl font-display font-black text-white mb-3`}>
               <OverallIcon size={28} className={STATUS_META[overall].className} />
               {overall === "operational" ? "All Systems Operational" : STATUS_META[overall].label}
-            </div>
+            </h1>
             <p className="text-white/80 text-sm">Updated automatically — refresh for the latest status.</p>
           </div>
         </section>

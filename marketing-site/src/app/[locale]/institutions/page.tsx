@@ -32,7 +32,7 @@ async function getInstitutions(): Promise<PublicInstitution[]> {
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
-  const title = "PAII Academic Partnerships | Artificial Intelligence Education for Universities & Colleges";
+  const title = "Academic Partnerships for Universities and Colleges";
   const description = "Partner with the Professional Artificial Intelligence Institute (PAII) to bring AI curriculum integration, professional certifications, faculty development, research collaboration, and executive education to your institution.";
   return pageMetadata({
     title,

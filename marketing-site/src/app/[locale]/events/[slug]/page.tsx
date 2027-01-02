@@ -57,7 +57,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   if (!event) return { title: "Not Found" };
   return pageMetadata({
     title: event.title,
-    description: event.summary,
+    description: [event.summary, event.subtitle, event.description],
     image: event.cover_image_url,
     path: `/events/${slug}`,
     locale: await getLocale(),

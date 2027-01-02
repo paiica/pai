@@ -44,9 +44,12 @@ async function fetchList(path: string): Promise<any[]> {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [pages, certifications, programs, events, blogPosts] = await Promise.all([
+  const [pages, certifications, courses, programs, events, blogPosts] = await Promise.all([
     fetchList("/pages/public"),
+    // Certifications live under "/courses" in the API, single courses under
+    // "/prep-courses".
     fetchList("/courses"),
+    fetchList("/prep-courses"),
     fetchList("/programs"),
     fetchList("/events"),
     fetchList("/blog-posts/public"),
@@ -76,10 +79,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   for (const cert of certifications) {
     if (cert.status === "archived" || !cert.slug) continue;
-    for (const base of ["/certifications", "/courses"]) {
-      const { url, languages } = localizedUrls(`${base}/${cert.slug}`);
-      entries.push({ url, lastModified: cert.updated_at ? new Date(cert.updated_at) : undefined, changeFrequency: "monthly", priority: 0.8, alternates: { languages } });
-    }
+    const { url, languages } = localizedUrls(`/certifications/${cert.slug}`);
+    entries.push({ url, lastModified: cert.updated_at ? new Date(cert.updated_at) : undefined, changeFrequency: "monthly", priority: 0.8, alternates: { languages } });
+  }
+
+  for (const course of courses) {
+    if (!course.slug) continue;
+    const { url, languages } = localizedUrls(`/courses/${course.slug}`);
+    entries.push({ url, lastModified: course.updated_at ? new Date(course.updated_at) : undefined, changeFrequency: "monthly", priority: 0.7, alternates: { languages } });
   }
 
   for (const program of programs) {
