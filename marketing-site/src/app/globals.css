@@ -41,6 +41,10 @@
   .section-padding {
     @apply py-20 lg:py-28;
   }
+  /* The landing page stacks many sections, so each takes half the usual space. */
+  .home-sections .section-padding {
+    @apply py-10 lg:py-14;
+  }
 
   /* Typography */
   .section-title {

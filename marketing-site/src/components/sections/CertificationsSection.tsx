@@ -47,6 +47,12 @@ export type CertCard = {
   flagship?: boolean;
 };
 
+// Who a certification is for, in the visitor's language. The public API
+// sends marketing_meta in English with the translations beside it.
+export function audienceLabel(c: any, locale: string): string {
+  return c.translations?.[locale]?.marketing_meta?.audience_label || c.marketing_meta?.audience_label || c.level || "";
+}
+
 // Each mark is a small layered composition (a solid base + a rotated/offset
 // outline echo, at different opacities) rather than one flat shape — reads
 // as a more deliberate, modern badge/seal instead of a plain geometric fill.
@@ -205,7 +211,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
             acronym:     c.acronym ?? "",
             title:       c.title ?? "",
             slug:        c.slug ?? "",
-            level:       meta.audience_label || c.level || "",
+            level:       audienceLabel(c, locale),
             description: c.description ?? "",
             popular:     meta.is_most_popular ? "true" : "false",
             status:      c.status ?? "active",
@@ -247,7 +253,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
     <section className="section-padding bg-sand-100">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10">
 
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div className="max-w-xl">
             <span className="badge-teal mb-4">{badge}</span>
             <h2 className="text-4xl sm:text-5xl lg:text-6xl font-display font-extrabold text-ink-900 tracking-tight">
@@ -281,7 +287,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
 
           {/* CTA card */}
           <div className="flex-shrink-0 w-[85vw] max-w-[370px] snap-start">
-            <div className="h-[530px] rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center">
+            <div className="h-full rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-sand-200 flex items-center justify-center mb-5">
                 <span className="text-3xl" aria-hidden="true">🎓</span>
               </div>

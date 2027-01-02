@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Link from "@/components/LocaleLink";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { resizedUrl } from "@/lib/images";
 import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion";
 
 const SLIDE_ACCENTS = [
@@ -98,10 +99,10 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
       style={{ paddingTop: "var(--header-height, 88px)" }}
     >
       {firstSlide?.image_url && (
-        <link rel="preload" as="image" href={firstSlide.image_url} media="(min-width: 640px)" />
+        <link rel="preload" as="image" href={resizedUrl(firstSlide.image_url, 1920)} media="(min-width: 640px)" />
       )}
       {(firstSlide?.image_url_mobile || firstSlide?.image_url) && (
-        <link rel="preload" as="image" href={firstSlide.image_url_mobile || firstSlide.image_url} media="(max-width: 639px)" />
+        <link rel="preload" as="image" href={resizedUrl((firstSlide.image_url_mobile || firstSlide.image_url)!, 828)} media="(max-width: 639px)" />
       )}
 
       {/* Backgrounds — one per slide, cross-fade. Video only mounts for the active slide so
@@ -117,7 +118,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
                 key={s.video_url}
                 ref={videoRef}
                 muted loop playsInline
-                poster={s.image_url || undefined}
+                poster={s.image_url ? resizedUrl(s.image_url, 1920) : undefined}
                 className="absolute inset-0 w-full h-full object-cover"
                 style={{ objectPosition: s.image_position || "50% 50%" }}
               >
@@ -142,7 +143,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
               <div
                 className="absolute inset-0 bg-cover bg-no-repeat hidden sm:block"
                 style={{
-                  backgroundImage: `url("${s.image_url}")`,
+                  backgroundImage: `url("${resizedUrl(s.image_url, 1920)}")`,
                   backgroundPosition: s.image_position || "50% 50%",
                   transform: `scale(${(s.image_zoom ?? 100) / 100})`,
                   transformOrigin: s.image_position || "50% 50%",
@@ -151,7 +152,7 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
               <div
                 className="absolute inset-0 bg-cover bg-no-repeat sm:hidden"
                 style={{
-                  backgroundImage: `url("${s.image_url_mobile || s.image_url}")`,
+                  backgroundImage: `url("${resizedUrl(s.image_url_mobile || s.image_url, 828)}")`,
                   backgroundPosition: s.image_position_mobile || s.image_position || "50% 50%",
                   transform: `scale(${(s.image_zoom_mobile ?? s.image_zoom ?? 100) / 100})`,
                   transformOrigin: s.image_position_mobile || s.image_position || "50% 50%",

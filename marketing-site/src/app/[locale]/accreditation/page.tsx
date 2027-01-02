@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -7,6 +8,7 @@ import { ShieldCheck, ClipboardList, Gauge, RefreshCw, ArrowRight, CheckCircle2 
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -24,9 +26,9 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 }
 
 const EXAM_FACTS = [
-  { icon: ClipboardList, title: "75 questions", desc: "Multiple-choice, online proctored (60 for Executive AI Leadership)" },
+  { icon: ClipboardList, title: "75–100 questions", desc: "Multiple-choice, online proctored, with a 70% passing score" },
   { icon: ShieldCheck, title: "Identity-verified", desc: "Government ID check and proctored session before every attempt" },
-  { icon: RefreshCw, title: "2 retakes included", desc: "Then $99–$149 per additional attempt, 24-hour minimum wait" },
+  { icon: RefreshCw, title: "One paid retake", desc: "No free retakes; the fee is shown on each certification's page" },
   { icon: Gauge, title: "2–3 year validity", desc: "Renew via CPE units or a short delta exam — credentials expire by design" },
 ];
 
@@ -39,10 +41,12 @@ const BUILD_STEPS = [
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "Accreditation | PAII",
     description: cms?.meta_description ?? "What PAII certifications are built on, what they're aligned with, and what we don't claim to be accredited by.",
-  };
+    path: "/accreditation",
+    locale,
+  });
 }
 
 export default async function AccreditationPage() {
@@ -73,7 +77,7 @@ export default async function AccreditationPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <>
             <section className="section-padding bg-white">

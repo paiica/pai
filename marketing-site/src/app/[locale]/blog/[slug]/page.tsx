@@ -8,7 +8,7 @@ import Footer from "@/components/layout/Footer";
 import ShareButtons from "./ShareButtons";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { Calendar, Clock, ArrowLeft, Tag } from "lucide-react";
-import { localizedAlternates, jsonLdScript } from "@/lib/seo";
+import { jsonLdScript, pageMetadata } from "@/lib/seo";
 import { sanitizeHtml } from "@/lib/sanitize-html";
 
 type Post = {
@@ -38,16 +38,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const post = await getPost(slug, locale);
   if (!post) return { title: "Not Found" };
-  return {
+  return pageMetadata({
     title: post.title,
-    description: post.excerpt || undefined,
-    alternates: localizedAlternates(`/blog/${slug}`, locale),
-    openGraph: {
-      title: post.title,
-      description: post.excerpt || undefined,
-      images: post.cover_image_url ? [post.cover_image_url] : [],
-    },
-  };
+    description: post.excerpt,
+    image: post.cover_image_url,
+    path: `/blog/${slug}`,
+    locale,
+  });
 }
 
 function formatDate(dateStr: string | null) {

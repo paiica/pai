@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import Navbar from "@/components/layout/Navbar";
@@ -27,10 +28,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title || "AI Certification Programs | Professional Artificial Intelligence Institute",
     description: cms?.meta_description || "Compare PAII's AI certifications side by side — who each is for, prerequisites, hours, exam format and price.",
-  };
+    path: "/certifications",
+    locale,
+  });
 }
 
 // Distinguishes "the backend request failed" from "there are genuinely zero
@@ -47,7 +50,7 @@ async function getCertifications(locale: string, currency?: string): Promise<{ i
     const raw: any[] = Array.isArray(json.data) ? json.data : Array.isArray(json) ? json : [];
     const live = raw.filter((c: any) => c && c.status !== "archived" && c.slug);
     const stats = await Promise.all(live.map((c: any) => getCourseStats(API, String(c.id ?? ""))));
-    const items = live.map((c: any, i: number) => toComparableCert(c, stats[i]));
+    const items = live.map((c: any, i: number) => toComparableCert(c, locale, stats[i]));
     return { items, failed: false };
   } catch {
     return { items: [], failed: true };

@@ -30,7 +30,7 @@ const STEPS = [
     number: "05",
     title: "Pass the Exam",
     description:
-      "Take the 75-question, proctored online exam. You need 70%+ to pass. Two retakes included. Schedule anytime — no testing centre required.",
+      "Take the proctored online exam. You need 70% to pass, and one paid retake is allowed. Schedule anytime — no testing centre required.",
   },
   {
     number: "06",

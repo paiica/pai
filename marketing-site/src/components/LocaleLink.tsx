@@ -9,13 +9,16 @@ type LocaleLinkProps = ComponentProps<typeof Link>;
 // segment must not be prefixed a second time ("/ar/ar/blog").
 const LOCALE_SEGMENT = new RegExp(`^/(${routing.locales.join("|")})(?=$|[/?#])`);
 
+const FILE = /^[^?#]*\.(png|jpe?g|webp|svg|gif|ico|pdf|zip|docx?|pptx?|xlsx?|mp4|txt|xml)(?=$|[?#])/i;
+
 /**
  * True for a same-site path that should get the active locale's prefix:
- * starts with a single "/" (not "//host", which is protocol-relative) and
- * does not already start with a locale segment.
+ * starts with a single "/" (not "//host", which is protocol-relative), does
+ * not already start with a locale segment, and is not a file such as
+ * "/paii.logo.png", which has no language version.
  */
 export function isLocalizableInternalHref(href: string): boolean {
-  return href.startsWith("/") && !href.startsWith("//") && !LOCALE_SEGMENT.test(href);
+  return href.startsWith("/") && !href.startsWith("//") && !LOCALE_SEGMENT.test(href) && !FILE.test(href);
 }
 
 /**

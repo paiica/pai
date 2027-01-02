@@ -3,6 +3,8 @@ import { Plus_Jakarta_Sans, Fraunces, IBM_Plex_Mono } from "next/font/google";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { setRequestLocale, getTranslations } from "next-intl/server";
+import { resizedUrl } from "@/lib/images";
+import { SHARE_IMAGE } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import "../globals.css";
 import { Providers } from "@/components/Providers";
@@ -63,6 +65,14 @@ async function getSiteSettings(locale?: string): Promise<Record<string, string>>
   }
 }
 
+// The home page's title. The institute's full name made it too long for
+// search results, which cut it off.
+const HOME_TITLE: Record<string, string> = {
+  en: "AI Certifications for Professionals | PAII",
+  fr: "Certifications en IA pour professionnels | PAII",
+  ar: "شهادات الذكاء الاصطناعي للمهنيين | PAII",
+};
+
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
   const settings = await getSiteSettings(locale);
@@ -74,28 +84,25 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return {
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://paii.ca"),
     title: {
-      default: `${siteName} — AI Certifications for Modern Professionals`,
-      template: `%s | ${siteName}`,
+      default: HOME_TITLE[locale] ?? HOME_TITLE.en,
+      // Short, so the page's own name isn't cut off in search results.
+      template: "%s | PAII",
     },
     description: siteDesc,
-    keywords: ["AI certification", "artificial intelligence certification", "professional AI certification", "CAIP", "CAIM", "CAIE", "CAIDA"],
+    keywords: ["AI certification", "artificial intelligence certification", "professional AI certification", "CAIP", "CAIM", "CAIE"],
     authors: [{ name: siteName, url: "https://paii.ca" }],
     creator: siteName,
     publisher: siteName,
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
     icons: {
-      icon:     faviconUrl,
-      shortcut: faviconUrl,
-      apple:    faviconUrl,
-    },
-    alternates: {
-      languages: { en: "/", ar: "/ar", fr: "/fr" },
+      // The uploaded icon can be a large picture; browsers only need a
+      // small one.
+      icon:     resizedUrl(faviconUrl, 48),
+      shortcut: resizedUrl(faviconUrl, 48),
+      apple:    resizedUrl(faviconUrl, 256),
     },
     openGraph: {
-      // No explicit `images` here — the sibling opengraph-image.tsx
-      // convention file generates it automatically, and used to be
-      // overridden by a reference to a /og-image.png that never actually
-      // existed in public/, silently breaking every shared link's preview.
+      images: [SHARE_IMAGE],
       type: "website",
       locale: locale === "ar" ? "ar_SA" : locale === "fr" ? "fr_CA" : "en_CA",
       url: "https://paii.ca",
@@ -107,6 +114,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
       card: "summary_large_image",
       title: siteName,
       description: siteDesc,
+      images: [SHARE_IMAGE],
     },
   };
 }

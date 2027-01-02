@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { ShieldCheck, XCircle } from "lucide-react";
@@ -26,10 +27,10 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const t = await getTranscript(token);
   if (!t) return { title: "Transcript Unavailable" };
-  return {
+  return pageMetadata({
     title: `Official Transcript — ${t.student.name} | Professional Artificial Intelligence Institute`,
     description: `Verified program transcript issued by the Professional Artificial Intelligence Institute.`,
-  };
+  });
 }
 
 export default async function SharedTranscriptPage({ params }: { params: Promise<{ token: string }> }) {

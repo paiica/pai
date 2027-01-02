@@ -4,7 +4,7 @@ import { useState } from "react";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js";
 import { sendGAEvent } from "@next/third-parties/google";
-import { CheckCircle2, ChevronDown, Loader2, CalendarX } from "lucide-react";
+import { CheckCircle2, ChevronDown, Loader2, CalendarX, Lock } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -280,7 +280,7 @@ export default function EventRegisterForm({
         {submitting ? <Loader2 size={14} className="animate-spin" /> : null}
         {price > 0 ? "Continue to Payment" : "Register Now"}
       </button>
-      {price > 0 && <p className="text-[11px] text-sand-600 text-center">🔒 Secure checkout</p>}
+      {price > 0 && <p className="text-[11px] text-sand-600 text-center"><Lock size={11} aria-hidden="true" className="me-1 inline-block align-[-1px]" /> Secure checkout</p>}
       <p className="text-[11px] text-sand-600 text-center">No account needed — just the details above.</p>
     </form>
   );

@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+import { pageMetadata } from "@/lib/seo";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -7,6 +8,7 @@ import { Shield, Globe2, Users2, Award, CheckCircle2, ArrowRight } from "lucide-
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -26,10 +28,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "About PAII",
     description: cms?.meta_description ?? "Learn about the Professional Artificial Intelligence Institute — our mission, values, advisory board, and commitment to rigorous AI certification.",
-  };
+    path: "/about",
+    locale,
+  });
 }
 
 const BOARD = [
@@ -48,7 +52,8 @@ export default async function AboutPage() {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
   const tc = await getTranslations("Common");
-  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: "About PAII" }];
+  const t = await getTranslations("AboutPage");
+  const breadcrumb = [{ label: tc("home"), href: "/" }, { label: t("badge") }];
 
   return (
     <>
@@ -61,13 +66,12 @@ export default async function AboutPage() {
           <section className="pb-24 bg-hero-dark relative overflow-hidden" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
             <div className="container-lg relative text-center">
               <Breadcrumbs items={breadcrumb} />
-              <span className="badge-dark mb-5">About PAII</span>
+              <span className="badge-dark mb-5">{t("badge")}</span>
               <h1 className="text-4xl sm:text-5xl font-display font-black text-white mb-5">
-                The AI Credential Standard
+                {t("heading")}
               </h1>
               <p className="text-lg text-white max-w-2xl mx-auto">
-                Founded to close the credibility gap in AI professional development.
-                We build rigorous, globally recognized certifications for the AI era.
+                {t("body")}
               </p>
             </div>
           </section>
@@ -75,7 +79,7 @@ export default async function AboutPage() {
 
         {/* Content — CMS if available, otherwise hardcoded */}
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <>
             <section id="mission" className="section-padding bg-white">
