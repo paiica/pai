@@ -150,6 +150,11 @@ async function bootstrap() {
     });
   }
 
+  // On a deploy the host sends SIGTERM to the old server. Without this, Node
+  // ignores it inside the container and the old server holds its database
+  // connections until it is killed, while the new one is asking for its own.
+  app.enableShutdownHooks(["SIGTERM", "SIGINT"]);
+
   await app.listen(port);
   console.log(`[PAII Backend] running on http://localhost:${port}/${apiPrefix}`);
   if (nodeEnv !== "production") {

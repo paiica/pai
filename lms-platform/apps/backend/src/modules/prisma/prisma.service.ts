@@ -1,8 +1,8 @@
-import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from "@nestjs/common";
+import { Injectable, OnModuleInit, OnApplicationShutdown, Logger } from "@nestjs/common";
 import { PrismaClient } from "@prisma/client";
 
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+export class PrismaService extends PrismaClient implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
@@ -23,7 +23,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     // columns these used to add at every start-up are in the migrations now.
   }
 
-  async onModuleDestroy() {
+  // Runs after the web server has closed, so requests that were still being
+  // answered keep their connection until they are done.
+  async onApplicationShutdown() {
     await this.$disconnect();
     this.logger.log("Database disconnected");
   }
