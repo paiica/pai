@@ -6,14 +6,14 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import {
   CheckCircle2, Clock, BookOpen, ArrowRight, ChevronRight,
-  BarChart2, Lock, FileText, Download,
+  BarChart2, Lock, FileText, Download, PlayCircle, ListChecks, ClipboardList,
 } from "lucide-react";
 import EnrollButton from "@/components/EnrollButton";
 import CourseTabs from "./CourseTabs";
 import CourseStickyEnrollBar from "./CourseStickyEnrollBar";
 import InstructorCard from "@/components/InstructorCard";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
-import { localizedAlternates, jsonLdScript } from "@/lib/seo";
+import { jsonLdScript, pageMetadata } from "@/lib/seo";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -67,8 +67,8 @@ const LEVEL_LABEL_KEYS: Record<string, string> = {
   beginner: "levelBeginner", intermediate: "levelIntermediate", advanced: "levelAdvanced",
 };
 
-const LESSON_ICON: Record<string, string> = {
-  video: "▶", reading: "📄", quiz: "📊", assignment: "📝", html: "📄",
+const LESSON_ICON: Record<string, typeof FileText> = {
+  video: PlayCircle, quiz: ListChecks, assignment: ClipboardList,
 };
 
 function safeArray<T>(val: unknown, fallback: T[] = []): T[] {
@@ -102,17 +102,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const course = await getCourse(slug, locale);
   if (!course) return { title: "Not Found" };
-  return {
-    // The root layout's title template already appends the institute name.
+  return pageMetadata({
     title: course.title,
-    description: course.subtitle || course.description,
-    alternates: localizedAlternates(`/courses/${slug}`, locale),
-    openGraph: {
-      title: `${course.title} | Professional Artificial Intelligence Institute`,
-      description: course.description,
-      images: course.thumbnail_url ? [course.thumbnail_url] : undefined,
-    },
-  };
+    description: [course.subtitle, course.description],
+    image: course.thumbnail_url,
+    path: `/courses/${slug}`,
+    locale,
+  });
 }
 
 export default async function CourseDetailPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -292,7 +288,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
 
                 {price > 0 && (
                   <div className="mt-5 pt-4 border-t border-sand-200 text-center text-xs text-ink-900">
-                    🔒 {t("secureCheckoutGuarantee")}
+                    <Lock size={12} aria-hidden="true" className="me-1 inline-block align-[-1px]" /> {t("secureCheckoutGuarantee")}
                   </div>
                 )}
               </div>
@@ -365,11 +361,11 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                       </div>
                       {lessons.length > 0 && (
                         <div className="divide-y divide-sand-100">
-                          {lessons.map((lesson) => (
+                          {lessons.map((lesson) => {
+                            const LessonIcon = LESSON_ICON[lesson.type] ?? FileText;
+                            return (
                             <div key={lesson.id} className="flex items-center gap-3 px-5 py-3">
-                              <span className="text-slate-400 text-xs flex-shrink-0">
-                                {LESSON_ICON[lesson.type] ?? "📄"}
-                              </span>
+                              <LessonIcon size={14} aria-hidden="true" className="flex-shrink-0 text-slate-400" />
                               <span className="text-sm text-ink-900 flex-1">{lesson.title}</span>
                               {lesson.duration_minutes > 0 && (
                                 <span className="text-xs text-slate-400">{lesson.duration_minutes}m</span>
@@ -378,7 +374,8 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
                                 <Lock size={12} className="text-slate-300 flex-shrink-0" />
                               )}
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>

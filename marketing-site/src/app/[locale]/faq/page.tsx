@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -39,11 +40,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const cms = await getCmsPage(locale);
   const title = cms?.title ?? "Certification FAQs | PAII";
   const description = cms?.meta_description ?? "Answers to the most common questions about PAII AI certifications: eligibility, registration, exams, results, renewal, verification, and study prep.";
-  return {
-    title, description,
-    openGraph: { title, description },
-    twitter: { card: "summary_large_image", title, description },
-  };
+  return pageMetadata({
+    title,
+    description,
+    path: "/faq",
+    locale,
+  });
 }
 
 type TFunc = (key: string) => string;

@@ -81,6 +81,13 @@ export function formatMoney(amount: number, symbol: string): string {
   return `${symbol}${formatNumber(amount, "en", Number.isInteger(amount) ? 0 : 2)}`;
 }
 
+/** The visitor's currency choice, for sections that load their own data in the
+ *  browser. Server pages read the same cookie through lib/currency.ts. */
+export function currencyFromCookie(): string | undefined {
+  const m = document.cookie.match(/(?:^|; )paii_currency=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : undefined;
+}
+
 /** A bare "$" needs its currency named; "CA $" already says it. */
 export function needsCurrencyCode(symbol: string): boolean {
   return !/[A-Za-z]/.test(symbol);

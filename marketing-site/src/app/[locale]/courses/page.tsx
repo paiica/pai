@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import { ChevronDown } from "lucide-react";
 import Link from "@/components/LocaleLink";
@@ -30,10 +31,12 @@ const getCmsPage = (locale: string): Promise<CmsPage | null> => getJson(`/pages/
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title || "Prep Courses | Professional Artificial Intelligence Institute",
     description: cms?.meta_description || "Self-paced online courses to build practical AI skills and prepare for certification exams.",
-  };
+    path: "/courses",
+    locale,
+  });
 }
 
 // Which courses belong to each open certification, for the certification tabs

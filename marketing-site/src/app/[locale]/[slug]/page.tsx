@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
@@ -6,7 +7,7 @@ import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PageBlocks from "@/components/blocks/PageBlocks";
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1, sanitizeHtml } from "@/lib/sanitize-html";
 
 type CMSPage = PageHeroProps & {
   id: string;
@@ -37,12 +38,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const page = await getPage(slug, locale);
   if (!page) return { title: "Not Found" };
-  return {
+  return pageMetadata({
     title: page.title,
-    description: page.meta_description || undefined,
-    openGraph: { title: page.title, description: page.meta_description || undefined },
-    twitter: { card: "summary_large_image", title: page.title, description: page.meta_description || undefined },
-  };
+    description: page.meta_description,
+    path: `/${slug}`,
+    locale,
+  });
 }
 
 export default async function CmsPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -51,6 +52,9 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
   const page = await getPage(slug, locale);
   if (!page) notFound();
   const tc = await getTranslations("Common");
+  // Many pages open with their own <h1>. Without a hero that heading is the
+  // page title, so the built-in one is left out.
+  const ownTitle = !page.hero_enabled && /<h1[\s>]/i.test(page.content ?? "");
   const breadcrumb = [{ label: tc("home"), href: "/" }, { label: page.title }];
 
   return (
@@ -61,7 +65,7 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
       ) : (
         <div className="container-md" style={{ paddingTop: "calc(var(--header-height, 88px) + 48px)" }}>
           <Breadcrumbs items={breadcrumb} variant="light" />
-          <h1 className="text-4xl font-display font-black text-ink-900 mb-10">{page.title}</h1>
+          {!ownTitle && <h1 className="text-4xl font-display font-black text-ink-900 mb-10">{page.title}</h1>}
         </div>
       )}
       <main id="main-content" tabIndex={-1} className="pb-20 bg-white">
@@ -69,7 +73,7 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
           {page.content ? (
             <div
               className="prose prose-slate max-w-none text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(page.content) }}
+              dangerouslySetInnerHTML={{ __html: ownTitle ? sanitizeHtml(page.content) : demoteH1(sanitizeHtml(page.content)) }}
             />
           ) : !page.blocks?.length ? (
             <p className="text-slate-400 text-sm">This page has no content yet.</p>

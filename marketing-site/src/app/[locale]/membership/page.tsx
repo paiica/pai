@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -74,7 +75,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const cms = await getCmsPage(locale);
   const title = cms?.title || "PAII Membership — Professional Artificial Intelligence Institute";
   const description = cms?.meta_description || "Join a growing community of artificial intelligence professionals. Access exclusive learning resources, professional development, member benefits, and special savings.";
-  return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
+  return pageMetadata({
+    title,
+    description,
+    path: "/membership",
+    locale,
+  });
 }
 
 export default async function MembershipPage() {

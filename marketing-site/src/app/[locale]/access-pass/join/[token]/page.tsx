@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import JoinForm from "./JoinForm";
 
-export const metadata: Metadata = {
-  title: "Join Your Institution's Access Pass | Professional Artificial Intelligence Institute",
-  description: "Redeem your institution's Access Pass seat and get free access to PAII courses and certifications.",
+export const metadata = {
+  ...pageMetadata({
+    title: "Join Your Institution's Access Pass",
+    description: "Redeem your institution's Access Pass seat and get free access to PAII courses and certifications.",
+  }),
   // The URL itself is a live, usable invite token — indexing it would make
   // a controlled, share-with-your-students link publicly discoverable via
   // search, letting a stranger redeem a seat that isn't theirs.

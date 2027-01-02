@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -32,10 +33,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title || "Presentations",
     description: cms?.meta_description || "Browse PAII's presentation decks for students, educators, and affiliates.",
-  };
+    path: "/presentations",
+    locale,
+  });
 }
 
 export default async function PresentationsPage() {

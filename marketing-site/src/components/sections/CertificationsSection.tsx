@@ -3,9 +3,10 @@
 import { useRef, useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Compass, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/motion";
+import { currencyFromCookie, formatMoney, formatNumber, needsCurrencyCode } from "@/app/[locale]/courses/course-catalog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -45,7 +46,28 @@ export type CertCard = {
   popular: string;
   status?: string;
   flagship?: boolean;
+  facts?: CertFacts;
 };
+
+export type CertFacts = { price: number; symbol: string; code: string; hours: number; examMinutes: number };
+
+// Who a certification is for, in the visitor's language. The public API
+// sends marketing_meta in English with the translations beside it.
+export function audienceLabel(c: any, locale: string): string {
+  return c.translations?.[locale]?.marketing_meta?.audience_label || c.marketing_meta?.audience_label || c.level || "";
+}
+
+// Price, learning time and exam length. Decimal columns arrive as strings.
+export function certFacts(c: any): CertFacts {
+  const n = (v: unknown) => Number(v) || 0;
+  return {
+    price: n(c.resolved_price?.price ?? c.price),
+    symbol: c.resolved_price?.symbol ?? "$",
+    code: c.resolved_price?.currency_code ?? "USD",
+    hours: n(c.total_hours),
+    examMinutes: n(c.exam_duration_minutes),
+  };
+}
 
 // Each mark is a small layered composition (a solid base + a rotated/offset
 // outline echo, at different opacities) rather than one flat shape — reads
@@ -105,10 +127,17 @@ export function CertCardItem({
   const t = useTranslations("Certifications");
   const levelKey = cert.level ? LEVEL_LABEL_KEYS[cert.level] : undefined;
   const levelLabel = levelKey ? t(levelKey) : cert.level;
+  const locale = useLocale();
+  const f = cert.facts;
+  const facts = f ? [
+    f.price > 0 && { label: t("factPrice"), value: `${formatMoney(f.price, f.symbol)}${needsCurrencyCode(f.symbol) ? ` ${f.code}` : ""}` },
+    f.hours > 0 && { label: t("factLearning"), value: t("hoursShort", { count: formatNumber(f.hours, locale) }) },
+    f.examMinutes > 0 && { label: t("factExam"), value: t("minutesShort", { count: formatNumber(f.examMinutes, locale) }) },
+  ].filter((x) => !!x) : [];
   return (
-    <div className={cn("group relative rounded-2xl cursor-pointer", compareSlot ? "h-[536px]" : "h-[480px]", widthClassName)}>
+    <div className={cn("group relative flex h-full flex-col rounded-2xl cursor-pointer", compareSlot ? "min-h-[536px]" : "min-h-[480px]", widthClassName)}>
       <div className={cn(
-        "relative w-full h-full rounded-2xl overflow-hidden flex flex-col border",
+        "relative w-full flex-1 rounded-2xl overflow-hidden flex flex-col border",
         theme.bg,
         theme.dark ? "border-white/10" : "border-sand-300"
       )}>
@@ -161,9 +190,19 @@ export function CertCardItem({
           <h3 className={cn("font-display font-bold text-xl leading-snug mb-3.5", theme.dark ? "text-white" : "text-ink-900")}>
             {cert.title}
           </h3>
-          <p className={cn("text-[15px] leading-relaxed flex-1 mb-6 line-clamp-5", theme.dark ? "text-white/70" : "text-ink-900/70")}>
+          <p className={cn("text-[15px] leading-relaxed mb-6", facts.length > 0 ? "line-clamp-4" : "line-clamp-5", theme.dark ? "text-white/70" : "text-ink-900/70")}>
             {cert.description}
           </p>
+          {facts.length > 0 && (
+            <dl className={cn("mt-auto mb-5 flex justify-between gap-3 border-t pt-4", theme.dark ? "border-white/20" : "border-sand-300")}>
+              {facts.map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className={cn("text-xs", theme.dark ? "text-white/70" : "text-sand-600")}>{label}</dt>
+                  <dd className={cn("mt-0.5 text-sm font-bold", theme.dark ? "text-white" : "text-ink-900")}><bdi>{value}</bdi></dd>
+                </div>
+              ))}
+            </dl>
+          )}
           <Link
             href={`/certifications/${cert.slug}`}
             className={cn(
@@ -172,6 +211,7 @@ export function CertCardItem({
               // would make the pseudo-element anchor to the button's own tiny
               // box instead of escaping up to the card (the actual nearest
               // positioned ancestor), which is the whole point of the trick.
+              facts.length === 0 && "mt-auto",
               "static inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl text-sm font-bold transition-colors after:absolute after:inset-0",
               theme.dark ? "bg-white text-ink-900 hover:bg-teal-50" : "bg-ink-900 text-white hover:bg-ink-700"
             )}
@@ -193,7 +233,8 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
   const locale = useLocale();
 
   useEffect(() => {
-    fetch(`${API_BASE}/courses/featured?lang=${locale}`)
+    const currency = currencyFromCookie();
+    fetch(`${API_BASE}/courses/featured?lang=${locale}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`)
       .then((r) => r.json())
       .then((r) => {
         const items: any[] = Array.isArray(r.data) ? r.data : Array.isArray(r) ? r : [];
@@ -205,11 +246,12 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
             acronym:     c.acronym ?? "",
             title:       c.title ?? "",
             slug:        c.slug ?? "",
-            level:       meta.audience_label || c.level || "",
+            level:       audienceLabel(c, locale),
             description: c.description ?? "",
             popular:     meta.is_most_popular ? "true" : "false",
             status:      c.status ?? "active",
             flagship:    !!c.is_flagship,
+            facts:       certFacts(c),
           };
         }));
       })
@@ -251,13 +293,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
           <div className="max-w-xl">
             <span className="badge-teal mb-4">{badge}</span>
             <h2 className="text-4xl sm:text-5xl lg:text-6xl font-display font-extrabold text-ink-900 tracking-tight">
-              {title}
-              {/* Stacking each word of the highlight on its own line gives
-                  this heading enough height to visually balance against the
-                  taller description + link column on the right. */}
-              {titleHighlight.split(" ").map((word: string, i: number) => (
-                <span key={i} className="text-gradient-light block">{word}</span>
-              ))}
+              {title} <span className="text-gradient-light">{titleHighlight}</span>
             </h2>
           </div>
           <div className="max-w-sm">
@@ -274,16 +310,16 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
           style={{ scrollbarWidth: "none" }}
         >
           {certs.map((cert, i) => (
-            <div key={cert.slug || i} className="snap-start">
+            <div key={cert.slug || i} className="flex snap-start">
               <CertCardItem cert={cert} idx={i} />
             </div>
           ))}
 
           {/* CTA card */}
-          <div className="flex-shrink-0 w-[85vw] max-w-[370px] snap-start">
+          <div className="flex-shrink-0 w-[85vw] max-w-[312px] snap-start">
             <div className="h-full rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-sand-200 flex items-center justify-center mb-5">
-                <span className="text-3xl" aria-hidden="true">🎓</span>
+                <Compass size={30} className="text-ink-900" strokeWidth={1.5} aria-hidden="true" />
               </div>
               <p className="font-display font-black text-ink-900 text-lg mb-2.5">{ctaCardTitle}</p>
               <p className="text-[15px] text-ink-900 mb-6">{ctaCardDesc}</p>

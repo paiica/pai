@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Image from "next/image";
@@ -27,10 +28,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title || "Programs | Professional Artificial Intelligence Institute",
     description: cms?.meta_description || "Multi-course training programs that bundle real-world AI curriculum with a capstone project and a completion credential.",
-  };
+    path: "/programs",
+    locale,
+  });
 }
 
 const PROGRAM_THEMES = [

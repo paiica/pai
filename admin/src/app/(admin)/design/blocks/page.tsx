@@ -1901,6 +1901,17 @@ function BlockEditorFields({ block, token, onSave }: { block: Block; token: stri
       </Link>
     </div>
   );
+  if (block.key === "proof") return (
+    <>
+      <p className="text-sm text-slate-500 mb-4">Shows a sample certificate and badge, the verification tool and the first four advisory board members. Edit the members under Leadership.</p>
+      <SimpleEditor block={block} token={token} onSave={onSave} fields={[
+        { key: "badge", label: "Badge" },
+        { key: "title", label: "Section title" },
+        { key: "title_highlight", label: "Title highlight" },
+        { key: "description", label: "Description", textarea: true },
+      ]} />
+    </>
+  );
   if (block.key === "blog") return (
     <SimpleEditor block={block} token={token} onSave={onSave} fields={[
       { key: "badge", label: "Badge" },
@@ -1922,6 +1933,7 @@ const BLOCK_TEMPLATES = [
   { key: "courses",       label: "Prep Courses" },
   { key: "video",         label: "Featured Video" },
   { key: "why_pai",       label: "Why PAII" },
+  { key: "proof",         label: "What You Earn (Certificate, Verification, Advisory Board)" },
   { key: "testimonials",  label: "Testimonials" },
   { key: "blog",          label: "Latest Articles" },
   { key: "cta",           label: "Call to Action" },

@@ -1,11 +1,12 @@
 ﻿import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
+import { pageMetadata } from "@/lib/seo";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1, sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -34,10 +35,12 @@ const SECTIONS = [
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "Privacy Policy",
     description: cms?.meta_description ?? "Professional Artificial Intelligence Institute Privacy Policy.",
-  };
+    path: "/privacy",
+    locale,
+  });
 }
 
 export default async function PrivacyPage() {
@@ -56,7 +59,7 @@ export default async function PrivacyPage() {
           {cms?.content ? (
             <div
               className="prose prose-slate max-w-none text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }}
+              dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }}
             />
           ) : (
             <>

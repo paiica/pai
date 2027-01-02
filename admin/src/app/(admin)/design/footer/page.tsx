@@ -29,7 +29,6 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
       { label: "Our Mission", href: "/about#mission" },
       { label: "Advisory Board", href: "/about#board" },
       { label: "Accreditation", href: "/about#accreditation" },
-      { label: "Press & Media", href: "/press" },
       { label: "Careers", href: "/careers" },
     ],
   },

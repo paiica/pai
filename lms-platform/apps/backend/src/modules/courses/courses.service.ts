@@ -978,6 +978,7 @@ export class CoursesService {
         target_audience: dto.target_audience ?? [],
         duration_weeks: dto.duration_weeks ?? 12,
         passing_score: dto.passing_score ?? 70,
+        max_retakes_included: dto.max_retakes_included ?? 1,
         registration_validity_days: dto.registration_validity_days ?? 365,
         retake_window_days: dto.retake_window_days ?? 60,
         sort_order: dto.sort_order ?? 99,
@@ -991,7 +992,8 @@ export class CoursesService {
     const rows = await this.prisma.$queryRawUnsafe<any[]>(`
       SELECT c.id, c.slug, c.acronym, c.title, c.level::text, c.status::text,
              c.badge_icon, c.price, c.regional_prices, c.description, c.sort_order, c.is_flagship,
-             c.marketing_meta, c.translations
+             c.marketing_meta, c.translations,
+             c.total_hours, c.exam_questions_count, c.exam_duration_minutes
       FROM lms.certifications c
       WHERE c.status IN ('active', 'coming_soon') AND c.is_featured = true
       ORDER BY c.sort_order ASC

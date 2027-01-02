@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { pageMetadata } from "@/lib/seo";
+import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import Link from "@/components/LocaleLink";
 import Image from "next/image";
@@ -41,10 +42,12 @@ async function getCourses(institutionId: string, currency?: string): Promise<Pub
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const institution = await getInstitution(slug);
-  return {
+  return pageMetadata({
     title: institution ? `${institution.name} | Professional Artificial Intelligence Institute` : "Institution | PAII",
-    description: institution?.description || undefined,
-  };
+    description: institution?.description,
+    path: `/institutions/${slug}`,
+    locale: await getLocale(),
+  });
 }
 
 export default async function InstitutionDetailPage({ params }: { params: Promise<{ slug: string }> }) {

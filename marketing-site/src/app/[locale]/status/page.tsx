@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -27,10 +27,10 @@ const STATUS_META: Record<string, { label: string; icon: typeof CheckCircle2; cl
   outage: { label: "Outage", icon: XCircle, className: "text-red-600" },
 };
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "System Status | PAII",
   description: "Current operational status of PAII's systems, and a history of past incidents.",
-};
+});
 
 export default async function StatusPage() {
   const tc = await getTranslations("Common");

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import Link from "@/components/LocaleLink";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { prefersReducedMotion, usePrefersReducedMotion } from "@/lib/motion";
+import { usePrefersReducedMotion } from "@/lib/motion";
+import BackgroundPhoto from "@/components/BackgroundPhoto";
 
 const SLIDE_ACCENTS = [
   "from-[#0e1e3d] via-[#152e5e] to-[#1e4080]",
@@ -44,7 +45,8 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
   const [current, setCurrent]     = useState(0);
   const [animating, setAnimating] = useState(false);
   const reduceMotion = usePrefersReducedMotion();
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoAllowed, setVideoAllowed] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
 
   const go = useCallback((idx: number) => {
     if (animating) return;
@@ -66,44 +68,29 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
     return () => clearInterval(t);
   }, [next, slides.length, reduceMotion]);
 
-  // The background video is started from here rather than with the autoPlay
-  // attribute, so a visitor with prefers-reduced-motion never sees it move:
-  // it stays paused on its poster frame (the slide's image). matchMedia is
-  // read directly too, because the hook's state is still false on the first
-  // pass after mount.
+  // The photo is what visitors see first. The background video is a large
+  // extra, so it is only fetched once the page has finished loading, and never
+  // on phones and tablets, on a data-saving connection or under
+  // prefers-reduced-motion.
   useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (reduceMotion || prefersReducedMotion()) {
-      v.pause();
-      return;
-    }
-    v.play().catch(() => {});
-  }, [reduceMotion, current]);
+    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (saveData || !window.matchMedia("(min-width: 1024px)").matches) return;
+    const allow = () => setVideoAllowed(true);
+    if (document.readyState === "complete") { allow(); return; }
+    window.addEventListener("load", allow, { once: true });
+    return () => window.removeEventListener("load", allow);
+  }, []);
+  useEffect(() => setVideoPlaying(false), [current]);
 
   if (slides.length === 0) return null;
 
   const slide = slides[current];
-  // Slide 0 is what's actually on screen at first paint — almost always the
-  // page's single biggest LCP contributor, but as a CSS background-image it
-  // gets no preload hint the browser's preload scanner can see early. A
-  // <link rel="preload"> rendered anywhere in the tree gets hoisted into
-  // <head> by Next.js, so this works without touching the deliberately
-  // chosen background-image + focal-point/zoom rendering approach below.
-  const firstSlide = slides[0];
 
   return (
     <section
       className="relative min-h-[70vh] flex flex-col overflow-hidden"
       style={{ paddingTop: "var(--header-height, 88px)" }}
     >
-      {firstSlide?.image_url && (
-        <link rel="preload" as="image" href={firstSlide.image_url} media="(min-width: 640px)" />
-      )}
-      {(firstSlide?.image_url_mobile || firstSlide?.image_url) && (
-        <link rel="preload" as="image" href={firstSlide.image_url_mobile || firstSlide.image_url} media="(max-width: 639px)" />
-      )}
-
       {/* Backgrounds — one per slide, cross-fade. Video only mounts for the active slide so
           inactive slides don't download/decode video in the background. */}
       {slides.map((s, i) => (
@@ -111,57 +98,32 @@ export default function HeroSection({ cmsContent = {} }: { cmsContent?: Record<s
           key={i}
           className={cn("absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none", i === current ? "opacity-100" : "opacity-0")}
         >
-          {s.video_url && i === current ? (
-            <>
-              <video
-                key={s.video_url}
-                ref={videoRef}
-                muted loop playsInline
-                poster={s.image_url || undefined}
-                className="absolute inset-0 w-full h-full object-cover"
-                style={{ objectPosition: s.image_position || "50% 50%" }}
-              >
-                <source src={s.video_url} type="video/mp4" />
-              </video>
-              {s.overlay !== false && <div className="absolute inset-0 bg-black/60" />}
-            </>
-          ) : s.image_url ? (
-            <>
-              {/* `cover` — full-bleed, never leaves gaps, which is what a hero
-                  banner should look like. The trade-off is it crops by however
-                  much a given viewer's own window width needs to fill the box
-                  (varies per screen, occasionally more on very wide monitors) —
-                  the position/zoom controls below (and the separate mobile
-                  image/focal point/zoom) are what let an admin choose what stays
-                  in frame, rather than leaving it to a `contain` fallback that
-                  shows empty letterbox bars instead. Two layers (desktop/mobile)
-                  so each breakpoint can use its own image, focal point, and zoom
-                  rather than fighting over one `background-image`/
-                  `background-position` — image_url_mobile falls back to the
-                  desktop image_url when not set. */}
-              <div
-                className="absolute inset-0 bg-cover bg-no-repeat hidden sm:block"
-                style={{
-                  backgroundImage: `url("${s.image_url}")`,
-                  backgroundPosition: s.image_position || "50% 50%",
-                  transform: `scale(${(s.image_zoom ?? 100) / 100})`,
-                  transformOrigin: s.image_position || "50% 50%",
-                }}
-              />
-              <div
-                className="absolute inset-0 bg-cover bg-no-repeat sm:hidden"
-                style={{
-                  backgroundImage: `url("${s.image_url_mobile || s.image_url}")`,
-                  backgroundPosition: s.image_position_mobile || s.image_position || "50% 50%",
-                  transform: `scale(${(s.image_zoom_mobile ?? s.image_zoom ?? 100) / 100})`,
-                  transformOrigin: s.image_position_mobile || s.image_position || "50% 50%",
-                }}
-              />
-              {s.overlay !== false && <div className="absolute inset-0 bg-black/60" />}
-            </>
+          {s.image_url || s.image_url_mobile ? (
+            <BackgroundPhoto
+              src={s.image_url || s.image_url_mobile!}
+              srcMobile={s.image_url_mobile}
+              position={s.image_position}
+              positionMobile={s.image_position_mobile}
+              zoom={s.image_zoom}
+              zoomMobile={s.image_zoom_mobile}
+              priority={i === 0}
+            />
           ) : (
             <div className={cn("absolute inset-0 bg-gradient-to-br", SLIDE_ACCENTS[i % SLIDE_ACCENTS.length])} />
           )}
+          {s.video_url && i === current && videoAllowed && !reduceMotion && (
+            <video
+              key={s.video_url}
+              autoPlay muted loop playsInline
+              aria-hidden="true"
+              onPlaying={() => setVideoPlaying(true)}
+              className={cn("absolute inset-0 h-full w-full object-cover transition-opacity duration-700", videoPlaying ? "opacity-100" : "opacity-0")}
+              style={{ objectPosition: s.image_position || "50% 50%" }}
+            >
+              <source src={s.video_url} type="video/mp4" />
+            </video>
+          )}
+          {(s.image_url || s.image_url_mobile || s.video_url) && s.overlay !== false && <div className="absolute inset-0 bg-black/60" />}
         </div>
       ))}
 

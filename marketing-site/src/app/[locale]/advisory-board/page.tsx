@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -8,7 +9,7 @@ import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import LeadershipProfileCard from "@/components/sections/LeadershipProfileCard";
 import { getRoster, toMember } from "@/data/leadership";
-import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1, sanitizeHtml } from "@/lib/sanitize-html";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -28,12 +29,13 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "International Advisory Board | PAII",
-    description:
-      cms?.meta_description ??
+    description: cms?.meta_description ??
       "Meet the International Advisory Board of the Professional Artificial Intelligence Institute (PAII) — distinguished professionals, academics and international business leaders providing strategic guidance.",
-  };
+    path: "/advisory-board",
+    locale,
+  });
 }
 
 export default async function AdvisoryBoardPage() {
@@ -69,7 +71,7 @@ export default async function AdvisoryBoardPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <>
             <section className="section-padding bg-white">

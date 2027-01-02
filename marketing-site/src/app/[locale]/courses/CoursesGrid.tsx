@@ -58,7 +58,7 @@ function Fact({ label, value, missing }: { label: string; value: string | null; 
   );
 }
 
-function CourseCard({ course, role, view }: { course: CourseListItem; role?: Role; view: View }) {
+export function CourseCard({ course, role, view, className = "" }: { course: CourseListItem; role?: Role; view: View; className?: string }) {
   const t = useTranslations("Courses");
   const locale = useLocale();
   const topic = topicOf(course.slug);
@@ -73,7 +73,7 @@ function CourseCard({ course, role, view }: { course: CourseListItem; role?: Rol
     <li
       className={`group relative flex overflow-hidden rounded-xl border border-sand-300 bg-white transition-shadow duration-200 hover:shadow-card-hover focus-within:ring-2 focus-within:ring-teal-700 focus-within:ring-offset-2 ${
         list ? "flex-row" : "flex-col"
-      }`}
+      } ${className}`}
     >
       <div className={`relative flex-shrink-0 overflow-hidden ${list ? "hidden w-44 sm:block lg:w-56" : "aspect-[2/1]"}`}>
         {course.thumbnail_url ? (

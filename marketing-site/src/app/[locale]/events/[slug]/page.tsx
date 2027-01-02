@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
@@ -54,15 +55,13 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale, slug } = await params;
   const event = await getEvent(slug, locale);
   if (!event) return { title: "Not Found" };
-  return {
+  return pageMetadata({
     title: event.title,
-    description: event.summary ?? undefined,
-    openGraph: {
-      title: event.title,
-      description: event.summary ?? undefined,
-      images: event.cover_image_url ? [event.cover_image_url] : [],
-    },
-  };
+    description: event.summary,
+    image: event.cover_image_url,
+    path: `/events/${slug}`,
+    locale: await getLocale(),
+  });
 }
 
 function formatDateTime(startIso: string, endIso: string, timezone: string) {
