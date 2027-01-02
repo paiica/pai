@@ -22,7 +22,23 @@ const LIVE_RATE_API = "https://open.er-api.com/v6/latest";
 
 @Injectable()
 export class CurrencyService {
+  // Lookups that are running right now, by name. See `shared`.
+  private readonly running = new Map<string, Promise<unknown>>();
+
   constructor(private prisma: PrismaService, private auditLog: AuditLogService) {}
+
+  // Lists price all their rows at the same moment. Without this, each row asked
+  // the database for the same currency on its own, and one page could take every
+  // connection the server has. Callers that arrive while a lookup is running
+  // share its answer. Nothing is kept afterwards, so a change made in admin
+  // shows on the next request.
+  private shared<T>(name: string, lookup: () => Promise<T>): Promise<T> {
+    const current = this.running.get(name) as Promise<T> | undefined;
+    if (current) return current;
+    const started = lookup().finally(() => this.running.delete(name));
+    this.running.set(name, started);
+    return started;
+  }
 
   // Called lazily rather than at bootstrap — cheap (one indexed lookup) and
   // keeps the module free of any startup-ordering dependency on the DB
@@ -160,14 +176,14 @@ export class CurrencyService {
     regionalPrices: unknown,
     requestedCurrencyCode?: string | null,
   ): Promise<ResolvedPrice> {
-    const base = await this.ensureDefaultCurrency();
+    const base = await this.shared("default", () => this.ensureDefaultCurrency());
     const code = (requestedCurrencyCode || base.code).toUpperCase();
 
     if (code === base.code) {
       return { currency_code: base.code, symbol: base.symbol, price: round2(basePrice), compare_at_price: baseCompareAtPrice != null ? round2(baseCompareAtPrice) : null, is_converted: false };
     }
 
-    const currency = await this.prisma.currency.findUnique({ where: { code } });
+    const currency = await this.shared(`code:${code}`, async () => this.prisma.currency.findUnique({ where: { code } }));
     if (!currency || !currency.is_active) {
       return { currency_code: base.code, symbol: base.symbol, price: round2(basePrice), compare_at_price: baseCompareAtPrice != null ? round2(baseCompareAtPrice) : null, is_converted: false };
     }
