@@ -87,10 +87,10 @@
     "scrollLeft": "Défiler vers la gauche",
     "scrollRight": "Défiler vers la droite",
     "defaultBadge": "Programmes de certification",
-    "defaultTitle": "Choisissez votre",
-    "defaultTitleHighlight": "certification IA",
+    "defaultTitle": "Devenez un",
+    "defaultTitleHighlight": "succès certifié",
     "defaultDescription": "Quels que soient vos objectifs professionnels, nous avons une certification pour vous aider à les atteindre. Les diplômes en IA sont un excellent moyen de faire progresser votre carrière.",
-    "defaultCtaCardTitle": "Vous hésitez ?",
+    "defaultCtaCardTitle": "Vous ne savez pas par où commencer ?",
     "defaultCtaCardDesc": "Comparez tous les diplômes pour trouver celui qui correspond le mieux à vos objectifs.",
     "defaultCtaCardLabel": "Voir toutes les certifications",
     "factPrice": "Prix",
@@ -780,24 +780,5 @@
     "badge": "À propos de PAII",
     "heading": "La référence en certification IA",
     "body": "PAII a été fondé pour combler le manque de crédibilité de la formation professionnelle en IA. Nous créons des certifications rigoureuses, adaptées à l'ère de l'IA et vérifiables par tous."
-  },
-  "ProofSection": {
-    "defaultBadge": "Ce que vous obtenez",
-    "defaultTitle": "Un titre que chacun",
-    "defaultTitleHighlight": "peut vérifier.",
-    "defaultDescription": "Chaque certification PAII comprend un certificat, un badge numérique et une fiche publique que les employeurs peuvent consulter en quelques secondes.",
-    "certTitle": "Un certificat avec son propre identifiant",
-    "certDesc": "Chacun porte un numéro unique et un code QR.",
-    "verifyTitle": "Vérification publique",
-    "verifyDesc": "Les employeurs vérifient un certificat gratuitement, sans compte.",
-    "verifyLink": "Essayer l'outil de vérification",
-    "badgeTitle": "Un badge numérique",
-    "badgeDesc": "Un Open Badge 3.0 à ajouter à LinkedIn et à votre CV.",
-    "standardsTitle": "Des normes claires",
-    "standardsDesc": "Découvrez comment nos examens sont conçus, et ce pour quoi nous sommes accrédités ou non.",
-    "standardsLink": "En savoir plus sur nos normes",
-    "sampleAlt": "Exemple de certificat PAII pour le Certified AI Professional (CAIP), avec son badge numérique",
-    "boardHeading": "Guidé par un conseil consultatif international",
-    "boardLink": "Découvrir le conseil"
   }
 }

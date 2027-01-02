@@ -14,7 +14,6 @@ import IdentitySection from "@/components/sections/IdentitySection";
 import CTASection from "@/components/sections/CTASection";
 import LogoStripSection from "@/components/sections/LogoStripSection";
 import UpdatesSection from "@/components/sections/UpdatesSection";
-import ProofSection from "@/components/sections/ProofSection";
 import PromoBannerSection from "@/components/sections/PromoBannerSection";
 
 type PageBlock = { key: string; is_visible: boolean; sort_order: number; content: Record<string, any> };
@@ -32,7 +31,6 @@ const SECTION_MAP: Record<string, React.ComponentType<any>> = {
   logos:          LogoStripSection,
   updates:        UpdatesSection,
   promo_banner:   PromoBannerSection,
-  proof:          ProofSection as unknown as React.ComponentType<any>,
 };
 
 async function getBlocks(locale: string): Promise<PageBlock[]> {

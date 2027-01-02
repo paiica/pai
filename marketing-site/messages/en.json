@@ -87,10 +87,10 @@
     "scrollLeft": "Scroll left",
     "scrollRight": "Scroll right",
     "defaultBadge": "Certification Programs",
-    "defaultTitle": "Choose your",
-    "defaultTitleHighlight": "AI certification",
+    "defaultTitle": "Become a",
+    "defaultTitleHighlight": "certified success",
     "defaultDescription": "No matter what your professional goals are, we have a certification to help you reach them. AI credentials are an excellent way to advance your career.",
-    "defaultCtaCardTitle": "Not sure which one fits?",
+    "defaultCtaCardTitle": "Not sure where to start?",
     "defaultCtaCardDesc": "Compare every credential to find the right fit for your goals.",
     "defaultCtaCardLabel": "View All Certifications",
     "factPrice": "Price",
@@ -780,24 +780,5 @@
     "badge": "About PAII",
     "heading": "The AI Credential Standard",
     "body": "Founded to close the credibility gap in AI professional development. We build rigorous certifications for the AI era that anyone can verify."
-  },
-  "ProofSection": {
-    "defaultBadge": "What you earn",
-    "defaultTitle": "A credential anyone",
-    "defaultTitleHighlight": "can check.",
-    "defaultDescription": "Every PAII certification comes with a certificate, a digital badge and a public record that employers can look up in seconds.",
-    "certTitle": "A certificate with its own ID",
-    "certDesc": "Each one has a unique number and a QR code.",
-    "verifyTitle": "Public verification",
-    "verifyDesc": "Employers check a certificate for free, without an account.",
-    "verifyLink": "Try the verification tool",
-    "badgeTitle": "A digital badge",
-    "badgeDesc": "An Open Badge 3.0 you can add to LinkedIn and your résumé.",
-    "standardsTitle": "Clear about our standards",
-    "standardsDesc": "See how exams are built, and what we are and aren't accredited by.",
-    "standardsLink": "Read about our standards",
-    "sampleAlt": "Sample PAII certificate for the Certified AI Professional (CAIP), with its digital badge",
-    "boardHeading": "Guided by an international advisory board",
-    "boardLink": "Meet the board"
   }
 }

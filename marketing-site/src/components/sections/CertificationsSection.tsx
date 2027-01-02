@@ -3,10 +3,10 @@
 import { useRef, useEffect, useState, type ReactNode } from "react";
 import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowRight, ChevronLeft, ChevronRight, Compass, Star } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/motion";
-import { currencyFromCookie, formatMoney, formatNumber, needsCurrencyCode } from "@/app/[locale]/courses/course-catalog";
+import { formatMoney, formatNumber, needsCurrencyCode } from "@/app/[locale]/courses/course-catalog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -55,18 +55,6 @@ export type CertFacts = { price: number; symbol: string; code: string; hours: nu
 // sends marketing_meta in English with the translations beside it.
 export function audienceLabel(c: any, locale: string): string {
   return c.translations?.[locale]?.marketing_meta?.audience_label || c.marketing_meta?.audience_label || c.level || "";
-}
-
-// Price, learning time and exam length. Decimal columns arrive as strings.
-export function certFacts(c: any): CertFacts {
-  const n = (v: unknown) => Number(v) || 0;
-  return {
-    price: n(c.resolved_price?.price ?? c.price),
-    symbol: c.resolved_price?.symbol ?? "$",
-    code: c.resolved_price?.currency_code ?? "USD",
-    hours: n(c.total_hours),
-    examMinutes: n(c.exam_duration_minutes),
-  };
 }
 
 // Each mark is a small layered composition (a solid base + a rotated/offset
@@ -233,8 +221,7 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
   const locale = useLocale();
 
   useEffect(() => {
-    const currency = currencyFromCookie();
-    fetch(`${API_BASE}/courses/featured?lang=${locale}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`)
+    fetch(`${API_BASE}/courses/featured?lang=${locale}`)
       .then((r) => r.json())
       .then((r) => {
         const items: any[] = Array.isArray(r.data) ? r.data : Array.isArray(r) ? r : [];
@@ -251,7 +238,6 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
             popular:     meta.is_most_popular ? "true" : "false",
             status:      c.status ?? "active",
             flagship:    !!c.is_flagship,
-            facts:       certFacts(c),
           };
         }));
       })
@@ -293,7 +279,13 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
           <div className="max-w-xl">
             <span className="badge-teal mb-4">{badge}</span>
             <h2 className="text-4xl sm:text-5xl lg:text-6xl font-display font-extrabold text-ink-900 tracking-tight">
-              {title} <span className="text-gradient-light">{titleHighlight}</span>
+              {title}
+              {/* Stacking each word of the highlight on its own line gives
+                  this heading enough height to visually balance against the
+                  taller description + link column on the right. */}
+              {titleHighlight.split(" ").map((word: string, i: number) => (
+                <span key={i} className="text-gradient-light block">{word}</span>
+              ))}
             </h2>
           </div>
           <div className="max-w-sm">
@@ -310,16 +302,16 @@ export default function CertificationsSection({ cmsContent = {} }: { cmsContent?
           style={{ scrollbarWidth: "none" }}
         >
           {certs.map((cert, i) => (
-            <div key={cert.slug || i} className="flex snap-start">
+            <div key={cert.slug || i} className="snap-start">
               <CertCardItem cert={cert} idx={i} />
             </div>
           ))}
 
           {/* CTA card */}
-          <div className="flex-shrink-0 w-[85vw] max-w-[312px] snap-start">
+          <div className="flex-shrink-0 w-[85vw] max-w-[370px] snap-start">
             <div className="h-full rounded-2xl bg-sand-100 border border-sand-300 flex flex-col items-center justify-center p-8 text-center">
               <div className="w-16 h-16 rounded-2xl bg-sand-200 flex items-center justify-center mb-5">
-                <Compass size={30} className="text-ink-900" strokeWidth={1.5} aria-hidden="true" />
+                <span className="text-3xl" aria-hidden="true">🎓</span>
               </div>
               <p className="font-display font-black text-ink-900 text-lg mb-2.5">{ctaCardTitle}</p>
               <p className="text-[15px] text-ink-900 mb-6">{ctaCardDesc}</p>

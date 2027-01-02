@@ -51,7 +51,8 @@ export function pageMetadata({ title, description, image, path, locale }: {
   return {
     // The layout adds "| PAII" to plain titles.
     title: /\bPAII\b/.test(name) ? { absolute: name } : name,
-    description: text,
+    // Left out when empty, so the layout's own description is used.
+    ...(text ? { description: text } : {}),
     ...(path && locale ? { alternates: localizedAlternates(path, locale) } : {}),
     openGraph: { type: "website", siteName: "PAII", title: name, description: text, images },
     twitter: { card: "summary_large_image", title: name, description: text, images },

@@ -87,10 +87,10 @@
     "scrollLeft": "التمرير لليسار",
     "scrollRight": "التمرير لليمين",
     "defaultBadge": "برامج الشهادات",
-    "defaultTitle": "اختر",
-    "defaultTitleHighlight": "شهادتك في الذكاء الاصطناعي",
+    "defaultTitle": "كن",
+    "defaultTitleHighlight": "قصة نجاح معتمدة",
     "defaultDescription": "أياً كانت أهدافك المهنية، لدينا شهادة تساعدك على تحقيقها. شهادات الذكاء الاصطناعي وسيلة ممتازة لتطوير مسيرتك المهنية.",
-    "defaultCtaCardTitle": "لست متأكدًا أيها يناسبك؟",
+    "defaultCtaCardTitle": "لست متأكداً من أين تبدأ؟",
     "defaultCtaCardDesc": "قارن بين جميع الشهادات لتجد الأنسب لأهدافك.",
     "defaultCtaCardLabel": "عرض جميع الشهادات",
     "factPrice": "السعر",
@@ -780,24 +780,5 @@
     "badge": "عن PAII",
     "heading": "المرجع في اعتماد مهارات الذكاء الاصطناعي",
     "body": "تأسس PAII لسد فجوة المصداقية في التطوير المهني للذكاء الاصطناعي. نقدّم شهادات دقيقة تناسب عصر الذكاء الاصطناعي ويمكن لأي شخص التحقق منها."
-  },
-  "ProofSection": {
-    "defaultBadge": "ما الذي تحصل عليه",
-    "defaultTitle": "اعتماد يمكن لأي شخص",
-    "defaultTitleHighlight": "التحقق منه.",
-    "defaultDescription": "تأتي كل شهادة من PAII مع شهادة رقمية وشارة رقمية وسجل عام يمكن لأصحاب العمل الاطلاع عليه خلال ثوانٍ.",
-    "certTitle": "شهادة برقم خاص بها",
-    "certDesc": "تحمل كل شهادة رقمًا فريدًا ورمز QR.",
-    "verifyTitle": "تحقق متاح للجميع",
-    "verifyDesc": "يتحقق أصحاب العمل من الشهادة مجانًا ودون حساب.",
-    "verifyLink": "جرّب أداة التحقق",
-    "badgeTitle": "شارة رقمية",
-    "badgeDesc": "شارة Open Badge 3.0 تضيفها إلى LinkedIn وسيرتك الذاتية.",
-    "standardsTitle": "وضوح في المعايير",
-    "standardsDesc": "اطلع على كيفية إعداد الامتحانات، وعلى الجهات التي تعتمدنا والتي لا تعتمدنا.",
-    "standardsLink": "اقرأ عن معاييرنا",
-    "sampleAlt": "نموذج لشهادة PAII لبرنامج Certified AI Professional (CAIP) مع الشارة الرقمية",
-    "boardHeading": "بإرشاد مجلس استشاري دولي",
-    "boardLink": "تعرّف على المجلس"
   }
 }

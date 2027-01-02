@@ -3,28 +3,154 @@
 import { useRef, useEffect, useState } from "react";
 import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowRight, ChevronLeft, ChevronRight, Compass } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Clock, Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CourseCard } from "@/app/[locale]/courses/CoursesGrid";
-import { currencyFromCookie, type CourseListItem } from "@/app/[locale]/courses/course-catalog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
+
+type CourseCard = {
+  title: string;
+  slug: string;
+  level: string;
+  description: string;
+  price: string;
+  compare_at_price: string | null;
+  resolved_price?: { currency_code: string; symbol: string; price: number; compare_at_price: number | null; is_converted: boolean };
+  duration_hours: number;
+  module_count: number;
+  featured: string;
+};
+
+// Signature: a faint oversized module-count numeral behind the copy, plus a
+// segmented "syllabus rail" — a distinct, quieter counterpart to the
+// certification cards' colored credential-badge treatment.
+function CourseCardItem({ course }: { course: CourseCard }) {
+  const t = useTranslations("CoursesSection");
+  const modules = Math.max(0, Math.round(course.module_count || 0));
+  const railSegments = Math.min(Math.max(modules, 1), 8);
+  const resolved = course.resolved_price;
+  const coursePrice = resolved ? resolved.price : Number(course.price);
+  const compareAtPrice = resolved ? resolved.compare_at_price : (course.compare_at_price != null ? Number(course.compare_at_price) : null);
+  const isLaunchPricing = compareAtPrice != null && compareAtPrice > coursePrice;
+  const currencySymbol = resolved?.symbol ?? "$";
+  const currencyCode = resolved?.currency_code ?? "USD";
+
+  return (
+    <div className="relative flex-shrink-0 w-[85vw] max-w-[330px] h-[460px] rounded-2xl overflow-hidden flex flex-col bg-white border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300">
+      {modules > 0 && (
+        <div
+          className="absolute -top-6 -right-3 font-display font-black leading-none text-sand-100 select-none pointer-events-none"
+          style={{ fontSize: "160px" }}
+          aria-hidden="true"
+        >
+          {String(modules).padStart(2, "0")}
+        </div>
+      )}
+
+      <div className="relative p-6 flex flex-col flex-1">
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full border border-sand-300 bg-sand-50 text-ink-900">
+              {t("courseBadge")}
+            </span>
+            <span className="inline-flex items-center gap-2 text-[11px] font-mono font-semibold text-teal-700 uppercase tracking-[0.15em] pl-3 border-l-2 border-teal-500">
+              {course.level}
+            </span>
+          </div>
+          {course.featured === "true" && (
+            <span className="text-[10px] font-mono font-semibold text-sand-600 uppercase tracking-widest">{t("featured")}</span>
+          )}
+        </div>
+
+        <h3 className="font-display font-black text-[21px] leading-snug mb-3 text-ink-900">{course.title}</h3>
+        <p className="text-sm leading-relaxed flex-1 mb-5 text-ink-900/70 line-clamp-3">{course.description}</p>
+
+        {/* Syllabus rail — one segment per module */}
+        {modules > 0 && (
+          <div className="flex items-center gap-1 mb-3">
+            {Array.from({ length: railSegments }).map((_, i) => (
+              <div key={i} className="h-1.5 flex-1 rounded-full bg-teal-500/70" />
+            ))}
+          </div>
+        )}
+        <div className="flex items-center gap-3 text-xs text-sand-600 mb-5">
+          {modules > 0 && <span>{t("moduleCount", { count: modules })}</span>}
+          {course.duration_hours > 0 && (
+            <span className="flex items-center gap-1"><Clock size={11} /> {course.duration_hours}h</span>
+          )}
+        </div>
+
+        <div className="pt-4 border-t border-sand-200">
+          {isLaunchPricing && (
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-700 text-white border-0">
+                {t("launchPricing")}
+              </span>
+              <span className="text-[11px] text-sand-600">{t("limitedTime")}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between">
+            <span className="flex items-baseline gap-2">
+              {isLaunchPricing && (
+                <span className="text-sm font-mono text-sand-600 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
+              )}
+              <span className="text-xl font-mono font-bold text-ink-900">
+                {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
+              </span>
+              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>}
+            </span>
+            <Link
+              href={`/courses/${course.slug}`}
+              className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-teal-600 transition-colors"
+            >
+              {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Certification level → CoursesSection.levelXxx translation key. c.level from
+// the API is a raw enum ("beginner"/"intermediate"/"advanced"); it used to be
+// capitalized client-side (English-only) instead of translated.
+const LEVEL_LABEL_KEYS: Record<string, string> = {
+  beginner: "levelBeginner", intermediate: "levelIntermediate", advanced: "levelAdvanced",
+};
 
 export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Record<string, any> }) {
   const t = useTranslations("CoursesSection");
   const locale = useLocale();
-  const scrollRef = useRef<HTMLUListElement>(null);
-  const [apicourses, setApiCourses] = useState<CourseListItem[] | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [apicourses, setApiCourses] = useState<CourseCard[] | null>(null);
 
   useEffect(() => {
-    const currency = currencyFromCookie();
-    fetch(`${API_BASE}/prep-courses/featured?lang=${locale}${currency ? `&currency=${encodeURIComponent(currency)}` : ""}`)
+    // The cookie is the source of truth read server-side by every other
+    // priced page (see lib/currency.ts) — mirrored here the same way
+    // TopBar reads it back, since this section fetches its own data
+    // client-side rather than receiving it from a server component.
+    const cookieMatch = document.cookie.match(/(?:^|; )paii_currency=([^;]+)/);
+    const currency = cookieMatch ? decodeURIComponent(cookieMatch[1]) : undefined;
+    fetch(`${API_BASE}/prep-courses/featured?lang=${locale}${currency ? `&currency=${currency}` : ""}`)
       .then((r) => r.json())
       .then((r) => {
-        setApiCourses(Array.isArray(r.data) ? r.data : Array.isArray(r) ? r : []);
+        const items: any[] = Array.isArray(r.data) ? r.data : Array.isArray(r) ? r : [];
+        setApiCourses(items.map((c: any) => ({
+          title: c.title,
+          slug: c.slug,
+          level: c.level && LEVEL_LABEL_KEYS[c.level] ? t(LEVEL_LABEL_KEYS[c.level]) : t("allLevels"),
+          description: c.subtitle || c.description || "",
+          price: c.price != null ? String(Math.round(Number(c.price))) : "0",
+          compare_at_price: c.compare_at_price != null ? String(Math.round(Number(c.compare_at_price))) : null,
+          resolved_price: c.resolved_price,
+          duration_hours: Number(c.duration_hours) || 0,
+          module_count: Number(c.module_count) || 0,
+          featured: "true",
+        })));
       })
       .catch(() => { setApiCourses([]); });
-  }, [locale]);
+  }, [locale, t]);
 
   const badge = cmsContent.badge ?? t("defaultBadge");
   const title = cmsContent.title ?? t("defaultTitle");
@@ -36,7 +162,7 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
   const ctaCardHref = cmsContent.cta_card_href ?? "/courses";
 
   // Only use API data — never fall back to hardcoded defaults
-  const courses: CourseListItem[] = apicourses ?? [];
+  const courses: CourseCard[] = apicourses ?? (cmsContent.courses as CourseCard[] | undefined) ?? [];
 
   // Hide section entirely while loading or when no courses exist
   if (apicourses === null) return null;
@@ -66,14 +192,16 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
           </div>
         </div>
 
-        <ul ref={scrollRef} className="flex gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scroll-smooth" style={{ scrollbarWidth: "none" }}>
+        <div ref={scrollRef} className="flex gap-5 overflow-x-auto pb-4 snap-x snap-mandatory scroll-smooth" style={{ scrollbarWidth: "none" }}>
           {courses.map((course, i) => (
-            <CourseCard key={course.slug || i} course={course} view="grid" className="w-[85vw] max-w-[360px] flex-shrink-0 snap-start" />
+            <div key={course.slug || i} className="snap-start">
+              <CourseCardItem course={course} />
+            </div>
           ))}
 
           {/* CTA card */}
-          <li className="flex-shrink-0 w-[85vw] max-w-[360px] snap-start">
-            <div className="h-full min-h-[320px] rounded-xl bg-white border border-sand-300 flex flex-col items-center justify-center p-7 text-center">
+          <div className="flex-shrink-0 w-[85vw] max-w-[330px] snap-start">
+            <div className="h-[460px] rounded-2xl bg-white border border-sand-300 flex flex-col items-center justify-center p-7 text-center">
               <div className="w-20 h-20 rounded-2xl bg-sand-100 flex items-center justify-center mb-5">
                 <Compass size={34} className="text-ink-900" strokeWidth={1.5} />
               </div>
@@ -83,8 +211,8 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
                 {ctaCardLabel}
               </Link>
             </div>
-          </li>
-        </ul>
+          </div>
+        </div>
 
         <div className="flex items-center justify-between mt-6">
           <div className="flex items-center gap-1.5">
