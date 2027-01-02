@@ -7,7 +7,8 @@ import Footer from "@/components/layout/Footer";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import PageBlocks from "@/components/blocks/PageBlocks";
-import { demoteH1, sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 type CMSPage = PageHeroProps & {
   id: string;

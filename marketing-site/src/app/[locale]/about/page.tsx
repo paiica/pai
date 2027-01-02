@@ -7,7 +7,8 @@ import Footer from "@/components/layout/Footer";
 import { Shield, Globe2, Users2, Award, CheckCircle2, ArrowRight } from "lucide-react";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
-import { demoteH1, sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 

@@ -10,7 +10,8 @@ import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import InquiryForm from "@/components/InquiryForm";
 import { getCurrencyCookie } from "@/lib/currency";
 import { formatMoney, needsCurrencyCode } from "../courses/course-catalog";
-import { demoteH1, sanitizeHtml } from "@/lib/sanitize-html";
+import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
