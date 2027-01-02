@@ -87,17 +87,12 @@
     "scrollLeft": "التمرير لليسار",
     "scrollRight": "التمرير لليمين",
     "defaultBadge": "برامج الشهادات",
-    "defaultTitle": "كن",
-    "defaultTitleHighlight": "قصة نجاح معتمدة",
+    "defaultTitle": "حقّق النجاح",
+    "defaultTitleHighlight": "بشهادة معتمدة",
     "defaultDescription": "أياً كانت أهدافك المهنية، لدينا شهادة تساعدك على تحقيقها. شهادات الذكاء الاصطناعي وسيلة ممتازة لتطوير مسيرتك المهنية.",
     "defaultCtaCardTitle": "لست متأكداً من أين تبدأ؟",
     "defaultCtaCardDesc": "قارن بين جميع الشهادات لتجد الأنسب لأهدافك.",
-    "defaultCtaCardLabel": "عرض جميع الشهادات",
-    "factPrice": "السعر",
-    "factLearning": "التعلّم",
-    "factExam": "الامتحان",
-    "hoursShort": "{count} ساعة",
-    "minutesShort": "{count} دقيقة"
+    "defaultCtaCardLabel": "عرض جميع الشهادات"
   },
   "Courses": {
     "levelBeginner": "مبتدئ",

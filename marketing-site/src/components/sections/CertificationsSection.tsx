@@ -6,7 +6,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/motion";
-import { formatMoney, formatNumber, needsCurrencyCode } from "@/app/[locale]/courses/course-catalog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -46,10 +45,7 @@ export type CertCard = {
   popular: string;
   status?: string;
   flagship?: boolean;
-  facts?: CertFacts;
 };
-
-export type CertFacts = { price: number; symbol: string; code: string; hours: number; examMinutes: number };
 
 // Who a certification is for, in the visitor's language. The public API
 // sends marketing_meta in English with the translations beside it.
@@ -115,17 +111,10 @@ export function CertCardItem({
   const t = useTranslations("Certifications");
   const levelKey = cert.level ? LEVEL_LABEL_KEYS[cert.level] : undefined;
   const levelLabel = levelKey ? t(levelKey) : cert.level;
-  const locale = useLocale();
-  const f = cert.facts;
-  const facts = f ? [
-    f.price > 0 && { label: t("factPrice"), value: `${formatMoney(f.price, f.symbol)}${needsCurrencyCode(f.symbol) ? ` ${f.code}` : ""}` },
-    f.hours > 0 && { label: t("factLearning"), value: t("hoursShort", { count: formatNumber(f.hours, locale) }) },
-    f.examMinutes > 0 && { label: t("factExam"), value: t("minutesShort", { count: formatNumber(f.examMinutes, locale) }) },
-  ].filter((x) => !!x) : [];
   return (
-    <div className={cn("group relative flex h-full flex-col rounded-2xl cursor-pointer", compareSlot ? "min-h-[536px]" : "min-h-[480px]", widthClassName)}>
+    <div className={cn("group relative rounded-2xl cursor-pointer", compareSlot ? "h-[536px]" : "h-[480px]", widthClassName)}>
       <div className={cn(
-        "relative w-full flex-1 rounded-2xl overflow-hidden flex flex-col border",
+        "relative w-full h-full rounded-2xl overflow-hidden flex flex-col border",
         theme.bg,
         theme.dark ? "border-white/10" : "border-sand-300"
       )}>
@@ -178,19 +167,9 @@ export function CertCardItem({
           <h3 className={cn("font-display font-bold text-xl leading-snug mb-3.5", theme.dark ? "text-white" : "text-ink-900")}>
             {cert.title}
           </h3>
-          <p className={cn("text-[15px] leading-relaxed mb-6", facts.length > 0 ? "line-clamp-4" : "line-clamp-5", theme.dark ? "text-white/70" : "text-ink-900/70")}>
+          <p className={cn("text-[15px] leading-relaxed flex-1 mb-6 line-clamp-5", theme.dark ? "text-white/70" : "text-ink-900/70")}>
             {cert.description}
           </p>
-          {facts.length > 0 && (
-            <dl className={cn("mt-auto mb-5 flex justify-between gap-3 border-t pt-4", theme.dark ? "border-white/20" : "border-sand-300")}>
-              {facts.map(({ label, value }) => (
-                <div key={label} className="min-w-0">
-                  <dt className={cn("text-xs", theme.dark ? "text-white/70" : "text-sand-600")}>{label}</dt>
-                  <dd className={cn("mt-0.5 text-sm font-bold", theme.dark ? "text-white" : "text-ink-900")}><bdi>{value}</bdi></dd>
-                </div>
-              ))}
-            </dl>
-          )}
           <Link
             href={`/certifications/${cert.slug}`}
             className={cn(
@@ -199,7 +178,6 @@ export function CertCardItem({
               // would make the pseudo-element anchor to the button's own tiny
               // box instead of escaping up to the card (the actual nearest
               // positioned ancestor), which is the whole point of the trick.
-              facts.length === 0 && "mt-auto",
               "static inline-flex items-center justify-center gap-2 py-3 px-5 rounded-xl text-sm font-bold transition-colors after:absolute after:inset-0",
               theme.dark ? "bg-white text-ink-900 hover:bg-teal-50" : "bg-ink-900 text-white hover:bg-ink-700"
             )}

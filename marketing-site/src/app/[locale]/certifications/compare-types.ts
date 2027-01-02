@@ -102,13 +102,6 @@ export function toComparableCert(c: any, locale: string, stats?: CourseStats | n
     popular: meta.is_most_popular ? "true" : "false",
     status: c.status ?? "active",
     flagship: !!c.is_flagship,
-    facts: {
-      price: amount,
-      symbol: resolved?.symbol ?? "$",
-      code: resolved?.currency_code ?? "USD",
-      hours: num(c.total_hours),
-      examMinutes: num(c.exam_duration_minutes),
-    },
     audience: strings(c.target_audience),
     minYearsExperience: nullableNum(c.min_years_experience),
     minTrainingHours: nullableNum(c.min_training_hours),

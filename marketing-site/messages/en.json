@@ -92,12 +92,7 @@
     "defaultDescription": "No matter what your professional goals are, we have a certification to help you reach them. AI credentials are an excellent way to advance your career.",
     "defaultCtaCardTitle": "Not sure where to start?",
     "defaultCtaCardDesc": "Compare every credential to find the right fit for your goals.",
-    "defaultCtaCardLabel": "View All Certifications",
-    "factPrice": "Price",
-    "factLearning": "Learning",
-    "factExam": "Exam",
-    "hoursShort": "{count} h",
-    "minutesShort": "{count} min"
+    "defaultCtaCardLabel": "View All Certifications"
   },
   "Courses": {
     "levelBeginner": "Beginner",

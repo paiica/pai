@@ -5,6 +5,7 @@ import Link from "@/components/LocaleLink";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Compass } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatMoney, needsCurrencyCode } from "@/app/[locale]/courses/course-catalog";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -26,6 +27,7 @@ type CourseCard = {
 // certification cards' colored credential-badge treatment.
 function CourseCardItem({ course }: { course: CourseCard }) {
   const t = useTranslations("CoursesSection");
+  const tCourses = useTranslations("Courses");
   const modules = Math.max(0, Math.round(course.module_count || 0));
   const railSegments = Math.min(Math.max(modules, 1), 8);
   const resolved = course.resolved_price;
@@ -36,7 +38,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
   const currencyCode = resolved?.currency_code ?? "USD";
 
   return (
-    <div className="relative flex-shrink-0 w-[85vw] max-w-[330px] h-[460px] rounded-2xl overflow-hidden flex flex-col bg-white border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300">
+    <div className="relative flex-shrink-0 w-[85vw] max-w-[330px] h-full min-h-[460px] rounded-2xl overflow-hidden flex flex-col bg-white border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300">
       {modules > 0 && (
         <div
           className="absolute -top-6 -right-3 font-display font-black leading-none text-sand-100 select-none pointer-events-none"
@@ -89,21 +91,28 @@ function CourseCardItem({ course }: { course: CourseCard }) {
               <span className="text-[11px] text-sand-600">{t("limitedTime")}</span>
             </div>
           )}
-          <div className="flex items-center justify-between">
-            <span className="flex items-baseline gap-2">
+          {/* The price keeps to one line, with any earlier price above it, so a
+              long amount never pushes into the link. */}
+          <div className="flex items-end justify-between gap-4">
+            <div className="min-w-0 whitespace-nowrap">
               {isLaunchPricing && (
-                <span className="text-sm font-mono text-sand-600 line-through">{currencySymbol}{compareAtPrice!.toLocaleString()}</span>
+                <p className="mb-1 text-xs leading-none text-sand-600">
+                  <span className="sr-only">{tCourses("regularPrice")} </span>
+                  <bdi className="line-through">{formatMoney(compareAtPrice!, currencySymbol)}</bdi>
+                </p>
               )}
-              <span className="text-xl font-mono font-bold text-ink-900">
-                {coursePrice === 0 ? t("free") : `${currencySymbol}${coursePrice.toLocaleString()}`}
-              </span>
-              {coursePrice > 0 && <span className="text-[10px] font-semibold text-sand-600">{currencyCode}</span>}
-            </span>
+              <p className="text-lg font-bold leading-6 text-ink-900">
+                {coursePrice === 0 ? t("free") : <bdi>{formatMoney(coursePrice, currencySymbol)}</bdi>}
+                {coursePrice > 0 && needsCurrencyCode(currencySymbol) && (
+                  <span className="ms-1.5 text-xs font-semibold text-sand-600">{currencyCode}</span>
+                )}
+              </p>
+            </div>
             <Link
               href={`/courses/${course.slug}`}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-ink-900 hover:text-teal-600 transition-colors"
+              className="inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold leading-6 text-ink-900 transition-colors hover:text-teal-700"
             >
-              {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" />
+              {t("viewCourse")} <ArrowRight size={14} className="rtl:-scale-x-100" aria-hidden="true" />
             </Link>
           </div>
         </div>
@@ -201,7 +210,7 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
 
           {/* CTA card */}
           <div className="flex-shrink-0 w-[85vw] max-w-[330px] snap-start">
-            <div className="h-[460px] rounded-2xl bg-white border border-sand-300 flex flex-col items-center justify-center p-7 text-center">
+            <div className="h-full min-h-[460px] rounded-2xl bg-white border border-sand-300 flex flex-col items-center justify-center p-7 text-center">
               <div className="w-20 h-20 rounded-2xl bg-sand-100 flex items-center justify-center mb-5">
                 <Compass size={34} className="text-ink-900" strokeWidth={1.5} />
               </div>

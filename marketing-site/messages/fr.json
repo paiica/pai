@@ -87,17 +87,12 @@
     "scrollLeft": "Défiler vers la gauche",
     "scrollRight": "Défiler vers la droite",
     "defaultBadge": "Programmes de certification",
-    "defaultTitle": "Devenez un",
-    "defaultTitleHighlight": "succès certifié",
+    "defaultTitle": "Réussissez avec une",
+    "defaultTitleHighlight": "certification IA",
     "defaultDescription": "Quels que soient vos objectifs professionnels, nous avons une certification pour vous aider à les atteindre. Les diplômes en IA sont un excellent moyen de faire progresser votre carrière.",
     "defaultCtaCardTitle": "Vous ne savez pas par où commencer ?",
     "defaultCtaCardDesc": "Comparez tous les diplômes pour trouver celui qui correspond le mieux à vos objectifs.",
-    "defaultCtaCardLabel": "Voir toutes les certifications",
-    "factPrice": "Prix",
-    "factLearning": "Formation",
-    "factExam": "Examen",
-    "hoursShort": "{count} h",
-    "minutesShort": "{count} min"
+    "defaultCtaCardLabel": "Voir toutes les certifications"
   },
   "Courses": {
     "levelBeginner": "Débutant",

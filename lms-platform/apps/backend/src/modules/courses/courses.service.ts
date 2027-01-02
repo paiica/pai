@@ -992,8 +992,7 @@ export class CoursesService {
     const rows = await this.prisma.$queryRawUnsafe<any[]>(`
       SELECT c.id, c.slug, c.acronym, c.title, c.level::text, c.status::text,
              c.badge_icon, c.price, c.regional_prices, c.description, c.sort_order, c.is_flagship,
-             c.marketing_meta, c.translations,
-             c.total_hours, c.exam_questions_count, c.exam_duration_minutes
+             c.marketing_meta, c.translations
       FROM lms.certifications c
       WHERE c.status IN ('active', 'coming_soon') AND c.is_featured = true
       ORDER BY c.sort_order ASC
