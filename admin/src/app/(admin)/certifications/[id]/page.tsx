@@ -1219,7 +1219,7 @@ export default function CertEditorPage() {
         exam_duration_minutes: parseInt(examMins) || 90,
         exam_questions_count:  parseInt(examQuestions) || 75,
         validity_years:        parseInt(validityYears) || 2,
-        max_retakes_included:  parseIntOrDefault(maxRetakes, 2),
+        max_retakes_included:  parseIntOrDefault(maxRetakes, 1),
         retake_fee:            parseFloat(retakeFee) || 99,
         renewal_pdu_required:      parseInt(renewalPduRequired) || 0,
         renewal_window_days:       parseInt(renewalWindowDays) || 90,
@@ -1920,7 +1920,7 @@ export default function CertEditorPage() {
               <Field label="Questions Count"><input className="input-base" type="number" min="1" value={examQuestions} onChange={(e) => setExamQuestions(e.target.value)} /></Field>
               <Field label="Passing Score %"><input className="input-base" type="number" min="1" max="100" value={passingScore} onChange={(e) => setPassingScore(e.target.value)} /></Field>
               <Field label="Validity (years)"><input className="input-base" type="number" min="1" value={validityYears} onChange={(e) => setValidityYears(e.target.value)} /></Field>
-              <Field label="Retakes Included"><input className="input-base" type="number" min="0" value={maxRetakes} onChange={(e) => setMaxRetakes(e.target.value)} /></Field>
+              <Field label="Paid Retakes Allowed"><input className="input-base" type="number" min="0" value={maxRetakes} onChange={(e) => setMaxRetakes(e.target.value)} /></Field>
             </div>
           </div>
           <div className="border-t border-slate-100 pt-4 space-y-4">

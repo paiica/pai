@@ -34,18 +34,20 @@ export default function StickyEnrollBar({
       <div className="container-lg py-2.5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <CertEmblem acronym={acronym} level={level} title="" className="w-10 h-10 flex-shrink-0" />
-          <span className="font-display font-bold text-white text-sm truncate">
+          {/* The emblem already carries the acronym, so on phones the room
+              goes to the price and the button. */}
+          <span className="hidden font-display font-bold text-white text-sm truncate sm:block">
             {title} <span className="text-white/60">({acronym})</span>
           </span>
         </div>
         <div className="flex items-center gap-4 flex-shrink-0">
-          <div className="hidden sm:block text-end leading-tight">
+          <div className="text-end leading-tight">
             {memberPrice != null ? (
               <>
                 <div className="text-white font-display font-bold text-base">
-                  {currencySymbol}{memberPrice.toLocaleString()} <span className="text-[11px] font-sans font-semibold text-teal-300">{t("memberPrice")}</span>
+                  {currencySymbol}{memberPrice.toLocaleString()} <span className="hidden text-[11px] font-sans font-semibold text-teal-300 sm:inline">{t("memberPrice")}</span>
                 </div>
-                <div className="text-white/60 text-xs">{t("fullPrice")} {currencySymbol}{price.toLocaleString()}</div>
+                <div className="hidden text-white/60 text-xs sm:block">{t("fullPrice")} {currencySymbol}{price.toLocaleString()}</div>
               </>
             ) : price > 0 ? (
               <div className="text-white font-display font-bold text-lg">{currencySymbol}{price.toLocaleString()}</div>

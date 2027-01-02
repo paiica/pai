@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { ChevronDown, Menu, X, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
+import LocaleLink from "@/components/LocaleLink";
+import type { HeaderButton } from "@/lib/header-button";
 import TopBar from "@/components/layout/TopBar";
 import CertificationsMegaMenu, { groupCertificationsByCategory, type NavCertification } from "@/components/layout/CertificationsMegaMenu";
 import GroupedMegaMenu, { groupChildren } from "@/components/layout/GroupedMegaMenu";
@@ -13,12 +15,14 @@ type NavChild = { id: string; label: string; href: string; open_new_tab: boolean
 type NavItem  = { id: string; label: string; href: string; open_new_tab: boolean; children: NavChild[] };
 
 export default function NavbarClient({
-  initialNavItems, certifications, logoUrl, logoHeight,
+  initialNavItems, certifications, logoUrl, logoHeight, headerButton,
 }: {
   initialNavItems: NavItem[];
   certifications: NavCertification[];
   logoUrl: string | null;
   logoHeight: number;
+  /** Null when an admin has hidden it. */
+  headerButton: HeaderButton | null;
 }) {
   const t = useTranslations("Common");
   const [navItems]   = useState<NavItem[]>(initialNavItems);
@@ -229,8 +233,8 @@ export default function NavbarClient({
           </nav>
 
           {/* Right side — bounded to the centered column, mirroring the TopBar's right-aligned cart/account */}
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10 w-full flex items-center justify-end gap-1">
-            <div className="hidden lg:flex items-center gap-1 flex-shrink-0">
+          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:pe-4 xl:px-10 w-full min-w-0 flex items-center justify-end gap-1">
+            <div className="hidden lg:flex items-center gap-1 min-w-0">
               {searchOpen ? (
                 <div className="flex items-center border border-sand-300 rounded-lg overflow-hidden bg-white">
                   <input
@@ -246,16 +250,19 @@ export default function NavbarClient({
                 </div>
               ) : (
                 <button aria-label={t("openSearch")} onClick={() => setSearchOpen(true)}
-                  className="p-2 text-ink-900 hover:text-ink-900 hover:bg-teal-100 rounded-lg transition-colors">
+                  className="p-2 flex-shrink-0 text-ink-900 hover:text-ink-900 hover:bg-teal-100 rounded-lg transition-colors">
                   <Search size={17} />
                 </button>
               )}
-              <Link
-                href="/certifications/caip"
-                className="ms-1 px-5 py-2 bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-semibold rounded-lg transition-colors"
-              >
-                {t("getCertified")}
-              </Link>
+              {headerButton && (
+                <LocaleLink
+                  href={headerButton.href}
+                  {...(headerButton.external && { target: "_blank", rel: "noopener noreferrer" })}
+                  className="ms-1 px-3 xl:px-5 py-2 bg-ink-900 hover:bg-ink-800 text-white text-[13px] font-semibold rounded-lg transition-colors truncate"
+                >
+                  {headerButton.label ?? t("getCertified")}
+                </LocaleLink>
+              )}
             </div>
 
             {/* Mobile hamburger */}
@@ -382,12 +389,18 @@ export default function NavbarClient({
                 </div>
               );
             })}
-            <div className="pt-3 pb-2">
-              <Link href="/certifications/caip" onClick={() => { setMobileOpen(false); setMobileOpenId(null); }}
-                className="block text-center py-3 bg-ink-900 text-white text-sm font-semibold rounded-lg hover:bg-ink-800 transition-colors">
-                {t("getCertified")}
-              </Link>
-            </div>
+            {headerButton && (
+              <div className="pt-3 pb-2">
+                <LocaleLink
+                  href={headerButton.href}
+                  {...(headerButton.external && { target: "_blank", rel: "noopener noreferrer" })}
+                  onClick={() => { setMobileOpen(false); setMobileOpenId(null); }}
+                  className="block text-center py-3 bg-ink-900 text-white text-sm font-semibold rounded-lg hover:bg-ink-800 transition-colors"
+                >
+                  {headerButton.label ?? t("getCertified")}
+                </LocaleLink>
+              </div>
+            )}
           </div>
         </div>
       )}

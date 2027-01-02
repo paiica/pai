@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -8,6 +9,7 @@ import Link from "@/components/LocaleLink";
 import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -27,10 +29,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "Support",
     description: cms?.meta_description ?? "Get help from the PAII support team — certifications, exams, enrollment, and account questions.",
-  };
+    path: "/support",
+    locale,
+  });
 }
 
 export default async function SupportPage() {
@@ -63,7 +67,7 @@ export default async function SupportPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <section className="section-padding bg-white">
             <div className="container-md">

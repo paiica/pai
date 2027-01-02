@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getLocale } from "next-intl/server";
+import { pageMetadata } from "@/lib/seo";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import VerifyMembershipForm from "./VerifyMembershipForm";
@@ -7,7 +9,12 @@ import Breadcrumbs from "@/components/layout/Breadcrumbs";
 export async function generateMetadata(): Promise<Metadata> {
   const title = "Verify a PAII Membership";
   const description = "Verify the authenticity and current status of a PAII membership credential.";
-  return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
+  return pageMetadata({
+    title,
+    description,
+    path: "/verify-membership",
+    locale: await getLocale(),
+  });
 }
 
 export default async function VerifyMembershipPage({

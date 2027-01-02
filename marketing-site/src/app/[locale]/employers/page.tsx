@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -11,6 +12,7 @@ import PageHero, { type PageHeroProps } from "@/components/sections/PageHero";
 import Breadcrumbs from "@/components/layout/Breadcrumbs";
 import InquiryForm from "@/components/InquiryForm";
 import { sanitizeHtml } from "@/lib/sanitize-html";
+import { demoteH1 } from "@/lib/headings";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
 
@@ -30,10 +32,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title ?? "For Employers & Job Seekers",
     description: cms?.meta_description ?? "Why PAII certification matters for hiring and career growth — how it helps employers evaluate AI talent and helps students and job seekers stand out.",
-  };
+    path: "/employers",
+    locale,
+  });
 }
 
 const FOR_CANDIDATES = [
@@ -53,7 +57,7 @@ const FOR_EMPLOYERS = [
 const JOURNEY = [
   { step: "1", title: "Apply", desc: "A short application so we understand your background and goals — reviewed within 3–5 business days." },
   { step: "2", title: "Learn", desc: "Self-paced prep courses in your student portal, built around real scenarios rather than abstract theory." },
-  { step: "3", title: "Certify", desc: "A proctored exam that actually tests competence — with one retake included if you don't pass the first time." },
+  { step: "3", title: "Certify", desc: "A proctored exam that actually tests competence — with one paid retake allowed if you don't pass the first time." },
   { step: "4", title: "Get Hired", desc: "A verifiable, shareable credential employers can check in seconds, plus continuing access to your student portal." },
 ];
 
@@ -87,7 +91,7 @@ export default async function EmployersPage() {
         )}
 
         {cms?.content ? (
-          <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(cms.content) }} />
+          <div dangerouslySetInnerHTML={{ __html: demoteH1(sanitizeHtml(cms.content)) }} />
         ) : (
           <>
             {/* Why it matters */}

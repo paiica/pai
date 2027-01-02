@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -37,10 +38,12 @@ async function getCmsPage(locale: string): Promise<CmsPage | null> {
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   const cms = await getCmsPage(locale);
-  return {
+  return pageMetadata({
     title: cms?.title || "Educator Partner Program",
     description: cms?.meta_description || "Refer your students to globally recognized AI certifications and earn commission on every enrollment. Join the PAII Educator Partner Program.",
-  };
+    path: "/educator",
+    locale,
+  });
 }
 
 const HOW_IT_WORKS = [
@@ -121,14 +124,6 @@ const CERTS = [
     desc: "Designed specifically for educators and trainers teaching AI concepts and applications.",
     color: "bg-purple-500",
     href: "/certifications/caie",
-  },
-  {
-    acronym: "CAIDA",
-    name: "Certified AI Data Analyst",
-    level: "Analytics",
-    desc: "For data professionals integrating AI into analytical workflows and decision-making.",
-    color: "bg-emerald-500",
-    href: "/certifications/caida",
   },
 ];
 

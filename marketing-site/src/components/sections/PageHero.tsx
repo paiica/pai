@@ -1,5 +1,6 @@
 import Link from "@/components/LocaleLink";
 import { cn } from "@/lib/utils";
+import BackgroundPhoto from "@/components/BackgroundPhoto";
 import Breadcrumbs, { type BreadcrumbItem } from "@/components/layout/Breadcrumbs";
 
 export type PageHeroProps = {
@@ -57,15 +58,7 @@ export default function PageHero({
     >
       {hero_image_url && (
         <>
-          <div
-            className="absolute inset-0 bg-cover bg-no-repeat"
-            style={{
-              backgroundImage: `url("${hero_image_url}")`,
-              backgroundPosition: hero_image_position || "50% 50%",
-              transform: `scale(${(hero_image_zoom ?? 100) / 100})`,
-              transformOrigin: hero_image_position || "50% 50%",
-            }}
-          />
+          <BackgroundPhoto src={hero_image_url} position={hero_image_position} zoom={hero_image_zoom} priority />
           {hero_overlay !== false && <div className="absolute inset-0 bg-black/60" />}
           {hero_image_credit && (
             <a

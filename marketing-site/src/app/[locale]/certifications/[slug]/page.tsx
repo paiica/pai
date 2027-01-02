@@ -15,10 +15,11 @@ import {
 } from "lucide-react";
 import CertEmblem, { emblemPalette } from "@/components/CertEmblem";
 import CertCTAButton from "@/components/CertCTAButton";
+import ReadMore from "@/components/ReadMore";
 import FormattedDescription from "@/components/FormattedDescription";
 import InstructorCard from "@/components/InstructorCard";
 import { getCurrencyCookie, type ResolvedPrice } from "@/lib/currency";
-import { localizedAlternates, jsonLdScript } from "@/lib/seo";
+import { jsonLdScript, pageMetadata } from "@/lib/seo";
 import { getCourseStats } from "../compare-types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1";
@@ -131,16 +132,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const cert = await getCert(slug, locale);
   if (!cert) return { title: "Not Found" };
-  return {
+  return pageMetadata({
     title: `${cert.title} (${cert.acronym})`,
     description: cert.description,
-    alternates: localizedAlternates(`/certifications/${slug}`, locale),
-    openGraph: {
-      title: `${cert.title} | Professional Artificial Intelligence Institute`,
-      description: cert.description,
-      images: cert.badge_image_url ? [cert.badge_image_url] : undefined,
-    },
-  };
+    image: cert.badge_image_url,
+    path: `/certifications/${slug}`,
+    locale,
+  });
 }
 
 function safeArray<T>(val: unknown, fallback: T[] = []): T[] {
@@ -241,8 +239,8 @@ export default async function CertificationDetailPage({ params }: { params: Prom
     { icon: Monitor, label: t("examDeliveryLabel"), value: meta?.exam_delivery?.trim() || t("examDeliveryValue") },
     {
       icon: RotateCcw, label: t("retakesLabel"),
-      // Included retakes first (with the fee after them as a note); with none
-      // included, the fee itself is the answer rather than "Contact us".
+      // max_retakes_included is how many retakes may be bought after the first
+      // attempt; none of them is free, so the fee is always shown with it.
       value: cert.max_retakes_included > 0
         ? t("retakesIncluded", { count: cert.max_retakes_included })
         : retakeFeeText ? t("retakeFeeValue", { price: retakeFeeText }) : t("contactUs"),
@@ -260,7 +258,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
       label: t("policyRetakes"),
       value: [
         cert.max_retakes_included > 0 ? t("retakesIncluded", { count: cert.max_retakes_included }) : null,
-        retakeFeeText ? t("retakeFeeValue", { price: retakeFeeText }) : null,
+        retakeFeeText ? (cert.max_retakes_included > 0 ? retakeFeeText : t("retakeFeeValue", { price: retakeFeeText })) : null,
       ].filter(Boolean).join(" · ") || t("contactUs"),
     },
     { label: t("policyValidity"), value: t("yearsValue", { count: validityYears }) },
@@ -439,10 +437,11 @@ export default async function CertificationDetailPage({ params }: { params: Prom
                     long one is shown here. */}
                 {(cert.long_description || skills.length > 0) && <span className="badge-teal">{t("aboutThisCertification")}</span>}
                 {cert.long_description && (
-                  <FormattedDescription
-                    text={cert.long_description}
-                    className="text-lg text-ink-900 leading-relaxed mt-5"
-                  />
+                  <div className="mt-5">
+                    <ReadMore more={t("readMore")} less={t("showLess")}>
+                      <FormattedDescription text={cert.long_description} className="text-lg text-ink-900 leading-relaxed" />
+                    </ReadMore>
+                  </div>
                 )}
                 {skills.length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-6">
@@ -626,7 +625,7 @@ export default async function CertificationDetailPage({ params }: { params: Prom
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 {isComingSoon ? (
                   <span className="btn-primary !py-4 !px-8 !text-base justify-center opacity-60 cursor-default">
-                    🕐 {t("enrollmentOpeningSoon")}
+                    <Clock size={16} aria-hidden="true" /> {t("enrollmentOpeningSoon")}
                   </span>
                 ) : (
                   <CertCTAButton

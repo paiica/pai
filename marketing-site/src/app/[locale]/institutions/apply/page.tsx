@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import Link from "@/components/LocaleLink";
 import Navbar from "@/components/layout/Navbar";
@@ -6,10 +6,10 @@ import Footer from "@/components/layout/Footer";
 import { ChevronRight } from "lucide-react";
 import ApplyForm from "./ApplyForm";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Apply for Academic Partnerships | Professional Artificial Intelligence Institute",
   description: "Apply for a PAII Academic Partnership — bring AI curriculum integration, professional certifications, faculty development, and research collaboration to your institution.",
-};
+});
 
 export default async function InstitutionApplyPage() {
   const tc = await getTranslations("Common");
