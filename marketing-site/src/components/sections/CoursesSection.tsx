@@ -38,7 +38,7 @@ function CourseCardItem({ course }: { course: CourseCard }) {
   const currencyCode = resolved?.currency_code ?? "USD";
 
   return (
-    <div className="relative flex-shrink-0 w-[85vw] max-w-[330px] h-full min-h-[460px] rounded-2xl overflow-hidden flex flex-col bg-white border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300">
+    <div className="relative flex-shrink-0 w-[85vw] max-w-[330px] h-full min-h-[400px] rounded-2xl overflow-hidden flex flex-col bg-white border border-sand-300 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300">
       {modules > 0 && (
         <div
           className="absolute -top-6 -right-3 font-display font-black leading-none text-sand-100 select-none pointer-events-none"
@@ -64,8 +64,8 @@ function CourseCardItem({ course }: { course: CourseCard }) {
           )}
         </div>
 
-        <h3 className="font-display font-black text-[21px] leading-snug mb-3 text-ink-900">{course.title}</h3>
-        <p className="text-sm leading-relaxed flex-1 mb-5 text-ink-900/70 line-clamp-3">{course.description}</p>
+        <h3 title={course.title} className="font-display font-black text-[21px] leading-snug mb-3 text-ink-900 line-clamp-3">{course.title}</h3>
+        <p className="text-sm leading-relaxed flex-1 mb-4 text-ink-900/70 line-clamp-3">{course.description}</p>
 
         {/* Syllabus rail — one segment per module */}
         {modules > 0 && (
@@ -210,7 +210,7 @@ export default function CoursesSection({ cmsContent = {} }: { cmsContent?: Recor
 
           {/* CTA card */}
           <div className="flex-shrink-0 w-[85vw] max-w-[330px] snap-start">
-            <div className="h-full min-h-[460px] rounded-2xl bg-white border border-sand-300 flex flex-col items-center justify-center p-7 text-center">
+            <div className="h-full min-h-[400px] rounded-2xl bg-white border border-sand-300 flex flex-col items-center justify-center p-7 text-center">
               <div className="w-20 h-20 rounded-2xl bg-sand-100 flex items-center justify-center mb-5">
                 <Compass size={34} className="text-ink-900" strokeWidth={1.5} />
               </div>
